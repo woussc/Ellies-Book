@@ -2,6 +2,9 @@ export function alignFolioTracks(heights){
  let total=0,previous=0;
  return heights.map(height=>{total+=height;const boundary=Math.ceil((total-0.0001)/8)*8,track=boundary-previous;previous=boundary;return track;});
 }
+export function folioCardHeight(contentPixels,requestedRows,minimumRows,row){
+ return Math.ceil(Math.max(contentPixels,requestedRows>minimumRows?requestedRows*(row+16)-16:0)/8)*8;
+}
 export function nearestFolioRow(starts,position,pitch){
  const last=starts.length-1;
  if(last<0)return Math.max(0,Math.round(position/pitch));

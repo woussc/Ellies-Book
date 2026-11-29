@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight} from '../app/book/folio-layout.mjs';
+
+test('card bodies keep their own content height while row bands reserve the tallest peer',()=>{
+ assert.equal(folioCardHeight(201,0,3,80),208);
+ assert.equal(folioCardHeight(333,0,4,80),336);
+ assert.equal(folioCardHeight(201,3,3,80),208);
+ assert.equal(folioCardHeight(201,4,3,80),368);
+ assert.equal(folioCardHeight(143,3,2,64),224);
+});
 
 test('a tablet Budget edit does not author responsive displacement of unrelated folded nodes',()=>{
  const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
