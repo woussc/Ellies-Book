@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight,settleFolio} from '../app/book/folio-layout.mjs';
 
 test('card bodies keep their own content height while row bands reserve the tallest peer',()=>{
  assert.equal(folioCardHeight(201,0,3,80),208);
@@ -28,6 +28,18 @@ test('explicit folded-node edits author only their changed coordinates or dimens
  assert.deepEqual(moved[2],{...authored[2],y:3});assert.deepEqual(moved.slice(0,2),authored.slice(0,2));
  const wider=applyFolioEdit(authored,projected,{...projected[1],w:3},12);
  assert.equal(wider[1].w,3);assert.equal(wider[0].y,1);assert.equal(wider[2].y,1);
+});
+
+test('an explicit folded Move up displaces its visible collision instead of snapping back',()=>{
+ for(const height of [1,2]){
+  const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
+  const project=source=>{let view=source;for(const id of ['travel','together']){const r=view.find(r=>r.id===id);view=settleFolio(view,{...r,w:2,h:height},12);}return view;};
+  const projected=project(authored),selected=projected.find(r=>r.id==='together'),requested={...selected,y:selected.y-1};
+  const result=applyFolioEdit(authored,projected,requested,12),visible=project(result);
+  assert.equal(visible.find(r=>r.id==='together').y,requested.y);
+  assert.ok(visible.find(r=>r.id==='travel').y>=requested.y+height);
+  assert.deepEqual(result[0],authored[0]);assert.equal(result[1].w,1);assert.equal(result[2].w,1);assert.deepEqual(authored,before);
+ }
 });
 
 test('content-sized row tracks keep every boundary on the eight-pixel rhythm',()=>{

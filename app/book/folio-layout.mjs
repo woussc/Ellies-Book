@@ -36,13 +36,25 @@ export function settleFolio(rects,changed,columns){
  return result;
 }
 // Responsive fitting is a projection, not authored layout. Apply only the
-// user's changed fields to the logical source, then settle logical collisions.
+// user's changed fields and collisions caused by that action to the logical
+// source. Never copy unrelated responsive positions into the saved layout.
 export function applyFolioEdit(authored,projected,changed,columns){
  const source=authored.find(r=>r.id===changed.id),visible=projected.find(r=>r.id===changed.id);
  if(!source||!visible)return authored;
  const target={...source};
  for(const key of ['x','y','w','h'])if(changed[key]!==visible[key])target[key]=changed[key];
- const result=settleFolio(authored,target,columns);
+ let result=settleFolio(authored,target,columns);
+ const displaced=settleFolio(projected,changed,columns);
+ for(const peer of displaced){
+  if(peer.id===changed.id)continue;
+  const prior=projected.find(r=>r.id===peer.id),original=authored.find(r=>r.id===peer.id),current=result.find(r=>r.id===peer.id);
+  if(!prior||!original||!current||peer.y<=prior.y)continue;
+  const y=Math.max(current.y,original.y+peer.y-prior.y);
+  if(y!==current.y)result=settleFolio(result,{...current,y},columns);
+ }
+ // Collision chains may temporarily move the selected node. Its explicit
+ // requested position keeps priority over any displaced peer.
+ result=settleFolio(result,target,columns);
  return result.every((r,i)=>['x','y','w','h'].every(key=>r[key]===authored[i][key]))?authored:result;
 }
 export function fitFolioContent(rects,minimums,columns,compactIds){
