@@ -13,8 +13,8 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
  const phone=useSyncExternalStore(subscribe,()=>matchMedia('(max-width:640px)').matches,()=>false),profile=phone?'phone':'web',columns=phone?4:12,row=phone?64:80;
  const root=useRef<HTMLDivElement>(null),[width,setWidth]=useState(1000),[selected,setSelected]=useState('budget'),[preview,setPreview]=useState<{rects:FolioRect[];authored:FolioRect[]}|null>(null),[notice,setNotice]=useState(''),[undo,setUndo]=useState<Record<string,(FolioRect[]|null)[]>>({});
  const historyKey=budget.id+':'+profile;
- const [minimums,setMinimums]=useState<Record<string,number>>({}),[contentPixels,setContentPixels]=useState<Record<string,number>>({});
- const categories=folioCategories(budget),t=totals(budget),defaults=defaultFolioRects(categories.map(c=>c.id),phone,minimums),stored=folioView(budget).layouts?.[profile];
+ const [minimums,setMinimums]=useState<Record<string,number>>({}),[naturalMinimums,setNaturalMinimums]=useState<Record<string,number>>({}),[contentPixels,setContentPixels]=useState<Record<string,number>>({});
+ const categories=folioCategories(budget),t=totals(budget),defaults=defaultFolioRects(categories.map(c=>c.id),phone,naturalMinimums),stored=folioView(budget).layouts?.[profile];
  const candidate=hydrateFolioRects(stored,defaults,columns),foldedIds=new Set(candidate.filter(r=>r.id!=='budget'&&r.w===1).map(r=>r.id)),minWidths:Record<string,number>={};
  const longestBudget=Math.max(...[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent].map(n=>money(n).length));
  let rects=candidate;
@@ -26,7 +26,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
  const previewAuthored=preview?.authored??stored;
  const [held,setHeld]=useState<{id:string;dx:number;dy:number}|null>(null);
  useEffect(()=>{const el=root.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.clientWidth));ro.observe(el);return()=>ro.disconnect();},[]);
- useLayoutEffect(()=>{const el=root.current;if(!el)return;const measure=()=>{const next:Record<string,number>={},pixels:Record<string,number>={};el.querySelectorAll<HTMLElement>('[data-folio-content]').forEach(n=>{const card=n.parentElement!,style=getComputedStyle(card),handles=card.querySelector<HTMLElement>('.folio-grid-handles');const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);const extra=handles?handles.getBoundingClientRect().height+16:0;pixels[n.dataset.folioContent!]=n.getBoundingClientRect().height+insets+extra;next[n.dataset.folioContent!]=Math.max(1,Math.ceil((Math.max(n.scrollHeight,n.getBoundingClientRect().height)+insets+extra+16)/(row+16)));});setMinimums(previous=>JSON.stringify(previous)===JSON.stringify(next)?previous:next);setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);};const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();return()=>observer.disconnect();},[budget,phone,row,width,editing,selected]);
+ useLayoutEffect(()=>{const el=root.current;if(!el)return;const measure=()=>{const next:Record<string,number>={},natural:Record<string,number>={},pixels:Record<string,number>={};el.querySelectorAll<HTMLElement>('[data-folio-content]').forEach(n=>{const card=n.parentElement!,style=getComputedStyle(card),handles=card.querySelector<HTMLElement>('.folio-grid-handles');const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);const extra=handles?handles.getBoundingClientRect().height+16:0;pixels[n.dataset.folioContent!]=n.getBoundingClientRect().height+insets+extra;next[n.dataset.folioContent!]=Math.max(1,Math.ceil((Math.max(n.scrollHeight,n.getBoundingClientRect().height)+insets+extra+16)/(row+16)));natural[n.dataset.folioContent!]=Math.max(1,Math.ceil((Math.max(n.scrollHeight,n.getBoundingClientRect().height)+insets+16)/(row+16)));});setMinimums(previous=>JSON.stringify(previous)===JSON.stringify(next)?previous:next);setNaturalMinimums(previous=>JSON.stringify(previous)===JSON.stringify(natural)?previous:natural);setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);};const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();return()=>observer.disconnect();},[budget,phone,row,width,editing,selected]);
  useLayoutEffect(()=>{
   const grid=root.current;if(!grid)return;
   // Let intrinsic content solve the shared tracks, then align their boundaries.
@@ -34,9 +34,9 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
   grid.style.gridTemplateRows='none';
   const tracks=getComputedStyle(grid).gridTemplateRows.split(' ').map(parseFloat).filter(Number.isFinite);
   grid.style.gridTemplateRows=alignFolioTracks(tracks).map(n=>`${n}px`).join(' ');
- },[budget,phone,width,editing,selected,preview,contentPixels,minimums]);
+ },[budget,phone,width,editing,selected,preview,contentPixels,minimums,naturalMinimums]);
  function cardHeight(r:FolioRect){
-  return folioCardHeight(contentPixels[r.id]??0,previewAuthored?.find(s=>s.id===r.id)?.h??0,minimums[r.id]??1,row);
+  return folioCardHeight(contentPixels[r.id]??0,previewAuthored?.find(s=>s.id===r.id)?.h??0,naturalMinimums[r.id]??1,row);
  }
  function persist(changed:FolioRect,before=rects,logical=candidate){
   const next=applyFolioEdit(logical,before,changed,columns);if(next===logical)return;
