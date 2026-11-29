@@ -46,15 +46,17 @@ export function BudgetStatus({budget}:{budget:Budget}) {
   </>;
 }
 type Props = {
+  periodControls: ReactNode;
   budget: Budget; book: {id:string;name:string}; onBooks:()=>void; storageError: boolean;
   setBudget: (next: SetStateAction<Budget>)=>boolean;
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
   onExpense:(entry:Expense)=>void; onReport:()=>void; onBackup:()=>void;
 };
-export default function ProjectGarden({budget,book,onBooks,setBudget,onPlan,onSettings,onSpend,onExpense,onReport,onBackup,storageError,onCarryover}:Props) {
+export default function ProjectGarden({budget,book,onBooks,setBudget,onPlan,onSettings,onSpend,onExpense,onReport,onBackup,storageError,onCarryover,periodControls}:Props) {
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
   return <div className="project-garden">
+    {periodControls}
     <div className="garden-toolbar" role="group" aria-label="Board controls">
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
       <button className="outline-button" onClick={onReport}>Report</button>
