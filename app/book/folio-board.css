@@ -116,7 +116,7 @@
 .folio-grid-node.folded>div:first-child{width:100%}
 .folio-grid-node.folded .folio-grid-open{text-align:center;align-items:center;justify-content:center}
 .folio-grid-node.folded h2{font-size:12px;font-weight:550}
-.folio-grid-node.folded h2{overflow-wrap:normal;hyphens:auto}
+.folio-grid-node.folded h2{overflow-wrap:anywhere;hyphens:auto;max-width:100%}
 .folio-scope-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-bottom:24px}
 .folio-scope-bar .folio-breadcrumb{margin:0;flex-wrap:nowrap;gap:8px;min-width:0}
 .folio-scope-actions,.folio-project-tools{display:flex;gap:8px;align-items:center}
