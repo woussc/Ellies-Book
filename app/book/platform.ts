@@ -21,13 +21,16 @@ export async function shareReport(title: string, text: string) {
   return true;
 }
 
-export async function saveFile(content: string, name: string, type: string) {
+export async function saveFile(content: string | Uint8Array, name: string, type: string) {
   if (Capacitor.isNativePlatform()) {
     const folder = crypto.randomUUID();
     try {
+      let data: string;
+      if (typeof content === 'string') data = content;
+      else {const chunks=[];for(let i=0;i<content.length;i+=32768)chunks.push(String.fromCharCode(...content.subarray(i,i+32768)));data=btoa(chunks.join(''));}
       const file = await Filesystem.writeFile({
-        path: `${folder}/${name}`, data: content, directory: Directory.Cache,
-        encoding: Encoding.UTF8, recursive: true,
+        path: `${folder}/${name}`, data, directory: Directory.Cache,
+        ...(typeof content === 'string' ? {encoding: Encoding.UTF8} : {}), recursive: true,
       });
       await Share.share({ title: name, files: [file.uri] });
     } catch (error) {
@@ -38,7 +41,7 @@ export async function saveFile(content: string, name: string, type: string) {
     }
     return;
   }
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  const url = URL.createObjectURL(new Blob([typeof content === 'string' ? content : new Uint8Array(content).buffer], { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

@@ -2,11 +2,12 @@
 
 import {useEffect, useRef, useState, type SetStateAction, type ReactNode} from "react";
 import {money, totals, type Budget, type Expense} from "./model.mjs";
-import {changeBoard, resolveNoteLink} from "./board-model.mjs";
-import {gardenView, resizeGarden, gardenLinks, type GardenRect} from "./garden-model.mjs";
+import {resolveNoteLink} from "./board-model.mjs";
+import {gardenView} from "./garden-model.mjs";
+import FolioBoard from './folio-board';
 import {renderMarkdownDocument} from "../markdown-render";
 import {displayDate,RepeatTiming} from './repeat-entry';
-import {ReceiptCount,ReceiptEntryDetail} from './receipt-photos';
+import {ReceiptEntryDetail} from './receipt-photos';
 import {budgetMonth,carryoverStatus,previousBudgetPeriod} from './carryover-model.mjs';
 import "./project-garden.css";
 
@@ -45,129 +46,26 @@ export function BudgetStatus({budget}:{budget:Budget}) {
   </>;
 }
 type Props = {
-  budget: Budget; scope: string; storageError: boolean;
+  budget: Budget; book: {id:string;name:string}; onBooks:()=>void; storageError: boolean;
   setBudget: (next: SetStateAction<Budget>)=>boolean;
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
   onExpense:(entry:Expense)=>void; onReport:()=>void; onBackup:()=>void;
 };
-export default function ProjectGarden({budget,scope,setBudget,onPlan,onSettings,onSpend,onExpense,onReport,onBackup,storageError,onCarryover}:Props) {
-  const [categoryId,setCategoryId]=useState<string|null>(null), [page,setPage]=useState(0);
-  const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false);
-  const [arrange,setArrange]=useState(false), [message,setMessage]=useState("");
-  const view=gardenView(budget,categoryId,page), canvas=useRef<HTMLDivElement>(null);
-  const [lines,setLines]=useState<{key:string;path:string}[]>([]);
-  const drag=useRef<{id:string;x:number;y:number;button:HTMLElement}|null>(null);
-  const [dragId,setDragId]=useState<string|null>(null);
-  const displayed=view.category?[view.category]:view.categories;
-  function focus(id:string|null) {setCategoryId(id);setPage(0);setArrange(false);}
-  function save(next:Budget) {const ok=setBudget(next);setMessage(ok?'Arrangement saved. Money is unchanged.':'Arrangement is not saved. Download a backup before leaving.');}
-  function size(id:string) {save(resizeGarden(budget,id,budget.board?.canvas?.sizes[id]==='large'?'medium':'large'));}
-  function reorder(id:string,before:string) {save(changeBoard(budget,{type:'node',id,before}));}
-  function localControls(id:string, index?:number) {
-    return <div className="garden-local-controls">
-      <button className="outline-button" aria-label={`Resize ${id.replace('category:','')}`} onClick={()=>size(id)}>{budget.board?.canvas?.sizes[id]==='large'?'Smaller':'Larger'}</button>
-      {index!==undefined && <>
-        <button className="outline-button" disabled={index===0} aria-label="Move category earlier" onClick={()=>reorder(id.slice(9),view.categories[index-1].id)}>Earlier</button>
-        <button className="outline-button" disabled={index===view.categories.length-1} aria-label="Move category later" onClick={()=>{const next=view.categories[index+1];reorder(next.id,id.slice(9));}}>Later</button>
-        <button className="outline-button garden-drag" aria-label="Drag category to shuffle" onPointerDown={e=>{
-          e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:id.slice(9),x:e.clientX,y:e.clientY,button:e.currentTarget};setDragId(id.slice(9));
-        }} onPointerMove={e=>{
-          if (!drag.current) return;
-          const el=drag.current.button.closest<HTMLElement>('.garden-branch');
-          if (el) el.style.transform=`translate(${e.clientX-drag.current.x}px, ${e.clientY-drag.current.y}px)`;
-        }} onPointerUp={e=>{
-          const active=drag.current;if(!active)return;
-          const el=active.button.closest<HTMLElement>('.garden-branch');if(el)el.style.transform='';
-          const target=document.elementsFromPoint(e.clientX,e.clientY).map(n=>n.closest<HTMLElement>('[data-category-id]')).find(n=>n?.dataset.categoryId!==active.id);
-          if(target?.dataset.categoryId)reorder(active.id,target.dataset.categoryId);
-          drag.current=null;setDragId(null);
-        }} onPointerCancel={()=>{const el=drag.current?.button.closest<HTMLElement>('.garden-branch');if(el)el.style.transform='';drag.current=null;setDragId(null);}}>Drag</button>
-      </>}
-    </div>;
-  }
-  useEffect(()=>{
-    const root=canvas.current;if(!root)return;
-    function measure() {
-      if(!root)return;const origin=root.getBoundingClientRect();
-      const rects:Record<string,GardenRect>={};
-      root.querySelectorAll<HTMLElement>('[data-garden-node]').forEach(el=>{
-        const r=el.getBoundingClientRect(),branch=el.closest('.garden-branch')?.getBoundingClientRect();
-        rects[el.dataset.gardenNode!]={x:r.x-origin.x+root.scrollLeft,y:r.y-origin.y+root.scrollTop,w:r.width,h:r.height,rowY:branch?branch.y-origin.y+root.scrollTop:undefined};
-      });
-      setLines(gardenLinks(rects,displayed.map(c=>'category:'+c.id),view.entries));
-    }
-    const ro=new ResizeObserver(measure);ro.observe(root);root.querySelectorAll('[data-garden-node]').forEach(n=>ro.observe(n));
-    let alive=true;void document.fonts.ready.then(()=>{if(alive)measure();});measure();
-    return ()=>{alive=false;ro.disconnect();};
-  // The signature tracks layout changes, not the identities of the projected arrays.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[budget,categoryId,page,arrange]);
+export default function ProjectGarden({budget,book,onBooks,setBudget,onPlan,onSettings,onSpend,onExpense,onReport,onBackup,storageError,onCarryover}:Props) {
+  const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
+  const view=gardenView(budget);
   return <div className="project-garden">
-    <div className="garden-scope"><button className="outline-button" onClick={()=>setDetail('project')}><NodeGlyph kind="project"/>{scope}</button><span>USD</span></div>
     <div className="garden-toolbar" role="group" aria-label="Board controls">
-      {view.category && <button className="outline-button" onClick={()=>focus(null)}>Show categories</button>}
-      <button className="outline-button" aria-pressed={arrange} onClick={()=>{setArrange(!arrange);setMessage('');}}>{arrange?'Done arranging':'Arrange'}</button>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
       <button className="outline-button" onClick={onReport}>Report</button>
       <button className="outline-button" onClick={onBackup}>Backup</button>
     </div>
-    <div role="status" className="garden-feedback">{message || (arrange?'Resize each module or shuffle categories. Financial records stay unchanged.':'')}</div>
-    <div ref={canvas} className={`garden-canvas${view.category?' is-focused':''}${arrange?' is-arranging':''}`} aria-label="Project budget and category map">
-      <svg className="garden-links" aria-hidden="true">{!arrange && lines.map(e=><path key={e.key} data-relationship={e.key} d={e.path}/>)}</svg>
-      <div className={`garden-project-block ${budget.board?.canvas?.sizes.project==='large'?'is-large':''}`}>
-        <button data-garden-node="project" className="garden-project garden-node" onClick={()=>setDetail('project')}>
-          <h2><NodeGlyph kind="project"/>{budget.name}</h2><span>{view.categories.length} categories</span>
-        </button>
-        {arrange && localControls('project')}
-      </div>
-      <div className={`garden-budget-block ${budget.board?.canvas?.sizes.budget==='large'?'is-large':''}`}>
-        <article data-garden-node="budget" className="garden-budget garden-node">
-          <BudgetStatus budget={budget}/>
-          <button className="text-button" onClick={()=>setDetail('budget')}>Open budget details</button>
-        </article>
-        {arrange && localControls('budget')}
-      </div>
-      <section className="garden-categories" aria-label={view.category?'Selected category and spending trail':'Category allocations'}>
-        <div className="garden-section-label"><h2>{view.category?'Category & spending trail':'Category allocations'}</h2><span>{view.category?'Open focus':'Select to explore'}</span></div>
-        <div className={`garden-branches${view.category?' single-branch':''}`}>
-          {displayed.map(c=>{
-            const count=budget.expenses.filter(e=>e.categoryId===c.id).length;
-            const large=budget.board?.canvas?.sizes['category:'+c.id]==='large';
-            return <div className={`garden-branch${large?' is-large':''}${dragId===c.id?' is-dragging':''}`} data-category-id={c.id} key={c.id}>
-              <button data-garden-node={'category:'+c.id} className={`garden-category garden-node${view.category?' is-selected':''}`} aria-expanded={view.category?.id===c.id} onClick={()=>view.category?setDetail('category:'+c.id):focus(c.id)}>
-                <h3><NodeGlyph kind="category"/>{c.name}</h3><strong className="money">{money(c.amount)}</strong><span>Allocation · {count} {count===1?'entry':'entries'}</span>
-              </button>
-              {arrange && localControls('category:'+c.id,view.categories.findIndex(x=>x.id===c.id))}
-              {view.category && <div className="garden-trail">
-                {view.entries.map(e=><article className={`garden-entry garden-node ${budget.board?.canvas?.sizes['entry:'+e.id]==='large'?'is-large':''}`} data-garden-node={'entry:'+e.id} key={e.id}>
-                  <button className="garden-entry-open" onClick={()=>setDetail('entry:'+e.id)}>
-                    <h3><NodeGlyph kind="entry"/>{e.description}</h3><strong className="money">{money(e.amount)}</strong>
-                    <span className="garden-entry-meta"><Stage value={e.status}/><time dateTime={e.date}>{displayDate(e.date)}</time></span>
-                    <RepeatTiming budget={budget} entry={e}/>
-                    <ReceiptCount entry={e}/>
-                    {e.notes && <span className="garden-note-mark"><NodeGlyph kind="note"/>Attached note</span>}
-                  </button>
-                  {arrange && localControls('entry:'+e.id)}
-                </article>)}
-                {!view.count && <p>No entries in this category yet.</p>}
-                <button className="outline-button" onClick={()=>onSpend(c.id)}>Add entry in {c.name}</button>
-                {view.count>4 && <div className="garden-paging"><p>Open focus · {view.offset+1}–{view.offset+view.entries.length} of {view.count} entries</p><div><button className="outline-button" disabled={!view.offset} onClick={()=>setPage(p=>p-1)}>Previous 4</button><button className="outline-button" disabled={view.offset+4>=view.count} onClick={()=>setPage(p=>p+1)}>Next 4</button></div></div>}
-              </div>}
-            </div>;
-          })}
-        </div>
-      </section>
-      {view.category && <section className="garden-folded" aria-label="Other category allocations"><h2>Other category allocations</h2>{view.categories.filter(c=>c.id!==view.category?.id).map(c=>{
-        const count=budget.expenses.filter(e=>e.categoryId===c.id).length;
-        return <button key={c.id} className="outline-button" onClick={()=>focus(c.id)}><NodeGlyph kind="category"/><span>{c.name}<small>Allocation <span className="money">{money(c.amount)}</span> · {count} {count===1?'entry':'entries'}</small></span><span aria-hidden="true">→</span></button>;
-      })}</section>}
-      {!view.categories.length && <button className="outline-button" onClick={onPlan}>Add category allocations</button>}
-    </div>
+    <FolioBoard budget={budget} book={book} setBudget={setBudget} onBooks={onBooks} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail}/>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
     {legend && <GardenDialog title="Node & color legend" onClose={()=>setLegend(false)}>
       <h2>Record types</h2><ul className="garden-legend">{[['project','Project'],['budget','Budget status'],['category','Category allocation'],['entry','Spending entry'],['note','Entry-owned note']].map(([kind,label])=><li key={kind}><NodeGlyph kind={kind}/>{label}</li>)}</ul>
       <h2>Entry stages</h2><ul className="garden-legend"><li><Stage value="planned"/>Uncommitted estimate; included in forecast.</li><li><Stage value="committed"/>Agreed or billed; still to pay.</li><li><Stage value="paid"/>Money already paid.</li></ul>
-      <h2>Balances & relationships</h2><p>Room left = Approved Budget − Paid − Committed. Planned estimates do not reduce Room left. Allocation is not planned spending.</p><p><span className="negative"><NodeGlyph kind="alert"/>Over by</span> is an attention condition, not an entry stage. Green marks paid amounts or positive Room left; neutral marks Planned, ochre marks Committed. Words and glyphs always accompany color.</p><p>Sage straight links show project ownership, category allocation and entry membership. Clay marks the selected category. Notes and Markdown links belong to their entry, not a separate Board node.</p>
+      <h2>Balances & relationships</h2><p>Room left = Approved Budget − Paid − Committed. Planned estimates do not reduce Room left. Allocation is not planned spending.</p><p><span className="negative"><NodeGlyph kind="alert"/>Over by</span> is an attention condition, not an entry stage. Green marks paid amounts or positive Room left; neutral marks Planned, ochre marks Committed. Words and glyphs always accompany color.</p><p>Book and parent labels show ownership and entry membership. Sage marks the selected section. Notes and Markdown links belong to their entry, not a separate Board node.</p>
     </GardenDialog>}
     {detail && <GardenDialog key={detail} className={detail.startsWith('entry:')?'receipt-entry-dialog':''} actions={detail.startsWith('entry:')?<button className="outline-button receipt-desktop-edit" onClick={()=>{const entry=budget.expenses.find(e=>e.id===detail.slice(6));if(entry){setDetail(null);onExpense(entry);}}}>Edit entry</button>:undefined} title={detail==='project'?budget.name:detail==='budget'?'Budget details':detail.startsWith('entry:')?budget.expenses.find(e=>e.id===detail.slice(6))?.description??'Entry':budget.categories.find(c=>c.id===detail.slice(9))?.name??'Category'} onClose={()=>setDetail(null)}>
       {detail.startsWith('entry:')?(()=>{
@@ -177,7 +75,7 @@ export default function ProjectGarden({budget,scope,setBudget,onPlan,onSettings,
         },onTag:(tag)=>setMessage(`Tag: #${tag}. This note stays attached to its entry.`)})}</div>:<p>No note attached. Add one in Edit entry.</p>}</ReceiptEntryDetail>{message&&<p role="status">{message}</p>}</>;
       })():detail.startsWith('category:')?(()=>{
         const c=budget.categories.find(x=>x.id===detail.slice(9));if(!c)return null;const t=totals(budget,c.id);
-        return <><dl className="garden-detail-metrics"><div><dt>Allocation</dt><dd className="money">{money(c.amount)}</dd></div><div><dt>Paid</dt><dd className="money">{money(t.spent)}</dd></div><div><dt>Committed</dt><dd className="money">{money(t.committed)}</dd></div><div><dt>{t.left<0?'Over by':'Room left'}</dt><dd className={'money'+(t.left<0?' negative':'')}>{money(Math.abs(t.left))}</dd></div></dl>{budget.profile==='Team' && <p>Owner: {c.owner||'Not assigned'} · GL code: {c.glCode||'Not assigned'}</p>}<div className="garden-detail-actions"><button className="primary" onClick={()=>{setDetail(null);focus(c.id);}}>Explore category</button><button className="outline-button" onClick={()=>{setDetail(null);onPlan();}}>Edit allocation</button></div></>;
+        return <><dl className="garden-detail-metrics"><div><dt>Allocation</dt><dd className="money">{money(c.amount)}</dd></div><div><dt>Paid</dt><dd className="money">{money(t.spent)}</dd></div><div><dt>Committed</dt><dd className="money">{money(t.committed)}</dd></div><div><dt>{t.left<0?'Over by':'Room left'}</dt><dd className={'money'+(t.left<0?' negative':'')}>{money(Math.abs(t.left))}</dd></div></dl>{budget.profile==='Team' && <p>Owner: {c.owner||'Not assigned'} · GL code: {c.glCode||'Not assigned'}</p>}<div className="garden-detail-actions"><button className="outline-button" onClick={()=>{setDetail(null);onPlan();}}>Edit allocation</button></div></>;
       })():<><BudgetStatus budget={budget}/><p>Planned is uncommitted spending estimates. It is not the approved limit or category allocation.</p><p>Forecast Spend <span className="money">{money(view.summary.forecast)}</span> · Projected Headroom <span className="money">{money(budget.total-view.summary.forecast)}</span></p><div className="garden-toolbar"><button className="primary" onClick={()=>{setDetail(null);onSettings();}}>Budget settings</button><button className="outline-button" onClick={()=>{setDetail(null);onPlan();}}>Category allocations</button>{previousBudgetPeriod(budget)&&<button className="outline-button" onClick={()=>{setDetail(null);onCarryover();}}>{budget.budgetSet===false?'Start from previous month':'Review carryover'}</button>}</div>{!!budget.budgetOrigins?.length&&<details className="carryover-history"><summary>Budget approval history</summary><ol>{budget.budgetOrigins.map(a=><li key={a.id}>{displayDate(a.at.slice(0,10))}: base <span className="money">{money(a.baseTotal)}</span> + carryover <span className="money">{money(a.total-a.baseTotal)}</span> = <span className="money">{money(a.total)}</span>. Source: {budgetMonth(a.source)}. Earlier approval kept unchanged.</li>)}</ol></details>}</>}
     </GardenDialog>}
   </div>;

@@ -59,6 +59,7 @@ export type CanvasLayout = {
   }>>;
 };
 export type BoardLayout = {
+  folio?: import('./folio-model.mjs').FolioView;
   canvas?: CanvasLayout;
   order: BoardModule[];
   sizes: Partial<Record<BoardModule, BoardSize>>;

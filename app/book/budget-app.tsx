@@ -1189,15 +1189,9 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
               )}
               {budget.created && (
                 <section hidden={page !== "home"}>
-                  {page === "home" && header(
-                    "Board",
-                    `${currentBook ? `${currentBook.name} / ` : ""}${budget.name} · ${budget.period}`,
-                    <button className="primary heading-action canvas-add-entry" onClick={() => go("spend")}>
-                      <Icon name="plus" size={19} /> Add entry
-                    </button>,
-                  )}
                   <ProjectGarden
-                    scope={`${currentBook?.name ? `${currentBook.name} / ` : ""}${budget.name}`}
+                    book={currentBook??{id:'example-book',name:'Example book'}}
+                    onBooks={()=>go('books')}
                     key={`${budget.id}:${periodId(budget)}`}
                     budget={budget}
                     setBudget={setBudget}

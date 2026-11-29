@@ -1,0 +1,14 @@
+import type {Budget} from './model.mjs';
+export type FolioWindow={sourceNodeId:string;parentId:string;owner:string;section:string;webSpan:4|6};
+export type FolioView={windows:FolioWindow[];orders:Record<string,string[]>;layouts?:Record<string,import('./folio-layout.mjs').FolioRect[]>};
+export type FolioAction={type:'lift';owner:string;section:string}|{type:'return'|'size';id:string}|{type:'order';id:string;direction:number;owner?:string}|{type:'reset'};
+export const budgetSections:string[];
+export function sectionLabel(key:string):string;
+export function parentId(owner:string):string;
+export function sourceId(owner:string,section:string):string;
+export function folioView(budget:Budget):FolioView;
+export function sections(budget:Budget,owner:string):string[];
+export function sectionEntries(budget:Budget,owner:string,section:string):Budget['expenses'];
+export function sectionAmount(budget:Budget,owner:string,section:string):number;
+export function changeFolio(budget:Budget,action:FolioAction):Budget;
+export function folioCategories(budget:Budget):Budget['categories'];

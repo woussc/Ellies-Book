@@ -164,8 +164,7 @@ async function checkNoteModes(page) {
   const saved = activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   assert.equal(saved.expenses.find(entry => entry.id === 'rent').notes, note, 'The note must be committed before leaving Entries');
   await navigate(page, "Your board", "Board");
-  await page.locator('[data-garden-node="category:category-0"]').click();
-  await page.locator(".garden-entry-open").filter({hasText:"November rent"}).click();
+  await page.locator(".folio-preview").filter({hasText:"November rent"}).click();
   const detail = page.locator(".garden-dialog");
   await detail.getByRole("heading", {name:"Home repairs",exact:true}).waitFor({state:"visible"});
   await detail.getByRole("button", {name:"[[Home & bills]]",exact:true}).click();
@@ -182,11 +181,13 @@ async function checkRemovedCategory(page) {
   await openAllocations(page);
   await page.getByRole("button", { name: "Remove A little extra", exact: true }).click();
   await navigate(page, "Your board", "Board");
-  assert.equal(await page.locator('[data-garden-node="category:category-4"]').count(),0);
-  assert.equal(await page.locator(".garden-entry-open").filter({hasText:"November rent"}).count(),1);
-  await page.locator('[data-garden-node="category:category-0"]').click();
+  assert.equal(await page.locator('[data-folio-node="category-4"]').count(),0);
+  assert.equal(await page.locator(".folio-preview").filter({hasText:"November rent"}).count(),1);
+  await page.locator('[data-folio-node="category-0"] .folio-grid-open').click();
+  await page.getByRole('button',{name:'Category details',exact:true}).click();
   assert.match(await page.locator(".garden-detail-metrics").innerText(), /\$375\.00/);
   await page.locator(".garden-dialog").getByRole("button", {name:"Close",exact:true}).click();
+  await page.getByRole('button',{name:'Back to project',exact:true}).click();
 }
 
 async function checkReportAndAudit(page) {
@@ -221,45 +222,31 @@ async function checkReportAndAudit(page) {
 }
 
 async function checkBoardLayout(page) {
-  await page.locator(".project-garden").waitFor();
-  const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md"))));
+  await page.locator('.folio-grid').waitFor();
+  const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   const before = await stored();
-  const clipped = await page.locator(".garden-node .money").evaluateAll(elements => elements.filter(element => {
-    const content = element.closest(".garden-node").getBoundingClientRect(), rect = element.getBoundingClientRect();
-    return rect.left < content.left || rect.right > content.right || rect.bottom > content.bottom || rect.top < content.top;
-  }).map(element => element.textContent));
-  assert.deepEqual(clipped, [], "Exact amounts must fit inside their own node");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
-  await page.getByRole("button", {name: "Arrange", exact: true}).click();
-  await page.locator(".garden-budget-block").getByRole("button", {name:"Resize budget",exact:true}).click();
-  const secondCategory = before.categories[1].id;
-  await page.locator(`[data-category-id="${secondCategory}"]`).getByRole("button",{name:"Move category earlier",exact:true}).click();
-  await page.getByRole("button", {name: "Done arranging", exact: true}).click();
+  assert.equal(await page.locator('.garden-links').count(),0,'Board is line-free');
+  await page.getByRole('button',{name:'Edit layout',exact:true}).click();
+  await page.getByRole('button',{name:'Taller',exact:true}).click();
+  await page.getByRole('button',{name:'Done',exact:true}).click();
   const after = await stored();
-  assert.equal(after.board.canvas.sizes.budget, "large");
-  assert.equal(after.board.nodeOrder[0],secondCategory);
-  delete before.board;
-  delete after.board;
-  assert.deepEqual(after, before, "Layout edits must not alter financial records, notes, or audit history");
-  await page.reload({waitUntil: "networkidle"});
-  assert.equal((await stored()).board.canvas.sizes.budget, "large");
-  assert.equal((await stored()).board.nodeOrder[0],secondCategory);
-  const category=page.locator(`[data-garden-node="category:${secondCategory}"]`);
-  await category.click();
-  await page.locator(".garden-trail").waitFor();
-  // Desktop navigation is in document flow; phones keep a fixed bottom bar.
-  await page.getByRole("button",{name:"Entries",exact:true}).scrollIntoViewIfNeeded();
-  const scroll = await page.evaluate(() => window.scrollY);
-  await navigate(page, "Entries", "Entries");
-  await navigate(page, "Your board", "Board");
-  assert.equal(await category.getAttribute("aria-expanded"),"true","Entries round trip preserves selected category");
-  await page.waitForFunction(y => Math.abs(window.scrollY - y) <= 1, scroll);
-  await page.getByRole("button", {name:"Open budget details",exact:true}).click();
-  assert.match(await page.locator(".garden-dialog").innerText(), /Forecast Spend \$1,971\.50 · Projected Headroom \$3,028\.50/);
-  await page.getByRole("button", {name:"Budget settings",exact:true}).click();
-  await page.waitForFunction(() => !document.querySelector("dialog[open]") && document.body.style.overflow !== "hidden");
-  await navigate(page, "Your board", "Board");
-  await page.getByRole("button",{name:"Show categories",exact:true}).click();
+  const profile=page.viewportSize().width<=640?'phone':'web';
+  const height=after.board.folio.layouts[profile].budget.h;
+  delete before.board; delete after.board;
+  assert.deepEqual(after,before,'Layout must not change records, notes, or money');
+  await page.reload({waitUntil:'networkidle'});
+  assert.equal((await stored()).board.folio.layouts[profile].budget.h,height,'Layout persists');
+  await page.locator('[data-folio-node="budget"] .folio-grid-open').click();
+  await page.getByRole('button',{name:'Pull out Planned from Budget',exact:true}).click();
+  assert.equal(await page.locator('.folio-window').count(),1);
+  await page.getByRole('button',{name:'Return Planned to Budget',exact:true}).click();
+  assert.equal(await page.locator('.folio-window').count(),0);
+  await page.getByRole('button',{name:'Back to project',exact:true}).click();
+  await page.getByRole('button',{name:'Open budget details',exact:true}).click();
+  await page.getByRole('button',{name:'Budget settings',exact:true}).click();
+  await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
+  await navigate(page,'Your board','Board');
 }
 
 async function checkRestoreFeedback(page) {

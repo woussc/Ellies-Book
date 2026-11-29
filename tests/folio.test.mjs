@@ -1,0 +1,37 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
+import {changeFolio,folioView,sectionAmount,sourceId} from '../app/book/folio-model.mjs';
+import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
+
+test('pull out is idempotent; ordering, size and return preserve original records and money',()=>{
+ let b=exampleBudget(),facts=JSON.stringify(b.expenses),before=totals(b);
+ b=changeFolio(b,{type:'lift',owner:'budget',section:'planned'});
+ b=changeFolio(b,{type:'lift',owner:'budget',section:'planned'});
+ assert.equal(folioView(b).windows.length,1);
+ b=changeFolio(b,{type:'lift',owner:'budget',section:'paid'});
+ b=changeFolio(b,{type:'size',id:sourceId('budget','planned')});
+ b=changeFolio(b,{type:'order',id:sourceId('budget','paid'),direction:-1});
+ b=changeFolio(b,{type:'order',owner:'budget',id:'paid',direction:-1});
+ assert.deepEqual(parseBook(serializeBook(b)),b);
+ b=changeFolio(b,{type:'return',id:sourceId('budget','planned')});
+ assert.equal(folioView(b).windows.length,1);assert.equal(JSON.stringify(b.expenses),facts);assert.deepEqual(totals(b),before);
+});
+test('live exports use one fact per entry and join references to real parents',()=>{
+ let b=exampleBudget();b.expenses[0].notes='## Receipt\nA note\nsecond line';b.expenses[0].description='=SUM(A1)';
+ b=changeFolio(b,{type:'lift',owner:b.categories[0].id,section:'entries'});
+ const s=folioSnapshot(b,{id:'book-one',name:'My book'}),ids=new Set([...s.Nodes,...s.Entries].map(n=>n.id));
+ assert.equal(s.Entries.length,b.expenses.length);assert.equal(new Set(s.Entries.map(e=>e.id)).size,b.expenses.length);
+ for(const r of s.Relationships){assert.ok(ids.has(r.fromId));assert.ok(ids.has(r.toId));}
+ assert.equal(s.Windows.length,1);assert.ok(ids.has(s.Windows[0].sourceNodeId));assert.ok(ids.has(s.Windows[0].parentId));
+ assert.equal(s.Entries[0].amountCents,Math.round(b.expenses[0].amount*100));assert.equal(s.Entries[0].note,b.expenses[0].notes);
+ assert.ok(folioMarkdown(s).includes('  second line'));assert.ok(folioCsv([{note:'=1+2'}],['note']).includes("'=1+2"));
+ const initial=sectionAmount(b,'budget','paid');b.expenses[0].status='paid';assert.equal(folioSnapshot(b).Entries[0].stage,'paid');assert.ok(sectionAmount(b,'budget','paid')>=initial);
+ for(const bytes of [folioTables(s),folioWorkbook(s)])assert.equal(new DataView(bytes.buffer).getUint32(0,true),0x04034b50);
+});
+test('unbudgeted exports keep Approved and Room left unset',()=>{
+ const b=exampleBudget();b.budgetSet=false;const s=folioSnapshot(b);assert.equal(s.Totals.find(t=>t.metric==='Approved').valueCents,'');assert.equal(s.Totals.find(t=>t.metric==='Room left').valueCents,'');
+});
+test('malformed persisted window metadata is rejected',()=>{
+ const b=changeFolio(exampleBudget(),{type:'lift',owner:'budget',section:'paid'});b.board.folio.windows[0].parentId='wrong';assert.throws(()=>serializeBook(b),/smart-stack/);
+});
