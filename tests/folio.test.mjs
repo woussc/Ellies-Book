@@ -3,7 +3,16 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,restoreFolioWidths} from '../app/book/folio-layout.mjs';
+
+test('responsive safety widths do not become authored dimensions after moving or undoing',()=>{
+ const requested=[{id:'travel',x:10,y:0,w:1,h:2}],projected=[{...requested[0],y:2,w:2}];
+ assert.deepEqual(restoreFolioWidths(projected,requested,{travel:2}),[{...requested[0],y:2}]);
+ assert.equal(restoreFolioWidths([{...projected[0],w:3}],requested,{travel:2})[0].w,3);
+ assert.equal(projected[0].w,2);
+ const fitted=fitFolioContent([{id:'budget',x:0,y:0,w:10,h:5},{...projected[0],y:0}],{budget:5,travel:2},12,new Set(['travel']));
+ assert.equal(fitted.find(r=>r.id==='travel').h,2);
+});
 
 test('content-sized row tracks keep every boundary on the eight-pixel rhythm',()=>{
  const tracks=alignFolioTracks([57.6,57.6,57.6,57.6,57.6]);
