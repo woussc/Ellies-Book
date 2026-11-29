@@ -14,7 +14,7 @@ export function sections(budget, owner) {
   return [...order.filter(s=>available.includes(s)), ...available.filter(s=>!order.includes(s))];
 }
 export function sectionEntries(budget, owner, section) {
-  return budget.expenses.filter(e=>(owner==='budget'||e.categoryId===owner)&&(!['planned','committed','paid'].includes(section)||e.status===section));
+  return budget.expenses.filter(e=>(owner==='budget'||e.categoryId===owner)&&(section!=='spending'||e.status!=='planned')&&(!['planned','committed','paid'].includes(section)||e.status===section));
 }
 export function sectionAmount(budget, owner, section) {
   const t=totals(budget,owner==='budget'?undefined:owner);

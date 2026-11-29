@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
-import {changeFolio,folioView,sectionAmount,sourceId} from '../app/book/folio-model.mjs';
+import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
 
 test('pull out is idempotent; ordering, size and return preserve original records and money',()=>{
@@ -36,4 +36,11 @@ test('unbudgeted exports keep Approved and Room left unset',()=>{
 });
 test('malformed persisted window metadata is rejected',()=>{
  const b=changeFolio(exampleBudget(),{type:'lift',owner:'budget',section:'paid'});b.board.folio.windows[0].parentId='wrong';assert.throws(()=>serializeBook(b),/smart-stack/);
+});
+test('Spending excludes uncommitted estimates while Entries preserves every source record',()=>{
+ const b=exampleBudget(),id=b.categories[0].id;
+ b.expenses.push({...b.expenses[0],id:'planned-rent',status:'planned',amount:240,history:['planned']});
+ assert.ok(!sectionEntries(b,id,'spending').some(e=>e.id==='planned-rent'));
+ assert.ok(sectionEntries(b,id,'entries').some(e=>e.id==='planned-rent'));
+ assert.equal(sectionAmount(b,id,'spending'),totals(b,id).spent+totals(b,id).committed);
 });
