@@ -56,7 +56,7 @@ for(const engine of engines){
  let p=await context.newPage();p.setDefaultTimeout(8000);
  const runtimeErrors=[];
  p.on('pageerror',e=>runtimeErrors.push(String(e)));
- const click=n=>p.getByRole('button',{name:n,exact:true}).click();
+ const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
   await p.locator(p.viewportSize().width<=640?'.mobile-nav':'.product-topbar nav').getByRole('button',{name:n,exact:true}).click();
   // Match the screenshot driver's navigation contract: go() hands focus to
@@ -262,7 +262,10 @@ for(const engine of engines){
    await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();
    await snap('category-stack',md,w,{shot:shots});
    await click('Category details');await snap('category-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
-   await p.locator('.folio-tile[data-section="entries"] .folio-tile-read').click();
+   const entriesTile=p.locator('.folio-tile[data-section="entries"] .folio-tile-read');
+   if(await entriesTile.getAttribute('aria-expanded')!=='true')await entriesTile.click();
+   const previousPage=p.getByRole('button',{name:'Previous 4',exact:true});
+   if(await previousPage.isEnabled())await previousPage.click();
    await p.locator('.folio-record').first().click();await snap('entry-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
    await click('Next 4');await snap('trail-last-page',md,w,{shot:shots});await click('Back to project');
    await nav('Entries');await p.locator('.entry-filters').getByRole('button',{name:'All',exact:true}).click();await snap('entries-add',md,w,{shot:shots});

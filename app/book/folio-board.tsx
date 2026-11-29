@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useRef,useState,type PointerEvent,type SetStateAction} from 'react';
+import {useEffect,useRef,useState,type ReactNode,type PointerEvent,type SetStateAction} from 'react';
 import {money,totals,type Budget,type Expense} from './model.mjs';
 import {changeFolio,folioView,folioCategories,sections,sectionLabel,sectionEntries,sectionAmount,sourceId,type FolioAction} from './folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook} from './folio-export.mjs';
@@ -12,9 +12,9 @@ import FolioCanvas from './folio-canvas';
 function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M9 5H5v14h14v-4M13 3h8v8M21 3 11 13',back:'M19 12H5m6-6-6 6 6 6',arrange:'M5 7h14M5 12h14M5 17h14',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6'}[kind]}/></svg>;
 }
-type Props={budget:Budget;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onExpense:(entry:Expense)=>void};
-export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpend,onBooks}:Props){
-  const [owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[exporting,setExporting]=useState(false),[notice,setNotice]=useState('');
+type Props={periodControls:ReactNode;tools:ReactNode;budget:Budget;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onExpense:(entry:Expense)=>void};
+export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpend,onBooks,periodControls,tools}:Props){
+  const [editingLayout,setEditingLayout]=useState(false),[toolsOpen,setToolsOpen]=useState(false),[owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[exporting,setExporting]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
   const [ghost,setGhost]=useState<{x:number;y:number;text:string}|null>(null);
   const gesture=useRef<{x:number;y:number;owner:string;section:string;cancelled?:boolean;moved?:boolean}|null>(null),ignoreClick=useRef(false);
@@ -41,7 +41,7 @@ export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpen
       <span className="folio-tile-label">{section==='left'&&!unbudgeted&&amount<0?'Over by':sectionLabel(section)}</span>
       <button className="folio-icon outline-button folio-lift" aria-label={`Pull out ${sectionLabel(section)} from ${parentName(id)}`} onPointerDown={e=>start(e,id,section)} onPointerMove={move} onPointerUp={release} onPointerCancel={()=>{gesture.current=null;setGhost(null);ignoreClick.current=true;}} onLostPointerCapture={()=>{gesture.current=null;setGhost(null);}} onClick={()=>{if(ignoreClick.current){ignoreClick.current=false;return;}lift(id,section);}}><Glyph kind="out"/></button>
       <button className="folio-tile-read" aria-expanded={expanded} onClick={()=>setActive(a=>({...a,[id]:expanded?null:section}))}>
-        <strong className={section==='entries'?'':'money'}>{unbudgeted?'Not set':section==='entries'?`${amount} entries`:money(section==='left'?Math.abs(amount):amount)}</strong>
+        <strong className={section==='entries'?'':'money'}>{unbudgeted?'Not set':section==='entries'?`${amount} ${amount===1?'entry':'entries'}`:money(section==='left'?Math.abs(amount):amount)}</strong>
         <span className="folio-tile-preview">{section==='left'?'After Paid and open Committed':rows.length?rows.slice(0,2).map(e=><span key={e.id}>{e.description}{section==='entries'?` · ${money(e.amount)}`:''}</span>):'No entries yet'}</span>
         <span className="folio-tile-foot">{expanded?'Hide breakdown':'Show breakdown'}</span>
       </button>
@@ -56,7 +56,7 @@ export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpen
       {id==='budget'?<aside className="folio-relationship" aria-label="Budget relationship guide"><p>Planned → Committed → Paid</p><p>Estimates can become bills, then payments. Paid replaces its matching commitment; it never counts twice.</p><p>Room left = Approved − Paid − open Committed.</p><button className="outline-button" onClick={()=>onDetail('budget')}>Budget details & settings</button></aside>:<button className="outline-button folio-allocation" onClick={()=>onDetail('category:'+id)}>Category details</button>}
     </section>
     {windows.map((w,i)=><article className="folio-window" style={{gridColumn:`span ${w.webSpan}`}} key={w.sourceNodeId} tabIndex={-1} data-source-id={w.sourceNodeId}>
-      <nav className="folio-parent-path" aria-label="Card parent">{book.name} › {budget.name} › <button className="outline-button" onClick={()=>{setActive(a=>({...a,[id]:w.section}));root.current?.querySelector('.folio-parent')?.scrollIntoView({block:'start'});}}>{parentName(id)}</button> › {sectionLabel(w.section)}</nav>
+      <nav className="folio-parent-path" aria-label="Card parent">{book.name.replace(/ \(restored\)$/,'')} › {budget.name} › <button className="outline-button" onClick={()=>{setActive(a=>({...a,[id]:w.section}));root.current?.querySelector('.folio-parent')?.scrollIntoView({block:'start'});}}>{parentName(id)}</button> › {sectionLabel(w.section)}</nav>
       <header><h2>{sectionLabel(w.section)}</h2><div><button className="folio-icon outline-button" aria-label={`${w.webSpan===6?'Narrow':'Widen'} ${sectionLabel(w.section)} card`} onClick={()=>save({type:'size',id:w.sourceNodeId})}><Glyph kind="size"/></button><button className="folio-icon outline-button" aria-label={`Return ${sectionLabel(w.section)} to ${parentName(id)}`} onClick={()=>{setActive(a=>({...a,[id]:w.section}));save({type:'return',id:w.sourceNodeId});}}><Glyph kind="back"/></button></div></header>
       {w.section!=='entries'&&<strong className="folio-window-total money">{w.section==='left'&&budget.budgetSet===false?'Not set':money(sectionAmount(budget,id,w.section))}</strong>}
       {breakdown(id,w.section)}<div className="folio-window-order"><button className="outline-button" disabled={i===0} onClick={()=>save({type:'order',id:w.sourceNodeId,direction:-1})}>Move earlier</button><button className="outline-button" disabled={i===windows.length-1} onClick={()=>save({type:'order',id:w.sourceNodeId,direction:1})}>Move later</button></div>
@@ -64,11 +64,13 @@ export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpen
   </div></>;}
   async function download(format:'md'|'zip'|'xlsx'){try{const snapshot=folioSnapshot(budget,book),content=format==='md'?folioMarkdown(snapshot):format==='zip'?folioTables(snapshot):folioWorkbook(snapshot);await saveFile(content,`Fennuma-${budget.id}.${format}`,format==='md'?'text/markdown':format==='zip'?'application/zip':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');setNotice('Export ready. Saved entries only; unsaved drafts are not included.');}catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setNotice('Export failed. Your records are unchanged. Please try again.');}}
   return <div className="folio-board" ref={root}>
-    <nav className="folio-breadcrumb" aria-label="Project hierarchy"><button className="outline-button" onClick={onBooks}>Books</button><span>› {book.name}</span><button className="folio-icon outline-button" aria-label="Export current project" aria-expanded={exporting} onClick={()=>setExporting(!exporting)}><Glyph kind="download"/></button></nav>
+    <div className="folio-scope-bar"><nav className="folio-breadcrumb" aria-label="Project hierarchy"><button className="outline-button" onClick={onBooks}>Books</button><span>› {book.name.replace(/ \(restored\)$/,'')}</span></nav><div className="folio-scope-actions"><button className="outline-button" aria-label="Export current project" aria-expanded={exporting} onClick={()=>setExporting(!exporting)}><Glyph kind="download"/>Export</button><button className="outline-button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>More</button></div></div>
+    {toolsOpen&&<div className="folio-project-tools" role="group" aria-label="Project tools"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button>{tools}</div>}
     {exporting&&<section className="folio-export" aria-label="Live project export"><h2>Export this project</h2><p>Current saved entries, entry notes and parent relationships. Layout cards are references, never extra spending. Receipt photos are in Backup, not these exports.</p><div>{(['md','zip','xlsx'] as const).map((f,i)=><button className="outline-button" key={f} onClick={()=>void download(f)}>{['Markdown','Tables (CSV ZIP)','Excel (.xlsx)'][i]}</button>)}</div></section>}
     {owner?workspace(owner):<>
-      <div className="folio-project-heading"><div><h1>{budget.name}</h1><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · USD</p></div><div className="folio-project-actions"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button><button className="outline-button" onClick={()=>onSpend()}>Add entry</button></div></div>
-      <FolioCanvas budget={budget} setBudget={setBudget} onOpen={open} onEntry={id=>onDetail("entry:"+id)}/>
+      <div className="folio-project-heading"><div><h1>{budget.name}</h1><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · USD</p></div><div className="folio-project-actions"><button className="outline-button" aria-pressed={editingLayout} onClick={()=>setEditingLayout(!editingLayout)}>{editingLayout?'Finish editing layout':'Edit layout'}</button><button className="outline-button" onClick={()=>onSpend()}>Add entry</button></div></div>
+      <div className="folio-project-period">{periodControls}</div>
+      <FolioCanvas editing={editingLayout} budget={budget} setBudget={setBudget} onOpen={open} onEntry={id=>onDetail("entry:"+id)}/>
       {!categories.length&&<button className="outline-button" onClick={onPlan}>Add category allocations</button>}
       {!!view.windows.length&&<nav className="folio-open-cards" aria-label="Open cards"><h3>Open cards</h3>{view.windows.filter(w=>w.owner==='budget'||categories.some(c=>c.id===w.owner)).map(w=><button className="outline-button" key={w.sourceNodeId} onClick={()=>{focusTarget.current=w.sourceNodeId;open(w.owner);}}>{parentName(w.owner)} · {sectionLabel(w.section)}</button>)}</nav>}
     </>}

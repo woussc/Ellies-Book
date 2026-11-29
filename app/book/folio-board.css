@@ -112,10 +112,27 @@
 .folio-preview strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}
 .folio-preview small{font-size:11px;line-height:1.6;overflow-wrap:anywhere}
 .folio-grid-open-tail{appearance:none;border:0;background:transparent;border-radius:8px;min-height:44px;padding:8px 0;width:100%;text-align:left;font-size:12px!important;line-height:1.5;color:inherit;margin-top:8px;overflow-wrap:anywhere}
-.folio-grid-node.folded{padding:8px;border-radius:40px;display:flex;align-items:center;justify-content:center}
+.folio-grid-node.folded{padding:16px;border-radius:14px;display:flex;align-items:center;justify-content:center}
 .folio-grid-node.folded>div:first-child{width:100%}
 .folio-grid-node.folded .folio-grid-open{text-align:center;align-items:center;justify-content:center}
 .folio-grid-node.folded h2{font-size:12px;font-weight:550}
+.folio-grid-node.folded h2{overflow-wrap:normal;hyphens:auto}
+.folio-scope-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-bottom:24px}
+.folio-scope-bar .folio-breadcrumb{margin:0;flex-wrap:nowrap;gap:8px;min-width:0}
+.folio-scope-actions,.folio-project-tools{display:flex;gap:8px;align-items:center}
+.folio-scope-actions button{display:flex;align-items:center;white-space:nowrap}
+.folio-project-tools{flex-wrap:wrap;margin-bottom:24px}
+.folio-project-heading{margin-bottom:24px;flex-wrap:wrap}
+.folio-project-heading>div:first-child{min-width:0;flex:1}
+.folio-project-actions{flex-wrap:nowrap;gap:8px}
+.folio-project-actions button{white-space:nowrap}
+.folio-layout-toolbar:empty{display:none}
+.folio-project-period{margin-bottom:24px}
+.folio-project-period .period-switcher{margin:0;padding:0;border:0}
+.folio-project-period .period-controls{display:flex;flex-wrap:nowrap;gap:8px;align-items:end}
+.folio-project-period .field{min-width:0;flex:1;max-width:280px}
+.folio-project-period select{width:100%;min-width:0}
+@media(max-width:640px){.folio-scope-bar{gap:8px}.folio-scope-actions button{padding:10px!important;font-size:12px!important}.folio-scope-actions svg{display:none}.folio-project-heading{display:block}.folio-project-actions{margin-top:16px;justify-content:flex-end}.folio-breadcrumb .outline-button{padding:10px!important}.folio-grid-node.folded h2{font-size:10px!important;overflow-wrap:anywhere}}
 .folio-layout-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px}
 .folio-layout-toolbar>div{display:flex;gap:8px;flex-wrap:wrap;width:100%}
 .folio-layout-toolbar label{display:flex;gap:12px;align-items:center;max-width:100%}

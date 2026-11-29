@@ -34,7 +34,7 @@ export function BudgetStatus({budget}:{budget:Budget}) {
   const large=[budget.total,t.planned,t.spent,t.committed,t.left].some(v=>money(v).length>11);
   return <>
     <h2><NodeGlyph kind="budget"/>Budget status</h2>
-    <p className="garden-period">{budget.startDate && budget.endDate ? `${budget.startDate} — ${budget.endDate}` : `${budget.period} · Dates need confirmation`}<span>USD</span></p>
+    <p className="garden-period">{budget.startDate && budget.endDate ? `${displayDate(budget.startDate)} — ${displayDate(budget.endDate)}` : `${budget.period} · Dates need confirmation`}<span>USD</span></p>
     <div className="garden-approved"><span>Approved Budget</span><strong className={budget.budgetSet===false?'':'money'}>{budget.budgetSet===false?'Not set yet':money(budget.total)}</strong></div>
     <dl className={`garden-metrics${large?' has-large-money':''}`}>
       <div><dt><Stage value="planned"/></dt><dd className="money">{money(t.planned)}</dd></div>
@@ -56,13 +56,11 @@ export default function ProjectGarden({budget,book,onBooks,setBudget,onPlan,onSe
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
   return <div className="project-garden">
-    {periodControls}
-    <div className="garden-toolbar" role="group" aria-label="Board controls">
+    <FolioBoard budget={budget} book={book} setBudget={setBudget} onBooks={onBooks} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} periodControls={periodControls} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
       <button className="outline-button" onClick={onReport}>Report</button>
       <button className="outline-button" onClick={onBackup}>Backup</button>
-    </div>
-    <FolioBoard budget={budget} book={book} setBudget={setBudget} onBooks={onBooks} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail}/>
+    </>}/>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
     {legend && <GardenDialog title="Node & color legend" onClose={()=>setLegend(false)}>
       <h2>Record types</h2><ul className="garden-legend">{[['project','Project'],['budget','Budget status'],['category','Category allocation'],['entry','Spending entry'],['note','Entry-owned note']].map(([kind,label])=><li key={kind}><NodeGlyph kind={kind}/>{label}</li>)}</ul>
