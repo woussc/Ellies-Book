@@ -229,7 +229,7 @@ async function checkBoardLayout(page) {
   assert.equal(await page.locator('.garden-links').count(),0,'Board is line-free');
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
   await page.getByRole('button',{name:'Taller',exact:true}).click();
-  await page.getByRole('button',{name:'Done',exact:true}).click();
+  await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   const after = await stored();
   const profile=page.viewportSize().width<=640?'phone':'web';
   const height=after.board.folio.layouts[profile].budget.h;

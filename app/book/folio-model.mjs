@@ -19,6 +19,8 @@ export function sectionEntries(budget, owner, section) {
 export function sectionAmount(budget, owner, section) {
   const t=totals(budget,owner==='budget'?undefined:owner);
   if(section==='left')return t.left;
+  if(section==='committed')return t.committed;
+  if(section==='paid')return t.spent;
   if(section==='entries')return sectionEntries(budget,owner,section).length;
   if(section==='spending')return round(t.spent+t.committed);
   return round(sectionEntries(budget,owner,section).reduce((sum,e)=>sum+e.amount,0));

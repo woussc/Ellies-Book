@@ -253,7 +253,7 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   await click('Edit layout');await snap('arrange',md,w,{shot:shots});await click('Done');
+   await click('Edit layout');await snap('arrange',md,w,{shot:shots});await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
    await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
    await p.locator('[data-folio-node="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});
