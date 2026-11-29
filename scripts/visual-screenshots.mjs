@@ -193,6 +193,7 @@ async function checkRemovedCategory(page) {
 
 async function checkReportAndAudit(page) {
   const budget=activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem("ellies-book:library:v1.md"))));
+  if(!await page.getByRole("button",{name:"Report",exact:true}).isVisible())await page.getByRole("button",{name:"More",exact:true}).click();
   await page.getByRole("button",{name:"Report",exact:true}).click();
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.startDate));
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.endDate));

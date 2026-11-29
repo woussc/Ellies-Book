@@ -144,3 +144,4 @@
 .folio-grid.editing .folio-grid-node.selected{outline:1px dashed #365a44;outline-offset:4px}
 .folio-grid-notice{font-size:12px;line-height:1.7;color:#59665c;margin-top:24px!important;max-width:70ch}
 @media(max-width:640px){.folio-project-heading h1{font-size:24px}.folio-grid-open dd{font-size:18px}.folio-grid-node{padding:16px}.folio-grid-open h2{font-size:15px}.folio-grid-open>strong{font-size:18px}.folio-project-actions{gap:8px}.folio-project-actions button{font-size:12px!important}.folio-grid-open dl.narrow>div{padding:8px}.folio-grid-open dl.narrow dd{font-size:16px}.folio-grid-node.folded{padding:8px}.folio-grid-node.folded h2{font-size:11px}}
+.folio-board .folio-grid-node.folded{padding:16px}

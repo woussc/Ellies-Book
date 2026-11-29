@@ -1191,7 +1191,7 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
               {budget.created && (
                 <section hidden={page !== "home"}>
                   <ProjectGarden
-                    periodControls={periodControls}
+                    periodControls={page==='home'?periodControls:null}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     onBooks={()=>go('books')}
                     key={`${budget.id}:${periodId(budget)}`}
