@@ -3,15 +3,23 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,restoreFolioWidths} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit} from '../app/book/folio-layout.mjs';
 
-test('responsive safety widths do not become authored dimensions after moving or undoing',()=>{
- const requested=[{id:'travel',x:10,y:0,w:1,h:2}],projected=[{...requested[0],y:2,w:2}];
- assert.deepEqual(restoreFolioWidths(projected,requested,{travel:2}),[{...requested[0],y:2}]);
- assert.equal(restoreFolioWidths([{...projected[0],w:3}],requested,{travel:2})[0].w,3);
- assert.equal(projected[0].w,2);
- const fitted=fitFolioContent([{id:'budget',x:0,y:0,w:10,h:5},{...projected[0],y:0}],{budget:5,travel:2},12,new Set(['travel']));
- assert.equal(fitted.find(r=>r.id==='travel').h,2);
+test('a tablet Budget edit does not author responsive displacement of unrelated folded nodes',()=>{
+ const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
+ const projected=[authored[0],{...authored[1],w:2},{...authored[2],x:10,y:1,w:2}];
+ const result=applyFolioEdit(authored,projected,{...projected[0],h:6},12);
+ assert.deepEqual(result.slice(1),authored.slice(1));assert.equal(result[0].h,6);assert.deepEqual(authored,before);
+ assert.equal(applyFolioEdit(authored,projected,projected[0],12),authored);
+ const fitted=fitFolioContent(projected,{budget:5,travel:1,together:1},12,new Set(['travel','together']));
+ assert.equal(fitted.find(r=>r.id==='travel').h,1);
+});
+test('explicit folded-node edits author only their changed coordinates or dimensions and logical collisions',()=>{
+ const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],projected=[authored[0],{...authored[1],w:2},{...authored[2],x:10,y:1,w:2}];
+ const moved=applyFolioEdit(authored,projected,{...projected[2],y:3},12);
+ assert.deepEqual(moved[2],{...authored[2],y:3});assert.deepEqual(moved.slice(0,2),authored.slice(0,2));
+ const wider=applyFolioEdit(authored,projected,{...projected[1],w:3},12);
+ assert.equal(wider[1].w,3);assert.equal(wider[0].y,1);assert.equal(wider[2].y,1);
 });
 
 test('content-sized row tracks keep every boundary on the eight-pixel rhythm',()=>{

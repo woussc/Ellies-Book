@@ -4,14 +4,14 @@ import {money,totals,type Budget} from './model.mjs';
 import {displayDate} from './repeat-entry';
 import {folioView,folioCategories,sectionAmount,sectionLabel} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {defaultFolioRects,hydrateFolioRects,fitFolioContent,settleFolio,nearestFolioRow,alignFolioTracks,restoreFolioWidths,type FolioRect} from './folio-layout.mjs';
+import {defaultFolioRects,hydrateFolioRects,fitFolioContent,settleFolio,nearestFolioRow,alignFolioTracks,applyFolioEdit,type FolioRect} from './folio-layout.mjs';
 
 type Gesture={id:string;x:number;y:number;rect:FolioRect;before:FolioRect[];rows:number[];profile:string;width:number;kind:'move'|'resize';cancelled?:boolean};
 
 const subscribe=(fn:()=>void)=>{const m=matchMedia('(max-width:640px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);};
 export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{editing:boolean;budget:Budget;setBudget:(next:SetStateAction<Budget>)=>boolean;onOpen:(id:string)=>void;onEntry:(id:string)=>void}){
  const phone=useSyncExternalStore(subscribe,()=>matchMedia('(max-width:640px)').matches,()=>false),profile=phone?'phone':'web',columns=phone?4:12,row=phone?64:80;
- const root=useRef<HTMLDivElement>(null),[width,setWidth]=useState(1000),[selected,setSelected]=useState('budget'),[preview,setPreview]=useState<FolioRect[]|null>(null),[notice,setNotice]=useState(''),[undo,setUndo]=useState<Record<string,FolioRect[][]>>({});
+ const root=useRef<HTMLDivElement>(null),[width,setWidth]=useState(1000),[selected,setSelected]=useState('budget'),[preview,setPreview]=useState<FolioRect[]|null>(null),[notice,setNotice]=useState(''),[undo,setUndo]=useState<Record<string,(FolioRect[]|null)[]>>({});
  const historyKey=budget.id+':'+profile;
  const [minimums,setMinimums]=useState<Record<string,number>>({}),[contentPixels,setContentPixels]=useState<Record<string,number>>({});
  const categories=folioCategories(budget),t=totals(budget),defaults=defaultFolioRects(categories.map(c=>c.id),phone,minimums),stored=folioView(budget).layouts?.[profile];
@@ -38,10 +38,20 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
   const peers=rects.filter(peer=>peer.y===r.y&&isFolded(peer)===isFolded(r)),minimum=Math.max(minimums[r.id]??1,...peers.map(peer=>minimums[peer.id]??1));
   return Math.ceil(Math.max(contentPixels[r.id]??0,...peers.map(peer=>contentPixels[peer.id]??0),((preview??stored)?.find(s=>s.id===r.id)?.h??0)>minimum?r.h*(row+16)-16:0)/8)*8;
  }
- function persist(next:FolioRect[],before=rects){const ok=setBudget(b=>({...b,board:{...boardLayout(b),folio:{...folioView(b),layouts:{...folioView(b).layouts,[profile]:restoreFolioWidths(next,candidate,minWidths)}}}}));setUndo(u=>({...u,[historyKey]:[...(u[historyKey]??[]).slice(-19),restoreFolioWidths(before,candidate,minWidths)]}));setNotice(ok?'Layout saved. Money is unchanged.':'Layout is not saved. Download a backup before leaving.');}
+ function persist(changed:FolioRect,before=rects){
+  const next=applyFolioEdit(candidate,before,changed,columns);if(next===candidate)return;
+  const ok=setBudget(b=>({...b,board:{...boardLayout(b),folio:{...folioView(b),layouts:{...folioView(b).layouts,[profile]:next}}}}));
+  setUndo(u=>({...u,[historyKey]:[...(u[historyKey]??[]).slice(-19),stored?structuredClone(stored):null]}));
+  setNotice(ok?'Layout saved. Money is unchanged.':'Layout is not saved. Download a backup before leaving.');
+ }
+ function undoLayout(){
+  const history=undo[historyKey]??[];if(!history.length)return;const last=history[history.length-1];
+  setBudget(b=>{const layouts={...folioView(b).layouts};if(last)layouts[profile]=last;else delete layouts[profile];return {...b,board:{...boardLayout(b),folio:{...folioView(b),layouts}}};});
+  setUndo(u=>({...u,[historyKey]:history.slice(0,-1)}));
+ }
  function cancel(){if(gesture.current)gesture.current.cancelled=true;setHeld(null);setPreview(null);}
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')cancel();};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key);},[]);
- function command(kind:string){const r=rects.find(x=>x.id===selected);if(!r)return;const next={...r};if(kind==='left')next.x--;if(kind==='right')next.x++;if(kind==='up')next.y--;if(kind==='down')next.y++;if(kind==='wider')next.w=Math.min(columns,next.w+1);if(kind==='narrower')next.w=Math.max(r.id==='budget'?2:1,next.w-1);if(kind==='taller')next.h++;if(kind==='shorter')next.h=Math.max(minimums[r.id]??1,next.h-1);persist(settleFolio(rects,next,columns));}
+ function command(kind:string){const r=rects.find(x=>x.id===selected);if(!r)return;const next={...r};if(kind==='left')next.x--;if(kind==='right')next.x++;if(kind==='up')next.y--;if(kind==='down')next.y++;if(kind==='wider')next.w=Math.min(columns,next.w+1);if(kind==='narrower')next.w=Math.max(r.id==='budget'?2:1,next.w-1);if(kind==='taller')next.h++;if(kind==='shorter')next.h=Math.max(minimums[r.id]??1,next.h-1);persist(next);}
  function gestureRect(g:Gesture,dx:number,dy:number):FolioRect{
   const at=(index:number)=>g.rows[index]??index*(row+16);
   return g.kind==='move'
@@ -62,10 +72,10 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
   onPointerUp={e=>{
    const g=gesture.current;gesture.current=null;setHeld(null);setPreview(null);
    if(!g||g.cancelled||g.profile!==profile||g.width!==width)return;
-   persist(settleFolio(g.before,gestureRect(g,e.clientX-g.x,e.clientY-g.y),columns),g.before);
+   persist(gestureRect(g,e.clientX-g.x,e.clientY-g.y),g.before);
   }}
   onPointerCancel={cancel} onLostPointerCapture={()=>{gesture.current=null;setHeld(null);setPreview(null);}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={kind==='move'?'M5 8h14M5 12h14M5 16h14':'m5 19 14-14M10 5h9v9M5 10v9h9'}/></svg></button>)}</div>:null;}
- return <section className="folio-grid-section"><div className="folio-layout-toolbar">{editing&&<><label>Node <select value={selected} onChange={e=>setSelected(e.target.value)}><option value="budget">Budget</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div>{[['left','Move left'],['right','Move right'],['up','Move up'],['down','Move down'],['wider','Wider'],['narrower','Narrower'],['taller','Taller'],['shorter','Shorter']].map(([key,label])=><button className="outline-button" key={key} onClick={()=>command(key)}>{label}</button>)}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={()=>{const last=undo[historyKey].at(-1)!;setBudget(b=>({...b,board:{...boardLayout(b),folio:{...folioView(b),layouts:{...folioView(b).layouts,[profile]:last}}}}));setUndo(u=>({...u,[historyKey]:u[historyKey].slice(0,-1)}));}}>Undo layout</button></div></>}</div>
+ return <section className="folio-grid-section"><div className="folio-layout-toolbar">{editing&&<><label>Node <select value={selected} onChange={e=>setSelected(e.target.value)}><option value="budget">Budget</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div>{[['left','Move left'],['right','Move right'],['up','Move up'],['down','Move down'],['wider','Wider'],['narrower','Narrower'],['taller','Taller'],['shorter','Shorter']].map(([key,label])=><button className="outline-button" key={key} onClick={()=>command(key)}>{label}</button>)}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button></div></>}</div>
  <div ref={root} className={`folio-grid ${editing?'editing':''}`} style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`}} aria-label="Project budget and category map">
  {visible.map(r=>{const c=categories.find(c=>c.id===r.id),folded=isFolded(r),small=r.w*pitch-16<200;return <article key={r.id} className={`folio-grid-node ${r.id==='budget'?'budget-grid-node':'category-grid-node'} ${folded?'folded':''} ${selected===r.id||!editing&&r.id===categories[0]?.id?'selected':''} ${held?.id===r.id?'held':''}`} style={{gridColumn:`${r.x+1} / span ${r.w}`,gridRow:`${r.y+1} / span ${r.h}`,minHeight:cardHeight(r),transform:held?.id===r.id?`translate(${held.dx}px,${held.dy}px)`:undefined}} onPointerDown={()=>{if(editing)setSelected(r.id);}}>
  <div data-folio-content={r.id}>

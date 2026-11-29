@@ -32,8 +32,15 @@ export function settleFolio(rects,changed,columns){
  while(queue.length){const current=queue.shift();for(const r of result){if(r===current||r===anchor)continue;if(overlaps(current,r)){r.y=current.y+current.h;queue.push(r);}}}
  return result;
 }
-export function restoreFolioWidths(rects,requested,minimums){
- return rects.map(r=>{const source=requested.find(s=>s.id===r.id),floor=minimums[r.id]??1;return source&&source.w<floor&&r.w<=floor?{...r,w:source.w}:{...r};});
+// Responsive fitting is a projection, not authored layout. Apply only the
+// user's changed fields to the logical source, then settle logical collisions.
+export function applyFolioEdit(authored,projected,changed,columns){
+ const source=authored.find(r=>r.id===changed.id),visible=projected.find(r=>r.id===changed.id);
+ if(!source||!visible)return authored;
+ const target={...source};
+ for(const key of ['x','y','w','h'])if(changed[key]!==visible[key])target[key]=changed[key];
+ const result=settleFolio(authored,target,columns);
+ return result.every((r,i)=>['x','y','w','h'].every(key=>r[key]===authored[i][key]))?authored:result;
 }
 export function fitFolioContent(rects,minimums,columns,compactIds){
  let result=rects,changed=true;
