@@ -3,7 +3,26 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight,settleFolio} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight,folioBudgetColumns,defaultFolioRects,settleFolio} from '../app/book/folio-layout.mjs';
+
+test('Budget figures use whole-currency columns at tablet widths as well as phone widths',()=>{
+ assert.equal(folioBudgetColumns(350,15,false),1);
+ assert.equal(folioBudgetColumns(632,15,false),2);
+ assert.equal(folioBudgetColumns(350,9,true),2);
+ assert.equal(folioBudgetColumns(280,9,true),1);
+});
+
+test('default overview columns place Everyday below Budget without waiting for Home',()=>{
+ const heights={budget:3,home:4,everyday:2,travel:1,together:1};
+ const web=defaultFolioRects(['home','everyday','travel','together'],false,heights);
+ assert.equal(web.find(r=>r.id==='budget').h,3);
+ assert.equal(web.find(r=>r.id==='home').h,4);
+ assert.equal(web.find(r=>r.id==='everyday').y,3);
+ const phone=defaultFolioRects(['home','everyday','travel','together'],true,heights);
+ assert.equal(phone.find(r=>r.id==='home').y,phone.find(r=>r.id==='everyday').y);
+ assert.equal(phone.find(r=>r.id==='everyday').h,2);
+ assert.equal(phone.find(r=>r.id==='travel').y,7);
+});
 
 test('card bodies keep their own content height while row bands reserve the tallest peer',()=>{
  assert.equal(folioCardHeight(201,0,3,80),208);
@@ -130,9 +149,11 @@ test('adding a category to an occupied default slot preserves the saved card and
  const result=hydrateFolioRects(saved,[...saved,{id:'new-category',x:0,y:0,w:2,h:2}],4);
  assert.deepEqual(result[0],saved[0]);assert.equal(result[1].y,4);assert.equal(saved.length,1);
 });
-test('row peer stretching reserves its full height before placing the lower card',()=>{
+test('content growth pushes the card below, not a different column into a taller span',()=>{
  const rects=[{id:'tall',x:0,y:0,w:4,h:3},{id:'short',x:4,y:0,w:4,h:1},{id:'below',x:4,y:1,w:4,h:1}];
  const result=fitFolioContent(rects,{tall:3,short:1,below:1},12);
  const short=result.find(r=>r.id==='short'),below=result.find(r=>r.id==='below');
- assert.equal(short.h,3);assert.ok(below.y>=short.y+short.h);assert.equal(rects[1].h,1);
+ assert.equal(short.h,1);assert.equal(below.y,1);
+ const grown=fitFolioContent(result,{tall:3,short:2,below:1},12);
+ assert.equal(grown.find(r=>r.id==='short').h,2);assert.equal(grown.find(r=>r.id==='below').y,2);assert.deepEqual(grown[0],rects[0]);assert.equal(rects[1].h,1);
 });

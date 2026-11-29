@@ -5,5 +5,6 @@ export function defaultFolioRects(ids:string[],phone:boolean,heights?:Record<str
 export function hydrateFolioRects(saved:FolioRect[]|undefined,defaults:FolioRect[],columns:number):FolioRect[];
 export function applyFolioEdit(authored:FolioRect[],projected:FolioRect[],changed:FolioRect,columns:number):FolioRect[];
 export function folioCardHeight(contentPixels:number,requestedRows:number,minimumRows:number,row:number):number;
+export function folioBudgetColumns(cardWidth:number,moneyLength:number,phone:boolean):1|2;
 export function fitFolioContent(rects:FolioRect[],minimums:Record<string,number>,columns:number,compactIds?:Set<string>):FolioRect[];
 export function settleFolio(rects:FolioRect[],changed:FolioRect,columns:number):FolioRect[];
