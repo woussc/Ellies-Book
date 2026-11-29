@@ -105,6 +105,12 @@
 .folio-grid-open dd{font-size:20px;line-height:1.5;margin:0;white-space:normal;overflow-wrap:anywhere}
 .folio-grid-open dl.narrow{grid-template-columns:1fr}
 .folio-grid-open dl.narrow>div{grid-column:1!important;grid-row:auto}
+.folio-grid-previews{display:grid;margin-top:12px;gap:8px}
+.folio-preview{appearance:none;border:0;border-top:1px solid #aebfa5;background:transparent;min-height:52px;padding:10px 0;display:grid;gap:4px;text-align:left;width:100%;font-size:13px!important;color:inherit}
+.folio-preview span{overflow-wrap:anywhere}
+.folio-preview strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.folio-preview small{font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.folio-grid-open-tail{appearance:none;border:0;background:transparent;border-radius:8px;min-height:44px;padding:8px 0;width:100%;text-align:left;font-size:12px!important;line-height:1.5;color:inherit;margin-top:8px;overflow-wrap:anywhere}
 .folio-grid-node.folded{padding:16px;border-radius:14px;display:flex;align-items:center;justify-content:center}
 .folio-grid-node.folded>div:first-child{width:100%}
 .folio-grid-node.folded .folio-grid-open{text-align:center;align-items:center;justify-content:center}
@@ -122,7 +128,7 @@
 .folio-layout-toolbar:empty{display:none}
 .folio-project-period{margin-bottom:24px}
 .folio-project-period .period-switcher{margin:0;padding:0;border:0}
-.folio-project-period .period-controls{display:flex;flex-wrap:nowrap;gap:8px;align-items:end;justify-content:flex-start}
+.folio-project-period .period-controls{display:flex;flex-wrap:nowrap;gap:8px;align-items:end}
 .folio-project-period .field{min-width:0;flex:1;max-width:280px}
 .folio-project-period select{width:100%;min-width:0}
 @media(max-width:640px){.folio-scope-bar{gap:8px}.folio-scope-actions button{padding:10px!important;font-size:12px!important}.folio-scope-actions svg{display:none}.folio-project-heading{display:block}.folio-project-actions{margin-top:16px;justify-content:flex-end}.folio-breadcrumb .outline-button{padding:10px!important}.folio-grid-node.folded h2{font-size:10px!important;overflow-wrap:anywhere}}
@@ -140,7 +146,15 @@
 .folio-board .folio-grid-node.folded{padding:16px}
 
 .folio-project-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-
+@media(min-width:641px){
+ .folio-preview{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:4px 0;align-items:start}
+ .folio-preview strong{justify-self:end;text-align:right}
+ .folio-preview small{grid-column:1/-1}
+ .folio-grid-node.wide-summary>[data-folio-content]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px;align-items:start}
+ .wide-summary .folio-grid-open{grid-column:1;grid-row:1}
+ .wide-summary .folio-grid-previews{grid-column:2;grid-row:1/span 2;margin-top:0}
+ .wide-summary .folio-grid-open-tail{grid-column:1;grid-row:2;align-self:end;margin-top:0}
+}
 @media(max-width:640px){
  .folio-grid-open dl>div:last-child{grid-column:1/-1}
  .folio-scope-bar{margin-bottom:16px}
@@ -166,14 +180,3 @@
 @media(max-width:640px){.folio-grid-open dl>div:first-child{grid-column:1/-1;grid-row:auto}}
 @media(max-width:360px){.folio-tiles{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:360px){.folio-project-period .period-controls{grid-template-columns:minmax(0,1fr)}.folio-project-period .period-controls>button{justify-self:end}}
-
-.folio-overview-tiles{display:grid;gap:8px;margin-top:8px}
-.folio-overview-tile{appearance:none;display:grid;grid-template-columns:minmax(0,1fr) 20px;gap:4px 8px;align-items:center;text-align:left;min-width:0;min-height:72px;padding:8px;border:1px solid var(--folio-line);border-radius:10px;background:var(--folio-soft);color:var(--folio-ink)}
-.folio-overview-tile.major{background:#e0e5d9}
-.folio-overview-tile>span{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.folio-overview-tile>svg{width:16px;height:16px;justify-self:end}
-.folio-overview-tile>strong{grid-column:1/-1;font-size:18px;line-height:1.5;font-weight:600;white-space:nowrap}
-.folio-overview-tiles.compact .folio-overview-tile{min-height:64px;padding:8px 4px;column-gap:4px}
-.folio-overview-tiles.compact strong{font-size:14px}
-.folio-overview-tile:hover{border-color:var(--folio-ink)}
-.folio-overview-tile:disabled{cursor:default;opacity:.65}
