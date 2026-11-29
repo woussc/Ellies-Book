@@ -154,5 +154,7 @@
 .folio-project-period .period-controls>button{width:auto;min-width:0;flex:none;white-space:nowrap;font-size:12px;padding:10px 12px}
 .folio-project-period select{font-size:13px;padding-inline:12px}
 .folio-notice:empty{display:none}
+.folio-tile-count{display:block;font-size:12px;color:#536156;margin-top:8px}
+@media(max-width:640px){.folio-grid-open dl>div:first-child{grid-column:1/-1;grid-row:auto}}
 @media(max-width:360px){.folio-tiles{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:360px){.folio-project-period .period-controls{grid-template-columns:minmax(0,1fr)}.folio-project-period .period-controls>button{justify-self:end}}
