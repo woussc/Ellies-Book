@@ -20,3 +20,14 @@ export function settleFolio(rects,changed,columns){
  while(queue.length){const current=queue.shift();for(const r of result){if(r===current||r===anchor)continue;if(overlaps(current,r)){r.y=current.y+current.h;queue.push(r);}}}
  return result;
 }
+export function fitFolioContent(rects,minimums,columns){
+ let result=rects,changed=true;
+ while(changed){
+  changed=false;
+  for(const current of result){
+   const h=Math.max(minimums[current.id]??1,...result.filter(peer=>peer.y===current.y&&peer.w>1&&current.w>1).map(peer=>minimums[peer.id]??1));
+   if(current.h<h){result=settleFolio(result,{...current,h},columns);changed=true;break;}
+  }
+ }
+ return result;
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,fitFolioContent} from '../app/book/folio-layout.mjs';
 
 test('pull out is idempotent; ordering, size and return preserve original records and money',()=>{
  let b=exampleBudget(),facts=JSON.stringify(b.expenses),before=totals(b);
@@ -49,4 +49,10 @@ test('adding a category to an occupied default slot preserves the saved card and
  const saved=[{id:'budget',x:0,y:0,w:4,h:4}];
  const result=hydrateFolioRects(saved,[...saved,{id:'new-category',x:0,y:0,w:2,h:2}],4);
  assert.deepEqual(result[0],saved[0]);assert.equal(result[1].y,4);assert.equal(saved.length,1);
+});
+test('row peer stretching reserves its full height before placing the lower card',()=>{
+ const rects=[{id:'tall',x:0,y:0,w:4,h:3},{id:'short',x:4,y:0,w:4,h:1},{id:'below',x:4,y:1,w:4,h:1}];
+ const result=fitFolioContent(rects,{tall:3,short:1,below:1},12);
+ const short=result.find(r=>r.id==='short'),below=result.find(r=>r.id==='below');
+ assert.equal(short.h,3);assert.ok(below.y>=short.y+short.h);assert.equal(rects[1].h,1);
 });
