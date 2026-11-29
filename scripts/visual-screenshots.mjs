@@ -45,6 +45,12 @@ async function waitForServer(url, { attempts = 60, delayMs = 1000 } = {}) {
   throw new Error(`Server did not become ready at ${url} within ${attempts}s`);
 }
 
+async function openProjectTool(page,name) {
+  const button=page.getByRole('button',{name,exact:true});
+  if(!await button.isVisible())await page.getByRole('button',{name:'More',exact:true}).click();
+  await button.click();
+}
+
 async function navigate(page, desktop, mobile) {
   const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Profile'].includes(name))?page.getByRole('navigation',{name:page.viewportSize().width<=640?'Mobile navigation':'Main navigation',exact:true}):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
@@ -142,7 +148,7 @@ async function checkCategoryEdit(page) {
 
 async function openAllocations(page) {
   await navigate(page, "Your board", "Board");
-  await page.getByRole("button", {name: "Open budget details", exact: true}).click();
+  await openProjectTool(page,'Open budget details');
   await navigate(page, "Budget settings", "Budget settings");
   await navigate(page, "Edit category allocations", "Edit category allocations");
   await page.getByRole("heading", {name: "Category allocations", exact: true}).waitFor();
@@ -193,8 +199,7 @@ async function checkRemovedCategory(page) {
 
 async function checkReportAndAudit(page) {
   const budget=activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem("ellies-book:library:v1.md"))));
-  if(!await page.getByRole("button",{name:"Report",exact:true}).isVisible())await page.getByRole("button",{name:"More",exact:true}).click();
-  await page.getByRole("button",{name:"Report",exact:true}).click();
+  await openProjectTool(page,'Report');
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.startDate));
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.endDate));
   assert.match(await page.locator(".report-entry-notes").innerText(),/November rent[\s\S]*Home repairs[\s\S]*Keep this edit/);
@@ -245,7 +250,7 @@ async function checkBoardLayout(page) {
   await page.getByRole('button',{name:'Return Planned to Budget',exact:true}).click();
   assert.equal(await page.locator('.folio-window').count(),0);
   await page.getByRole('button',{name:'Back to project',exact:true}).click();
-  await page.getByRole('button',{name:'Open budget details',exact:true}).click();
+  await openProjectTool(page,'Open budget details');
   await page.getByRole('button',{name:'Budget settings',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
   await navigate(page,'Your board','Board');
