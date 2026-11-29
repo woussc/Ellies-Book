@@ -3,7 +3,30 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,fitFolioContent} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks} from '../app/book/folio-layout.mjs';
+
+test('content-sized row tracks keep every boundary on the eight-pixel rhythm',()=>{
+ const tracks=alignFolioTracks([57.6,57.6,57.6,57.6,57.6]);
+ assert.ok(tracks.every(n=>n>=0&&n%8===0));
+ const budgetHeight=tracks.reduce((a,b)=>a+b,0)+4*16;
+ assert.equal(budgetHeight,352);
+ assert.equal(tracks.reduce((a,b)=>a+b+16,0)-budgetHeight,16);
+});
+
+test('folded row peers reserve their longest label without stretching to full cards',()=>{
+ const result=fitFolioContent([{id:'budget',x:0,y:0,w:10,h:5},{id:'long',x:10,y:0,w:1,h:2},{id:'short',x:11,y:0,w:1,h:1},{id:'below',x:11,y:1,w:1,h:1}],{budget:5,long:2,short:1,below:1},12);
+ assert.equal(result.find(r=>r.id==='short').h,2);
+ assert.ok(result.find(r=>r.id==='below').y>=2);
+});
+
+test('pointer snapping follows content-sized row boundaries, not a fixed pixel pitch',()=>{
+ const starts=[0,56,112,168];
+ assert.equal(nearestFolioRow(starts,97,80),2);
+ assert.equal(nearestFolioRow(starts,60,80),1);
+ assert.equal(nearestFolioRow(starts,-30,80),0);
+ assert.equal(nearestFolioRow(starts,248,80),4);
+ assert.deepEqual(starts,[0,56,112,168]);
+});
 
 test('pull out is idempotent; ordering, size and return preserve original records and money',()=>{
  let b=exampleBudget(),facts=JSON.stringify(b.expenses),before=totals(b);

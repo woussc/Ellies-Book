@@ -1,3 +1,15 @@
+export function alignFolioTracks(heights){
+ let total=0,previous=0;
+ return heights.map(height=>{total+=height;const boundary=Math.ceil((total-0.0001)/8)*8,track=boundary-previous;previous=boundary;return track;});
+}
+export function nearestFolioRow(starts,position,pitch){
+ const last=starts.length-1;
+ if(last<0)return Math.max(0,Math.round(position/pitch));
+ if(position>starts[last])return last+Math.round((position-starts[last])/pitch);
+ let nearest=0;
+ for(let i=1;i<starts.length;i++)if(Math.abs(starts[i]-position)<Math.abs(starts[nearest]-position))nearest=i;
+ return nearest;
+}
 export function defaultFolioRects(ids,phone,heights={}){
  const h=id=>heights[id]??1,budget=h('budget'),top=Math.max(h(ids[0]),phone?h(ids[1]):budget);
  const initial=phone?[{id:'budget',x:0,y:0,w:4,h:budget},{id:ids[0],x:0,y:budget,w:2,h:top},{id:ids[1],x:2,y:budget,w:2,h:top},{id:ids[2],x:0,y:budget+top,w:1,h:h(ids[2])},{id:ids[3],x:1,y:budget+top,w:1,h:h(ids[3])}]:[{id:'budget',x:4,y:0,w:6,h:top},{id:ids[0],x:0,y:0,w:4,h:top},{id:ids[1],x:4,y:top,w:6,h:h(ids[1])},{id:ids[2],x:10,y:0,w:1,h:h(ids[2])},{id:ids[3],x:11,y:0,w:1,h:h(ids[3])}];
@@ -25,7 +37,7 @@ export function fitFolioContent(rects,minimums,columns){
  while(changed){
   changed=false;
   for(const current of result){
-   const h=Math.max(minimums[current.id]??1,...result.filter(peer=>peer.y===current.y&&peer.w>1&&current.w>1).map(peer=>minimums[peer.id]??1));
+   const h=Math.max(minimums[current.id]??1,...result.filter(peer=>peer.y===current.y&&(peer.w===1)===(current.w===1)).map(peer=>minimums[peer.id]??1));
    if(current.h<h){result=settleFolio(result,{...current,h},columns);changed=true;break;}
   }
  }
