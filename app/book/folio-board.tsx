@@ -9,8 +9,8 @@ import {displayDate} from './repeat-entry';
 import './folio-board.css';
 import FolioCanvas from './folio-canvas';
 
-function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'}) {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M9 5H5v14h14v-4M13 3h8v8M21 3 11 13',back:'M19 12H5m6-6-6 6 6 6',arrange:'M5 7h14M5 12h14M5 17h14',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6'}[kind]}/></svg>;
+function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'add'}) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M9 5H5v14h14v-4M13 3h8v8M21 3 11 13',back:'M19 12H5m6-6-6 6 6 6',arrange:'M5 7h14M5 12h14M5 17h14',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
 type Props={periodControls:ReactNode;tools:ReactNode;budget:Budget;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onExpense:(entry:Expense)=>void};
 export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpend,onBooks,periodControls,tools}:Props){
@@ -70,7 +70,7 @@ export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpen
     {toolsOpen&&<div className="folio-project-tools" role="group" aria-label="Project tools"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button>{tools}</div>}
     {exporting&&<section className="folio-export" aria-label="Live project export"><h2>Export this project</h2><p>Current saved entries, entry notes and parent relationships. Layout cards are references, never extra spending. Receipt photos are in Backup, not these exports.</p><div>{(['md','zip','xlsx'] as const).map((f,i)=><button className="outline-button" key={f} onClick={()=>void download(f)}>{['Markdown','Tables (CSV ZIP)','Excel (.xlsx)'][i]}</button>)}</div></section>}
     {owner?workspace(owner):<>
-      <div className="folio-project-heading"><div><h1>{budget.name}</h1><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · USD</p></div><div className="folio-project-actions"><button className="outline-button" aria-pressed={editingLayout} onClick={()=>setEditingLayout(!editingLayout)}>{editingLayout?'Finish editing layout':'Edit layout'}</button><button className="outline-button" onClick={()=>onSpend()}>Add entry</button></div></div>
+      <div className="folio-project-heading"><div><h1>{budget.name}</h1><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · USD</p></div><div className="folio-project-actions"><button className="outline-button" aria-pressed={editingLayout} onClick={()=>setEditingLayout(!editingLayout)}><Glyph kind="arrange"/><span className="folio-action-label">{editingLayout?'Finish editing layout':'Edit layout'}</span></button><button className="outline-button" onClick={()=>onSpend()}><Glyph kind="add"/><span className="folio-action-label">Add entry</span></button></div></div>
       <div className="folio-project-period">{periodControls}</div>
       <FolioCanvas editing={editingLayout} budget={budget} setBudget={setBudget} onOpen={open} onEntry={id=>onDetail("entry:"+id)}/>
       {!categories.length&&<button className="outline-button" onClick={onPlan}>Add category allocations</button>}
