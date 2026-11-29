@@ -171,7 +171,11 @@ async function checkNoteModes(page) {
   const saved = activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   assert.equal(saved.expenses.find(entry => entry.id === 'rent').notes, note, 'The note must be committed before leaving Entries');
   await navigate(page, "Your board", "Board");
-  await page.locator(".folio-preview").filter({hasText:"November rent"}).click();
+  // Narrow overview cards are intentionally summary-only. Open the original
+  // through the category's Entries tile at every width.
+  await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
+  await page.locator('.folio-tile[data-section="entries"] .folio-tile-read').click();
+  await page.locator(".folio-selected .folio-record").filter({hasText:"November rent"}).click();
   const detail = page.locator(".garden-dialog");
   await detail.getByRole("heading", {name:"Home repairs",exact:true}).waitFor({state:"visible"});
   await detail.getByRole("button", {name:"[[Home & bills]]",exact:true}).click();
@@ -182,6 +186,7 @@ async function checkNoteModes(page) {
   assert.equal(await editor.inputValue(),note);
   await page.locator(".spending-form").getByRole("button", {name:"Cancel",exact:true}).click();
   await navigate(page, "Your board", "Board");
+  await page.getByRole('button',{name:'Back to project',exact:true}).click();
 }
 
 async function checkRemovedCategory(page) {
@@ -189,8 +194,10 @@ async function checkRemovedCategory(page) {
   await page.getByRole("button", { name: "Remove A little extra", exact: true }).click();
   await navigate(page, "Your board", "Board");
   assert.equal(await page.locator('[data-folio-content="category-4"]').count(),0);
-  assert.equal(await page.locator(".folio-preview").filter({hasText:"November rent"}).count(),1);
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
+  const entriesTile=page.locator('.folio-tile[data-section="entries"] .folio-tile-read');
+  if(await entriesTile.getAttribute('aria-expanded')!=='true')await entriesTile.click();
+  assert.equal(await page.locator(".folio-selected .folio-record").filter({hasText:"November rent"}).count(),1);
   await page.getByRole('button',{name:'Category details',exact:true}).click();
   assert.match(await page.locator(".garden-detail-metrics").innerText(), /\$375\.00/);
   await page.locator(".garden-dialog").getByRole("button", {name:"Close",exact:true}).click();
