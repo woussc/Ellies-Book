@@ -46,7 +46,7 @@ async function waitForServer(url, { attempts = 60, delayMs = 1000 } = {}) {
 }
 
 async function navigate(page, desktop, mobile) {
-  const navigation=page.getByRole('navigation',{name:page.viewportSize().width<=640?'Mobile navigation':'Main navigation',exact:true});
+  const navigation=['Your board','Board','Entries','Books','Profile'].includes(desktop)?page.getByRole('navigation',{name:page.viewportSize().width<=640?'Mobile navigation':'Main navigation',exact:true}):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button

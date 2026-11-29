@@ -90,7 +90,7 @@
 @media(max-width:360px){.folio-overview-category,.folio-overview-category.category-2,.folio-overview-category.category-3{grid-column:span 4}.folio-tile{grid-column:span 4}.folio-node-open dd{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.folio-board *{scroll-behavior:auto!important;transition:none!important}}
 .folio-grid{position:relative;isolation:isolate;min-width:0}
-.folio-grid-node{position:absolute;padding:16px;border:1px solid var(--folio-line);border-radius:24px;background:var(--folio-paper);min-width:0;transition:left .2s ease-out,top .2s ease-out;overflow:visible}
+.folio-grid-node{position:absolute;padding:16px;border:1px solid var(--folio-line);border-radius:24px;background:var(--folio-paper);min-width:0;overflow:visible}
 .folio-grid-node.selected.category-grid-node{background:#c7d5c0;border-color:#aebfa5}
 .folio-grid-node.held{z-index:10;transition:none;outline:2px solid #365a44;outline-offset:3px}
 .folio-grid-open{appearance:none;border:0;background:transparent;border-radius:8px;width:100%;text-align:left;padding:0;display:flex;flex-direction:column;gap:8px;min-height:44px;color:inherit}
