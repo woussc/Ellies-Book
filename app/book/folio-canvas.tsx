@@ -4,9 +4,9 @@ import {money,totals,type Budget} from './model.mjs';
 import {displayDate} from './repeat-entry';
 import {folioView,folioCategories,sectionAmount,sectionLabel} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {defaultFolioRects,hydrateFolioRects,fitFolioContent,settleFolio,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight,folioBudgetColumns,type FolioRect} from './folio-layout.mjs';
+import {defaultFolioRects,hydrateFolioRects,projectFolioRects,settleFolio,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight,folioBudgetColumns,type FolioRect} from './folio-layout.mjs';
 
-type Gesture={id:string;x:number;y:number;rect:FolioRect;before:FolioRect[];rows:number[];profile:string;width:number;kind:'move'|'resize';authored:FolioRect[];cancelled?:boolean};
+type Gesture={id:string;x:number;y:number;rect:FolioRect;before:FolioRect[];rows:number[];profile:string;width:number;kind:'move'|'resize';authored:FolioRect[];content:FolioRect[];cancelled?:boolean};
 
 const subscribe=(fn:()=>void)=>{const m=matchMedia('(max-width:640px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);};
 export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{editing:boolean;budget:Budget;setBudget:(next:SetStateAction<Budget>)=>boolean;onOpen:(id:string)=>void;onEntry:(id:string)=>void}){
@@ -17,10 +17,9 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
  const categories=folioCategories(budget),t=totals(budget),defaults=defaultFolioRects(categories.map(c=>c.id),phone,naturalMinimums),stored=folioView(budget).layouts?.[profile];
  const candidate=hydrateFolioRects(stored,defaults,columns),foldedIds=new Set(candidate.filter(r=>r.id!=='budget'&&r.w===1).map(r=>r.id)),minWidths:Record<string,number>={};
  const longestBudget=Math.max(...[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent].map(n=>money(n).length));
- let rects=candidate;
- for(const item of candidate){const r=rects.find(r=>r.id===item.id)!;const min=minimums[r.id]??1;const amounts=r.id==='budget'?[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent]:[sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)];const moneyWidth=Math.max(...amounts.map(n=>money(n).length))*(phone?(r.id==='budget'?11:10):12)+(r.id==='budget'?60:34);let minWidth=foldedIds.has(r.id)?Math.min(columns,Math.ceil(((phone?74:88)+16)/((width+16)/columns))):Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&(minWidth>2||width<300&&r.id==='budget'))minWidth=4;minWidths[r.id]=minWidth;const w=Math.max(r.w,minWidth);if(r.h<min||w!==r.w)rects=settleFolio(rects,{...r,w,h:Math.max(r.h,min)},columns);}
+ for(const r of candidate){const amounts=r.id==='budget'?[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent]:[sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)];const moneyWidth=Math.max(...amounts.map(n=>money(n).length))*(phone?(r.id==='budget'?11:10):12)+(r.id==='budget'?60:34);let minWidth=foldedIds.has(r.id)?Math.min(columns,Math.ceil(((phone?74:88)+16)/((width+16)/columns))):Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&(minWidth>2||width<300&&r.id==='budget'))minWidth=4;minWidths[r.id]=minWidth;}
  const isFolded=(r:FolioRect)=>foldedIds.has(r.id)&&r.w<=Math.max(1,minWidths[r.id]??1);
- rects=fitFolioContent(rects,minimums,columns,new Set(rects.filter(isFolded).map(r=>r.id)));
+ const contentRects=projectFolioRects(candidate,naturalMinimums,minWidths,columns,foldedIds),rects=projectFolioRects(candidate,minimums,minWidths,columns,foldedIds);
  const visible=preview?.rects??rects,pitch=(width+16)/columns;
  const gesture=useRef<Gesture|null>(null);
  const previewAuthored=preview?.authored??stored;
@@ -38,8 +37,8 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
  function cardHeight(r:FolioRect){
   return folioCardHeight(contentPixels[r.id]??0,previewAuthored?.find(s=>s.id===r.id)?.h??0,naturalMinimums[r.id]??1,row);
  }
- function persist(changed:FolioRect,before=rects,logical=candidate){
-  const next=applyFolioEdit(logical,before,changed,columns);if(next===logical)return;
+ function persist(changed:FolioRect,before=rects,logical=candidate,content=contentRects){
+  const next=applyFolioEdit(logical,before,changed,columns,content);if(next===logical)return;
   const ok=setBudget(b=>({...b,board:{...boardLayout(b),folio:{...folioView(b),layouts:{...folioView(b).layouts,[profile]:next}}}}));
   setUndo(u=>({...u,[historyKey]:[...(u[historyKey]??[]).slice(-19),stored?structuredClone(stored):null]}));
   setNotice(ok?'Layout saved. Money is unchanged.':'Layout is not saved. Download a backup before leaving.');
@@ -62,17 +61,17 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
   onPointerDown={e=>{
    const grid=root.current;if(e.button!==0||!e.isPrimary||!grid)return;
    const rows=[0];for(const height of getComputedStyle(grid).gridTemplateRows.split(' ').map(parseFloat).filter(Number.isFinite))rows.push(rows.at(-1)!+height+16);
-   e.currentTarget.setPointerCapture(e.pointerId);gesture.current={id:r.id,x:e.clientX,y:e.clientY,rect:r,before:rects,authored:candidate,kind,rows,profile,width};
+   e.currentTarget.setPointerCapture(e.pointerId);gesture.current={id:r.id,x:e.clientX,y:e.clientY,rect:r,before:rects,authored:candidate,content:contentRects,kind,rows,profile,width};
   }}
   onPointerMove={e=>{
    const g=gesture.current;if(!g||g.cancelled)return;if(g.profile!==profile||g.width!==width){cancel();return;}
    const dx=e.clientX-g.x,dy=e.clientY-g.y;
-   if(g.kind==='move')setHeld({id:g.id,dx,dy});else{const changed=gestureRect(g,dx,dy);setPreview({rects:settleFolio(g.before,changed,columns),authored:applyFolioEdit(g.authored,g.before,changed,columns)});}
+   if(g.kind==='move')setHeld({id:g.id,dx,dy});else{const changed=gestureRect(g,dx,dy);setPreview({rects:settleFolio(g.before,changed,columns),authored:applyFolioEdit(g.authored,g.before,changed,columns,g.content)});}
   }}
   onPointerUp={e=>{
    const g=gesture.current;gesture.current=null;setHeld(null);setPreview(null);
    if(!g||g.cancelled||g.profile!==profile||g.width!==width)return;
-   persist(gestureRect(g,e.clientX-g.x,e.clientY-g.y),g.before,g.authored);
+   persist(gestureRect(g,e.clientX-g.x,e.clientY-g.y),g.before,g.authored,g.content);
   }}
   onPointerCancel={cancel} onLostPointerCapture={()=>{gesture.current=null;setHeld(null);setPreview(null);}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={kind==='move'?'M5 8h14M5 12h14M5 16h14':'m5 19 14-14M10 5h9v9M5 10v9h9'}/></svg></button>)}</div>:null;}
  return <section className="folio-grid-section"><div className="folio-layout-toolbar">{editing&&<><label>Node <select value={selected} onChange={e=>setSelected(e.target.value)}><option value="budget">Budget</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div>{[['left','Move left'],['right','Move right'],['up','Move up'],['down','Move down'],['wider','Wider'],['narrower','Narrower'],['taller','Taller'],['shorter','Shorter']].map(([key,label])=><button className="outline-button" key={key} disabled={key==='narrower'&&(candidate.find(r=>r.id===selected)?.w??1)<=(selected==='budget'?2:1)} onClick={()=>command(key)}>{label}</button>)}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button></div></>}</div>

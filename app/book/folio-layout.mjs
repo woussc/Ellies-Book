@@ -40,18 +40,18 @@ export function settleFolio(rects,changed,columns){
 }
 // Responsive fitting is a projection, not authored layout. Apply only the
 // user's changed fields and collisions caused by that action to the logical
-// source. Never copy unrelated responsive positions into the saved layout.
-export function applyFolioEdit(authored,projected,changed,columns){
+// source. Collision intent uses content bounds, never temporary editor chrome.
+export function applyFolioEdit(authored,projected,changed,columns,content=projected){
  const source=authored.find(r=>r.id===changed.id),visible=projected.find(r=>r.id===changed.id);
  if(!source||!visible)return authored;
- const target={...source};
- for(const key of ['x','y','w','h'])if(changed[key]!==visible[key])target[key]=changed[key];
+ const target={...source},intent={...(content.find(r=>r.id===changed.id)??visible)};
+ for(const key of ['x','y','w','h'])if(changed[key]!==visible[key]){target[key]=changed[key];intent[key]=changed[key];}
  if(source.w===1&&changed.w<visible.w)target.w=1;
  let result=settleFolio(authored,target,columns);
- const displaced=settleFolio(projected,changed,columns);
+ const displaced=settleFolio(content,intent,columns);
  for(const peer of displaced){
   if(peer.id===changed.id)continue;
-  const prior=projected.find(r=>r.id===peer.id),original=authored.find(r=>r.id===peer.id),current=result.find(r=>r.id===peer.id);
+  const prior=content.find(r=>r.id===peer.id),original=authored.find(r=>r.id===peer.id),current=result.find(r=>r.id===peer.id);
   if(!prior||!original||!current||peer.y<=prior.y)continue;
   const y=Math.max(current.y,original.y+peer.y-prior.y);
   if(y!==current.y)result=settleFolio(result,{...current,y},columns);
@@ -60,6 +60,14 @@ export function applyFolioEdit(authored,projected,changed,columns){
  // requested position keeps priority over any displaced peer.
  result=settleFolio(result,target,columns);
  return result.every((r,i)=>['x','y','w','h'].every(key=>r[key]===authored[i][key]))?authored:result;
+}
+export function projectFolioRects(authored,minimums,widths,columns,compactIds){
+ let result=authored;
+ for(const item of authored){
+  const r=result.find(r=>r.id===item.id),w=Math.max(r.w,widths[r.id]??1),h=Math.max(r.h,minimums[r.id]??1);
+  if(w!==r.w||h!==r.h)result=settleFolio(result,{...r,w,h},columns);
+ }
+ return fitFolioContent(result,minimums,columns,compactIds);
 }
 export function fitFolioContent(rects,minimums,columns,compactIds){
  let result=rects,changed=true;

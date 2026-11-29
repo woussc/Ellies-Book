@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight,folioBudgetColumns,defaultFolioRects,settleFolio} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight,folioBudgetColumns,defaultFolioRects,projectFolioRects} from '../app/book/folio-layout.mjs';
 
 test('Budget figures use whole-currency columns at tablet widths as well as phone widths',()=>{
  assert.equal(folioBudgetColumns(350,15,false),1);
@@ -52,7 +52,7 @@ test('explicit folded-node edits author only their changed coordinates or dimens
 test('an explicit folded Move up displaces its visible collision instead of snapping back',()=>{
  for(const height of [1,2]){
   const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
-  const project=source=>{let view=source;for(const id of ['travel','together']){const r=view.find(r=>r.id===id);view=settleFolio(view,{...r,w:2,h:height},12);}return view;};
+  const project=source=>projectFolioRects(source,{travel:height,together:height},{travel:2,together:2},12,new Set(['travel','together']));
   const projected=project(authored),selected=projected.find(r=>r.id==='together'),requested={...selected,y:selected.y-1};
   const result=applyFolioEdit(authored,projected,requested,12),visible=project(result);
   assert.equal(visible.find(r=>r.id==='together').y,requested.y);
@@ -71,6 +71,15 @@ test('narrowing an adaptively widened folded card cannot unfold its one-column s
   assert.equal(widened[0].w,width+1);
  }
  assert.deepEqual(authored,before);
+});
+
+test('an explicit move saves content collision pushes, never edit-handle-only pushes',()=>{
+ for(const [height,otherY,expected] of [[1,1,1],[2,2,2],[2,1,2]]){
+  const authored=[{id:'budget',x:0,y:0,w:4,h:1},{id:'other',x:4,y:otherY,w:4,h:1}],before=structuredClone(authored);
+  const content=projectFolioRects(authored,{budget:height},{},12),editor=projectFolioRects(authored,{budget:height+1},{},12);
+  const result=applyFolioEdit(authored,editor,{...editor[0],x:1},12,content);
+  assert.equal(result[1].y,expected);assert.equal(result[0].h,1);assert.equal(result[0].x,1);assert.deepEqual(authored,before);
+ }
 });
 
 test('content-sized row tracks keep every boundary on the eight-pixel rhythm',()=>{
