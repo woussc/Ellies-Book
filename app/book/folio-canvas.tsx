@@ -3,15 +3,15 @@ import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type SetS
 import {money,totals,type Budget} from './model.mjs';
 import {folioView,folioCategories,sectionAmount,sectionLabel} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {defaultFolioRects,settleFolio,type FolioRect} from './folio-layout.mjs';
+import {defaultFolioRects,hydrateFolioRects,settleFolio,type FolioRect} from './folio-layout.mjs';
 
 const subscribe=(fn:()=>void)=>{const m=matchMedia('(max-width:640px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);};
 export default function FolioCanvas({budget,setBudget,onOpen,onEntry}:{budget:Budget;setBudget:(next:SetStateAction<Budget>)=>boolean;onOpen:(id:string)=>void;onEntry:(id:string)=>void}){
  const phone=useSyncExternalStore(subscribe,()=>matchMedia('(max-width:640px)').matches,()=>false),profile=phone?'phone':'web',columns=phone?4:12,row=phone?64:80;
  const root=useRef<HTMLDivElement>(null),[width,setWidth]=useState(1000),[editing,setEditing]=useState(false),[selected,setSelected]=useState('budget'),[preview,setPreview]=useState<FolioRect[]|null>(null),[notice,setNotice]=useState(''),[undo,setUndo]=useState<Record<string,FolioRect[][]>>({});
  const historyKey=budget.id+':'+profile;
- const categories=folioCategories(budget),t=totals(budget),defaults=defaultFolioRects(categories.map(c=>c.id),phone),stored=folioView(budget).layouts?.[profile],ids=new Set(defaults.map(r=>r.id));
- const candidate=stored?[...stored.filter(r=>ids.has(r.id)),...defaults.filter(r=>!stored.some(s=>s.id===r.id))]:defaults;
+ const categories=folioCategories(budget),t=totals(budget),defaults=defaultFolioRects(categories.map(c=>c.id),phone),stored=folioView(budget).layouts?.[profile];
+ const candidate=hydrateFolioRects(stored,defaults,columns);
  const [minimums,setMinimums]=useState<Record<string,number>>({});
  const longestBudget=Math.max(...[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent].map(n=>money(n).length));
  let rects=candidate;

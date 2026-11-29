@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
+import {hydrateFolioRects} from '../app/book/folio-layout.mjs';
 
 test('pull out is idempotent; ordering, size and return preserve original records and money',()=>{
  let b=exampleBudget(),facts=JSON.stringify(b.expenses),before=totals(b);
@@ -43,4 +44,9 @@ test('Spending excludes uncommitted estimates while Entries preserves every sour
  assert.ok(!sectionEntries(b,id,'spending').some(e=>e.id==='planned-rent'));
  assert.ok(sectionEntries(b,id,'entries').some(e=>e.id==='planned-rent'));
  assert.equal(sectionAmount(b,id,'spending'),totals(b,id).spent+totals(b,id).committed);
+});
+test('adding a category to an occupied default slot preserves the saved card and exposes both controls',()=>{
+ const saved=[{id:'budget',x:0,y:0,w:4,h:4}];
+ const result=hydrateFolioRects(saved,[...saved,{id:'new-category',x:0,y:0,w:2,h:2}],4);
+ assert.deepEqual(result[0],saved[0]);assert.equal(result[1].y,4);assert.equal(saved.length,1);
 });
