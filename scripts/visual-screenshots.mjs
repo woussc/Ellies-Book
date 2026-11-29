@@ -46,10 +46,11 @@ async function waitForServer(url, { attempts = 60, delayMs = 1000 } = {}) {
 }
 
 async function navigate(page, desktop, mobile) {
-  const button = page.getByRole("button", { name: desktop, exact: true });
+  const navigation=page.getByRole('navigation',{name:page.viewportSize().width<=640?'Mobile navigation':'Main navigation',exact:true});
+  const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button
-    : page.getByRole("button", { name: mobile, exact: true })
+    : navigation.getByRole("button", { name: mobile, exact: true })
   ).click();
   // Navigation deliberately moves focus to the new heading on the next task.
   // Wait for that handoff before editing; otherwise it can blur a just-cleared
@@ -181,9 +182,9 @@ async function checkRemovedCategory(page) {
   await openAllocations(page);
   await page.getByRole("button", { name: "Remove A little extra", exact: true }).click();
   await navigate(page, "Your board", "Board");
-  assert.equal(await page.locator('[data-folio-node="category-4"]').count(),0);
+  assert.equal(await page.locator('[data-folio-content="category-4"]').count(),0);
   assert.equal(await page.locator(".folio-preview").filter({hasText:"November rent"}).count(),1);
-  await page.locator('[data-folio-node="category-0"] .folio-grid-open').click();
+  await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
   await page.getByRole('button',{name:'Category details',exact:true}).click();
   assert.match(await page.locator(".garden-detail-metrics").innerText(), /\$375\.00/);
   await page.locator(".garden-dialog").getByRole("button", {name:"Close",exact:true}).click();
@@ -232,12 +233,12 @@ async function checkBoardLayout(page) {
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   const after = await stored();
   const profile=page.viewportSize().width<=640?'phone':'web';
-  const height=after.board.folio.layouts[profile].budget.h;
+  const height=after.board.folio.layouts[profile].find(rect=>rect.id==='budget').h;
   delete before.board; delete after.board;
   assert.deepEqual(after,before,'Layout must not change records, notes, or money');
   await page.reload({waitUntil:'networkidle'});
-  assert.equal((await stored()).board.folio.layouts[profile].budget.h,height,'Layout persists');
-  await page.locator('[data-folio-node="budget"] .folio-grid-open').click();
+  assert.equal((await stored()).board.folio.layouts[profile].find(rect=>rect.id==='budget').h,height,'Layout persists');
+  await page.locator('[data-folio-content="budget"] .folio-grid-open').click();
   await page.getByRole('button',{name:'Pull out Planned from Budget',exact:true}).click();
   assert.equal(await page.locator('.folio-window').count(),1);
   await page.getByRole('button',{name:'Return Planned to Budget',exact:true}).click();

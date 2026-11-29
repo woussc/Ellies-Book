@@ -256,13 +256,13 @@ for(const engine of engines){
    await click('Edit layout');await snap('arrange',md,w,{shot:shots});await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
    await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
-   await p.locator('[data-folio-node="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});
+   await p.locator('[data-folio-content="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});
    await click('Pull out Planned from Budget');await snap('budget-pulled-out',md,w,{shot:shots});
    await click('Return Planned to Budget');await click('Back to project');
    await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();
    await snap('category-stack',md,w,{shot:shots});
    await click('Category details');await snap('category-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
-   await p.getByRole('button',{name:/^Expand Entries in /}).click();
+   await p.locator('.folio-tile[data-section="entries"] .folio-tile-read').click();
    await p.locator('.folio-record').first().click();await snap('entry-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
    await click('Next 4');await snap('trail-last-page',md,w,{shot:shots});await click('Back to project');
    await nav('Entries');await p.locator('.entry-filters').getByRole('button',{name:'All',exact:true}).click();await snap('entries-add',md,w,{shot:shots});
