@@ -67,6 +67,14 @@ test('live exports use one fact per entry and join references to real parents',(
 test('unbudgeted exports keep Approved and Room left unset',()=>{
  const b=exampleBudget();b.budgetSet=false;const s=folioSnapshot(b);assert.equal(s.Totals.find(t=>t.metric==='Approved').valueCents,'');assert.equal(s.Totals.find(t=>t.metric==='Room left').valueCents,'');
 });
+test('Markdown preserves project dates, ownership and relationship joins without copying source entries',()=>{
+ const b=exampleBudget();b.period='2026-11';b.startDate='2026-11-01';b.endDate='2026-11-30';b.categories[0].owner='Ari';b.categories[0].glCode='6100';
+ const snapshot=folioSnapshot(b,{id:'book-one',name:'My book'}),before=structuredClone(snapshot),md=folioMarkdown(snapshot);
+ for(const line of ['ID: book:book-one','Period: 2026-11','Start date: 2026-11-01','End date: 2026-11-30','Owner: Ari','Code: 6100'])assert.ok(md.includes(line),line);
+ for(const r of snapshot.Relationships)assert.ok(md.includes(`| ${r.fromId} | ${r.toId} | ${r.type} |`));
+ for(const e of snapshot.Entries)assert.equal(md.split(`  ID: ${e.id}\n`).length-1,1);
+ assert.deepEqual(snapshot,before);
+});
 test('malformed persisted window metadata is rejected',()=>{
  const b=changeFolio(exampleBudget(),{type:'lift',owner:'budget',section:'paid'});b.board.folio.windows[0].parentId='wrong';assert.throws(()=>serializeBook(b),/smart-stack/);
 });

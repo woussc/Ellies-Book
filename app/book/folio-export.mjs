@@ -20,10 +20,23 @@ export function folioSnapshot(budget, book={id:'example-book',name:'Example book
 }
 const headers={Nodes:['id','parentId','kind','name','code','owner','startDate','endDate','period','currency'],Entries:['id','projectId','categoryId','description','payee','stage','amountCents','currency','date','note'],Relationships:['fromId','toId','type'],Totals:['nodeId','metric','valueCents','currency'],Windows:['sourceNodeId','parentId','order','webSpan']};
 export function folioMarkdown(snapshot) {
-  const {Nodes:nodes,Entries:entries,Totals:total,Windows:windows}=snapshot,lines=['# '+nodes.find(n=>n.kind==='Book').name,'','Currency: USD. Integer cents are authoritative. Entries are stored once; references are not extra spending.',''];
-  function node(n,depth){lines.push(`${'#'.repeat(depth)} ${n.name}`,`ID: ${n.id}`,`Parent: ${n.parentId||'none'}`,'');if(n.kind==='Budget'||n.kind==='Category')for(const t of total.filter(t=>t.nodeId===n.id))lines.push(`${t.metric}: ${t.valueCents===''?'Not set':(t.valueCents/100).toFixed(2)+' USD'}`);if(n.kind==='Category')for(const e of entries.filter(e=>e.categoryId===n.id))lines.push(`- ${e.description} · ${(e.amountCents/100).toFixed(2)} ${e.currency} · ${e.stage} · ${e.date}`,`  ID: ${e.id}`,`  Parent: ${e.categoryId}`,e.payee?`  Payee: ${e.payee}`:'',e.note?`\n  Entry note:\n${e.note.split('\n').map(l=>'  '+l).join('\n')}`:'');for(const child of nodes.filter(x=>x.parentId===n.id))node(child,Math.min(6,depth+1));}
+  const {Nodes:nodes,Entries:entries,Relationships:relationships,Totals:total,Windows:windows}=snapshot;
+  const book=nodes.find(n=>n.kind==='Book');
+  const lines=['# '+book.name,`ID: ${book.id}`,`Parent: ${book.parentId||'none'}`,'','Currency: USD. Integer cents are authoritative. Entries are stored once; references are not extra spending.',''];
+  const metadata={period:'Period',startDate:'Start date',endDate:'End date',currency:'Currency',code:'Code',owner:'Owner'};
+  function node(n,depth){
+    lines.push(`${'#'.repeat(depth)} ${n.name}`,`ID: ${n.id}`,`Parent: ${n.parentId||'none'}`);
+    for(const [key,label] of Object.entries(metadata))if(n[key]!==undefined&&n[key]!=='')lines.push(`${label}: ${n[key]}`);
+    lines.push('');
+    if(n.kind==='Budget'||n.kind==='Category')for(const t of total.filter(t=>t.nodeId===n.id))lines.push(`${t.metric}: ${t.valueCents===''?'Not set':(t.valueCents/100).toFixed(2)+' USD'}`);
+    if(n.kind==='Category')for(const e of entries.filter(e=>e.categoryId===n.id))lines.push(`- ${e.description} · ${(e.amountCents/100).toFixed(2)} ${e.currency} · ${e.stage} · ${e.date}`,`  ID: ${e.id}`,`  Parent: ${e.categoryId}`,e.payee?`  Payee: ${e.payee}`:'',e.note?`\n  Entry note:\n${e.note.split('\n').map(l=>'  '+l).join('\n')}`:'');
+    for(const child of nodes.filter(x=>x.parentId===n.id))node(child,Math.min(6,depth+1));
+  }
   for(const n of nodes.filter(n=>n.kind==='Project'))node(n,2);
-  lines.push('\n## Open cards (view references only)',...windows.map(w=>`- ${w.sourceNodeId} · parent ${w.parentId} · order ${w.order} · span ${w.webSpan}`));return lines.join('\n');
+  const cell=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('|','\\|').replace(/\r?\n/g,'<br>');
+  lines.push('\n## Relationships (IDs, not extra entries)','| From | To | Type |','| --- | --- | --- |',...relationships.map(r=>`| ${cell(r.fromId)} | ${cell(r.toId)} | ${cell(r.type)} |`));
+  lines.push('\n## Open cards (view references only)',...windows.map(w=>`- ${w.sourceNodeId} · parent ${w.parentId} · order ${w.order} · span ${w.webSpan}`));
+  return lines.join('\n');
 }
 export function folioCsv(rows,keys){return [keys,...rows.map(row=>keys.map(k=>row[k]??''))].map(row=>row.map(v=>'"'+String(typeof v==='number'?v:safeSpreadsheetText(v)).replaceAll('"','""')+'"').join(',')).join('\r\n');}
 
