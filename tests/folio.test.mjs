@@ -42,6 +42,18 @@ test('an explicit folded Move up displaces its visible collision instead of snap
  }
 });
 
+test('narrowing an adaptively widened folded card cannot unfold its one-column source',()=>{
+ const authored=[{id:'travel',x:10,y:0,w:1,h:1}],before=structuredClone(authored);
+ for(const width of [2,3]){
+  const visible=[{...authored[0],x:12-width,w:width}];
+  const narrowed=applyFolioEdit(authored,visible,{...visible[0],w:width-1},12);
+  assert.equal(narrowed[0].w,1);assert.deepEqual(narrowed,authored);
+  const widened=applyFolioEdit(authored,visible,{...visible[0],w:width+1},12);
+  assert.equal(widened[0].w,width+1);
+ }
+ assert.deepEqual(authored,before);
+});
+
 test('content-sized row tracks keep every boundary on the eight-pixel rhythm',()=>{
  const tracks=alignFolioTracks([57.6,57.6,57.6,57.6,57.6]);
  assert.ok(tracks.every(n=>n>=0&&n%8===0));

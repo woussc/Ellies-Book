@@ -43,6 +43,7 @@ export function applyFolioEdit(authored,projected,changed,columns){
  if(!source||!visible)return authored;
  const target={...source};
  for(const key of ['x','y','w','h'])if(changed[key]!==visible[key])target[key]=changed[key];
+ if(source.w===1&&changed.w<visible.w)target.w=1;
  let result=settleFolio(authored,target,columns);
  const displaced=settleFolio(projected,changed,columns);
  for(const peer of displaced){
