@@ -51,8 +51,6 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
  const measures={minH:naturalMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds},contentRects=fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns,preview?undefined:unsaved);
  const visible=[...contentRects].sort((a,b)=>a.y-b.y||a.x-b.x),pitch=(width+16)/columns;
  const bodyPixels:Record<string,number>=Object.fromEntries(contentRects.map(r=>[r.id,folioCardHeight(contentPixels[r.id]??0,authored.find(s=>s.id===r.id)?.h??0,naturalMinimums[r.id]??1,row)]));
- // Only folded row peers share body height. Full cards remain intrinsic.
- for(const r of contentRects)if(foldedIds.has(r.id))bodyPixels[r.id]=Math.max(...contentRects.filter(p=>foldedIds.has(p.id)&&p.y===r.y).map(p=>bodyPixels[p.id]));
  const tracks=folioTracks(visible,bodyPixels,row),rowStarts=[0];
  const maxRows=Math.min(10000,Math.max(phone?14:8,...contentRects.map(r=>r.y+r.h+2)));
  if(editing)while(tracks.length<maxRows)tracks.push(row);

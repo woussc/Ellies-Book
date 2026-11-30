@@ -87,26 +87,17 @@ function resolveFolio(authored,m,columns,unsaved=new Set()){
   return {id:r.id,i,late:unsaved.has(r.id),x:Math.max(0,Math.min(columns-w,r.x)),y:Math.max(0,r.y),w,h:Math.max(r.h,m.minH[r.id]??1)};
  });
 }
-function packFolio(rects,folded=new Set(),first){
- let current=rects;
- for(let round=0;round<=rects.length*4;round++){
-  const placed=[],order=[...current].sort((a,b)=>(b.id===first)-(a.id===first)||!!a.late-!!b.late||a.y-b.y||a.x-b.x||a.i-b.i);
-  for(const source of order){
-   const r={...source};
-   for(let hits;(hits=placed.filter(p=>overlaps(r,p))).length;)r.y=Math.max(...hits.map(p=>p.y+p.h));
-   placed.push(r);
-  }
-  let grew=false;
-  for(const r of placed)if(folded.has(r.id)){
-   const h=Math.max(...placed.filter(p=>folded.has(p.id)&&p.y===r.y).map(p=>p.h));
-   if(h>r.h){r.h=h;grew=true;}
-  }
-  current=placed;if(!grew)break;
+function packFolio(rects,first){
+ const placed=[],order=[...rects].sort((a,b)=>(b.id===first)-(a.id===first)||!!a.late-!!b.late||a.y-b.y||a.x-b.x||a.i-b.i);
+ for(const source of order){
+  const r={...source};
+  for(let hits;(hits=placed.filter(p=>overlaps(r,p))).length;)r.y=Math.max(...hits.map(p=>p.y+p.h));
+  placed.push(r);
  }
- return current.sort((a,b)=>a.i-b.i);
+ return placed.sort((a,b)=>a.i-b.i);
 }
 export function fitFolioRects(authored,measures,columns,unsaved){
- return packFolio(resolveFolio(authored,measures,columns,unsaved),measures.folded);
+ return packFolio(resolveFolio(authored,measures,columns,unsaved));
 }
 export function editorFolioRects(content,selected,chromeRows){
  return packFolio(content.map(r=>({...r,late:false,h:r.h+(r.id===selected?Math.max(0,chromeRows):0)})));
@@ -126,7 +117,7 @@ export function commitFolioEdit(authored,measures,columns,id,delta,unsaved){
  edited.x=Math.min(edited.x,columns-edited.w);
  let next=authored.map(r=>r.id===id?edited:r);
  const self=resolveFolio(next,measures,columns).find(r=>r.id===id);
- const wanted=packFolio(content.map(r=>r.id===id?{...self,y:keys.includes('y')?self.y:seen.y}:r),measures.folded,id);
+ const wanted=packFolio(content.map(r=>r.id===id?{...self,y:keys.includes('y')?self.y:seen.y}:r),id);
  for(let round=0;round<=authored.length;round++){
   const got=fitFolioRects(next,measures,columns),off=wanted.filter((w,i)=>got[i].y!==w.y).map(w=>w.id);
   if(!off.length)break;

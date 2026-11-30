@@ -158,10 +158,13 @@ test('content-sized rows leave exactly 16px below Budget without stretching it t
  assert.deepEqual(folioTracks([{id:'a',x:0,y:0,w:1,h:1},{id:'b',x:0,y:3,w:1,h:1}],{a:72,b:80},80),[72,80,80,80]);
 });
 
-test('folded row peers reserve their longest label without stretching to full cards',()=>{
- const result=fitFolioRects([{id:'budget',x:0,y:0,w:10,h:5},{id:'long',x:10,y:0,w:1,h:2},{id:'short',x:11,y:0,w:1,h:1},{id:'below',x:11,y:1,w:1,h:1}],measures({budget:5,long:2,short:1,below:1},{},['long','short','below']),12);
- assert.equal(result.find(r=>r.id==='short').h,2);
- assert.ok(result.find(r=>r.id==='below').y>=2);
+test('folded cards keep their own height beside a taller folded peer',()=>{
+ for(const authoredHeight of [1,4]){
+  const result=fitFolioRects([{id:'budget',x:0,y:0,w:10,h:5},{id:'long',x:10,y:0,w:1,h:authoredHeight},{id:'short',x:11,y:0,w:1,h:1},{id:'below',x:11,y:1,w:1,h:1}],measures({budget:5,long:2,short:1,below:1},{},['long','short','below']),12);
+  assert.equal(result.find(r=>r.id==='long').h,Math.max(2,authoredHeight),'Own natural minimum and authored size are honored');
+  assert.equal(result.find(r=>r.id==='short').h,1,'A valid one-row drop stays one row beside natural or authored tall peers');
+  assert.equal(result.find(r=>r.id==='below').y,1);
+ }
 });
 
 test('pointer snapping follows content-sized row boundaries, not a fixed pixel pitch',()=>{
