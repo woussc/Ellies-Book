@@ -308,7 +308,7 @@ for(const engine of engines){
      await p.locator('.auto-sort-offer').waitFor({state:'visible'});
      assert.equal(lm.activeBudget(await getLibrary()).expenses.length,before.expenses.length+1,'Learning starts only after one saved entry');
      await snap(state,md,w,{shot:shots});await click('Not now');
-    }catch(error){console.error('Learning scenario failed',JSON.stringify({engine,mode:md,width:w,state,fields:await p.locator('.spending-form input,.spending-form select').evaluateAll(fields=>fields.map(e=>({type:e.type,value:e.value,valid:e.validity.valid}))),notice:await p.locator('.entries-notice').textContent().catch(()=>null)}));throw error;}
+    }catch(error){await p.screenshot({path:`${root}/${engine}-${md.replaceAll(' ','-')}-${w}-learning-failure.png`,fullPage:true});console.error('Learning scenario failed',JSON.stringify({engine,mode:md,width:w,state,modals:await p.locator('dialog[open]').allTextContents(),fields:await p.locator('.spending-form input,.spending-form select').evaluateAll(fields=>fields.map(e=>({type:e.type,value:e.value,valid:e.validity.valid}))),notice:await p.locator('.entries-notice').textContent().catch(()=>null)}));throw error;}
     finally{await offerContext.close();p=mainPage;baseline=savedBaseline;}
    }
    await p.locator('.auto-sort-toggle').click();await snap('auto-sort-rules',md,w,{shot:shots});

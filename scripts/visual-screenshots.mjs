@@ -265,8 +265,8 @@ async function checkBoardLayout(page) {
   await card.scrollIntoViewIfNeeded();await card.locator('.folio-grid-open').click();
   const unfoldedWidth=(await rect()).w;
   let foldedEdits=0;
-  while((await rect()).w>1&&foldedEdits<12){await card.focus();await card.press('Shift+ArrowLeft');foldedEdits++;}
-  assert.equal((await rect()).w,1,'Keyboard can reach a single-column category');
+  for(let i=0;i<12;i++){const w=(await rect()).w;await card.focus();await card.press('Shift+ArrowLeft');if((await rect()).w===w)break;foldedEdits++;}
+  assert.equal(await card.evaluate(el=>el.classList.contains('folded')),true,'Keyboard reaches the readable compact minimum');
   await card.scrollIntoViewIfNeeded();
   const start=await card.evaluate(el=>({w:Number(getComputedStyle(el).gridColumnEnd.split('span ')[1]),pitch:(el.parentElement.getBoundingClientRect().width+16)/(innerWidth<=640?4:12)}));
   const handle=await card.locator('.folio-edge.e').boundingBox(),x=handle.x+handle.width-3,y=handle.y+handle.height/2;
