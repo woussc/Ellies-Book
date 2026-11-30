@@ -255,7 +255,7 @@ async function checkBoardLayout(page) {
   // threshold. Release must keep the requested authored width, not snap back.
   const initial=await stored(),category=initial.categories[0],rect=()=>stored().then(b=>b.board.folio.layouts[profile].find(r=>r.id===category.id));
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
-  await page.getByLabel('Node',{exact:true}).selectOption(category.id);
+  await page.locator('.folio-layout-toolbar select').selectOption(category.id);
   let foldedEdits=0;
   while((await rect()).w>1){await page.getByRole('button',{name:'Narrower',exact:true}).click();foldedEdits++;}
   const card=page.locator('.folio-grid-node').filter({has:page.locator(`[data-folio-content="${category.id}"]`)});
