@@ -9,5 +9,5 @@ export function editorFolioRects(content:FolioRect[],selected:string,chromeRows:
 export function commitFolioEdit(authored:FolioRect[],measures:FolioMeasures,columns:number,id:string,delta:FolioDelta,unsaved?:Set<string>):FolioRect[];
 export function folioTracks(rects:FolioRect[],body:Record<string,number>,base:number):number[];
 export function folioCardHeight(contentPixels:number,requestedRows:number,minimumRows:number,row:number):number;
-export function folioBudgetColumns(cardWidth:number,moneyLength:number,phone:boolean):1|2;
+export function folioBudgetColumns(cardWidth:number,moneyLength:number,phone:boolean,currencyWidth?:number):1|2;
 export function folioBudgetMinSpan(width:number,currencyWidth:number,phone:boolean):number;

@@ -9,6 +9,13 @@ const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)})
 const at=(rects,id)=>rects.find(r=>r.id===id);
 const clear=rects=>rects.every((a,i)=>rects.every((b,j)=>i===j||!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)));
 
+test('Budget figures use measured currency so larger text stays whole at full phone width',()=>{
+ assert.equal(folioBudgetColumns(350,9,true,168),1);
+ assert.equal(folioBudgetColumns(350,9,true,90),2);
+ assert.equal(folioBudgetColumns(350,17,true,90),2);
+ assert.equal(folioBudgetColumns(650,9,false,300),1);
+});
+
 test('Budget width floor keeps two safe grid columns or the full phone width for larger text',()=>{
  assert.equal(folioBudgetMinSpan(350,90,true),2);
  assert.equal(folioBudgetMinSpan(350,145,true),4);

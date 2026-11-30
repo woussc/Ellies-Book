@@ -1,8 +1,8 @@
 export function folioCardHeight(contentPixels,requestedRows,minimumRows,row){
  return Math.ceil(Math.max(contentPixels,requestedRows>minimumRows?requestedRows*(row+16)-16:0)/8)*8;
 }
-export function folioBudgetColumns(cardWidth,moneyLength,phone){
- return (cardWidth-42)/2<moneyLength*(phone?11:12)+26?1:2;
+export function folioBudgetColumns(cardWidth,moneyLength,phone,currencyWidth=moneyLength*(phone?11:12)){
+ return (cardWidth-42)/2<currencyWidth+26?1:2;
 }
 // Keep the approved two-column floor and enough room for measured currency.
 // Phones use four columns when a half-width Budget cannot contain the amount.
