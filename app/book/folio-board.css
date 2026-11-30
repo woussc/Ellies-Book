@@ -166,8 +166,8 @@
 .folio-edge.n{top:-1px}.folio-edge.s{bottom:-1px}
 .folio-edge.n::after,.folio-edge.s::after{width:26px;height:5px;left:calc(50% - 13px)}
 .folio-edge.n::after{top:-2px}.folio-edge.s::after{bottom:-2px}
-.folio-edge.e,.folio-edge.w{width:44px;top:44px;bottom:44px;cursor:ew-resize}
-.folio-edge.e{right:-1px}.folio-edge.w{left:-1px}
+.folio-edge.e,.folio-edge.w{width:44px;height:44px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.folio-edge.e{right:-12px}.folio-edge.w{left:-12px}
 .folio-edge.e::after,.folio-edge.w::after{width:5px;height:26px;top:calc(50% - 13px)}
 .folio-edge.e::after{right:-2px}.folio-edge.w::after{left:-2px}
 .folio-edge.nw,.folio-edge.ne,.folio-edge.sw,.folio-edge.se{width:44px;height:44px}
