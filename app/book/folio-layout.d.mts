@@ -1,6 +1,6 @@
 export type FolioRect={id:string;x:number;y:number;w:number;h:number;heightEdited?:boolean};
 export function folioNameOnly(rect:FolioRect,currencyMinSpan:number):boolean;
-export function folioMinimumRows(contentPixels:number,row:number):number;
+export function folioMinimumRows(contentPixels:number,row:number,narrowSummary?:boolean):number;
 export function folioRowLimit(rects:FolioRect[],phone:boolean):number;
 export type FolioMeasures={minH:Record<string,number>;minW:Record<string,number>;folded:Set<string>};
 export type FolioDelta=Partial<Pick<FolioRect,'x'|'y'|'w'|'h'>>;

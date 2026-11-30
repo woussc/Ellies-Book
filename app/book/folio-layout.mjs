@@ -1,14 +1,15 @@
-export function folioCardHeight(contentPixels,requestedRows,minimumRows,row,heightEdited=false){
- const automaticRows=heightEdited?minimumRows:Math.max(minimumRows,Math.ceil((contentPixels+16)/(row+16)));
- return Math.ceil(Math.max(contentPixels,requestedRows>automaticRows?requestedRows*(row+16)-16:0)/8)*8;
+export function folioCardHeight(contentPixels,requestedRows,minimumRows,row,heightEdited){
+ // Unmarked older layouts cannot distinguish an automatic span from a resize.
+ // Preserve their authored height; only an explicit false marks content sizing.
+ return Math.ceil(Math.max(contentPixels,heightEdited!==false&&requestedRows>minimumRows?requestedRows*(row+16)-16:0)/8)*8;
 }
 export function folioNameOnly(rect,currencyMinSpan){
  return rect.w<currencyMinSpan;
 }
-export function folioMinimumRows(contentPixels,row){
+export function folioMinimumRows(contentPixels,row,narrowSummary=false){
  // Row tracks absorb the final eight-pixel rounding step without reserving
  // a whole extra row and aligning a short summary with a taller Budget.
- return Math.max(1,Math.ceil((contentPixels+8)/(row+16)));
+ return Math.max(1,narrowSummary?Math.floor((contentPixels+16)/(row+16)):Math.ceil((contentPixels+8)/(row+16)));
 }
 export function folioRowLimit(rects,phone){
  const reserve=Math.max(2,...rects.map(r=>r.h));
@@ -36,7 +37,7 @@ export function defaultFolioRects(ids,phone,heights={},compactSpan=1){
  const compact=Math.max(1,Math.min(phone?4:2,compactSpan)),stacked=compact*2>(phone?4:2),compactHeight=stacked?h(ids[2])+h(ids[3]):Math.max(h(ids[2]),h(ids[3]));
  const initial=phone?[{id:'budget',x:0,y:0,w:4,h:budget},{id:ids[0],x:0,y:budget,w:2,h:h(ids[0])},{id:ids[1],x:2,y:budget,w:2,h:h(ids[1])},{id:ids[2],x:0,y:budget+top,w:compact,h:h(ids[2])},{id:ids[3],x:stacked?0:compact,y:budget+top+(stacked?h(ids[2]):0),w:compact,h:h(ids[3])}]:[{id:'budget',x:4,y:0,w:6,h:budget},{id:ids[0],x:0,y:0,w:4,h:h(ids[0])},{id:ids[1],x:4,y:budget,w:6,h:h(ids[1])},{id:ids[2],x:10,y:0,w:compact,h:h(ids[2])},{id:ids[3],x:stacked?10:10+compact,y:stacked?h(ids[2]):0,w:compact,h:h(ids[3])}];
  const result=initial.filter(r=>r.id).concat(ids.slice(4).map((id,i)=>({id,x:phone?(compact>1?0:2):i===0?10:(i-1)%3*4,y:phone?budget+top+(compact>1?compactHeight:0)+i*h(id):i===0?compactHeight:top+h(ids[1])+Math.floor((i-1)/3)*h(id),w:phone?(compact>1?4:2):i===0?2:4,h:h(id)})));
- return result;
+ return result.map(r=>({...r,heightEdited:false}));
 }
 const overlaps=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 // Keep every unaffected card fixed. Collisions take the nearest free slot,
@@ -99,7 +100,7 @@ export function hydrateFolioRects(saved,defaults){
 function resolveFolio(authored,m,columns,unsaved=new Set()){
  return authored.map((r,i)=>{
   const w=Math.min(columns,Math.max(r.w,m.minW[r.id]??1));
-  return {id:r.id,i,late:unsaved.has(r.id),x:Math.max(0,Math.min(columns-w,r.x)),y:Math.max(0,r.y),w,h:Math.max(r.h,m.minH[r.id]??1)};
+  return {id:r.id,i,late:unsaved.has(r.id),x:Math.max(0,Math.min(columns-w,r.x)),y:Math.max(0,r.y),w,h:r.heightEdited===false?m.minH[r.id]??r.h:Math.max(r.h,m.minH[r.id]??1)};
  });
 }
 function packFolio(rects,first){

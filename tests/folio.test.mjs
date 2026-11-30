@@ -42,12 +42,27 @@ test('full two-column summaries pack at 16px gaps without an unnecessary roundin
  assert.equal(heights.home,4,'The taller first category keeps a separate row boundary');
 });
 
-test('legacy automatic height survives a lower natural row count; explicit vertical height remains intentional',()=>{
+test('ambiguous legacy heights are preserved; explicitly automatic heights stay content-sized',()=>{
  const minimum=folioMinimumRows(184,80);
  assert.equal(minimum,2);
- assert.equal(folioCardHeight(184,3,minimum,80),184,'An unchanged legacy three-row summary does not inflate');
+ assert.equal(folioCardHeight(184,3,minimum,80),272,'An unmarked prior resize cannot silently shrink');
+ assert.equal(folioCardHeight(184,3,minimum,80,false),184,'An explicitly automatic summary remains content-sized');
  assert.equal(folioCardHeight(184,3,minimum,80,true),272,'A deliberate new vertical resize is honored');
  assert.equal(folioCardHeight(184,4,minimum,80),368,'An unambiguously enlarged legacy card keeps its size');
+});
+
+test('new automatic spans and long-name sidebar bodies keep exact gaps without inflating wide peers',()=>{
+ const ids=['home','food','cloud','contractors','operations'],body={budget:272,home:304,food:184,cloud:200,contractors:216,operations:224};
+ const heights=Object.fromEntries(Object.entries(body).map(([id,pixels])=>[id,folioMinimumRows(pixels,80,ids.slice(2).includes(id))]));
+ const rects=defaultFolioRects(ids,false,heights,2),tracks=folioTracks(rects,body,80),starts=[0];
+ for(const h of tracks)starts.push(starts.at(-1)+h+16);
+ for(const [above,below] of [['cloud','contractors'],['contractors','operations']])
+  assert.equal(starts[at(rects,below).y]-starts[at(rects,above).y]-body[above],16);
+ assert.equal(heights.home,4,'The approved wide-card minimum is unchanged');
+ assert.ok(rects.every(r=>r.heightEdited===false),'Every new default explicitly records automatic height');
+ const saved=[{id:'cloud',x:10,y:0,w:2,h:3,heightEdited:false}];
+ assert.equal(fitFolioRects(saved,measures({cloud:2}),12)[0].h,2,'Marked automatic layout spans follow the measured minimum');
+ assert.equal(fitFolioRects(saved,measures(),12)[0].h,3,'An unvisited profile preserves its last known span');
 });
 
 test('explicit height intent survives the real backup validator without changing money',()=>{
