@@ -25,6 +25,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
  const phone=useSyncExternalStore(subscribe,()=>matchMedia('(max-width:640px)').matches,()=>false),profile=phone?'phone':'web',columns=phone?4:12,row=phone?64:80;
  const root=useRef<HTMLDivElement>(null),[width,setWidth]=useState(1000),[selected,setSelected]=useState('budget'),[preview,setPreview]=useState<FolioRect[]|null>(null),[notice,setNotice]=useState(''),[undo,setUndo]=useState<Record<string,(FolioRect[]|null)[]>>({});
  const cardsDialog=useRef<HTMLDialogElement>(null),[cardDraft,setCardDraft]=useState<string[]>([]),[cardError,setCardError]=useState('');
+ const pendingFocus=useRef<string|null>(null);
  const layoutKey=stack?profile+':'+stack.owner:profile;
  const categories=folioCategories(budget),hidden=stack?[]:folioView(budget).hidden??[];
  // Visibility and section membership scope Undo, including while the editor
@@ -39,7 +40,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
  for(const r of candidate){const amounts=r.id==='budget'?[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent]:[sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)];const advance=(phone?18:r.id==='budget'?20:22)*.6,currencyWidth=moneyWidths[r.id]??Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance),moneyWidth=currencyWidth+(r.id==='budget'?60:34);let minWidth=Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&minWidth>2)minWidth=4;if(!stack&&r.id!=='budget'&&(authored.find(a=>a.id===r.id)?.w??r.w)<minWidth)foldedIds.add(r.id);minWidths[r.id]=stack?Math.max(2,minWidth):r.id==='budget'?folioBudgetMinSpan(width,currencyWidth,phone):foldedIds.has(r.id)?1:minWidth;}
  const isFolded=(r:FolioRect)=>!stack&&foldedIds.has(r.id);
  const measures={minH:naturalMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds},contentRects=fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns,preview?undefined:unsaved);
- const visible=contentRects,pitch=(width+16)/columns;
+ const visible=[...contentRects].sort((a,b)=>a.y-b.y||a.x-b.x),pitch=(width+16)/columns;
  const bodyPixels:Record<string,number>=Object.fromEntries(contentRects.map(r=>[r.id,folioCardHeight(contentPixels[r.id]??0,authored.find(s=>s.id===r.id)?.h??0,naturalMinimums[r.id]??1,row)]));
  // Only folded row peers share body height. Full cards remain intrinsic.
  for(const r of contentRects)if(foldedIds.has(r.id))bodyPixels[r.id]=Math.max(...contentRects.filter(p=>foldedIds.has(p.id)&&p.y===r.y).map(p=>bodyPixels[p.id]));
@@ -52,10 +53,12 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
  function persist(next:FolioRect[]|null){
   if(!next)return;
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
+  if(root.current?.contains(document.activeElement)){pendingFocus.current=document.activeElement?.closest('.folio-grid-node')?.querySelector<HTMLElement>('[data-folio-content]')?.dataset.folioContent??null;}
   const ok=setBudget(b=>({...b,board:{...boardLayout(b),folio:{...folioView(b),layouts:{...folioView(b).layouts,[layoutKey]:[...next,...candidate.filter(r=>hidden.includes(r.id))]}}}}));
   setUndo(u=>({...u,[historyKey]:[...(u[historyKey]??[]).slice(-19),stored?structuredClone(stored):null]}));
   setNotice(ok?'Layout saved. Money is unchanged.':'Layout is not saved. Download a backup before leaving.');
  }
+ useLayoutEffect(()=>{if(!pendingFocus.current)return;const node=[...root.current?.querySelectorAll<HTMLElement>('[data-folio-content]')??[]].find(n=>n.dataset.folioContent===pendingFocus.current);node?.parentElement?.focus({preventScroll:true});pendingFocus.current=null;});
  function undoLayout(){
   const history=undo[historyKey]??[];if(!history.length)return;const last=history[history.length-1];
   setBudget(b=>{const layouts={...folioView(b).layouts};if(last)layouts[layoutKey]=last;else delete layouts[layoutKey];return {...b,board:{...boardLayout(b),folio:{...folioView(b),layouts}}};});
