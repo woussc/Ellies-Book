@@ -9,6 +9,19 @@ const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)})
 const at=(rects,id)=>rects.find(r=>r.id===id);
 const clear=rects=>rects.every((a,i)=>rects.every((b,j)=>i===j||!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)));
 
+test('widening at the right edge saves an in-bounds rectangle that survives the real backup validator',()=>{
+ for(const [profile,columns] of [['phone',4],['web',12]]){
+  const b=changeFolio(exampleBudget(),{type:'reset'}),id=b.categories[0].id,before=structuredClone(b.expenses);
+  const authored=[{id:'budget',x:0,y:0,w:2,h:1},{id,x:columns-1,y:1,w:1,h:1}],m=measures({}, {[id]:2},[id]);
+  const next=commitFolioEdit(authored,m,columns,id,{w:3});
+  b.board.folio.layouts={[profile]:next};
+  assert.doesNotThrow(()=>serializeBook(b));
+  assert.deepEqual(at(next,id),{id,x:columns-3,y:1,w:3,h:1});
+  const restored=parseBook(serializeBook(b)),visible=fitFolioRects(restored.board.folio.layouts[profile],m,columns);
+  assert.equal(at(visible,id).w,3);assert.equal(at(visible,id).x,columns-3);assert.deepEqual(restored.expenses,before);
+ }
+});
+
 test('Budget stays at its requested row after moving right beside two adaptively widened folded cards',()=>{
  const authored=[{id:'budget',x:4,y:0,w:6,h:1},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
  const m=measures({budget:3,travel:2,together:2},{travel:2,together:2},['travel','together']);
@@ -208,6 +221,7 @@ test('fixed-seed content-space edits preserve intent, peer facts, and determinis
   assert.equal(commitFolioEdit(authored,m,columns,id,{...seen},unsaved),authored);
   const kind=rnd(4),delta=kind===0?{x:Math.max(0,Math.min(columns-seen.w,seen.x+(rnd(2)?1:-1)))}:kind===1?{y:Math.max(0,seen.y+(rnd(2)?1:-1))}:kind===2?{w:Math.min(columns,seen.w+1)}:{h:seen.h+1};
   const next=commitFolioEdit(authored,m,columns,id,delta,unsaved),after=fitFolioRects(next,m,columns);
+  assert.ok(next.every(r=>r.x>=0&&r.x+r.w<=columns),'saved rectangles fit their profile, not only their projection');
   assert.deepEqual(authored,before);
   const body=Object.fromEntries(content.map(r=>[r.id,r.h*96-16-8*rnd(9)])),tracks=folioTracks(content,body,80),lines=[0];
   tracks.forEach(v=>lines.push(lines.at(-1)+v+16));

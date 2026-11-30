@@ -62,8 +62,11 @@ export function commitFolioEdit(authored,measures,columns,id,delta,unsaved){
  const keys=['x','y','w','h'].filter(k=>delta[k]!==undefined&&delta[k]!==seen[k]);
  if(!keys.length)return authored;
  const source=authored.find(r=>r.id===id),edited={...source};
- for(const k of keys)edited[k]=k==='w'?Math.max(id==='budget'?2:1,delta.w):Math.max(k==='h'?1:0,delta[k]);
+ for(const k of keys)edited[k]=k==='w'?Math.min(columns,Math.max(id==='budget'?2:1,delta.w)):Math.max(k==='h'?1:0,delta[k]);
  if(source.w===1&&delta.w<seen.w)edited.w=1;
+ // Width changes may also need a column adjustment. Persist that same in-bounds
+ // position rather than letting only the displayed rectangle fit the grid.
+ edited.x=Math.min(edited.x,columns-edited.w);
  let next=authored.map(r=>r.id===id?edited:r);
  const self=resolveFolio(next,measures,columns).find(r=>r.id===id);
  const wanted=packFolio(content.map(r=>r.id===id?{...self,y:keys.includes('y')?self.y:seen.y}:r),measures.folded,id);
