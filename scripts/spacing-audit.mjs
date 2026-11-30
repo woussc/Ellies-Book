@@ -40,6 +40,9 @@ for(const [i,profile] of modes.entries()){
  const negative={...structuredClone(b),id:'spacing-currency-'+i,name:'Long currency '+profile,total:1.11};
  negative.expenses=negative.expenses.map((e,j)=>{const status=j===0?'committed':j===1?'paid':'planned';return {...e,amount:j<2?99999999.99+j/100:.01,status,history:[status]};});
  library=lm.changeLibrary(library,{type:'book',name:'Long currency '+profile+' book',project:negative});
+ const half={...structuredClone(b),id:'spacing-half-currency-'+i,name:'Half width currency '+profile,total:1200};
+ half.expenses=half.expenses.map((e,j)=>{const status=j===0?'paid':'planned';return {...e,amount:j===0?1000:.01,status,history:[status]};});
+ library=lm.changeLibrary(library,{type:'book',name:'Half width currency '+profile+' book',project:half});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
  const empty={...m.blankBudget(profile),id:'spacing-empty-'+i,name:'Empty '+profile,total:100,created:true,categories:[],startDate:'2026-11-01',endDate:'2026-11-30'};
@@ -397,6 +400,18 @@ for(const engine of engines){
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
   await nav('Books');await click('Open Long currency '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
+  await nav('Books');await click('Open Half width currency '+md);
+  for(const w of selectedWidths){
+   await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w===320});
+   if(w===320){
+    const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
+    assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
+    await click('Edit layout');await p.locator('.folio-layout-toolbar select').selectOption(category.id);
+    const before=await card.evaluate(el=>el.getBoundingClientRect().x);
+    await click('Move right');assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
+    await click('Undo layout');await click('Finish editing layout');
+   }
+  }
   await nav('Books');await click('Open Empty '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
