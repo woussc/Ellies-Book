@@ -16,10 +16,10 @@ function intrinsicMoneyWidth(content:HTMLElement){
  const width=Math.ceil(Math.max(...probes.map(p=>p.getBoundingClientRect().width)))+1;
  probes.forEach(p=>p.remove());return width;
 }
-type Stack={owner:string;ids:string[];fullWidth:string[];render:(id:string)=>ReactNode};
+type Stack={owner:string;ids:string[];fullWidth:string[];spans?:Record<string,number>;render:(id:string)=>ReactNode};
 function stackDefaults(stack:Stack,columns:number,heights:Record<string,number>){
  let x=0,y=0,rowHeight=0;
- return stack.ids.map(id=>{const w=stack.fullWidth.includes(id)?columns:columns/2,h=heights[id]??1;if(w===columns&&x){y+=rowHeight;x=0;rowHeight=0;}const rect={id,x,y,w,h};rowHeight=Math.max(rowHeight,h);x+=w;if(x===columns){x=0;y+=rowHeight;rowHeight=0;}return rect;});
+ return stack.ids.map(id=>{const w=columns===12&&stack.spans?.[id]||(stack.fullWidth.includes(id)?columns:columns/2),h=heights[id]??1;if(x+w>columns){y+=rowHeight;x=0;rowHeight=0;}const rect={id,x,y,w,h};rowHeight=Math.max(rowHeight,h);x+=w;if(x===columns){x=0;y+=rowHeight;rowHeight=0;}return rect;});
 }
 export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,stack}:{editing:boolean;budget:Budget;setBudget:(next:SetStateAction<Budget>)=>boolean;onOpen:(id:string)=>void;onEntry:(id:string)=>void;stack?:Stack}){
  const phone=useSyncExternalStore(subscribe,()=>matchMedia('(max-width:640px)').matches,()=>false),profile=phone?'phone':'web',columns=phone?4:12,row=phone?64:80;
