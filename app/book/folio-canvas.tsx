@@ -113,7 +113,8 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
   if(JSON.stringify([...nextHidden].sort())===JSON.stringify([...hidden].sort())){cardsDialog.current?.close();return;}
   const layouts={...folioView(budget).layouts};
   for(const p of ['phone','web']){
-   const cols=p==='phone'?4:12,base=hydrateFolioRects(layouts[p],defaultFolioRects(categories.map(c=>c.id),p==='phone',p===profile?naturalMinimums:{})).rects;
+   if(p!==profile&&!layouts[p])continue;
+   const cols=p==='phone'?4:12,base=p===profile?candidate:hydrateFolioRects(layouts[p],defaultFolioRects(categories.map(c=>c.id),p==='phone')).rects;
    const m=p===profile?measures:{minW:{},minH:{},folded:new Set<string>()};
    const seen=fitFolioRects(base.filter(r=>!hidden.includes(r.id)),m,cols);
    const all=base.map(r=>seen.find(s=>s.id===r.id)??r),rows=Math.max(p==='phone'?14:8,...all.map(r=>r.y+r.h+2));
