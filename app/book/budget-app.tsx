@@ -488,6 +488,11 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
       }
     }
   }
+  const periodControls = (budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
+      if((editingId||draft.description.trim()||draft.amount||draft.notes.trim()||receiptDraft.ids.length||receiptDraft.assets.length||photoBusy||savingReceipt)&&!window.confirm('Switch periods and discard these unsaved edits?'))return false;
+      try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
+      catch(error){notify(error instanceof Error?error.message:'Could not open this period.','error');return false;}
+    }}/>);
   const header = (title: string, subtitle: string, action?: ReactNode) => (
     <><header className="page-heading">
       <div>
@@ -497,11 +502,7 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
         <p>{subtitle}</p>
       </div>
       {action}
-    </header>{budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
-      if((editingId||draft.description.trim()||draft.amount||draft.notes.trim()||receiptDraft.ids.length||receiptDraft.assets.length||photoBusy||savingReceipt)&&!window.confirm('Switch periods and discard these unsaved edits?'))return false;
-      try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
-      catch(error){notify(error instanceof Error?error.message:'Could not open this period.','error');return false;}
-    }}/>}</>
+    </header>{periodControls}</>
   );
   const needsBudget = (!budget.created || budget.profile !== mode) && !["start", "books", "profile"].includes(page);
   const modeLibrary = {...library, books: library.books.map(b=>({...b,projects:b.projects.filter(p=>p.profile===mode)})).filter(b=>b.projects.length)};
@@ -1189,15 +1190,10 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
               )}
               {budget.created && (
                 <section hidden={page !== "home"}>
-                  {page === "home" && header(
-                    "Board",
-                    `${currentBook ? `${currentBook.name} / ` : ""}${budget.name} · ${budget.period}`,
-                    <button className="primary heading-action canvas-add-entry" onClick={() => go("spend")}>
-                      <Icon name="plus" size={19} /> Add entry
-                    </button>,
-                  )}
                   <ProjectGarden
-                    scope={`${currentBook?.name ? `${currentBook.name} / ` : ""}${budget.name}`}
+                    periodControls={page==='home'?periodControls:null}
+                    book={currentBook??{id:'example-book',name:'Example book'}}
+                    onBooks={()=>go('books')}
                     key={`${budget.id}:${periodId(budget)}`}
                     budget={budget}
                     setBudget={setBudget}

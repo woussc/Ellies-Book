@@ -37,6 +37,12 @@ for(const [i,profile] of modes.entries()){
  b.autoSortRules=[{id:'spacing-payee-'+i,payee:'Netflix',categoryId:b.categories[1].id,profile,paused:false},{id:'spacing-payee-long-'+i,payee:'A very long merchant payee name with extra receipt references and project details',categoryId:b.categories[0].id,profile,paused:true},{id:'spacing-payee-missing-'+i,payee:'Old category payee',categoryId:'missing-category',profile,paused:false}];
  b=prepareRepeats(b);
  library=lm.changeLibrary(library,{type:'book',name:profile+' book',project:b});
+ const negative={...structuredClone(b),id:'spacing-currency-'+i,name:'Long currency '+profile,total:1.11};
+ negative.expenses=negative.expenses.map((e,j)=>{const status=j===0?'committed':j===1?'paid':'planned';return {...e,amount:j<2?99999999.99+j/100:.01,status,history:[status]};});
+ library=lm.changeLibrary(library,{type:'book',name:'Long currency '+profile+' book',project:negative});
+ const half={...structuredClone(b),id:'spacing-half-currency-'+i,name:'Half width currency '+profile,total:1200};
+ half.expenses=half.expenses.map((e,j)=>{const status=j===0?'paid':'planned';return {...e,amount:j===0?1000:.01,status,history:[status]};});
+ library=lm.changeLibrary(library,{type:'book',name:'Half width currency '+profile+' book',project:half});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
  const empty={...m.blankBudget(profile),id:'spacing-empty-'+i,name:'Empty '+profile,total:100,created:true,categories:[],startDate:'2026-11-01',endDate:'2026-11-30'};
@@ -56,7 +62,7 @@ for(const engine of engines){
  let p=await context.newPage();p.setDefaultTimeout(8000);
  const runtimeErrors=[];
  p.on('pageerror',e=>runtimeErrors.push(String(e)));
- const click=n=>p.getByRole('button',{name:n,exact:true}).click();
+ const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
   await p.locator(p.viewportSize().width<=640?'.mobile-nav':'.product-topbar nav').getByRole('button',{name:n,exact:true}).click();
   // Match the screenshot driver's navigation contract: go() hands focus to
@@ -204,17 +210,24 @@ for(const engine of engines){
     if(innerWidth<=640&&field.rect.w<220)spacingIssues.push('Date field needs full phone width');
    }
    const textInsets=[];
+   const currencyIssues=[];
+   for(const el of document.querySelectorAll('.folio-grid .money')){
+    if(!visible(el)||!/[0-9]/.test(el.textContent))continue;
+    const range=document.createRange();range.selectNodeContents(el);
+    const boxes=[...range.getClientRects()].filter(r=>r.width>0),card=rr(el.closest('.folio-grid-node'));
+    if(boxes.some(r=>Math.abs(r.top-boxes[0].top)>1)||boxes.some(r=>r.left<card.x+15||r.right>card.right-15))currencyIssues.push(text(el));
+   }
    for(const el of document.querySelectorAll('.garden-node h2,.garden-node h3,.garden-node .money')){
     if(!visible(el))continue;
     const node=rr(el.closest('.garden-node')),range=document.createRange();range.selectNodeContents(el);
     for(const r of range.getClientRects())if(r.width>0&&(r.left<node.x+15||r.right>node.right-15)){textInsets.push(text(el));break;}
    }
-   return {spacingIssues,actionContentInsets,listSpacing,textInsets,documentOverflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),fields,small,overlaps,dateOverlap,crossings,fills,headings:[...document.querySelectorAll('main h1,dialog h1,.ai-sheet h1')].filter(visible).map(e=>e.textContent)};
+   return {spacingIssues,actionContentInsets,listSpacing,textInsets,currencyIssues,documentOverflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),fields,small,overlaps,dateOverlap,crossings,fills,headings:[...document.querySelectorAll('main h1,dialog h1,.ai-sheet h1')].filter(visible).map(e=>e.textContent)};
   },state);
   const failures=[];
   if(data.documentOverflow>1)failures.push('Document overflow');
   if(data.fields.some(f=>f.overflow>1))failures.push('Field escapes its label');
-  for(const key of ['small','overlaps','dateOverlap','crossings','spacingIssues','textInsets'])if(data[key].length)failures.push(key);
+  for(const key of ['small','overlaps','dateOverlap','crossings','spacingIssues','textInsets','currencyIssues'])if(data[key].length)failures.push(key);
   if(runtimeErrors.length)failures.push(...runtimeErrors);
   let file=null;
   if(shot||failures.length){file=`${root}/${engine}-${md.replaceAll(' ','-')}-${w}-${state}.png`;await p.screenshot({path:file,fullPage:true});}
@@ -250,24 +263,24 @@ for(const engine of engines){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:w===430?932:w===768?1024:900});
    const shots=(w===390&&md==='Household')||(w===1440&&md==='Team');
    await nav('Board');
-   if(await p.getByRole('button',{name:'Show categories',exact:true}).count())await click('Show categories');
+   if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   await click('Arrange');await snap('arrange',md,w,{shot:shots});await click('Done arranging');
-   await click('Legend');await snap('legend',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
-   await p.locator('.garden-project').click();await snap('project-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+   await click('Edit layout');await snap('arrange',md,w,{shot:shots});await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
    await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
-   await p.locator('.garden-category').first().click();
-   await snap('trail-folded',md,w,{shot:shots});
-   await p.locator('.garden-section-label').scrollIntoViewIfNeeded();await p.evaluate(()=>scrollBy(0,-110));
-   if(w<=430)await p.screenshot({path:root+`/${engine}-${md.replaceAll(' ','-')}-${w}-heading-viewport.png`});
-   await p.locator('.garden-entry-open').first().scrollIntoViewIfNeeded();await p.evaluate(()=>scrollBy(0,-90));
-   if(w<=430)await p.screenshot({path:root+`/${engine}-${md.replaceAll(' ','-')}-${w}-entry-button-viewport.png`});
-   await p.locator('.garden-category').first().click();await snap('category-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
-   await p.locator('.garden-entry-open').first().click();await snap('entry-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
-   await click('Next 4');await snap('trail-last-page',md,w,{shot:shots});
-   await p.locator('.garden-folded>button').first().click();await p.getByText('No entries in this category yet.',{exact:true}).waitFor();await snap('trail-empty',md,w,{shot:shots});
+   await p.locator('[data-folio-content="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});
+   await click('Pull out Planned from Budget');await snap('budget-pulled-out',md,w,{shot:shots});
+   await click('Return Planned to Budget');await click('Back to project');
+   await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();
+   await snap('category-stack',md,w,{shot:shots});
+   await click('Category details');await snap('category-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+   const entriesTile=p.locator('.folio-tile[data-section="entries"] .folio-tile-read');
+   if(await entriesTile.getAttribute('aria-expanded')!=='true')await entriesTile.click();
+   const previousPage=p.getByRole('button',{name:'Previous 4',exact:true});
+   if(await previousPage.isEnabled())await previousPage.click();
+   await p.locator('.folio-record').first().click();await snap('entry-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+   await click('Next 4');await snap('trail-last-page',md,w,{shot:shots});await click('Back to project');
    await nav('Entries');await p.locator('.entry-filters').getByRole('button',{name:'All',exact:true}).click();await snap('entries-add',md,w,{shot:shots});
    if(w<=640){await click('Add photo');await snap('receipt-source-choice',md,w,{shot:shots});await p.locator('.receipt-dialog').getByRole('button',{name:'Back',exact:true}).click();}
    await p.getByLabel('Choose receipt photo',{exact:true}).setInputFiles('tests/fixtures/receipt-local.jpg');
@@ -358,8 +371,8 @@ for(const engine of engines){
    await p.setViewportSize({width:w,height:w<=430?844:900});
    await nav('Board');await snap('future-budget-unset',md,w,{shot:w===390});
    await click('Start from November');await snap('carryover-ahead-large',md,w,{shot:w===390||w===1440});await click('Cancel');
-   await p.locator('.garden-category').first().click();await snap('future-repeat-card',md,w,{shot:w===390});
-   if(await p.locator('.garden-dialog[open]').count())await p.locator('.garden-dialog[open]').getByRole('button',{name:'Close',exact:true}).click();
+   await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();await snap('future-repeat-card',md,w,{shot:w===390});
+   await click('Back to project');
    await nav('Entries');await snap('future-planned-entries',md,w,{shot:w===390});
    await p.locator('.expense-edit').first().click();await snap('future-repeat-edit',md,w,{shot:w===390});await click('Cancel');
    await nav('Board');await click('Report');await snap('future-report',md,w,{shot:w===390});
@@ -385,6 +398,20 @@ for(const engine of engines){
   }
   await nav('Books');await click('Open Carryover empty '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
+  await nav('Books');await click('Open Long currency '+md);
+  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
+  await nav('Books');await click('Open Half width currency '+md);
+  for(const w of selectedWidths){
+   await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w===320});
+   if(w===320){
+    const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
+    assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
+    await click('Edit layout');await p.locator('.folio-layout-toolbar select').selectOption(category.id);
+    const before=await card.evaluate(el=>el.getBoundingClientRect().x);
+    await click('Move right');assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
+    await click('Undo layout');await click('Finish editing layout');
+   }
+  }
   await nav('Books');await click('Open Empty '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});

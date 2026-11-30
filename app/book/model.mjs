@@ -151,6 +151,15 @@ export function validateBudget(b) {
         return object(size) && Number.isFinite(size.width) && Number.isFinite(size.height) && size.width >= minWidth && size.height >= minHeight && size.width <= 560 && size.height <= 560;
       }))) throw new Error("Could not read the widget dimensions in this backup.");
     }
+    if (b.board.folio !== undefined) {
+      const f=b.board.folio, allowed=['left','planned','committed','paid','spending','entries'];
+      if(!object(f)||!Array.isArray(f.windows)||!object(f.orders)||f.windows.length>1000||
+        !f.windows.every(w=>object(w)&&text(w.sourceNodeId)&&text(w.parentId)&&text(w.owner)&&allowed.includes(w.section)&&[4,6].includes(w.webSpan)&&w.parentId===(w.owner==='budget'?'budget':'category:'+w.owner)&&w.sourceNodeId===w.parentId+'/section:'+w.section)||
+        new Set(f.windows.map(w=>w.sourceNodeId)).size!==f.windows.length||
+        !Object.values(f.orders).every(v=>ids(v)&&v.every(s=>allowed.includes(s))))
+        throw new Error('Could not read the smart-stack layout in this backup.');
+      if(f.layouts!==undefined&&(!object(f.layouts)||!Object.entries(f.layouts).every(([key,rects])=>['phone','web'].includes(key)&&Array.isArray(rects)&&rects.length<=1000&&new Set(rects.map(r=>r.id)).size===rects.length&&rects.every(r=>object(r)&&text(r.id)&&['x','y','w','h'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=10000)&&r.w>=1&&r.h>=1&&r.x+r.w<=(key==='phone'?4:12)))))throw new Error('Could not read the Folio grid in this backup.');
+    }
   }
   if (
     !b.expenses.every(

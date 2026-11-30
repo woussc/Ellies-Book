@@ -1,0 +1,13 @@
+export type FolioRect={id:string;x:number;y:number;w:number;h:number};
+export type FolioMeasures={minH:Record<string,number>;minW:Record<string,number>;folded:Set<string>};
+export type FolioDelta=Partial<Pick<FolioRect,'x'|'y'|'w'|'h'>>;
+export function nearestFolioRow(starts:number[],position:number,pitch:number):number;
+export function defaultFolioRects(ids:string[],phone:boolean,heights?:Record<string,number>):FolioRect[];
+export function hydrateFolioRects(saved:FolioRect[]|undefined,defaults:FolioRect[]):{rects:FolioRect[];unsaved:Set<string>};
+export function fitFolioRects(authored:FolioRect[],measures:FolioMeasures,columns:number,unsaved?:Set<string>):FolioRect[];
+export function editorFolioRects(content:FolioRect[],selected:string,chromeRows:number):FolioRect[];
+export function commitFolioEdit(authored:FolioRect[],measures:FolioMeasures,columns:number,id:string,delta:FolioDelta,unsaved?:Set<string>):FolioRect[];
+export function folioTracks(rects:FolioRect[],body:Record<string,number>,base:number):number[];
+export function folioCardHeight(contentPixels:number,requestedRows:number,minimumRows:number,row:number):number;
+export function folioBudgetColumns(cardWidth:number,moneyLength:number,phone:boolean,currencyWidth?:number):1|2;
+export function folioBudgetMinSpan(width:number,currencyWidth:number,phone:boolean):number;

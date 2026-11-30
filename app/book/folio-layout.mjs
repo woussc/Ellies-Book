@@ -1,0 +1,97 @@
+export function folioCardHeight(contentPixels,requestedRows,minimumRows,row){
+ return Math.ceil(Math.max(contentPixels,requestedRows>minimumRows?requestedRows*(row+16)-16:0)/8)*8;
+}
+export function folioBudgetColumns(cardWidth,moneyLength,phone,currencyWidth=moneyLength*(phone?11:12)){
+ return (cardWidth-42)/2<currencyWidth+26?1:2;
+}
+// Keep the approved two-column floor and enough room for measured currency.
+// Phones use four columns when a half-width Budget cannot contain the amount.
+export function folioBudgetMinSpan(width,currencyWidth,phone){
+ const columns=phone?4:12,span=Math.max(2,Math.ceil((currencyWidth+60+16)/((width+16)/columns)));
+ return Math.min(columns,phone&&(span>2||width<300)?4:span);
+}
+export function nearestFolioRow(starts,position,pitch){
+ const last=starts.length-1;
+ if(last<0)return Math.max(0,Math.round(position/pitch));
+ if(position>starts[last])return last+Math.round((position-starts[last])/pitch);
+ let nearest=0;
+ for(let i=1;i<starts.length;i++)if(Math.abs(starts[i]-position)<Math.abs(starts[nearest]-position))nearest=i;
+ return nearest;
+}
+export function defaultFolioRects(ids,phone,heights={}){
+ const h=id=>heights[id]??1,budget=h('budget'),top=Math.max(h(ids[0]),phone?h(ids[1]):budget);
+ const initial=phone?[{id:'budget',x:0,y:0,w:4,h:budget},{id:ids[0],x:0,y:budget,w:2,h:h(ids[0])},{id:ids[1],x:2,y:budget,w:2,h:h(ids[1])},{id:ids[2],x:0,y:budget+top,w:1,h:h(ids[2])},{id:ids[3],x:1,y:budget+top,w:1,h:h(ids[3])}]:[{id:'budget',x:4,y:0,w:6,h:budget},{id:ids[0],x:0,y:0,w:4,h:h(ids[0])},{id:ids[1],x:4,y:budget,w:6,h:h(ids[1])},{id:ids[2],x:10,y:0,w:1,h:h(ids[2])},{id:ids[3],x:11,y:0,w:1,h:h(ids[3])}];
+ return initial.filter(r=>r.id).concat(ids.slice(4).map((id,i)=>({id,x:phone?2:i===0?10:(i-1)%3*4,y:phone?budget+top+i*h(id):i===0?Math.max(h(ids[2]),h(ids[3])):top+h(ids[1])+Math.floor((i-1)/3)*h(id),w:phone?2:i===0?2:4,h:h(id)})));
+}
+const overlaps=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+export function hydrateFolioRects(saved,defaults){
+ const ids=new Set(defaults.map(r=>r.id)),known=new Set(saved?.map(r=>r.id)),missing=defaults.filter(r=>!known.has(r.id));
+ return {rects:[...(saved??[]).filter(r=>ids.has(r.id)),...missing],unsaved:new Set(missing.map(r=>r.id))};
+}
+// Canonical rectangles -> natural content -> temporary editor chrome.
+// Resolve all sizes before packing; no card gets priority just because it grows last.
+function resolveFolio(authored,m,columns,unsaved=new Set()){
+ return authored.map((r,i)=>{
+  const w=Math.min(columns,Math.max(r.w,m.minW[r.id]??1));
+  return {id:r.id,i,late:unsaved.has(r.id),x:Math.max(0,Math.min(columns-w,r.x)),y:Math.max(0,r.y),w,h:Math.max(r.h,m.minH[r.id]??1)};
+ });
+}
+function packFolio(rects,folded=new Set(),first){
+ let current=rects;
+ for(let round=0;round<=rects.length*4;round++){
+  const placed=[],order=[...current].sort((a,b)=>(b.id===first)-(a.id===first)||!!a.late-!!b.late||a.y-b.y||a.x-b.x||a.i-b.i);
+  for(const source of order){
+   const r={...source};
+   for(let hits;(hits=placed.filter(p=>overlaps(r,p))).length;)r.y=Math.max(...hits.map(p=>p.y+p.h));
+   placed.push(r);
+  }
+  let grew=false;
+  for(const r of placed)if(folded.has(r.id)){
+   const h=Math.max(...placed.filter(p=>folded.has(p.id)&&p.y===r.y).map(p=>p.h));
+   if(h>r.h){r.h=h;grew=true;}
+  }
+  current=placed;if(!grew)break;
+ }
+ return current.sort((a,b)=>a.i-b.i);
+}
+export function fitFolioRects(authored,measures,columns,unsaved){
+ return packFolio(resolveFolio(authored,measures,columns,unsaved),measures.folded);
+}
+export function editorFolioRects(content,selected,chromeRows){
+ return packFolio(content.map(r=>({...r,late:false,h:r.h+(r.id===selected?Math.max(0,chromeRows):0)})));
+}
+// Edits read content space only. A peer gets a saved row only if reprojection
+// would otherwise change the requested result. Neither safe sizes nor handles are saved.
+export function commitFolioEdit(authored,measures,columns,id,delta,unsaved){
+ const content=fitFolioRects(authored,measures,columns,unsaved).map(r=>({...r,late:false})),seen=content.find(r=>r.id===id);
+ if(!seen)return authored;
+ const keys=['x','y','w','h'].filter(k=>delta[k]!==undefined&&delta[k]!==seen[k]);
+ if(!keys.length)return authored;
+ const source=authored.find(r=>r.id===id),edited={...source};
+ for(const k of keys)edited[k]=k==='w'?Math.min(columns,Math.max(id==='budget'?2:1,delta.w)):Math.max(k==='h'?1:0,delta[k]);
+ if(source.w===1&&delta.w<seen.w)edited.w=1;
+ // Width changes may also need a column adjustment. Persist that same in-bounds
+ // position rather than letting only the displayed rectangle fit the grid.
+ edited.x=Math.min(edited.x,columns-edited.w);
+ let next=authored.map(r=>r.id===id?edited:r);
+ const self=resolveFolio(next,measures,columns).find(r=>r.id===id);
+ const wanted=packFolio(content.map(r=>r.id===id?{...self,y:keys.includes('y')?self.y:seen.y}:r),measures.folded,id);
+ for(let round=0;round<=authored.length;round++){
+  const got=fitFolioRects(next,measures,columns),off=wanted.filter((w,i)=>got[i].y!==w.y).map(w=>w.id);
+  if(!off.length)break;
+  next=next.map(r=>off.includes(r.id)?{...r,y:wanted.find(w=>w.id===r.id).y}:r);
+ }
+ return next.every((r,i)=>['x','y','w','h'].every(k=>r[k]===authored[i][k]))?authored:next;
+}
+// Deterministic content-sized row lines. Cards keep intrinsic bodies; each
+// ending line is exactly 16px below its tallest ending body. Empty rows keep base pitch.
+export function folioTracks(rects,body,base){
+ const rows=Math.max(0,...rects.map(r=>r.y+r.h)),line=[0];
+ const need=r=>body[r.id]+16;
+ for(let k=1;k<=rows;k++){
+  const covering=rects.filter(r=>r.y<k&&r.y+r.h>=k),ends=covering.filter(r=>r.y+r.h===k).map(r=>line[r.y]+need(r));
+  const share=covering.length?Math.min(base+16,...covering.map(r=>(line[r.y]+need(r)-line[k-1])/(r.y+r.h-(k-1)))):base+16;
+  line.push(Math.max(line[k-1]+24,...ends,ends.length?0:line[k-1]+Math.floor(share/8)*8));
+ }
+ return line.slice(1).map((v,k)=>v-line[k]-16);
+}
