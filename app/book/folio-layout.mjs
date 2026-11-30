@@ -1,5 +1,6 @@
-export function folioCardHeight(contentPixels,requestedRows,minimumRows,row){
- return Math.ceil(Math.max(contentPixels,requestedRows>minimumRows?requestedRows*(row+16)-16:0)/8)*8;
+export function folioCardHeight(contentPixels,requestedRows,minimumRows,row,heightEdited=false){
+ const automaticRows=heightEdited?minimumRows:Math.max(minimumRows,Math.ceil((contentPixels+16)/(row+16)));
+ return Math.ceil(Math.max(contentPixels,requestedRows>automaticRows?requestedRows*(row+16)-16:0)/8)*8;
 }
 export function folioNameOnly(rect,currencyMinSpan){
  return rect.w<currencyMinSpan;
@@ -72,7 +73,7 @@ export function restoreFolioRects(rects,wanted,previouslyHidden,columns,maxRows)
 // Only deliberate changes cross from responsive content space into storage.
 // In particular, an untouched peer must return to its authored slot later.
 export function mergeFolioPlacement(authored,before,after,editedId){
- return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;const edited=source.id===editedId;return {...source,x:edited||a.x!==b.x?b.x:source.x,y:edited||a.y!==b.y?b.y:source.y,w:edited&&a.w!==b.w?b.w:source.w,h:edited&&a.h!==b.h?b.h:source.h};});
+ return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;const edited=source.id===editedId,heightChanged=edited&&a.h!==b.h;return {...source,x:edited||a.x!==b.x?b.x:source.x,y:edited||a.y!==b.y?b.y:source.y,w:edited&&a.w!==b.w?b.w:source.w,h:heightChanged?b.h:source.h,...(heightChanged?{heightEdited:true}:{})};});
 }
 export function folioDragTarget(rect,edge,dx,dy,{pitch,rows,rowPitch,columns,maxRows,minW=1,minH=1}){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),r={...rect};
@@ -124,6 +125,7 @@ export function commitFolioEdit(authored,measures,columns,id,delta,unsaved){
  const keys=['x','y','w','h'].filter(k=>delta[k]!==undefined&&delta[k]!==seen[k]);
  if(!keys.length)return authored;
  const source=authored.find(r=>r.id===id),edited={...source};
+ if(keys.includes('h'))edited.heightEdited=true;
  for(const k of keys)edited[k]=k==='w'?Math.min(columns,Math.max(id==='budget'?2:1,delta.w)):Math.max(k==='h'?1:0,delta[k]);
  if(source.w===1&&delta.w<seen.w)edited.w=1;
  // Width changes may also need a column adjustment. Persist that same in-bounds

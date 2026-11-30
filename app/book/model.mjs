@@ -160,6 +160,7 @@ export function validateBudget(b) {
         throw new Error('Could not read the smart-stack layout in this backup.');
       if(f.hidden!==undefined&&(!Array.isArray(f.hidden)||f.hidden.length>1000||!f.hidden.every(id=>text(id)&&id!=='budget')||new Set(f.hidden).size!==f.hidden.length))throw new Error('Could not read the hidden Folio cards in this backup.');
       if(f.layouts!==undefined&&(!object(f.layouts)||!Object.entries(f.layouts).every(([key,rects])=>/^(phone|web)(:.+)?$/.test(key)&&Array.isArray(rects)&&rects.length<=1000&&new Set(rects.map(r=>r.id)).size===rects.length&&rects.every(r=>object(r)&&text(r.id)&&['x','y','w','h'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=10000)&&r.w>=1&&r.h>=1&&r.x+r.w<=(key.startsWith('phone')?4:12)))))throw new Error('Could not read the Folio grid in this backup.');
+      if(f.layouts&&Object.values(f.layouts).some(rects=>rects.some(r=>r.heightEdited!==undefined&&typeof r.heightEdited!=='boolean')))throw new Error('Could not read the Folio height preference in this backup.');
     }
   }
   if (

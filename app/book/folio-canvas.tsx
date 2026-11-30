@@ -66,7 +66,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
  const isFolded=(r:FolioRect)=>!stack&&foldedIds.has(r.id);
  const measures={minH:naturalMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds},contentRects=fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns,preview?undefined:unsaved);
  const visible=[...contentRects].sort((a,b)=>a.y-b.y||a.x-b.x),pitch=(width+16)/columns;
- const bodyPixels:Record<string,number>=Object.fromEntries(contentRects.map(r=>[r.id,folioCardHeight(contentPixels[r.id]??0,authored.find(s=>s.id===r.id)?.h??0,naturalMinimums[r.id]??1,row)]));
+ const bodyPixels:Record<string,number>=Object.fromEntries(contentRects.map(r=>{const source=authored.find(s=>s.id===r.id);return [r.id,folioCardHeight(contentPixels[r.id]??0,source?.h??0,naturalMinimums[r.id]??1,row,source?.heightEdited===true)];}));
  const tracks=folioTracks(visible,bodyPixels,row),rowStarts=[0];
  const maxRows=folioRowLimit(contentRects,phone);
  if(editing)while(tracks.length<maxRows)tracks.push(row);

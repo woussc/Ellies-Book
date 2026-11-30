@@ -42,6 +42,24 @@ test('full two-column summaries pack at 16px gaps without an unnecessary roundin
  assert.equal(heights.home,4,'The taller first category keeps a separate row boundary');
 });
 
+test('legacy automatic height survives a lower natural row count; explicit vertical height remains intentional',()=>{
+ const minimum=folioMinimumRows(184,80);
+ assert.equal(minimum,2);
+ assert.equal(folioCardHeight(184,3,minimum,80),184,'An unchanged legacy three-row summary does not inflate');
+ assert.equal(folioCardHeight(184,3,minimum,80,true),272,'A deliberate new vertical resize is honored');
+ assert.equal(folioCardHeight(184,4,minimum,80),368,'An unambiguously enlarged legacy card keeps its size');
+});
+
+test('explicit height intent survives the real backup validator without changing money',()=>{
+ const b=exampleBudget(),before=totals(b),rect={id:b.categories[0].id,x:0,y:0,w:2,h:3,heightEdited:true};
+ b.board={...boardLayout(b),folio:{windows:[],orders:{},layouts:{web:[rect]}}};
+ const restored=parseBook(serializeBook(b));
+ assert.deepEqual(restored.board.folio.layouts.web,[rect]);
+ assert.deepEqual(totals(restored),before);
+ rect.heightEdited='yes';
+ assert.throws(()=>serializeBook(b),/Folio height preference/);
+});
+
 test('Budget figures use measured currency so larger text stays whole at full phone width',()=>{
  assert.equal(folioBudgetColumns(350,9,true,168),1);
  assert.equal(folioBudgetColumns(350,9,true,90),2);

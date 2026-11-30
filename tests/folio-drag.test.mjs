@@ -26,6 +26,15 @@ test('moving or hiding a card does not save responsive positions of untouched pe
  assert.deepEqual(horizontal[1],{...authored[1],x:0,y:2},'A sideways drop keeps the selected card at its displayed row, not its old responsive row');
 });
 
+test('only a deliberate vertical resize records height intent',()=>{
+ const original=[{id:'a',x:0,y:0,w:2,h:2},{id:'b',x:2,y:0,w:2,h:1}],before=[original[0],{...original[1],h:3}];
+ assert.equal(mergeFolioPlacement(original,before,[{...before[0],x:1},before[1]],'a')[0].heightEdited,undefined);
+ assert.equal(mergeFolioPlacement(original,before,[{...before[0],w:3},before[1]],'a')[0].heightEdited,undefined);
+ const resized=mergeFolioPlacement(original,before,[{...before[0],h:3},{...before[1],y:3}],'a');
+ assert.equal(resized[0].heightEdited,true);
+ assert.equal(resized[1].heightEdited,undefined,'A pushed peer does not gain resize intent');
+});
+
 test('a pushed card takes the nearest free slot; unaffected cards stay still',()=>{
  const rects=[{id:'a',x:0,y:0,w:2,h:2},{id:'b',x:2,y:0,w:2,h:2},{id:'c',x:0,y:2,w:4,h:2}];
  const before=structuredClone(rects),next=pushFolioRects(rects,{...rects[0],x:2},4,4);
