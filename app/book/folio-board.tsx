@@ -22,6 +22,8 @@ export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpen
   const view=folioView(budget),categories=folioCategories(budget),t=totals(budget);
   useEffect(()=>{function cancel(e:KeyboardEvent){if(e.key==='Escape'&&gesture.current){gesture.current.cancelled=true;ignoreClick.current=true;setGhost(null);}}document.addEventListener('keydown',cancel);return()=>document.removeEventListener('keydown',cancel);},[]);
   useEffect(()=>{const target=focusTarget.current;if(!target)return;const el=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===target);el?.focus({preventScroll:true});el?.scrollIntoView({block:'nearest'});focusTarget.current=null;},[view,owner]);
+  if(owner && owner!=='budget' && !categories.some(c=>c.id===owner))open(null);
+
   function save(action:FolioAction){const ok=setBudget(b=>changeFolio(b,action));setNotice(ok?'Layout saved. Money is unchanged.':'Layout is only on this page. Download a backup before leaving.');}
   function open(next:string|null){setOwner(next);setArranging(false);setNotice('');}
   function parentName(id:string){return id==='budget'?'Budget':categories.find(c=>c.id===id)?.name??'Category';}
