@@ -1,4 +1,5 @@
-export type FolioRect={id:string;x:number;y:number;w:number;h:number};
+export type FolioRect={id:string;x:number;y:number;w:number;h:number;compact?:boolean};
+export function folioNameOnly(rect:FolioRect,currencyMinSpan:number,phone:boolean):boolean;
 export type FolioMeasures={minH:Record<string,number>;minW:Record<string,number>;folded:Set<string>};
 export type FolioDelta=Partial<Pick<FolioRect,'x'|'y'|'w'|'h'>>;
 export type FolioEdge='move'|'n'|'e'|'s'|'w'|'nw'|'ne'|'sw'|'se';

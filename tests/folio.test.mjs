@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
+import {boardLayout} from '../app/book/board-model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
 
 const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
 const at=(rects,id)=>rects.find(r=>r.id===id);
@@ -17,6 +18,21 @@ test('wide compact names get clean unsaved default groups rather than displaced 
  const phone=defaultFolioRects(ids,true,heights,2);
  assert.ok(clear(phone));
  assert.deepEqual(phone.filter(r=>['cloud','contractors','operations'].includes(r.id)).map(r=>[r.x,r.y,r.w]),[[0,7,2],[2,7,2],[0,8,4]],'Phone compact pair fills the row and the trailing card uses full width');
+});
+
+test('compact defaults round-trip without converting old two-column spending summaries',()=>{
+ const legacy={id:'legacy',x:0,y:0,w:2,h:3},compact={...legacy,id:'compact',x:2,compact:true};
+ assert.equal(folioNameOnly(legacy,2,false),false,'Existing amounts still fit and remain visible');
+ assert.equal(folioNameOnly(compact,2,false),true);
+ assert.equal(folioNameOnly({...compact,w:3},2,false),false,'Widening restores the spending summary');
+ assert.equal(folioNameOnly(compact,2,true),false,'Phone summary rules do not change');
+ const b=exampleBudget(),before=totals(b);
+ b.board={...boardLayout(b),folio:{windows:[],orders:{},layouts:{web:[legacy,compact]}}};
+ const restored=parseBook(serializeBook(b));
+ assert.deepEqual(restored.board.folio.layouts.web,[legacy,compact]);
+ assert.deepEqual(totals(restored),before);
+ b.board.folio.layouts.web[1].compact='yes';
+ assert.throws(()=>parseBook(serializeBook(b)),/Folio card display/);
 });
 
 test('Budget figures use measured currency so larger text stays whole at full phone width',()=>{
