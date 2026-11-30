@@ -7,7 +7,7 @@ export function mergeFolioPlacement(authored:FolioRect[],before:FolioRect[],afte
 export function restoreFolioRects(rects:FolioRect[],wanted:Set<string>,previouslyHidden:Set<string>,columns:number,maxRows:number):FolioRect[]|null;
 export function folioDragTarget(rect:FolioRect,edge:FolioEdge,dx:number,dy:number,grid:{pitch:number;rows:number[];rowPitch:number;columns:number;maxRows:number;minW?:number;minH?:number}):FolioRect;
 export function nearestFolioRow(starts:number[],position:number,pitch:number):number;
-export function defaultFolioRects(ids:string[],phone:boolean,heights?:Record<string,number>):FolioRect[];
+export function defaultFolioRects(ids:string[],phone:boolean,heights?:Record<string,number>,compactSpan?:number):FolioRect[];
 export function hydrateFolioRects(saved:FolioRect[]|undefined,defaults:FolioRect[]):{rects:FolioRect[];unsaved:Set<string>};
 export function fitFolioRects(authored:FolioRect[],measures:FolioMeasures,columns:number,unsaved?:Set<string>):FolioRect[];
 export function editorFolioRects(content:FolioRect[],selected:string,chromeRows:number):FolioRect[];

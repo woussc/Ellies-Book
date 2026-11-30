@@ -16,6 +16,15 @@ function intrinsicMoneyWidth(content:HTMLElement){
  const width=Math.ceil(Math.max(...probes.map(p=>p.getBoundingClientRect().width)))+1;
  probes.forEach(p=>p.remove());return width;
 }
+function intrinsicWordWidth(content:HTMLElement,phone:boolean){
+ const title=content.querySelector('h2');if(!title)return 0;
+ const probe=title.cloneNode(true) as HTMLElement;
+ probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;inset:0 auto auto 0;display:block;white-space:nowrap;overflow-wrap:normal;width:max-content;min-width:0;max-width:none;';
+ probe.style.setProperty('font-size',phone?'10px':'12px','important');probe.style.fontWeight='550';
+ title.after(probe);let width=0;
+ for(const word of (title.textContent??'').split(/\s+/)){probe.textContent=word;width=Math.max(width,probe.getBoundingClientRect().width);}
+ probe.remove();return Math.ceil(width)+1;
+}
 type Stack={owner:string;ids:string[];fullWidth:string[];spans?:Record<string,number>;render:(id:string)=>ReactNode};
 function intrinsicContentHeight(content:HTMLElement){
  if(!content.parentElement?.classList.contains('folded'))return Math.max(content.scrollHeight,content.getBoundingClientRect().height);
@@ -40,13 +49,21 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
  // Visibility and section membership scope Undo, including while the editor
  // is unmounted in a smart stack or Show cards is open.
  const historyKey=budget.id+':'+layoutKey+':'+(stack?.ids??categories.map(c=>c.id).filter(id=>!hidden.includes(id))).join(',');
- const [naturalMinimums,setNaturalMinimums]=useState<Record<string,number>>({}),[contentPixels,setContentPixels]=useState<Record<string,number>>({}),[moneyWidths,setMoneyWidths]=useState<Record<string,number>>({});
- const t=totals(budget),defaults=stack?stackDefaults(stack,columns,naturalMinimums):defaultFolioRects(categories.map(c=>c.id),phone,naturalMinimums),stored=folioView(budget).layouts?.[layoutKey];
+ const [naturalMinimums,setNaturalMinimums]=useState<Record<string,number>>({}),[contentPixels,setContentPixels]=useState<Record<string,number>>({}),[moneyWidths,setMoneyWidths]=useState<Record<string,number>>({}),[wordWidths,setWordWidths]=useState<Record<string,number>>({});
+ function compactSpan(id:string){const fallback=Math.max(0,...(categories.find(c=>c.id===id)?.name??'').split(/\s+/).map(word=>word.length))*(phone?10:12)*.65;return Math.min(columns,Math.max(compactMinSpan,Math.ceil(((wordWidths[id]??fallback)+50)/((width+16)/columns))));}
+ const t=totals(budget),defaults=stack?stackDefaults(stack,columns,naturalMinimums):defaultFolioRects(categories.map(c=>c.id),phone,naturalMinimums,Math.max(1,...categories.slice(2,4).map(c=>compactSpan(c.id)))),stored=folioView(budget).layouts?.[layoutKey];
  const {rects:candidate,unsaved}=hydrateFolioRects(stored,defaults),authored=preview??candidate,foldedIds=new Set<string>(),minWidths:Record<string,number>={};
  const longestBudget=Math.max(...[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent].map(n=>money(n).length));
  // Nominal PlexMono advance is only a first-render fallback. Actual widths
  // include tracking and the active browser font, including after fonts load.
- for(const r of candidate){const amounts=r.id==='budget'?[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent]:[sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)];const advance=(phone?18:r.id==='budget'?20:22)*.6,currencyWidth=moneyWidths[r.id]??Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance),moneyWidth=currencyWidth+(r.id==='budget'?60:34);let minWidth=Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&minWidth>2)minWidth=4;if(!stack&&r.id!=='budget'&&(authored.find(a=>a.id===r.id)?.w??r.w)<minWidth)foldedIds.add(r.id);minWidths[r.id]=stack?Math.max(2,minWidth):r.id==='budget'?folioBudgetMinSpan(width,currencyWidth,phone):foldedIds.has(r.id)?compactMinSpan:minWidth;}
+ for(const r of candidate){
+  const amounts=r.id==='budget'?[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent]:[sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)];
+  const advance=(phone?18:r.id==='budget'?20:22)*.6,currencyWidth=moneyWidths[r.id]??Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance),moneyWidth=currencyWidth+(r.id==='budget'?60:34);
+  let minWidth=Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&minWidth>2)minWidth=4;
+  const requestedWidth=authored.find(a=>a.id===r.id)?.w??r.w;
+  if(!stack&&r.id!=='budget'&&(requestedWidth<minWidth||!phone&&requestedWidth<=2))foldedIds.add(r.id);
+  minWidths[r.id]=stack?Math.max(2,minWidth):r.id==='budget'?folioBudgetMinSpan(width,currencyWidth,phone):foldedIds.has(r.id)?compactSpan(r.id):Math.max(compactSpan(r.id),minWidth);
+ }
  const isFolded=(r:FolioRect)=>!stack&&foldedIds.has(r.id);
  const measures={minH:naturalMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds},contentRects=fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns,preview?undefined:unsaved);
  const visible=[...contentRects].sort((a,b)=>a.y-b.y||a.x-b.x),pitch=(width+16)/columns;
@@ -60,17 +77,19 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
   const el=root.current;if(!el)return;let active=true;
   const measure=()=>{
    if(!active)return;
-   const natural:Record<string,number>={},pixels:Record<string,number>={},currency:Record<string,number>={};
+   const natural:Record<string,number>={},pixels:Record<string,number>={},currency:Record<string,number>={},words:Record<string,number>={};
    el.querySelectorAll<HTMLElement>('[data-folio-content]').forEach(n=>{
     const style=getComputedStyle(n.parentElement!);
     const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);
     const intrinsic=intrinsicMoneyWidth(n);if(intrinsic!==undefined)currency[n.dataset.folioContent!]=intrinsic;
+    words[n.dataset.folioContent!]=intrinsicWordWidth(n,phone);
     pixels[n.dataset.folioContent!]=intrinsicContentHeight(n)+insets;
     natural[n.dataset.folioContent!]=Math.max(1,Math.ceil((pixels[n.dataset.folioContent!]+16)/(row+16)));
    });
    setNaturalMinimums(previous=>JSON.stringify(previous)===JSON.stringify(natural)?previous:natural);
    setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);
    setMoneyWidths(previous=>JSON.stringify(previous)===JSON.stringify(currency)?previous:currency);
+   setWordWidths(previous=>JSON.stringify(previous)===JSON.stringify(words)?previous:words);
   };
   const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();
   void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);
@@ -107,14 +126,14 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
   setUndo({});setNotice(ok?'Shown cards saved. Money is unchanged.':'Could not save shown cards. Download a backup before leaving.');cardsDialog.current?.close();
  }
  function place(target:FolioRect){
-  target={...target,w:Math.max(target.id==='budget'?minWidths.budget:stack?minWidths[target.id]??2:compactMinSpan,target.w)};
+  target={...target,w:Math.max(target.id==='budget'?minWidths.budget:stack?minWidths[target.id]??2:compactSpan(target.id),target.w)};
   const seen=contentRects.find(r=>r.id===target.id)!;
   if(['x','y','w','h'].every(k=>seen[k as keyof FolioRect]===target[k as keyof FolioRect]))return candidate.filter(r=>!hidden.includes(r.id));
   const next=pushFolioRects(contentRects,target,columns,maxRows);if(!next)return null;
   return mergeFolioPlacement(candidate.filter(r=>!hidden.includes(r.id)),contentRects,next,target.id);
  }
  const box=(r:FolioRect)=>({x:r.x*pitch,y:rowStarts[r.y]??0,w:r.w*pitch-16,h:bodyPixels[r.id]??row});
- const drag=useFolioDrag({scope:historyKey,editing,width,columns,pitch,rows:rowStarts,rowPitch:row+16,maxRows,revision:budget,box,minW:id=>id==='budget'?minWidths.budget:stack?minWidths[id]??2:compactMinSpan,minH:id=>naturalMinimums[id]??1,select:setSelected,preview:setPreview,place,save:persist,notice:setNotice});
+ const drag=useFolioDrag({scope:historyKey,editing,width,columns,pitch,rows:rowStarts,rowPitch:row+16,maxRows,revision:budget,box,minW:id=>id==='budget'?minWidths.budget:stack?minWidths[id]??2:compactSpan(id),minH:id=>naturalMinimums[id]??1,select:setSelected,preview:setPreview,place,save:persist,notice:setNotice});
  const {held,slot}=drag;
  function handles(r:FolioRect){return editing&&selected===r.id?<>{(['n','e','s','w','nw','ne','sw','se'] as FolioEdge[]).map(edge=><span key={edge} className={`folio-edge ${edge}`} aria-hidden="true" onPointerDown={e=>drag.start(e,r,edge)} onTouchStart={e=>drag.start(e,r,edge,true)}/>)}{(box(r).w<104||box(r).h<104)&&<span className="folio-body-zone" aria-hidden="true" onPointerDown={e=>drag.start(e,r,'move')} onTouchStart={e=>drag.start(e,r,'move',true)}/>}</>:null;}
  return <section className={`folio-grid-section ${stack?'folio-stack-grid':''}`}><div className="folio-layout-toolbar">{editing?<><p>{phone?'Swipe to scroll. Hold the body to move. Tap a card, then drag a grip to resize.':'Drag the body to move. Drag an edge or corner to resize.'}<span>Neighbours take the nearest free space. No room? The card returns.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move; Shift and arrow keys resize. Escape cancels a drag.</span></p><button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button></>:!stack&&<button className="outline-button" onClick={()=>{setCardDraft(categories.filter(c=>!hidden.includes(c.id)).map(c=>c.id));setCardError('');cardsDialog.current?.showModal();}}>Show cards</button>}</div>

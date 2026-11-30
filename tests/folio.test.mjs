@@ -9,6 +9,16 @@ const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)})
 const at=(rects,id)=>rects.find(r=>r.id===id);
 const clear=rects=>rects.every((a,i)=>rects.every((b,j)=>i===j||!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)));
 
+test('wide compact names get clean unsaved default groups rather than displaced singleton holes',()=>{
+ const ids=['home','food','cloud','contractors','operations'],heights={budget:3,home:4,food:3,cloud:1,contractors:1,operations:1};
+ const desktop=defaultFolioRects(ids,false,heights,2);
+ assert.ok(clear(desktop));
+ assert.deepEqual(desktop.filter(r=>['cloud','contractors','operations'].includes(r.id)).map(r=>[r.x,r.y,r.w]),[[10,0,2],[10,1,2],[10,2,2]],'Desktop compact sidebar is contiguous');
+ const phone=defaultFolioRects(ids,true,heights,2);
+ assert.ok(clear(phone));
+ assert.deepEqual(phone.filter(r=>['cloud','contractors','operations'].includes(r.id)).map(r=>[r.x,r.y,r.w]),[[0,7,2],[2,7,2],[0,8,4]],'Phone compact pair fills the row and the trailing card uses full width');
+});
+
 test('Budget figures use measured currency so larger text stays whole at full phone width',()=>{
  assert.equal(folioBudgetColumns(350,9,true,168),1);
  assert.equal(folioBudgetColumns(350,9,true,90),2);
