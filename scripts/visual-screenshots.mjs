@@ -267,6 +267,7 @@ async function checkBoardLayout(page) {
   let foldedEdits=0;
   for(let i=0;i<12;i++){const w=(await rect()).w;await card.focus();await card.press('Shift+ArrowLeft');if((await rect()).w===w)break;foldedEdits++;}
   assert.equal(await card.evaluate(el=>el.classList.contains('folded')),true,'Keyboard reaches the readable compact minimum');
+  const foldedWidth=(await rect()).w;
   await card.scrollIntoViewIfNeeded();
   const start=await card.evaluate(el=>({w:Number(getComputedStyle(el).gridColumnEnd.split('span ')[1]),pitch:(el.parentElement.getBoundingClientRect().width+16)/(innerWidth<=640?4:12)}));
   const handle=await card.locator('.folio-edge.e').boundingBox(),x=handle.x+handle.width-3,y=handle.y+handle.height/2;
@@ -277,7 +278,7 @@ async function checkBoardLayout(page) {
   assert.equal((await rect()).w,unfoldedWidth,'A folded resize keeps its exact content-space width on release');
   assert.equal(await card.evaluate(el=>el.classList.contains('folded')),false,'The card remains expanded after release');
   await page.getByRole('button',{name:'Undo layout',exact:true}).click();
-  assert.equal((await rect()).w,1,'Undo restores the folded authored width');
+  assert.equal((await rect()).w,foldedWidth,'Undo restores the folded authored width');
   for(let i=0;i<foldedEdits;i++)await page.getByRole('button',{name:'Undo layout',exact:true}).click();
   const restored=await stored();assert.deepEqual(restored,initial,'Resize and Undo leave all project facts and the original layout intact');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();

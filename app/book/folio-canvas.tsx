@@ -17,6 +17,14 @@ function intrinsicMoneyWidth(content:HTMLElement){
  probes.forEach(p=>p.remove());return width;
 }
 type Stack={owner:string;ids:string[];fullWidth:string[];spans?:Record<string,number>;render:(id:string)=>ReactNode};
+function intrinsicContentHeight(content:HTMLElement){
+ if(!content.parentElement?.classList.contains('folded'))return Math.max(content.scrollHeight,content.getBoundingClientRect().height);
+ // Folded buttons stretch to the whole peer-height card. Measure an auto
+ // height clone so stretching never becomes a new minimum or blocks shrinking.
+ const probe=content.cloneNode(true) as HTMLElement;
+ probe.style.cssText=`position:fixed;visibility:hidden;pointer-events:none;display:block;width:${content.getBoundingClientRect().width}px;height:auto;min-height:0;inset:0 auto auto 0;`;
+ content.after(probe);const height=probe.getBoundingClientRect().height;probe.remove();return height;
+}
 function stackDefaults(stack:Stack,columns:number,heights:Record<string,number>){
  let x=0,y=0,rowHeight=0;
  return stack.ids.map(id=>{const w=columns===12&&stack.spans?.[id]||(stack.fullWidth.includes(id)?columns:columns/2),h=heights[id]??1;if(x+w>columns){y+=rowHeight;x=0;rowHeight=0;}const rect={id,x,y,w,h};rowHeight=Math.max(rowHeight,h);x+=w;if(x===columns){x=0;y+=rowHeight;rowHeight=0;}return rect;});
@@ -50,7 +58,26 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
  if(editing)while(tracks.length<maxRows)tracks.push(row);
  for(const height of tracks)rowStarts.push(rowStarts.at(-1)!+height+16);
  useEffect(()=>{const el=root.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.clientWidth));ro.observe(el);return()=>ro.disconnect();},[]);
- useLayoutEffect(()=>{const el=root.current;if(!el)return;let active=true;const measure=()=>{if(!active)return;const natural:Record<string,number>={},pixels:Record<string,number>={},currency:Record<string,number>={};el.querySelectorAll<HTMLElement>('[data-folio-content]').forEach(n=>{const style=getComputedStyle(n.parentElement!);const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);const intrinsic=intrinsicMoneyWidth(n);if(intrinsic!==undefined)currency[n.dataset.folioContent!]=intrinsic;pixels[n.dataset.folioContent!]=Math.max(n.scrollHeight,n.getBoundingClientRect().height)+insets;natural[n.dataset.folioContent!]=Math.max(1,Math.ceil((pixels[n.dataset.folioContent!]+16)/(row+16)));});setNaturalMinimums(previous=>JSON.stringify(previous)===JSON.stringify(natural)?previous:natural);setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);setMoneyWidths(previous=>JSON.stringify(previous)===JSON.stringify(currency)?previous:currency);};const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);return()=>{active=false;observer.disconnect();document.fonts.removeEventListener('loadingdone',measure);};},[budget,phone,row,width,preview]);
+ useLayoutEffect(()=>{
+  const el=root.current;if(!el)return;let active=true;
+  const measure=()=>{
+   if(!active)return;
+   const natural:Record<string,number>={},pixels:Record<string,number>={},currency:Record<string,number>={};
+   el.querySelectorAll<HTMLElement>('[data-folio-content]').forEach(n=>{
+    const style=getComputedStyle(n.parentElement!);
+    const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);
+    const intrinsic=intrinsicMoneyWidth(n);if(intrinsic!==undefined)currency[n.dataset.folioContent!]=intrinsic;
+    pixels[n.dataset.folioContent!]=intrinsicContentHeight(n)+insets;
+    natural[n.dataset.folioContent!]=Math.max(1,Math.ceil((pixels[n.dataset.folioContent!]+16)/(row+16)));
+   });
+   setNaturalMinimums(previous=>JSON.stringify(previous)===JSON.stringify(natural)?previous:natural);
+   setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);
+   setMoneyWidths(previous=>JSON.stringify(previous)===JSON.stringify(currency)?previous:currency);
+  };
+  const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();
+  void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);
+  return()=>{active=false;observer.disconnect();document.fonts.removeEventListener('loadingdone',measure);};
+ },[budget,phone,row,width,preview]);
  function persist(next:FolioRect[]|null){
   if(!next)return;
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
