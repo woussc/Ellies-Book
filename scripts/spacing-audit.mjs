@@ -37,6 +37,9 @@ for(const [i,profile] of modes.entries()){
  b.autoSortRules=[{id:'spacing-payee-'+i,payee:'Netflix',categoryId:b.categories[1].id,profile,paused:false},{id:'spacing-payee-long-'+i,payee:'A very long merchant payee name with extra receipt references and project details',categoryId:b.categories[0].id,profile,paused:true},{id:'spacing-payee-missing-'+i,payee:'Old category payee',categoryId:'missing-category',profile,paused:false}];
  b=prepareRepeats(b);
  library=lm.changeLibrary(library,{type:'book',name:profile+' book',project:b});
+ const negative={...structuredClone(b),id:'spacing-currency-'+i,name:'Long currency '+profile,total:1.11};
+ negative.expenses=negative.expenses.map((e,j)=>{const status=j===0?'committed':j===1?'paid':'planned';return {...e,amount:j<2?99999999.99+j/100:.01,status,history:[status]};});
+ library=lm.changeLibrary(library,{type:'book',name:'Long currency '+profile+' book',project:negative});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
  const empty={...m.blankBudget(profile),id:'spacing-empty-'+i,name:'Empty '+profile,total:100,created:true,categories:[],startDate:'2026-11-01',endDate:'2026-11-30'};
@@ -204,17 +207,24 @@ for(const engine of engines){
     if(innerWidth<=640&&field.rect.w<220)spacingIssues.push('Date field needs full phone width');
    }
    const textInsets=[];
+   const currencyIssues=[];
+   for(const el of document.querySelectorAll('.folio-grid .money')){
+    if(!visible(el)||!/[0-9]/.test(el.textContent))continue;
+    const range=document.createRange();range.selectNodeContents(el);
+    const boxes=[...range.getClientRects()].filter(r=>r.width>0),card=rr(el.closest('.folio-grid-node'));
+    if(boxes.some(r=>Math.abs(r.top-boxes[0].top)>1)||boxes.some(r=>r.left<card.x+15||r.right>card.right-15))currencyIssues.push(text(el));
+   }
    for(const el of document.querySelectorAll('.garden-node h2,.garden-node h3,.garden-node .money')){
     if(!visible(el))continue;
     const node=rr(el.closest('.garden-node')),range=document.createRange();range.selectNodeContents(el);
     for(const r of range.getClientRects())if(r.width>0&&(r.left<node.x+15||r.right>node.right-15)){textInsets.push(text(el));break;}
    }
-   return {spacingIssues,actionContentInsets,listSpacing,textInsets,documentOverflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),fields,small,overlaps,dateOverlap,crossings,fills,headings:[...document.querySelectorAll('main h1,dialog h1,.ai-sheet h1')].filter(visible).map(e=>e.textContent)};
+   return {spacingIssues,actionContentInsets,listSpacing,textInsets,currencyIssues,documentOverflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),fields,small,overlaps,dateOverlap,crossings,fills,headings:[...document.querySelectorAll('main h1,dialog h1,.ai-sheet h1')].filter(visible).map(e=>e.textContent)};
   },state);
   const failures=[];
   if(data.documentOverflow>1)failures.push('Document overflow');
   if(data.fields.some(f=>f.overflow>1))failures.push('Field escapes its label');
-  for(const key of ['small','overlaps','dateOverlap','crossings','spacingIssues','textInsets'])if(data[key].length)failures.push(key);
+  for(const key of ['small','overlaps','dateOverlap','crossings','spacingIssues','textInsets','currencyIssues'])if(data[key].length)failures.push(key);
   if(runtimeErrors.length)failures.push(...runtimeErrors);
   let file=null;
   if(shot||failures.length){file=`${root}/${engine}-${md.replaceAll(' ','-')}-${w}-${state}.png`;await p.screenshot({path:file,fullPage:true});}
@@ -385,6 +395,8 @@ for(const engine of engines){
   }
   await nav('Books');await click('Open Carryover empty '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
+  await nav('Books');await click('Open Long currency '+md);
+  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
   await nav('Books');await click('Open Empty '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
