@@ -3,11 +3,25 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioBudgetColumns,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
 
 const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
 const at=(rects,id)=>rects.find(r=>r.id===id);
 const clear=rects=>rects.every((a,i)=>rects.every((b,j)=>i===j||!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)));
+
+test('Budget width floor keeps two safe grid columns or the full phone width for larger text',()=>{
+ assert.equal(folioBudgetMinSpan(350,90,true),2);
+ assert.equal(folioBudgetMinSpan(350,145,true),4);
+ assert.equal(folioBudgetMinSpan(272,90,true),4);
+ assert.equal(folioBudgetMinSpan(1280,40,false),2);
+ assert.equal(folioBudgetMinSpan(350,2000,true),4);
+ for(const [width,currencyWidth] of [[350,90],[350,145],[272,90]]){
+  const min=folioBudgetMinSpan(width,currencyWidth,true),authored=[{id:'budget',x:2,y:0,w:2,h:1}],m=measures({}, {budget:min});
+  const projected=fitFolioRects(authored,m,4);
+  assert.equal(projected[0].w,min);assert.ok(projected[0].x+min<=4);
+  assert.deepEqual(authored,[{id:'budget',x:2,y:0,w:2,h:1}]);
+ }
+});
 
 test('category overage uses paid plus open commitments, not estimates, and preserves source facts',()=>{
  const b=exampleBudget(),id=b.categories[0].id;b.total=24000;

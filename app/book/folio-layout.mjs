@@ -4,6 +4,12 @@ export function folioCardHeight(contentPixels,requestedRows,minimumRows,row){
 export function folioBudgetColumns(cardWidth,moneyLength,phone){
  return (cardWidth-42)/2<moneyLength*(phone?11:12)+26?1:2;
 }
+// Keep the approved two-column floor and enough room for measured currency.
+// Phones use four columns when a half-width Budget cannot contain the amount.
+export function folioBudgetMinSpan(width,currencyWidth,phone){
+ const columns=phone?4:12,span=Math.max(2,Math.ceil((currencyWidth+60+16)/((width+16)/columns)));
+ return Math.min(columns,phone&&(span>2||width<300)?4:span);
+}
 export function nearestFolioRow(starts,position,pitch){
  const last=starts.length-1;
  if(last<0)return Math.max(0,Math.round(position/pitch));
