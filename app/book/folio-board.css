@@ -122,7 +122,8 @@
 .folio-grid-open-tail{appearance:none;border:0;background:transparent;border-radius:8px;min-height:44px;padding:8px 0;width:100%;text-align:left;font-size:12px!important;line-height:1.5;color:inherit;margin-top:8px;overflow-wrap:anywhere}
 .folio-grid-node.folded{padding:16px;border-radius:14px;display:flex;align-items:center;justify-content:center}
 .folio-grid-node.folded>div:first-child{width:100%}
-.folio-grid-node.folded .folio-grid-open{text-align:center;align-items:center;justify-content:center}
+.folio-grid-node.folded{padding:8px}
+.folio-grid-node.folded .folio-grid-open{text-align:center;align-items:center;justify-content:center;min-width:0!important;margin:-8px;width:calc(100% + 16px);padding:8px!important}
 .folio-grid-node.folded h2{font-size:12px;font-weight:550}
 .folio-grid-node.folded h2{overflow-wrap:anywhere;hyphens:auto;max-width:100%}
 .folio-scope-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-bottom:24px}
