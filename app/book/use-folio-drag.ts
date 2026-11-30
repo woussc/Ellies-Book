@@ -22,10 +22,6 @@ export function useFolioDrag(config:Config){
   if(!config.editing||(!touch&&('pointerType' in event&&event.pointerType==='touch'||'button' in event&&event.button!==0)))return;
   if(touch&&'touches' in event&&event.touches.length!==1)return;
   const point='touches' in event?event.touches[0]:event;if(!point)return;
-  // Compact cards still need a usable body. Their 44px corner hit zones
-  // overlap; the central 44px square always means move, not resize.
-  const card=event.currentTarget.closest('.folio-grid-node')?.getBoundingClientRect();
-  if(card&&(card.width<104||card.height<104)&&Math.abs(point.clientX-card.left-card.width/2)<22&&Math.abs(point.clientY-card.top-card.height/2)<22)edge='move';
   event.stopPropagation();if(!touch)event.preventDefault();
   finish(true);suppressClick.current=false;config.select(rect.id);
   const original=config.box(rect),at=(i:number)=>config.rows[i]??config.rows.at(-1)!+(i-config.rows.length+1)*config.rowPitch;

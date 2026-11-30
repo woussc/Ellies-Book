@@ -160,6 +160,7 @@
 .folio-drop-slot{border:2px dashed #56735c;border-radius:24px;background:#c7d5c040;align-self:stretch;pointer-events:none}
 .folio-drop-slot.invalid{border-color:#9d3931;background:#9d393110}
 .folio-edge{position:absolute;z-index:12;touch-action:none}
+.folio-body-zone{position:absolute;z-index:13;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);touch-action:pan-y;cursor:grab}
 .folio-edge::after{content:'';position:absolute;background:#365a44;border:1px solid var(--folio-paper);border-radius:4px;pointer-events:none}
 .folio-edge.n,.folio-edge.s{height:44px;left:44px;right:44px;cursor:ns-resize}
 .folio-edge.n{top:-1px}.folio-edge.s{bottom:-1px}
