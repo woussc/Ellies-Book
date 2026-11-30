@@ -1,8 +1,19 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pushFolioRects,folioDragTarget,restoreFolioRects} from '../app/book/folio-layout.mjs';
+import {pushFolioRects,folioDragTarget,restoreFolioRects,mergeFolioPlacement} from '../app/book/folio-layout.mjs';
 import {exampleBudget,serializeBook,parseBook} from '../app/book/model.mjs';
 import {changeFolio} from '../app/book/folio-model.mjs';
+
+test('moving or hiding a card does not save responsive positions of untouched peers',()=>{
+ const authored=[{id:'a',x:0,y:0,w:2,h:1},{id:'b',x:8,y:0,w:4,h:1},{id:'hidden',x:0,y:4,w:2,h:1}];
+ const projected=[authored[0],{...authored[1],x:4,y:2,w:8,h:2},authored[2]];
+ assert.deepEqual(mergeFolioPlacement(authored,projected,[{...projected[0],y:1},projected[1],projected[2]],'a'),[{...authored[0],y:1},authored[1],authored[2]]);
+ assert.deepEqual(mergeFolioPlacement(authored,projected,projected),authored,'Hide-only keeps both profiles authored');
+ const restored=restoreFolioRects(projected,new Set(['a','b','hidden']),new Set(['hidden']),12,8);
+ assert.deepEqual(mergeFolioPlacement(authored,projected,restored),authored,'Restoring a free card does not bake responsive positions');
+ const pushed=mergeFolioPlacement(authored,projected,[projected[0],{...projected[1],y:3},projected[2]],'a');
+ assert.deepEqual(pushed[1],{...authored[1],y:3},'A pushed peer saves only its changed coordinate');
+});
 
 test('a pushed card takes the nearest free slot; unaffected cards stay still',()=>{
  const rects=[{id:'a',x:0,y:0,w:2,h:2},{id:'b',x:2,y:0,w:2,h:2},{id:'c',x:0,y:2,w:4,h:2}];

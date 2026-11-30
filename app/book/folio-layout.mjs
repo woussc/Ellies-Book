@@ -55,6 +55,11 @@ export function restoreFolioRects(rects,wanted,previouslyHidden,columns,maxRows)
  }
  return rects.map(r=>visible.find(v=>v.id===r.id)??r);
 }
+// Only deliberate changes cross from responsive content space into storage.
+// In particular, an untouched peer must return to its authored slot later.
+export function mergeFolioPlacement(authored,before,after,editedId){
+ return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;return {...source,x:a.x===b.x?source.x:b.x,y:a.y===b.y?source.y:b.y,w:source.id===editedId&&a.w!==b.w?b.w:source.w,h:source.id===editedId&&a.h!==b.h?b.h:source.h};});
+}
 export function folioDragTarget(rect,edge,dx,dy,{pitch,rows,rowPitch,columns,maxRows,minW=1,minH=1}){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),r={...rect};
  const at=i=>rows[i]??rows.at(-1)+(i-rows.length+1)*rowPitch;

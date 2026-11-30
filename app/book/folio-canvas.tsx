@@ -4,7 +4,7 @@ import {money,totals,type Budget} from './model.mjs';
 import {displayDate} from './repeat-entry';
 import {folioView,folioCategories,sectionAmount,sectionLabel,categoryOverage} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {defaultFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,folioTracks,folioCardHeight,folioBudgetColumns,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
+import {defaultFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioBudgetColumns,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
 import {useFolioDrag} from './use-folio-drag';
 
 const subscribe=(fn:()=>void)=>{const m=matchMedia('(max-width:640px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);};
@@ -72,7 +72,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
    const all=base.map(r=>seen.find(s=>s.id===r.id)??r),rows=Math.max(p==='phone'?14:8,...all.map(r=>r.y+r.h+2));
    const next=restoreFolioRects(all,new Set(['budget',...cardDraft]),new Set(hidden),cols,rows);
    if(!next){setCardError('No room to show these cards. Make a little space in Edit layout, then try again.');return;}
-   layouts[p]=next;
+   layouts[p]=mergeFolioPlacement(base,all,next);
   }
   const ok=setBudget(b=>({...b,board:{...boardLayout(b),folio:{...folioView(b),hidden:nextHidden,layouts}}}));
   setUndo({});setNotice(ok?'Shown cards saved. Money is unchanged.':'Could not save shown cards. Download a backup before leaving.');cardsDialog.current?.close();
@@ -81,11 +81,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
   const seen=contentRects.find(r=>r.id===target.id)!;
   if(['x','y','w','h'].every(k=>seen[k as keyof FolioRect]===target[k as keyof FolioRect]))return candidate.filter(r=>!hidden.includes(r.id));
   const next=pushFolioRects(contentRects,target,columns,maxRows);if(!next)return null;
-  return candidate.filter(r=>!hidden.includes(r.id)).map(source=>{
-   const before=contentRects.find(r=>r.id===source.id)!,after=next.find(r=>r.id===source.id)!;
-   // Preserve responsive sizes unless the gesture explicitly changes them.
-   return {...source,x:after.x,y:after.y,w:source.id===target.id&&after.w!==before.w?after.w:source.w,h:source.id===target.id&&after.h!==before.h?after.h:source.h};
-  });
+  return mergeFolioPlacement(candidate.filter(r=>!hidden.includes(r.id)),contentRects,next,target.id);
  }
  const box=(r:FolioRect)=>({x:r.x*pitch,y:rowStarts[r.y]??0,w:r.w*pitch-16,h:bodyPixels[r.id]??row});
  const drag=useFolioDrag({scope:historyKey,editing,width,columns,pitch,rows:rowStarts,rowPitch:row+16,maxRows,revision:budget,box,minW:id=>id==='budget'?minWidths.budget:stack?minWidths[id]??2:1,minH:id=>naturalMinimums[id]??1,select:setSelected,preview:setPreview,place,save:persist,notice:setNotice});
