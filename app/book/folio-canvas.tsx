@@ -4,7 +4,7 @@ import {money,totals,type Budget} from './model.mjs';
 import {displayDate} from './repeat-entry';
 import {folioView,folioCategories,sectionAmount,sectionLabel,categoryOverage} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {defaultFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioRowLimit,folioBudgetColumns,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
+import {defaultFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetColumns,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
 import {useFolioDrag} from './use-folio-drag';
 
 const subscribe=(fn:()=>void)=>{const m=matchMedia('(max-width:640px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);};
@@ -60,7 +60,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
   const amounts=r.id==='budget'?[budget.total,t.left,sectionAmount(budget,'budget','planned'),t.committed,t.spent]:[sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)];
   const advance=(phone?18:r.id==='budget'?20:22)*.6,currencyWidth=moneyWidths[r.id]??Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance),moneyWidth=currencyWidth+(r.id==='budget'?60:34);
   let minWidth=Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&minWidth>2)minWidth=4;
-  if(!stack&&r.id!=='budget'&&folioNameOnly(authored.find(a=>a.id===r.id)??r,minWidth,phone))foldedIds.add(r.id);
+  if(!stack&&r.id!=='budget'&&folioNameOnly(authored.find(a=>a.id===r.id)??r,minWidth))foldedIds.add(r.id);
   minWidths[r.id]=stack?Math.max(2,minWidth):r.id==='budget'?folioBudgetMinSpan(width,currencyWidth,phone):foldedIds.has(r.id)?compactSpan(r.id):Math.max(compactSpan(r.id),minWidth);
  }
  const isFolded=(r:FolioRect)=>!stack&&foldedIds.has(r.id);
@@ -83,7 +83,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
     const intrinsic=intrinsicMoneyWidth(n);if(intrinsic!==undefined)currency[n.dataset.folioContent!]=intrinsic;
     words[n.dataset.folioContent!]=intrinsicWordWidth(n,phone);
     pixels[n.dataset.folioContent!]=intrinsicContentHeight(n)+insets;
-    natural[n.dataset.folioContent!]=Math.max(1,Math.ceil((pixels[n.dataset.folioContent!]+16)/(row+16)));
+    natural[n.dataset.folioContent!]=folioMinimumRows(pixels[n.dataset.folioContent!],row);
    });
    setNaturalMinimums(previous=>JSON.stringify(previous)===JSON.stringify(natural)?previous:natural);
    setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);
