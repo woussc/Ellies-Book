@@ -3,7 +3,24 @@ import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,fitFolioContent,nearestFolioRow,alignFolioTracks,applyFolioEdit,folioCardHeight,folioBudgetColumns,defaultFolioRects,projectFolioRects} from '../app/book/folio-layout.mjs';
+import {hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioBudgetColumns,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+
+const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
+const at=(rects,id)=>rects.find(r=>r.id===id);
+const clear=rects=>rects.every((a,i)=>rects.every((b,j)=>i===j||!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)));
+
+test('Budget stays at its requested row after moving right beside two adaptively widened folded cards',()=>{
+ const authored=[{id:'budget',x:4,y:0,w:6,h:1},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
+ const m=measures({budget:3,travel:2,together:2},{travel:2,together:2},['travel','together']);
+ const next=commitFolioEdit(authored,m,12,'budget',{x:5}),content=fitFolioRects(next,m,12);
+ assert.deepEqual([at(content,'budget').x,at(content,'budget').y,at(content,'budget').h],[5,0,3]);
+ for(const selected of ['budget','travel','together']){
+  const editor=editorFolioRects(content,selected,1);
+  assert.equal(at(editor,'budget').y,0);assert.ok(clear(editor));
+  assert.equal(at(editor,selected).y,at(content,selected).y);
+ }
+ assert.equal(at(next,'budget').h,1);assert.equal(at(next,'travel').w,1);assert.deepEqual(authored,before);
+});
 
 test('Budget figures use whole-currency columns at tablet widths as well as phone widths',()=>{
  assert.equal(folioBudgetColumns(350,15,false),1);
@@ -34,27 +51,27 @@ test('card bodies keep their own content height while row bands reserve the tall
 
 test('a tablet Budget edit does not author responsive displacement of unrelated folded nodes',()=>{
  const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
- const projected=[authored[0],{...authored[1],w:2},{...authored[2],x:10,y:1,w:2}];
- const result=applyFolioEdit(authored,projected,{...projected[0],h:6},12);
- assert.deepEqual(result.slice(1),authored.slice(1));assert.equal(result[0].h,6);assert.deepEqual(authored,before);
- assert.equal(applyFolioEdit(authored,projected,projected[0],12),authored);
- const fitted=fitFolioContent(projected,{budget:5,travel:1,together:1},12,new Set(['travel','together']));
- assert.equal(fitted.find(r=>r.id==='travel').h,1);
+ const m=measures({}, {travel:2,together:2},['travel','together']),projected=fitFolioRects(authored,m,12);
+ const result=commitFolioEdit(authored,m,12,'budget',{h:6}),visible=fitFolioRects(result,m,12);
+ assert.equal(at(visible,'budget').h,6);assert.equal(at(visible,'travel').h,1);assert.deepEqual(authored,before);
+ for(const id of ['travel','together'])assert.deepEqual(at(visible,id),at(projected,id));
+ assert.equal(commitFolioEdit(authored,m,12,'budget',projected[0]),authored);
 });
 test('explicit folded-node edits author only their changed coordinates or dimensions and logical collisions',()=>{
- const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],projected=[authored[0],{...authored[1],w:2},{...authored[2],x:10,y:1,w:2}];
- const moved=applyFolioEdit(authored,projected,{...projected[2],y:3},12);
- assert.deepEqual(moved[2],{...authored[2],y:3});assert.deepEqual(moved.slice(0,2),authored.slice(0,2));
- const wider=applyFolioEdit(authored,projected,{...projected[1],w:3},12);
- assert.equal(wider[1].w,3);assert.equal(wider[0].y,1);assert.equal(wider[2].y,1);
+ const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],m=measures({}, {travel:2,together:2},['travel','together']);
+ const moved=fitFolioRects(commitFolioEdit(authored,m,12,'together',{y:3}),m,12);
+ assert.equal(at(moved,'together').y,3);
+ const wider=commitFolioEdit(authored,m,12,'travel',{w:3}),visible=fitFolioRects(wider,measures({}, {travel:2,together:2},['together']),12);
+ assert.equal(at(visible,'travel').w,3);assert.equal(at(visible,'travel').y,0);assert.ok(clear(visible));
+ for(const id of ['budget','together'])for(const key of ['x','w','h'])assert.equal(at(wider,id)[key],at(authored,id)[key]);
 });
 
 test('an explicit folded Move up displaces its visible collision instead of snapping back',()=>{
  for(const height of [1,2]){
   const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
-  const project=source=>projectFolioRects(source,{travel:height,together:height},{travel:2,together:2},12,new Set(['travel','together']));
+  const m=measures({travel:height,together:height},{travel:2,together:2},['travel','together']),project=source=>fitFolioRects(source,m,12);
   const projected=project(authored),selected=projected.find(r=>r.id==='together'),requested={...selected,y:selected.y-1};
-  const result=applyFolioEdit(authored,projected,requested,12),visible=project(result);
+  const result=commitFolioEdit(authored,m,12,'together',{y:requested.y}),visible=project(result);
   assert.equal(visible.find(r=>r.id==='together').y,requested.y);
   assert.ok(visible.find(r=>r.id==='travel').y>=requested.y+height);
   assert.deepEqual(result[0],authored[0]);assert.equal(result[1].w,1);assert.equal(result[2].w,1);assert.deepEqual(authored,before);
@@ -64,10 +81,10 @@ test('an explicit folded Move up displaces its visible collision instead of snap
 test('narrowing an adaptively widened folded card cannot unfold its one-column source',()=>{
  const authored=[{id:'travel',x:10,y:0,w:1,h:1}],before=structuredClone(authored);
  for(const width of [2,3]){
-  const visible=[{...authored[0],x:12-width,w:width}];
-  const narrowed=applyFolioEdit(authored,visible,{...visible[0],w:width-1},12);
-  assert.equal(narrowed[0].w,1);assert.deepEqual(narrowed,authored);
-  const widened=applyFolioEdit(authored,visible,{...visible[0],w:width+1},12);
+  const m=measures({}, {travel:width},['travel']);
+  const narrowed=commitFolioEdit(authored,m,12,'travel',{w:width-1});
+  assert.equal(narrowed,authored);
+  const widened=commitFolioEdit(authored,m,12,'travel',{w:width+1});
   assert.equal(widened[0].w,width+1);
  }
  assert.deepEqual(authored,before);
@@ -76,22 +93,23 @@ test('narrowing an adaptively widened folded card cannot unfold its one-column s
 test('an explicit move saves content collision pushes, never edit-handle-only pushes',()=>{
  for(const [height,otherY,expected] of [[1,1,1],[2,2,2],[2,1,2]]){
   const authored=[{id:'budget',x:0,y:0,w:4,h:1},{id:'other',x:4,y:otherY,w:4,h:1}],before=structuredClone(authored);
-  const content=projectFolioRects(authored,{budget:height},{},12),editor=projectFolioRects(authored,{budget:height+1},{},12);
-  const result=applyFolioEdit(authored,editor,{...editor[0],x:1},12,content);
-  assert.equal(result[1].y,expected);assert.equal(result[0].h,1);assert.equal(result[0].x,1);assert.deepEqual(authored,before);
+  const m=measures({budget:height}),content=fitFolioRects(authored,m,12),editor=editorFolioRects(content,'budget',1);
+  assert.ok(at(editor,'other').y>=at(content,'other').y);
+  const result=commitFolioEdit(authored,m,12,'budget',{x:1}),visible=fitFolioRects(result,m,12);
+  assert.equal(at(visible,'other').y,expected);assert.equal(result[0].h,1);assert.equal(result[0].x,1);assert.deepEqual(authored,before);
  }
 });
 
-test('content-sized row tracks keep every boundary on the eight-pixel rhythm',()=>{
- const tracks=alignFolioTracks([57.6,57.6,57.6,57.6,57.6]);
- assert.ok(tracks.every(n=>n>=0&&n%8===0));
- const budgetHeight=tracks.reduce((a,b)=>a+b,0)+4*16;
- assert.equal(budgetHeight,352);
- assert.equal(tracks.reduce((a,b)=>a+b+16,0)-budgetHeight,16);
+test('content-sized rows leave exactly 16px below Budget without stretching it to Home',()=>{
+ const rects=[{id:'home',x:0,y:0,w:4,h:4},{id:'budget',x:4,y:0,w:6,h:3},{id:'everyday',x:4,y:3,w:6,h:3}];
+ const tracks=folioTracks(rects,{home:368,budget:272,everyday:208},80);
+ assert.deepEqual(tracks,[80,80,80,80,48,48]);
+ assert.equal(tracks.slice(0,3).reduce((a,b)=>a+b+16,0)-272,16);
+ assert.deepEqual(folioTracks([{id:'a',x:0,y:0,w:1,h:1},{id:'b',x:0,y:3,w:1,h:1}],{a:72,b:80},80),[72,80,80,80]);
 });
 
 test('folded row peers reserve their longest label without stretching to full cards',()=>{
- const result=fitFolioContent([{id:'budget',x:0,y:0,w:10,h:5},{id:'long',x:10,y:0,w:1,h:2},{id:'short',x:11,y:0,w:1,h:1},{id:'below',x:11,y:1,w:1,h:1}],{budget:5,long:2,short:1,below:1},12);
+ const result=fitFolioRects([{id:'budget',x:0,y:0,w:10,h:5},{id:'long',x:10,y:0,w:1,h:2},{id:'short',x:11,y:0,w:1,h:1},{id:'below',x:11,y:1,w:1,h:1}],measures({budget:5,long:2,short:1,below:1},{},['long','short','below']),12);
  assert.equal(result.find(r=>r.id==='short').h,2);
  assert.ok(result.find(r=>r.id==='below').y>=2);
 });
@@ -155,14 +173,59 @@ test('Spending excludes uncommitted estimates while Entries preserves every sour
 });
 test('adding a category to an occupied default slot preserves the saved card and exposes both controls',()=>{
  const saved=[{id:'budget',x:0,y:0,w:4,h:4}];
- const result=hydrateFolioRects(saved,[...saved,{id:'new-category',x:0,y:0,w:2,h:2}],4);
- assert.deepEqual(result[0],saved[0]);assert.equal(result[1].y,4);assert.equal(saved.length,1);
+ const hydrated=hydrateFolioRects(saved,[{id:'new-category',x:0,y:0,w:2,h:2},...saved]);
+ assert.equal(hydrated.rects[1].y,0,'hydration does not pack');
+ assert.deepEqual([...hydrated.unsaved],['new-category']);
+ const result=fitFolioRects(hydrated.rects,measures(),4,hydrated.unsaved);
+ assert.equal(at(result,'budget').y,0);assert.equal(at(result,'new-category').y,4);assert.equal(saved.length,1);
 });
 test('content growth pushes the card below, not a different column into a taller span',()=>{
  const rects=[{id:'tall',x:0,y:0,w:4,h:3},{id:'short',x:4,y:0,w:4,h:1},{id:'below',x:4,y:1,w:4,h:1}];
- const result=fitFolioContent(rects,{tall:3,short:1,below:1},12);
+ const result=fitFolioRects(rects,measures({tall:3,short:1,below:1}),12);
  const short=result.find(r=>r.id==='short'),below=result.find(r=>r.id==='below');
  assert.equal(short.h,1);assert.equal(below.y,1);
- const grown=fitFolioContent(result,{tall:3,short:2,below:1},12);
- assert.equal(grown.find(r=>r.id==='short').h,2);assert.equal(grown.find(r=>r.id==='below').y,2);assert.deepEqual(grown[0],rects[0]);assert.equal(rects[1].h,1);
+ const grown=fitFolioRects(rects,measures({tall:3,short:2,below:1}),12);
+ assert.equal(grown.find(r=>r.id==='short').h,2);assert.equal(grown.find(r=>r.id==='below').y,2);assert.equal(grown[0].y,rects[0].y);assert.equal(rects[1].h,1);
+});
+
+test('fixed-seed content-space edits preserve intent, peer facts, and deterministic row spacing',()=>{
+ let seed=7,edits=0;
+ const rnd=n=>{seed=(seed*1103515245+12345)&0x7fffffff;return (seed>>12)%n;};
+ for(let run=0;run<40000;run++){
+  const columns=rnd(2)?12:4,n=2+rnd(6),ids=['budget',...'abcdefg'.slice(0,n-1)];
+  const authored=ids.map(id=>{const w=Math.min(columns,id==='budget'?2+rnd(columns-1):1+rnd(columns));return {id,x:rnd(columns-w+1),y:rnd(6),w,h:1+rnd(2)};}),before=structuredClone(authored);
+  const m=measures(Object.fromEntries(ids.map(id=>[id,1+rnd(4)])),Object.fromEntries(ids.map(id=>[id,1+rnd(3)])),authored.filter(r=>r.id!=='budget'&&r.w===1).map(r=>r.id));
+  const unsaved=new Set(ids.filter(id=>id!=='budget'&&rnd(4)===0)),content=fitFolioRects(authored,m,columns,unsaved);
+  assert.ok(clear(content));
+  const saved=authored.filter(r=>!unsaved.has(r.id)),alone=fitFolioRects(saved,m,columns);
+  for(const r of alone){
+   assert.ok(at(content,r.id).y>=r.y);
+   if(![...unsaved].some(id=>m.folded.has(id)))assert.equal(at(content,r.id).y,r.y,'new categories leave saved cards in place');
+  }
+  const id=ids[rnd(n)],seen=at(content,id),editor=editorFolioRects(content,id,1);
+  assert.ok(clear(editor));assert.equal(at(editor,id).y,seen.y);
+  for(const r of editor){const c=at(content,r.id);assert.ok(r.y>=c.y&&r.x===c.x&&r.w===c.w);}
+  assert.equal(commitFolioEdit(authored,m,columns,id,{...seen},unsaved),authored);
+  const kind=rnd(4),delta=kind===0?{x:Math.max(0,Math.min(columns-seen.w,seen.x+(rnd(2)?1:-1)))}:kind===1?{y:Math.max(0,seen.y+(rnd(2)?1:-1))}:kind===2?{w:Math.min(columns,seen.w+1)}:{h:seen.h+1};
+  const next=commitFolioEdit(authored,m,columns,id,delta,unsaved),after=fitFolioRects(next,m,columns);
+  assert.deepEqual(authored,before);
+  const body=Object.fromEntries(content.map(r=>[r.id,r.h*96-16-8*rnd(9)])),tracks=folioTracks(content,body,80),lines=[0];
+  tracks.forEach(v=>lines.push(lines.at(-1)+v+16));
+  for(const r of content){assert.equal(lines[r.y]%8,0);assert.ok(lines[r.y+r.h]-lines[r.y]>=body[r.id]+16);}
+  for(let k=1;k<lines.length;k++){
+   const ends=content.filter(r=>r.y+r.h===k);
+   if(ends.length)assert.equal(Math.min(...ends.map(r=>lines[k]-lines[r.y]-body[r.id])),16);
+  }
+  if(next===authored)continue;
+  edits++;
+  const want={...seen,...delta};want.x=Math.min(want.x,columns-want.w);
+  assert.deepEqual([at(after,id).x,at(after,id).y,at(after,id).w],[want.x,want.y,want.w]);
+  if(kind===3)assert.ok(at(after,id).h>=want.h);
+  assert.ok(clear(after));
+  for(const r of after)if(r.id!==id){const c=at(content,r.id);assert.ok(r.y>=c.y&&r.x===c.x&&r.w===c.w);}
+  if(kind!==3)assert.equal(at(next,id).h,at(authored,id).h);
+  if(kind!==2)assert.equal(at(next,id).w,at(authored,id).w);
+  for(const r of next)if(r.id!==id)for(const key of ['x','w','h'])assert.equal(r[key],at(authored,r.id)[key]);
+ }
+ assert.ok(edits>30000);
 });
