@@ -94,7 +94,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
   const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();
   void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);
   return()=>{active=false;observer.disconnect();document.fonts.removeEventListener('loadingdone',measure);};
- },[budget,phone,row,width,preview]);
+ },[budget,phone,row,width,preview,stack]);
  function persist(next:FolioRect[]|null){
   if(!next)return;
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
