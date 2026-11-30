@@ -70,7 +70,10 @@
 .folio-breakdown dd{margin:0;white-space:normal;overflow-wrap:anywhere}
 .folio-allocation{margin-top:16px}
 .folio-window>header>div{display:flex;gap:8px}
-.folio-parent-path{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:#59665c;line-height:1.6;margin-bottom:16px;overflow-wrap:anywhere}
+.folio-parent-path{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;font-size:12px;color:#59665c;line-height:1.6;margin-bottom:16px;min-width:0;white-space:nowrap}
+.folio-parent-path>span:not([aria-hidden]){flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.folio-parent-path>span[aria-hidden],.folio-parent-path>span:last-child{flex:none}
+.folio-parent-path .folio-parent-link{flex:0 1 auto;min-width:44px;max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .folio-parent-path button{font-size:12px!important}
 .folio-window-total{display:block;font-size:26px;white-space:normal;overflow-wrap:anywhere;margin:16px 0}
 .folio-window-order,.folio-pagination>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -177,6 +180,10 @@
 .folio-project-period select{font-size:13px;padding-inline:12px}
 .folio-notice:empty{display:none}
 .folio-tile-count{display:block;font-size:12px;color:#536156;margin-top:8px}
+.folio-overage{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font-size:14px;line-height:1.5;color:var(--danger)}
+.folio-overage .money{white-space:nowrap}
+.folio-parent>.folio-overage{margin:-8px 0 16px}
+.folio-grid-overage{margin-top:8px}
 @media(max-width:640px){.folio-grid-open dl>div:first-child{grid-column:1/-1;grid-row:auto}}
 @media(max-width:360px){.folio-tiles{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:360px){.folio-project-period .period-controls{grid-template-columns:minmax(0,1fr)}.folio-project-period .period-controls>button{justify-self:end}}

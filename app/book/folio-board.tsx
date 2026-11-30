@@ -2,7 +2,7 @@
 
 import {useEffect,useRef,useState,type ReactNode,type PointerEvent,type SetStateAction} from 'react';
 import {money,totals,type Budget,type Expense} from './model.mjs';
-import {changeFolio,folioView,folioCategories,sections,sectionLabel,sectionEntries,sectionAmount,sourceId,type FolioAction} from './folio-model.mjs';
+import {changeFolio,folioView,folioCategories,sections,sectionLabel,sectionEntries,sectionAmount,sourceId,categoryOverage,type FolioAction} from './folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook} from './folio-export.mjs';
 import {saveFile} from './platform';
 import {displayDate} from './repeat-entry';
@@ -25,6 +25,7 @@ export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpen
   function save(action:FolioAction){const ok=setBudget(b=>changeFolio(b,action));setNotice(ok?'Layout saved. Money is unchanged.':'Layout is only on this page. Download a backup before leaving.');}
   function open(next:string|null){setOwner(next);setArranging(false);setNotice('');}
   function parentName(id:string){return id==='budget'?'Budget':categories.find(c=>c.id===id)?.name??'Category';}
+  function overState(id:string){const over=categoryOverage(budget,id);return over>0?<span className="folio-overage">Over by <span className="money">{money(over)}</span></span>:null;}
   function focusWindow(id:string,section:string){const target=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===sourceId(id,section));target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'});}
   function lift(id:string,section:string){setActive(a=>({...a,[id]:null}));if(view.windows.some(w=>w.sourceNodeId===sourceId(id,section))){focusWindow(id,section);return;}focusTarget.current=sourceId(id,section);save({type:'lift',owner:id,section});setOwner(id);}
   function showSection(id:string,section:string){if(view.windows.some(w=>w.sourceNodeId===sourceId(id,section))){setActive(a=>({...a,[id]:null}));focusWindow(id,section);}else setActive(a=>({...a,[id]:a[id]===section?null:section}));}
@@ -45,7 +46,8 @@ export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpen
       <button className="folio-tile-read" aria-expanded={expanded} onClick={()=>showSection(id,section)}>
         <strong className={section==='entries'?'':'money'}>{unbudgeted?'Not set':section==='entries'?`${amount} ${amount===1?'entry':'entries'}`:money(section==='left'?Math.abs(amount):amount)}</strong>
         {!['left','entries'].includes(section)&&<span className="folio-tile-count">{rows.length} {rows.length===1?'entry':'entries'}</span>}
-        <span className="folio-tile-preview">{section==='left'?'After Paid and open Committed':rows.length?rows.slice(0,2).map(e=><span key={e.id}>{e.description}{section==='entries'?` · ${money(e.amount)}`:''}</span>):'No entries yet'}</span>
+        {section==='spending'&&overState(id)}
+        <span className="folio-tile-preview">{section==='left'?'After Paid and open Committed':!rows.length?'No entries yet':section==='entries'?rows.slice(0,2).map(e=><span key={e.id}>{e.description} · {money(e.amount)}</span>):<span>{rows[0].description}{rows.length>1?` + ${rows.length-1} more`:''}</span>}</span>
       </button>
       {arranging&&<div className="folio-tile-order"><button className="outline-button" disabled={index===0} onClick={()=>save({type:'order',owner:id,id:section,direction:-1})}>Earlier</button><button className="outline-button" disabled={index===sections(budget,id).length-1} onClick={()=>save({type:'order',owner:id,id:section,direction:1})}>Later</button></div>}
     </article>;}
@@ -53,14 +55,16 @@ export default function FolioBoard({budget,book,setBudget,onDetail,onPlan,onSpen
     <section className={`folio-parent ${id==='budget'?'budget-parent':'category-parent'}`} aria-label={`${parentName(id)} smart stack`}>
       <header><div><h2>{parentName(id)}</h2><p>{id==='budget'?'Whole project':'Project category'} · USD</p></div><button className="folio-icon outline-button" aria-label={`Arrange ${parentName(id)} sections`} aria-pressed={arranging} onClick={()=>setArranging(!arranging)}><Glyph kind="arrange"/></button></header>
       <p className="folio-approved">{id==='budget'?'Approved':'Allocation'} <span className="money">{id==='budget'?(budget.budgetSet===false?'Not set yet':money(budget.total)):money(categories.find(c=>c.id===id)?.amount??0)}</span></p>
+      {overState(id)}
       <div className="folio-tiles">{sections(budget,id).map((s,i)=>tile(id,s,i))}</div>
       {selected&&<section className="folio-selected" aria-label={`${sectionLabel(selected)} breakdown`}><header><h3>{sectionLabel(selected)} · breakdown</h3><button className="folio-icon outline-button" aria-label={`Hide ${sectionLabel(selected)} breakdown`} onClick={()=>setActive(a=>({...a,[id]:null}))}><Glyph kind="close"/></button></header>{breakdown(id,selected)}</section>}
       {id==='budget'?<aside className="folio-relationship" aria-label="Budget relationship guide"><p>Planned → Committed → Paid</p><p>Estimates can become bills, then payments. Paid replaces its matching commitment; it never counts twice.</p><p>Room left = Approved − Paid − open Committed.</p><button className="outline-button" onClick={()=>onDetail('budget')}>Budget details & settings</button></aside>:<button className="outline-button folio-allocation" onClick={()=>onDetail('category:'+id)}>Category details</button>}
     </section>
     {windows.map((w,i)=><article className="folio-window" style={{gridColumn:`span ${w.webSpan}`}} key={w.sourceNodeId} tabIndex={-1} data-source-id={w.sourceNodeId}>
-      <nav className="folio-parent-path" aria-label="Card parent"><span>{book.name.replace(/ \(restored\)$/,'')}</span><span aria-hidden="true">›</span><span>{budget.name}</span><span aria-hidden="true">›</span><button className="folio-parent-link" onClick={()=>{root.current?.querySelector('.folio-parent')?.scrollIntoView({block:'start'});}}>{parentName(id)}</button><span aria-hidden="true">›</span><span>{sectionLabel(w.section)}</span></nav>
+      <nav className="folio-parent-path" aria-label="Card parent"><span title={book.name}>{book.name.replace(/ \(restored\)$/,'')}</span><span aria-hidden="true">›</span><span title={budget.name}>{budget.name}</span><span aria-hidden="true">›</span><button className="folio-parent-link" title={parentName(id)} onClick={()=>{root.current?.querySelector('.folio-parent')?.scrollIntoView({block:'start'});}}>{parentName(id)}</button><span aria-hidden="true">›</span><span>{sectionLabel(w.section)}</span></nav>
       <header><h2>{sectionLabel(w.section)}</h2><div><button className="folio-icon outline-button" aria-label={`${w.webSpan===6?'Narrow':'Widen'} ${sectionLabel(w.section)} card`} onClick={()=>save({type:'size',id:w.sourceNodeId})}><Glyph kind="size"/></button><button className="folio-icon outline-button" aria-label={`Return ${sectionLabel(w.section)} to ${parentName(id)}`} onClick={()=>{setActive(a=>({...a,[id]:w.section}));save({type:'return',id:w.sourceNodeId});}}><Glyph kind="back"/></button></div></header>
       {w.section!=='entries'&&<strong className="folio-window-total money">{w.section==='left'&&budget.budgetSet===false?'Not set':money(sectionAmount(budget,id,w.section))}</strong>}
+      {w.section==='spending'&&overState(id)}
       {breakdown(id,w.section)}{windows.length>1&&<div className="folio-window-order"><button className="outline-button" disabled={i===0} onClick={()=>save({type:'order',id:w.sourceNodeId,direction:-1})}>Move earlier</button><button className="outline-button" disabled={i===windows.length-1} onClick={()=>save({type:'order',id:w.sourceNodeId,direction:1})}>Move later</button></div>}
     </article>)}
   </div></>;}

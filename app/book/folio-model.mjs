@@ -25,6 +25,11 @@ export function sectionAmount(budget, owner, section) {
   if(section==='spending')return round(t.spent+t.committed);
   return round(sectionEntries(budget,owner,section).reduce((sum,e)=>sum+e.amount,0));
 }
+// Same headroom equation as the category detail; Planned never reduces it.
+export function categoryOverage(budget, owner) {
+  if(budget.budgetSet===false||!budget.categories.some(c=>c.id===owner))return 0;
+  return Math.max(0,-totals(budget,owner).left);
+}
 // Layout changes hold references only. Never copy or mutate expense facts.
 export function changeFolio(budget, action) {
   const previous=folioView(budget), view=structuredClone(previous);

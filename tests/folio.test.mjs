@@ -1,13 +1,29 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
-import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId} from '../app/book/folio-model.mjs';
+import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
 import {hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioBudgetColumns,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
 
 const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
 const at=(rects,id)=>rects.find(r=>r.id===id);
 const clear=rects=>rects.every((a,i)=>rects.every((b,j)=>i===j||!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)));
+
+test('category overage uses paid plus open commitments, not estimates, and preserves source facts',()=>{
+ const b=exampleBudget(),id=b.categories[0].id;b.total=24000;
+ b.categories=[{...b.categories[0],amount:12000}];
+ b.expenses=[{...b.expenses[0],categoryId:id,amount:9800,status:'paid',history:['paid']},{...b.expenses[0],id:'open',categoryId:id,amount:5600,status:'committed',history:['committed']},{...b.expenses[0],id:'estimate',categoryId:id,amount:60000,status:'planned',history:['planned']}];
+ const before=structuredClone(b);
+ assert.equal(categoryOverage(b,id),3400);assert.deepEqual(b,before);
+ b.categories[0].amount=15400;assert.equal(categoryOverage(b,id),0);
+ b.categories[0].amount=20000;assert.equal(categoryOverage(b,id),0);
+ b.categories[0].amount=0;assert.equal(categoryOverage(b,id),15400);
+ b.budgetSet=false;assert.equal(categoryOverage(b,id),0);
+ b.budgetSet=true;b.categories[0].amount=.29;b.expenses=b.expenses.slice(0,2).map((e,i)=>({...e,amount:i?.2:.1}));
+ assert.equal(categoryOverage(b,id),.01);
+ b.expenses=b.expenses.map(e=>({...e,status:'planned',history:['planned']}));assert.equal(categoryOverage(b,id),0);
+ assert.equal(categoryOverage(b,'budget'),0);assert.equal(categoryOverage(b,'missing'),0);
+});
 
 test('widening at the right edge saves an in-bounds rectangle that survives the real backup validator',()=>{
  for(const [profile,columns] of [['phone',4],['web',12]]){
