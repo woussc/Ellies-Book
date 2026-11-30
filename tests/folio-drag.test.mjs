@@ -1,0 +1,49 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {pushFolioRects,folioDragTarget,restoreFolioRects} from '../app/book/folio-layout.mjs';
+import {exampleBudget,serializeBook,parseBook} from '../app/book/model.mjs';
+import {changeFolio} from '../app/book/folio-model.mjs';
+
+test('a pushed card takes the nearest free slot; unaffected cards stay still',()=>{
+ const rects=[{id:'a',x:0,y:0,w:2,h:2},{id:'b',x:2,y:0,w:2,h:2},{id:'c',x:0,y:2,w:4,h:2}];
+ const before=structuredClone(rects),next=pushFolioRects(rects,{...rects[0],x:2},4,4);
+ assert.deepEqual(next,[{...rects[0],x:2},{...rects[1],x:0},rects[2]]);
+ assert.deepEqual(rects,before);
+ assert.equal(pushFolioRects(rects,{...rects[0],w:4},4,4),null);
+ assert.equal(pushFolioRects(rects,{...rects[0],x:3},4,4),null);
+});
+
+test('every resize edge anchors its opposite edge, including at grid bounds',()=>{
+ const r={id:'a',x:2,y:2,w:2,h:2},rows=[0,80,160,240,320,400,480];
+ const drag=(edge,dx,dy)=>folioDragTarget(r,edge,dx,dy,{pitch:100,rows,rowPitch:80,columns:4,maxRows:6,minW:1,minH:1});
+ assert.deepEqual(drag('e',900,0),r);
+ assert.deepEqual(drag('w',-900,0),{...r,x:0,w:4});
+ assert.deepEqual(drag('nw',-100,-80),{...r,x:1,y:1,w:3,h:3});
+ assert.deepEqual(drag('n',0,-900),{...r,y:0,h:4});
+ assert.deepEqual(drag('s',0,900),{...r,h:4});
+ assert.deepEqual(drag('se',-900,-900),{...r,w:1,h:1});
+ assert.deepEqual(drag('move',-900,-900),{...r,x:0,y:0});
+});
+
+test('restoring a hidden card uses the same push rule and keeps every source fact',()=>{
+ const rects=[{id:'a',x:0,y:0,w:2,h:2},{id:'b',x:0,y:0,w:2,h:2},{id:'c',x:2,y:0,w:2,h:4}];
+ const next=restoreFolioRects(rects,new Set(['a','b','c']),new Set(['b']),4,4);
+ assert.deepEqual(next,[{...rects[0],y:2},rects[1],rects[2]]);
+ assert.equal(restoreFolioRects(rects,new Set(['a','b','c']),new Set(['b']),4,2),null);
+ const b=changeFolio(exampleBudget(),{type:'reset'}),before=structuredClone(b);
+ b.board.folio.hidden=[b.categories[0].id];b.board.folio.layouts={'phone:budget':[{id:'planned',x:0,y:0,w:4,h:2}]};
+ const restored=parseBook(serializeBook(b));assert.deepEqual(restored.board.folio,b.board.folio);
+ delete b.board;delete before.board;assert.deepEqual(b,before);
+});
+
+test('collision solver is deterministic, bounded and never overlaps after repeated edits',()=>{
+ let seed=19;const rnd=n=>{seed=(seed*1664525+1013904223)>>>0;return seed%n;};
+ let rects=Array.from({length:8},(_,i)=>({id:String(i),x:i%4,y:Math.floor(i/4)*2,w:1,h:2}));
+ for(let i=0;i<1000;i++){
+  const target={...rects[rnd(rects.length)],x:rnd(4),y:rnd(12)},next=pushFolioRects(rects,target,4,14);
+  assert.deepEqual(pushFolioRects(rects,target,4,14),next);
+  if(!next)continue;
+  for(const a of next){assert.ok(a.x>=0&&a.y>=0&&a.x+a.w<=4&&a.y+a.h<=14);for(const b of next)if(a!==b)assert.ok(!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y));}
+  rects=next;
+ }
+});

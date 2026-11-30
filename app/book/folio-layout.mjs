@@ -24,6 +24,52 @@ export function defaultFolioRects(ids,phone,heights={}){
  return initial.filter(r=>r.id).concat(ids.slice(4).map((id,i)=>({id,x:phone?2:i===0?10:(i-1)%3*4,y:phone?budget+top+i*h(id):i===0?Math.max(h(ids[2]),h(ids[3])):top+h(ids[1])+Math.floor((i-1)/3)*h(id),w:phone?2:i===0?2:4,h:h(id)})));
 }
 const overlaps=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+// Keep every unaffected card fixed. Collisions take the nearest free slot,
+// with reading order as the tie-break. A full grid rejects the whole edit.
+export function pushFolioRects(rects,target,columns,maxRows){
+ if(target.x<0||target.y<0||target.x+target.w>columns||target.y+target.h>maxRows)return null;
+ const peers=rects.filter(r=>r.id!==target.id),placed=[target,...peers.filter(r=>!overlaps(r,target))];
+ for(const r of peers.filter(r=>overlaps(r,target))){
+  let best=null,distance=Infinity;
+  for(let y=0;y<=maxRows-r.h;y++)for(let x=0;x<=columns-r.w;x++){
+   const d=Math.abs(x-r.x)+Math.abs(y-r.y),p={...r,x,y};
+   if(d<distance&&!placed.some(a=>overlaps(a,p))){best=p;distance=d;}
+  }
+  if(!best)return null;
+  placed.push(best);
+ }
+ return rects.map(r=>placed.find(p=>p.id===r.id));
+}
+export function restoreFolioRects(rects,wanted,previouslyHidden,columns,maxRows){
+ let visible=rects.filter(r=>wanted.has(r.id)&&!previouslyHidden.has(r.id));
+ for(const remembered of rects.filter(r=>wanted.has(r.id)&&previouslyHidden.has(r.id))){
+  let next=pushFolioRects([...visible,remembered],remembered,columns,maxRows);
+  if(!next){
+   const options=[];
+   for(let y=0;y<=maxRows-remembered.h;y++)for(let x=0;x<=columns-remembered.w;x++)options.push({...remembered,x,y});
+   options.sort((a,b)=>(Math.abs(a.x-remembered.x)+Math.abs(a.y-remembered.y))-(Math.abs(b.x-remembered.x)+Math.abs(b.y-remembered.y))||a.y-b.y||a.x-b.x);
+   for(const target of options){next=pushFolioRects([...visible,target],target,columns,maxRows);if(next)break;}
+  }
+  if(!next)return null;
+  visible=next;
+ }
+ return rects.map(r=>visible.find(v=>v.id===r.id)??r);
+}
+export function folioDragTarget(rect,edge,dx,dy,{pitch,rows,rowPitch,columns,maxRows,minW=1,minH=1}){
+ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),r={...rect};
+ const at=i=>rows[i]??rows.at(-1)+(i-rows.length+1)*rowPitch;
+ const rowAt=p=>nearestFolioRow(rows,p,rowPitch);
+ if(edge==='move'){
+  r.x=clamp(Math.round(rect.x+dx/pitch),0,columns-rect.w);
+  r.y=clamp(rowAt(at(rect.y)+dy),0,maxRows-rect.h);
+ }else{
+  if(edge.includes('e'))r.w=clamp(Math.round(rect.w+dx/pitch),minW,columns-rect.x);
+  if(edge.includes('w')){r.x=clamp(Math.round(rect.x+dx/pitch),0,rect.x+rect.w-minW);r.w=rect.x+rect.w-r.x;}
+  if(edge.includes('s'))r.h=clamp(rowAt(at(rect.y+rect.h)+dy)-rect.y,minH,maxRows-rect.y);
+  if(edge.includes('n')){r.y=clamp(rowAt(at(rect.y)+dy),0,rect.y+rect.h-minH);r.h=rect.y+rect.h-r.y;}
+ }
+ return r;
+}
 export function hydrateFolioRects(saved,defaults){
  const ids=new Set(defaults.map(r=>r.id)),known=new Set(saved?.map(r=>r.id)),missing=defaults.filter(r=>!known.has(r.id));
  return {rects:[...(saved??[]).filter(r=>ids.has(r.id)),...missing],unsaved:new Set(missing.map(r=>r.id))};

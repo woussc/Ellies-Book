@@ -406,9 +406,9 @@ for(const engine of engines){
    if(w===320){
     const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
     assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
-    await click('Edit layout');await p.locator('.folio-layout-toolbar select').selectOption(category.id);
+    await click('Edit layout');await card.locator('.folio-grid-open').click();
     const before=await card.evaluate(el=>el.getBoundingClientRect().x);
-    await click('Move right');assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
+    await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
     await click('Undo layout');await click('Finish editing layout');
    }
   }

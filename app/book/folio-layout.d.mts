@@ -1,6 +1,10 @@
 export type FolioRect={id:string;x:number;y:number;w:number;h:number};
 export type FolioMeasures={minH:Record<string,number>;minW:Record<string,number>;folded:Set<string>};
 export type FolioDelta=Partial<Pick<FolioRect,'x'|'y'|'w'|'h'>>;
+export type FolioEdge='move'|'n'|'e'|'s'|'w'|'nw'|'ne'|'sw'|'se';
+export function pushFolioRects(rects:FolioRect[],target:FolioRect,columns:number,maxRows:number):FolioRect[]|null;
+export function restoreFolioRects(rects:FolioRect[],wanted:Set<string>,previouslyHidden:Set<string>,columns:number,maxRows:number):FolioRect[]|null;
+export function folioDragTarget(rect:FolioRect,edge:FolioEdge,dx:number,dy:number,grid:{pitch:number;rows:number[];rowPitch:number;columns:number;maxRows:number;minW?:number;minH?:number}):FolioRect;
 export function nearestFolioRow(starts:number[],position:number,pitch:number):number;
 export function defaultFolioRects(ids:string[],phone:boolean,heights?:Record<string,number>):FolioRect[];
 export function hydrateFolioRects(saved:FolioRect[]|undefined,defaults:FolioRect[]):{rects:FolioRect[];unsaved:Set<string>};
