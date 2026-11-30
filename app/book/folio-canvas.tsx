@@ -6,7 +6,7 @@ import {folioView,folioCategories,sectionAmount,sectionLabel} from './folio-mode
 import {boardLayout} from './board-model.mjs';
 import {defaultFolioRects,hydrateFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit,nearestFolioRow,folioTracks,folioCardHeight,folioBudgetColumns,type FolioRect,type FolioDelta} from './folio-layout.mjs';
 
-type Gesture={id:string;x:number;y:number;rect:FolioRect;rows:number[];profile:string;width:number;kind:'move'|'resize';cancelled?:boolean};
+type Gesture={id:string;x:number;y:number;rect:FolioRect;rows:number[];profile:string;width:number;minWidth:number;minHeight:number;budget:Budget;commit:(delta:FolioDelta)=>FolioRect[]|null;kind:'move'|'resize';cancelled?:boolean};
 
 const subscribe=(fn:()=>void)=>{const m=matchMedia('(max-width:640px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);};
 export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{editing:boolean;budget:Budget;setBudget:(next:SetStateAction<Budget>)=>boolean;onOpen:(id:string)=>void;onEntry:(id:string)=>void}){
@@ -31,8 +31,8 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
  const [held,setHeld]=useState<{id:string;dx:number;dy:number}|null>(null);
  useEffect(()=>{const el=root.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.clientWidth));ro.observe(el);return()=>ro.disconnect();},[]);
  useLayoutEffect(()=>{const el=root.current;if(!el)return;const measure=()=>{const next:Record<string,number>={},natural:Record<string,number>={},pixels:Record<string,number>={};let chrome=0;el.querySelectorAll<HTMLElement>('[data-folio-content]').forEach(n=>{const card=n.parentElement!,style=getComputedStyle(card),handles=card.querySelector<HTMLElement>('.folio-grid-handles');const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);const extra=handles?handles.getBoundingClientRect().height+16:0;chrome=Math.max(chrome,extra);pixels[n.dataset.folioContent!]=Math.max(n.scrollHeight,n.getBoundingClientRect().height)+insets;next[n.dataset.folioContent!]=Math.max(1,Math.ceil((pixels[n.dataset.folioContent!]+extra+16)/(row+16)));natural[n.dataset.folioContent!]=Math.max(1,Math.ceil((pixels[n.dataset.folioContent!]+16)/(row+16)));});setMinimums(previous=>JSON.stringify(previous)===JSON.stringify(next)?previous:next);setNaturalMinimums(previous=>JSON.stringify(previous)===JSON.stringify(natural)?previous:natural);setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);setHandlePixels(Math.ceil(chrome/8)*8);};const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();return()=>observer.disconnect();},[budget,phone,row,width,editing,selected]);
- function persist(id:string,delta:FolioDelta){
-  const next=commitFolioEdit(candidate,measures,columns,id,delta,unsaved);if(next===candidate)return;
+ function persist(next:FolioRect[]|null){
+  if(!next)return;
   const ok=setBudget(b=>({...b,board:{...boardLayout(b),folio:{...folioView(b),layouts:{...folioView(b).layouts,[profile]:next}}}}));
   setUndo(u=>({...u,[historyKey]:[...(u[historyKey]??[]).slice(-19),stored?structuredClone(stored):null]}));
   setNotice(ok?'Layout saved. Money is unchanged.':'Layout is not saved. Download a backup before leaving.');
@@ -44,28 +44,31 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing}:{e
  }
  function cancel(){if(gesture.current)gesture.current.cancelled=true;setHeld(null);setPreview(null);}
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')cancel();};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key);},[]);
- function command(kind:string){const r=contentRects.find(x=>x.id===selected);if(!r)return;const delta:FolioDelta={};if(kind==='left')delta.x=Math.max(0,r.x-1);if(kind==='right')delta.x=Math.min(columns-r.w,r.x+1);if(kind==='up')delta.y=Math.max(0,r.y-1);if(kind==='down')delta.y=r.y+1;if(kind==='wider')delta.w=Math.min(columns,r.w+1);if(kind==='narrower')delta.w=Math.max(r.id==='budget'?2:1,(candidate.find(item=>item.id===r.id)?.w??r.w)-1);if(kind==='taller')delta.h=r.h+1;if(kind==='shorter')delta.h=Math.max(naturalMinimums[r.id]??1,r.h-1);persist(r.id,delta);}
+ function command(kind:string){const r=contentRects.find(x=>x.id===selected);if(!r)return;const delta:FolioDelta={};if(kind==='left')delta.x=Math.max(0,r.x-1);if(kind==='right')delta.x=Math.min(columns-r.w,r.x+1);if(kind==='up')delta.y=Math.max(0,r.y-1);if(kind==='down')delta.y=r.y+1;if(kind==='wider')delta.w=Math.min(columns,r.w+1);if(kind==='narrower')delta.w=Math.max(r.id==='budget'?2:1,(candidate.find(item=>item.id===r.id)?.w??r.w)-1);if(kind==='taller')delta.h=r.h+1;if(kind==='shorter')delta.h=Math.max(naturalMinimums[r.id]??1,r.h-1);const next=commitFolioEdit(candidate,measures,columns,r.id,delta,unsaved);persist(next===candidate?null:next);}
  function gestureDelta(g:Gesture,dx:number,dy:number):FolioDelta{
   const at=(index:number)=>g.rows[index]??g.rows.at(-1)!+(index-g.rows.length+1)*(row+16);
   return g.kind==='move'
    ? {x:Math.max(0,Math.min(columns-g.rect.w,Math.round(g.rect.x+dx/pitch))),y:nearestFolioRow(g.rows,at(g.rect.y)+dy,row+16)}
-   : {w:Math.max(g.id==='budget'?2:minWidths[g.id]??1,Math.min(columns,Math.round(g.rect.w+dx/pitch))),h:Math.max(naturalMinimums[g.id]??1,nearestFolioRow(g.rows,at(g.rect.y+g.rect.h)+dy,row+16)-g.rect.y)};
+   : {w:Math.max(g.id==='budget'?2:g.minWidth,Math.min(columns,Math.round(g.rect.w+dx/pitch))),h:Math.max(g.minHeight,nearestFolioRow(g.rows,at(g.rect.y+g.rect.h)+dy,row+16)-g.rect.y)};
  }
  function handles(r:FolioRect){return editing&&selected===r.id?<div className="folio-grid-handles">{(['move','resize'] as const).map(kind=><button key={kind} className={`outline-button folio-grid-${kind}`} aria-label={`${kind==='move'?'Move':'Resize'} ${r.id==='budget'?'Budget':categories.find(c=>c.id===r.id)?.name}`}
   onPointerDown={e=>{
    const grid=root.current;if(e.button!==0||!e.isPrimary||!grid)return;
    const content=contentRects.find(item=>item.id===r.id);if(!content)return;
-   e.currentTarget.setPointerCapture(e.pointerId);gesture.current={id:r.id,x:e.clientX,y:e.clientY,rect:content,kind,rows:rowStarts,profile,width};
+   // Keep the edit basis from pointer-down. Preview unfolding changes live
+   // minimums; feeding those back into the release would erase the user's edit.
+   const commit=(delta:FolioDelta)=>{const next=commitFolioEdit(candidate,measures,columns,r.id,delta,unsaved);return next===candidate?null:next;};
+   e.currentTarget.setPointerCapture(e.pointerId);gesture.current={id:r.id,x:e.clientX,y:e.clientY,rect:content,kind,rows:rowStarts,profile,width,minWidth:minWidths[r.id]??1,minHeight:naturalMinimums[r.id]??1,budget,commit};
   }}
   onPointerMove={e=>{
-   const g=gesture.current;if(!g||g.cancelled)return;if(g.profile!==profile||g.width!==width){cancel();return;}
+   const g=gesture.current;if(!g||g.cancelled)return;if(g.profile!==profile||g.width!==width||g.budget!==budget){cancel();return;}
    const dx=e.clientX-g.x,dy=e.clientY-g.y;
-   if(g.kind==='move')setHeld({id:g.id,dx,dy});else setPreview(commitFolioEdit(candidate,measures,columns,g.id,gestureDelta(g,dx,dy),unsaved));
+   if(g.kind==='move')setHeld({id:g.id,dx,dy});else setPreview(g.commit(gestureDelta(g,dx,dy)));
   }}
   onPointerUp={e=>{
    const g=gesture.current;gesture.current=null;setHeld(null);setPreview(null);
-   if(!g||g.cancelled||g.profile!==profile||g.width!==width)return;
-   persist(g.id,gestureDelta(g,e.clientX-g.x,e.clientY-g.y));
+   if(!g||g.cancelled||g.profile!==profile||g.width!==width||g.budget!==budget)return;
+   persist(g.commit(gestureDelta(g,e.clientX-g.x,e.clientY-g.y)));
   }}
   onPointerCancel={cancel} onLostPointerCapture={()=>{gesture.current=null;setHeld(null);setPreview(null);}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={kind==='move'?'M5 8h14M5 12h14M5 16h14':'m5 19 14-14M10 5h9v9M5 10v9h9'}/></svg></button>)}</div>:null;}
  return <section className="folio-grid-section"><div className="folio-layout-toolbar">{editing&&<><label>Node <select value={selected} onChange={e=>setSelected(e.target.value)}><option value="budget">Budget</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div>{[['left','Move left'],['right','Move right'],['up','Move up'],['down','Move down'],['wider','Wider'],['narrower','Narrower'],['taller','Taller'],['shorter','Shorter']].map(([key,label])=><button className="outline-button" key={key} disabled={key==='narrower'&&(candidate.find(r=>r.id===selected)?.w??1)<=(selected==='budget'?2:1)} onClick={()=>command(key)}>{label}</button>)}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button></div></>}</div>
