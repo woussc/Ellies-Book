@@ -65,10 +65,10 @@
 .folio-records>p,.folio-breakdown p,.folio-relationship p{font-size:13px;line-height:1.65;max-width:65ch}
 .folio-relationship{display:grid;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--folio-line)}
 .folio-relationship p:first-child{font-weight:650}
-.folio-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:480px;margin:0}
-.folio-stages>div{position:relative;min-width:0}
-.folio-stages>div+div::before{content:'→';position:absolute;left:-13px;color:#59665c}
-.folio-stages dt{font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.folio-stages{--stage-gap:32px;display:grid;grid-template-columns:repeat(3,minmax(0,max-content));gap:var(--stage-gap);max-width:480px;margin:0}
+.folio-stages>div{min-width:0}
+.folio-stages>div+div dt::before{content:'→';position:absolute;right:calc(100% + (var(--stage-gap) - 16px)/2);top:0;width:16px;text-align:center;font-weight:400;line-height:inherit;color:#59665c}
+.folio-stages dt{position:relative;font-size:12px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
 .folio-stages dd{font-size:12px;color:#59665c;margin:2px 0 0;overflow-wrap:anywhere}
 .folio-over-budget{color:var(--danger)}
 .folio-breakdown dl{display:grid;gap:16px;margin:20px 0}
@@ -191,7 +191,7 @@
 .folio-parent>.folio-overage{margin:-8px 0 16px}
 .folio-grid-overage{margin-top:8px}
 @media(max-width:640px){.folio-grid-open dl>div:first-child{grid-column:1/-1;grid-row:auto}}
-@media(max-width:360px){.folio-tiles{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:360px){.folio-tiles{grid-template-columns:minmax(0,1fr)}.folio-stages{--stage-gap:24px}}
 @media(max-width:360px){.folio-project-period .period-controls{grid-template-columns:minmax(0,1fr)}.folio-project-period .period-controls>button{justify-self:end}}
 /* Stacked pull-outs are intentionally full-width, as in the approved phone. */
 @media(max-width:1000px){.folio-window .folio-window-size{display:none}}
