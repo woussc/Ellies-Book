@@ -4,7 +4,7 @@ import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mj
 import {boardLayout} from '../app/book/board-model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+import {mergeFolioPlacement,restoreFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
 
 const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
 const at=(rects,id)=>rects.find(r=>r.id===id);
@@ -73,6 +73,18 @@ test('explicit height intent survives the real backup validator without changing
  assert.deepEqual(totals(restored),before);
  rect.heightEdited='yes';
  assert.throws(()=>serializeBook(b),/Folio height preference/);
+});
+
+test('hiding then restoring a shortened automatic card does not falsely displace its neighbor',()=>{
+ const authored=[{id:'a',x:0,y:0,w:2,h:3,heightEdited:false},{id:'b',x:0,y:2,w:2,h:2,heightEdited:false}];
+ const before=fitFolioRects(authored,measures({a:2,b:2}),12);
+ const hiddenSave=mergeFolioPlacement(authored,before,before);
+ const visible=fitFolioRects(hiddenSave.filter(r=>r.id!=='a'),measures({b:2}),12);
+ const all=hiddenSave.map(r=>at(visible,r.id)??r);
+ const restored=restoreFolioRects(all,new Set(['a','b']),new Set(['a']),12,8);
+ const saved=mergeFolioPlacement(hiddenSave,all,restored);
+ assert.deepEqual([at(saved,'b').x,at(saved,'b').y],[0,2],'A two-row automatic card fits above its original neighbor');
+ assert.equal(at(saved,'a').heightEdited,false,'Remembering its last measured span is not a manual resize');
 });
 
 test('Budget figures use measured currency so larger text stays whole at full phone width',()=>{
