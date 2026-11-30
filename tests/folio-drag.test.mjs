@@ -13,6 +13,8 @@ test('moving or hiding a card does not save responsive positions of untouched pe
  assert.deepEqual(mergeFolioPlacement(authored,projected,restored),authored,'Restoring a free card does not bake responsive positions');
  const pushed=mergeFolioPlacement(authored,projected,[projected[0],{...projected[1],y:3},projected[2]],'a');
  assert.deepEqual(pushed[1],{...authored[1],y:3},'A pushed peer saves only its changed coordinate');
+ const horizontal=mergeFolioPlacement(authored,projected,[projected[0],{...projected[1],x:0},projected[2]],'b');
+ assert.deepEqual(horizontal[1],{...authored[1],x:0,y:2},'A sideways drop keeps the selected card at its displayed row, not its old responsive row');
 });
 
 test('a pushed card takes the nearest free slot; unaffected cards stay still',()=>{
