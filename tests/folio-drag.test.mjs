@@ -1,8 +1,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pushFolioRects,folioDragTarget,restoreFolioRects,mergeFolioPlacement} from '../app/book/folio-layout.mjs';
+import {pushFolioRects,folioDragTarget,restoreFolioRects,mergeFolioPlacement,folioRowLimit} from '../app/book/folio-layout.mjs';
 import {exampleBudget,serializeBook,parseBook} from '../app/book/model.mjs';
 import {changeFolio} from '../app/book/folio-model.mjs';
+
+test('a tightly packed phone board reserves a whole-card slot for ordinary sideways pushes',()=>{
+ const rects=[{id:'budget',x:0,y:0,w:4,h:5},{id:'home',x:0,y:5,w:2,h:3},{id:'food',x:2,y:5,w:2,h:3},{id:'travel',x:0,y:8,w:2,h:3},{id:'health',x:2,y:8,w:2,h:3},{id:'fun',x:0,y:11,w:4,h:3}],target={...rects[1],x:1};
+ assert.equal(pushFolioRects(rects,target,4,16),null,'Two spare rows cannot hold a displaced three-row card');
+ const limit=folioRowLimit(rects,true),placed=pushFolioRects(rects,target,4,limit);
+ assert.ok(placed,'A normal one-column move can push the packed row');
+ assert.equal(placed.find(r=>r.id==='home').x,1);
+ assert.ok(placed.every(r=>r.y+r.h<=limit));
+});
 
 test('moving or hiding a card does not save responsive positions of untouched peers',()=>{
  const authored=[{id:'a',x:0,y:0,w:2,h:1},{id:'b',x:8,y:0,w:4,h:1},{id:'hidden',x:0,y:4,w:2,h:1}];

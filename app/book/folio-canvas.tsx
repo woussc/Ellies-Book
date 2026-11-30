@@ -4,7 +4,7 @@ import {money,totals,type Budget} from './model.mjs';
 import {displayDate} from './repeat-entry';
 import {folioView,folioCategories,sectionAmount,sectionLabel,categoryOverage} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {defaultFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioBudgetColumns,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
+import {defaultFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioRowLimit,folioBudgetColumns,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
 import {useFolioDrag} from './use-folio-drag';
 
 const subscribe=(fn:()=>void)=>{const m=matchMedia('(max-width:640px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);};
@@ -68,7 +68,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
  const visible=[...contentRects].sort((a,b)=>a.y-b.y||a.x-b.x),pitch=(width+16)/columns;
  const bodyPixels:Record<string,number>=Object.fromEntries(contentRects.map(r=>[r.id,folioCardHeight(contentPixels[r.id]??0,authored.find(s=>s.id===r.id)?.h??0,naturalMinimums[r.id]??1,row)]));
  const tracks=folioTracks(visible,bodyPixels,row),rowStarts=[0];
- const maxRows=Math.min(10000,Math.max(phone?14:8,...contentRects.map(r=>r.y+r.h+2)));
+ const maxRows=folioRowLimit(contentRects,phone);
  if(editing)while(tracks.length<maxRows)tracks.push(row);
  for(const height of tracks)rowStarts.push(rowStarts.at(-1)!+height+16);
  useEffect(()=>{const el=root.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.clientWidth));ro.observe(el);return()=>ro.disconnect();},[]);
@@ -117,7 +117,7 @@ export default function FolioCanvas({budget,setBudget,onOpen,onEntry,editing,sta
    const cols=p==='phone'?4:12,base=p===profile?candidate:hydrateFolioRects(layouts[p],defaultFolioRects(categories.map(c=>c.id),p==='phone')).rects;
    const m=p===profile?measures:{minW:{},minH:{},folded:new Set<string>()};
    const seen=fitFolioRects(base.filter(r=>!hidden.includes(r.id)),m,cols);
-   const all=base.map(r=>seen.find(s=>s.id===r.id)??r),rows=Math.max(p==='phone'?14:8,...all.map(r=>r.y+r.h+2));
+   const all=base.map(r=>seen.find(s=>s.id===r.id)??r),rows=folioRowLimit(all,p==='phone');
    const next=restoreFolioRects(all,new Set(['budget',...cardDraft]),new Set(hidden),cols,rows);
    if(!next){setCardError('No room to show these cards. Make a little space in Edit layout, then try again.');return;}
    layouts[p]=mergeFolioPlacement(base,all,next);

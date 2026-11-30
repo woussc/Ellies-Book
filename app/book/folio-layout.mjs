@@ -4,6 +4,10 @@ export function folioCardHeight(contentPixels,requestedRows,minimumRows,row){
 export function folioNameOnly(rect,currencyMinSpan,phone){
  return rect.w<currencyMinSpan||!phone&&rect.compact===true&&rect.w<=2;
 }
+export function folioRowLimit(rects,phone){
+ const reserve=Math.max(2,...rects.map(r=>r.h));
+ return Math.min(10000,Math.max(phone?14:8,...rects.map(r=>r.y+r.h+reserve)));
+}
 export function folioBudgetColumns(cardWidth,moneyLength,phone,currencyWidth=moneyLength*(phone?11:12)){
  return (cardWidth-42)/2<currencyWidth+26?1:2;
 }
