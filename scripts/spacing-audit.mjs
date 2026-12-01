@@ -706,7 +706,7 @@ for(const engine of engines){
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
     const budget=p.locator('.budget-grid-node');
-    assert.match(await budget.locator('.signal-headline').innerText(),/^Over by\s+\$250\.00\s+After paid \+ committed$/);
+    assert.match((await budget.locator('.signal-headline').innerText()).trim(),/^Over by\s+\$250\.00\s+After paid \+ committed$/);
     assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
     assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
     const editBorder=await p.locator('.signal-edit').evaluate(el=>getComputedStyle(el).borderTopColor);
