@@ -33,6 +33,16 @@ function intrinsicWordWidth(content:HTMLElement,phone:boolean){
  for(const word of (title.textContent??'').split(/\s+/)){probe.textContent=word;width=Math.max(width,probe.getBoundingClientRect().width);}
  probe.remove();return Math.ceil(width)+1;
 }
+function intrinsicStageWidth(content:HTMLElement){
+ const label=content.querySelector<HTMLElement>('.folio-tile-label .signal-stage');
+ if(!label)return 0;
+ const probe=label.cloneNode(true) as HTMLElement;
+ probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;inset:0 auto auto 0;width:max-content;';
+ label.after(probe);
+ const width=Math.ceil(probe.getBoundingClientRect().width);
+ probe.remove();
+ return width;
+}
 type Stack={owner:string;ids:string[];fullWidth:string[];spans?:Record<string,number>;sources?:Record<string,{owner:string;section:string;name:string}>;render:(id:string,display:Display)=>ReactNode};
 function intrinsicContentHeight(content:HTMLElement){
  const folded=content.parentElement?.classList.contains('folded');
@@ -69,7 +79,8 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  for(const r of candidate){
   const data=signalData(budget,stack?'budget':r.id);
   const amounts=r.id==='budget'?[budget.total,data.left??0,data.planned,data.committed,data.paid]:[data.exposure,...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,4).map(e=>e.amount)];
-  const advance=(r.id==='budget'?(phone?32:40):phone?18:24)*.6,currencyWidth=moneyWidths[r.id]??Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance),moneyWidth=currencyWidth+34;
+  const advance=(r.id==='budget'?(phone?32:40):phone?18:24)*.6,currencyWidth=moneyWidths[r.id]??Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance);
+  const moneyWidth=34+(stack?Math.max(currencyWidth+(stack.sources?0:18),wordWidths[r.id]??0):currencyWidth);
   let minWidth=Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&minWidth>2)minWidth=4;
   if(!stack&&r.id!=='budget'&&(preview||!unsaved.has(r.id))&&folioNameOnly(authored.find(a=>a.id===r.id)??r,minWidth))foldedIds.add(r.id);
   minWidths[r.id]=stack?Math.max(2,minWidth):r.id==='budget'?folioBudgetMinSpan(width,currencyWidth,phone):foldedIds.has(r.id)?compactSpan(r.id):Math.max(compactSpan(r.id),minWidth);
@@ -93,7 +104,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
     const style=getComputedStyle(n.parentElement!);
     const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);
     const intrinsic=intrinsicMoneyWidth(n);if(intrinsic!==undefined)currency[n.dataset.folioContent!]=intrinsic;
-    words[n.dataset.folioContent!]=intrinsicWordWidth(n,phone);
+    words[n.dataset.folioContent!]=stack?intrinsicStageWidth(n):intrinsicWordWidth(n,phone);
     pixels[n.dataset.folioContent!]=intrinsicContentHeight(n)+insets;
     const narrowSummary=!stack&&!phone&&Number(n.parentElement?.dataset.folioColumns)<=2;
     natural[n.dataset.folioContent!]=folioMinimumRows(pixels[n.dataset.folioContent!],row,narrowSummary);
