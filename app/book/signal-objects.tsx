@@ -30,7 +30,7 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,o
     {project&&<p className="signal-balance-note">{data.left===null?'Set an approved budget to see Left.':'After paid + committed'}</p>}
   </div>;
   return <>
-    <button className="folio-grid-open signal-card-heading" aria-label={`Open ${title} smart stack`} onClick={onOpen}>
+    <button className="folio-grid-open signal-card-heading" onClick={onOpen}>
       <h2><SignalIcon kind={project?'budget':categoryKind(name)} size={20}/><span>{title}</span></h2>
       {!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{entries.length} {entries.length===1?'entry':'entries'}</span>)}
     </button>
