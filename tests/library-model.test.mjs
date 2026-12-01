@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { folioSnapshot } from "../app/book/folio-export.mjs";
+import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "../app/book/folio-export.mjs";
 import {
   blankBudget,
   serializeBook,
@@ -75,6 +75,20 @@ test("only Pro can edit custom export IDs; Free hides them without losing the se
   library = parseLibrary(serializeLibrary(library));
   library = changeLibrary(library, { type: "plan", plan: "Pro" });
   assert.deepEqual(customExport(), snapshot);
+});
+
+test("Pro category export preserves the finance code beside the custom ID in every format", () => {
+  const budget = project("coded");
+  const category = budget.categories[0];
+  category.glCode = "007400";
+  budget.customization = { ["category:" + category.id]: { code: "CUSTOM", color: "" } };
+  const snapshot = folioSnapshot(budget, undefined, "Pro");
+  const node = snapshot.Nodes.find(node => node.kind === "Category");
+  assert.equal(node.id, "project:coded/custom:CUSTOM");
+  assert.equal(node.code, "007400");
+  assert.match(folioMarkdown(snapshot), /ID: project:coded\/custom:CUSTOM[\s\S]*?Code: 007400/);
+  assert.match(Buffer.from(folioTables(snapshot)).toString(), /"project:coded\/custom:CUSTOM"[^\r\n]*"007400"/);
+  assert.match(Buffer.from(folioWorkbook(snapshot)).toString(), /project:coded\/custom:CUSTOM[^\r\n]*?>007400<\/t>/);
 });
 
 test("legacy Markdown becomes one book and project without touching the saved original", () => {

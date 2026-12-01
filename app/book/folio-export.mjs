@@ -10,7 +10,7 @@ export function folioSnapshot(budget, book={id:'example-book',name:'Example book
   const id=local=>`${project}/${custom(local)?.code?'custom:'+custom(local).code:local}`;
   const meta=local=>({...custom(local)?.code&&{code:custom(local).code},...custom(local)?.color&&{color:custom(local).color}});
   const nodes=[{id:root,parentId:'',kind:'Book',name:book.name},{id:project,parentId:root,kind:'Project',name:budget.name,startDate:budget.startDate||'',endDate:budget.endDate||'',period:budget.period,currency:'USD'},{id:id('budget'),parentId:project,kind:'Budget',name:'Budget',...meta('budget')}];
-  for(const c of budget.categories)nodes.push({id:id(parentId(c.id)),parentId:id('budget'),kind:'Category',name:c.name,code:c.glCode||'',owner:c.owner||'',...meta(parentId(c.id))});
+  for(const c of budget.categories)nodes.push({id:id(parentId(c.id)),parentId:id('budget'),kind:'Category',name:c.name,...meta(parentId(c.id)),code:c.glCode||'',owner:c.owner||''});
   for(const owner of ['budget',...budget.categories.map(c=>c.id)])for(const section of sections(budget,owner)){const local=sourceId(owner,section);nodes.push({id:id(local),parentId:id(parentId(owner)),kind:'Section',name:sectionLabel(section),...meta(local)});}
   const entries=budget.expenses.map(e=>({id:`${project}/entry:${e.id}`,projectId:project,categoryId:id(parentId(e.categoryId)),description:e.description,payee:e.payee||'',stage:e.status,amountCents:cents(e.amount),currency:'USD',date:e.date,note:e.notes||''}));
   const relationships=nodes.filter(n=>n.parentId).map(n=>({fromId:n.parentId,toId:n.id,type:'owns'}));
