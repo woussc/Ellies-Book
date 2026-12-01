@@ -17,6 +17,7 @@ await fs.mkdir(root,{recursive:true});
 const template=m.exampleBudget();
 template.sample=false;
 template.categories[0].name='Home, bills and long-term improvements';
+const longCategory='Home, bills and long-term improvement reserves for the next renovation';
 template.expenses=Array.from({length:5},(_,i)=>({
  ...template.expenses[0],id:'spacing-entry-'+i,
  description:i===0?'A longer spending entry with a receipt and project details':'Spending entry '+(i+1),
@@ -53,6 +54,7 @@ for(const [i,profile] of modes.entries()){
  }
  const audited={...m.blankBudget(profile),id:`spacing-audit-${i}`,name:'Audit example',created:true,
   ...newProjectActivity('Avery Reynolds','Audit example')};
+ audited.categories[0].name=longCategory;
  const entry={id:'audit-plumber',description:'Plumber booking',categoryId:audited.categories[0].id,amount:42,status:'committed',date:'2026-11-01',history:['committed']};
  library=lm.changeLibrary(library,{type:'project',bookId:activityBookId,project:{...audited,expenses:[entry]}});
  library=lm.changeLibrary(library,{type:'update',project:m.editExpense(lm.activeBudget(library),entry.id,{status:'paid'})});
@@ -436,7 +438,15 @@ for(const engine of engines){
    assert.equal(await p.getByLabel('Activity person').locator('option').filter({hasText:/^Unknown$/}).count(),0);
    await activityCategory.selectOption(categoryLabel);
    await p.getByText(`Local owner set ${categoryLabel} code and color`,{exact:true}).waitFor();
+   await p.locator('.activity-delta').getByText('No custom code · Default color',{exact:true}).waitFor();
+   const selectedCategory=p.locator('.activity-filters .wrapping-select > span');
+   assert.equal(await selectedCategory.innerText(),categoryLabel);
    await snap('activity-customization',md,w,{shot:shots});
+   await activityCategory.selectOption(longCategory);
+   assert.equal(await selectedCategory.innerText(),longCategory);
+   assert.ok(await selectedCategory.evaluate(el=>el.scrollWidth<=el.clientWidth));
+   await plumber.waitFor();
+   await snap('activity-long-category',md,w,{shot:shots});
    await activityCategory.selectOption('');
    await p.getByLabel('Activity person').selectOption('Avery Reynolds');await snap('activity-filter',md,w,{shot:shots});
    await nav('Profile');await snap('profile-free',md,w,{shot:shots});
@@ -444,6 +454,12 @@ for(const engine of engines){
    if(await p.locator('.toast').count())await click('Dismiss notification');
    await click('Customize codes & colors');await snap('profile-pro-customization',md,w,{shot:shots});
    const picker=p.locator('.customization-panel > label select');
+   await picker.selectOption({label:`${activityBook.name} · Audit example`});
+   await p.locator('.customization-form .wrapping-select select').selectOption({label:longCategory});
+   const selectedTarget=p.locator('.customization-form .wrapping-select > span');
+   assert.equal(await selectedTarget.innerText(),longCategory);
+   assert.ok(await selectedTarget.evaluate(el=>el.scrollWidth<=el.clientWidth));
+   await snap('profile-long-category',md,w,{shot:shots});
    for(const n of [1,2]){
     await picker.selectOption({label:`${activityBook.name} · General (${n})`});
     assert.equal(await picker.inputValue(),activityBook.projects.filter(project=>project.name==='General')[n-1].id);
