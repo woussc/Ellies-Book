@@ -21,6 +21,8 @@ export type Expense = {
   notes?: string;
 };
 export type Budget = {
+  activity?: import('./activity-model.mjs').ProjectActivity;
+  customization?: Record<string, import('./customization-model.mjs').NodeCustomization>;
   receiptData?: import('./receipt-model.mjs').ReceiptData;
   autoSortRules?:import('./auto-sort-model.mjs').PayeeRule[];
   statementImports?:import('./statement-model.mjs').StatementData;
@@ -107,8 +109,8 @@ export function totals(
   left: number;
   forecast: number;
 };
-export function reportText(budget: Budget): string;
-export function csvText(budget: Budget): string;
+export function reportText(budget: Budget, plan?: "Free" | "Pro"): string;
+export function csvText(budget: Budget, plan?: "Free" | "Pro"): string;
 export function lifecycle(expenses: Expense[]): {
   lifecycleLines: { id: string; amount: number; stage: string }[];
   transitions: {

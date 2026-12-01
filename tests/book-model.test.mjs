@@ -19,6 +19,34 @@ import {
   totals,
 } from "../app/book/model.mjs";
 
+test("report headings omit legacy presets and retain the period dates", () => {
+  for (const profile of ["Household", "Just me", "Team"]) {
+    const b = { ...blankBudget(profile), name: "November check-in", period: "2026-11",
+      startDate: "2026-11-01", endDate: "2026-11-30" };
+    assert.deepEqual(reportText(b).split("\n").slice(0, 2),
+      ["# November check-in", "2026-11 · 2026-11-01 — 2026-11-30"]);
+  }
+});
+
+test("Pro reports and finance output retain custom IDs and colors separately from finance codes", () => {
+  const budget = blankBudget();
+  budget.categories[0].glCode = "001230";
+  const customized = { ...budget, customization: {
+    budget: { code: "ROOT", color: "#223344" },
+    "budget/section:paid": { code: "PAID", color: "" },
+    "category:category-0": { code: "HOME", color: "#112233" },
+  } };
+  assert.equal(reportText(customized, "Free"), reportText(budget));
+  assert.equal(csvText(customized, "Free"), csvText(budget));
+  const report = reportText(customized, "Pro");
+  assert.match(report, /Budget: Custom ID: ROOT · Color: #223344/);
+  assert.match(report, /Budget · Paid: Custom ID: PAID/);
+  assert.match(report, /Home & bills: Custom ID: HOME · Color: #112233/);
+  const [header, category] = csvText(customized, "Pro").split("\r\n");
+  assert.match(header, /"Finance code","Custom ID","Color"$/);
+  assert.match(category, /"'001230","HOME","#112233"$/);
+});
+
 test("correcting Coffee updates every money projection and preserves the original in the book", () => {
   const b = blankBudget("Team");
   b.total = 2000;
@@ -406,7 +434,9 @@ test("exploring an example cannot replace the only copy of unsaved personal edit
     assert.equal(book.setBudget(exampleBudget()), false);
     let retained;
     book.setBudget(budget => { retained = budget; return budget; });
-    assert.deepEqual(retained, unsaved, 'The downloadable in-memory book must retain every unsaved edit');
+    const { activity, ...retainedBudget } = retained;
+    assert.deepEqual(retainedBudget, unsaved, 'The downloadable in-memory book must retain every unsaved edit');
+    assert.equal(activity.events.length, 1, 'The unsaved edit and its audit event are retained together');
     assert.equal(activeBudget(parseLibrary(map.get(LIBRARY_KEY))).notes, 'Original note');
     assert.equal(map.has(STORAGE_KEY), false, 'The legacy single-book key is not rewritten');
     assert.equal(map.has(SAMPLE_STORAGE_KEY), false);
@@ -414,7 +444,7 @@ test("exploring an example cannot replace the only copy of unsaved personal edit
     assert.equal(book.setBudget(retained), true);
     assert.equal(book.setBudget(exampleBudget()), true);
     book.removeExample();
-    assert.deepEqual(activeBudget(parseLibrary(map.get(LIBRARY_KEY))), unsaved);
+    assert.deepEqual(activeBudget(parseLibrary(map.get(LIBRARY_KEY))), retained);
   `], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
 });

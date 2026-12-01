@@ -1,5 +1,6 @@
 // Pure, book-scoped import transactions. Sources/passwords never enter this model.
 import { validateBudget } from "./model.mjs";
+import { updateLibraryProject } from "./library-model.mjs";
 import { periodId, periodRange, validRepeatDate } from "./repeat-model.mjs";
 const text = (s, n = 200) =>
   typeof s === "string" && s.length > 0 && s.length <= n;
@@ -48,15 +49,7 @@ function activeBatches(projects) {
   );
 }
 function putProject(library, project) {
-  return library.example?.id === project.id
-    ? { ...library, example: project }
-    : {
-        ...library,
-        books: library.books.map((b) => ({
-          ...b,
-          projects: b.projects.map((p) => (p.id === project.id ? project : p)),
-        })),
-      };
+  return updateLibraryProject(library, project);
 }
 export function statementAccounts(library, projectId) {
   const { projects } = scope(library, projectId);

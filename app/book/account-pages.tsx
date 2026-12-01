@@ -1,0 +1,255 @@
+"use client";
+
+import { useId, useState, type ReactNode } from "react";
+import { projectActivity } from "./activity-model.mjs";
+import { customizationTargets, type NodeCustomization } from "./customization-model.mjs";
+import { sectionLabel } from "./folio-model.mjs";
+import type { Library, LocalBook, MemberRole, Plan } from "./library-model.mjs";
+import type { Budget } from "./model.mjs";
+import { RemovedEntryReceipts } from "./receipt-photos";
+import "./account-pages.css";
+
+export function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]?.toUpperCase()).join("") || "Y";
+}
+
+function BookSelect({ books, value, onChange, label }: {
+  books: LocalBook[]; value: string; onChange: (id: string) => void; label: string;
+}) {
+  return <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
+    {books.map(book => <option key={book.id} value={book.id}>{book.name}</option>)}
+  </select>;
+}
+
+function WrappingSelectLabel({ selected, children }: { selected: string; children: ReactNode }) {
+  return <span className="wrapping-select">
+    {children}
+    <span aria-hidden="true">{selected}</span>
+  </span>;
+}
+
+export function MemberRows({ book, name }: { book: LocalBook; name: string }) {
+  const owner = book.owner ?? (name || "Local owner");
+  return <ul className="member-rows">
+    {[{ id: "owner", name: owner, role: "Owner" }, ...(book.members ?? [])].map(member => (
+      <li key={member.id}>
+        <span className="member-avatar" aria-hidden="true">{initials(member.name)}</span>
+        <span>{member.name}{member.role === "Owner" && !book.owner ? " (you)" : ""}</span>
+        <span className="member-role">{member.role}</span>
+      </li>
+    ))}
+  </ul>;
+}
+
+export function MemberEditor({ onAdd }: { onAdd: (name: string, role: MemberRole) => string }) {
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<MemberRole>("Editor");
+  const [error, setError] = useState("");
+  return <form className="member-editor" onSubmit={e => {
+    e.preventDefault();
+    const message = onAdd(name, role);
+    setError(message);
+    if (!message) setName("");
+  }}>
+    <label>Member name<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
+    <label>Role<select value={role} onChange={e => setRole(e.target.value as MemberRole)}><option>Editor</option><option>Viewer</option></select></label>
+    <button className="secondary">Add member</button>
+    {error && <p role="alert">{error}</p>}
+  </form>;
+}
+
+function booksWithExample(library: Library) {
+  return [...library.books, ...(library.example
+    ? [{ id: "example-book", name: "Example book", projects: [library.example] }] : [])];
+}
+
+function projectOptions(book: LocalBook) {
+  const reserved = new Set(["All projects", ...book.projects.map(project => project.name)]);
+  const labels = new Set<string>();
+  return book.projects.map(project => {
+    let label = project.name;
+    if (label === "All projects" || book.projects.some(other => other !== project && other.name === label)) {
+      let number = 1;
+      do { label = `${project.name} (${number++})`; } while (reserved.has(label) || labels.has(label));
+    }
+    labels.add(label);
+    return { project, label: `${book.name} · ${label}` };
+  });
+}
+
+export function ActivityPage({ library, currentBook }: { library: Library; currentBook?: LocalBook }) {
+  const books = booksWithExample(library);
+  const [scope, setScope] = useState("");
+  const scopes = books.flatMap(book => [
+    { project: null, label: `${book.name} · All projects` },
+    ...projectOptions(book),
+  ].map(option => ({ ...option, book, value: JSON.stringify([book.id, option.project?.id ?? null]) })));
+  const selected = scopes.find(option => option.value === scope) ??
+    scopes.find(option => !option.project && option.book.id === (currentBook?.id ?? (library.activeProjectId === "example" ? "example-book" : ""))) ??
+    scopes[0];
+  return <div className="library-page activity-page">
+    <header className="library-heading"><div><h1>Activity</h1><p>Who changed what, and in which category.</p></div></header>
+    {selected ? <ActivityTimeline book={selected.book} project={selected.project} profileName={library.profile.name} selector={reset =>
+      <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
+        {scopes.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    } /> : <section className="empty-library"><h2>No activity yet</h2><p>Create a book and save a change to start its audit trail.</p></section>}
+  </div>;
+}
+
+function ActivityTimeline({ book, project, profileName, selector }: { book: LocalBook; project: Budget | null; profileName: string; selector: (reset: () => void) => ReactNode }) {
+  const [person, setPerson] = useState("");
+  const [category, setCategory] = useState("");
+  const projects = project ? [project] : book.projects;
+  const owner = book.owner ?? (profileName || "Local owner");
+  const entries = [
+    ...(project ? [] : (book.activity ?? [])).map(event => ({ event, project: null })),
+    ...projects.flatMap(project => projectActivity(project).map(event => ({ event, project }))),
+  ].reverse().sort((a, b) => Date.parse(b.event.at) - Date.parse(a.event.at));
+  const names = new Set([owner, ...(book.members ?? []).map(member => member.name), ...entries.map(({ event }) => event.actor)]);
+  const categories = new Set([...projects.flatMap(p => p.categories.map(c => c.name)), ...entries.map(({ event }) => event.category)]);
+  const formatDay = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
+  const formatTime = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+  const days = new Map<string, typeof entries>();
+  for (const row of entries) {
+    if (person && row.event.actor !== person || category && row.event.category !== category) continue;
+    const day = formatDay.format(new Date(row.event.at));
+    days.set(day, [...(days.get(day) ?? []), row]);
+  }
+  return <>
+    <div className="activity-filters">
+      {selector(() => { setPerson(""); setCategory(""); })}
+      <select aria-label="Activity person" value={person} onChange={e => setPerson(e.target.value)}>
+        <option value="">Everyone</option>{[...names].map(name => <option key={name}>{name}</option>)}
+      </select>
+      <WrappingSelectLabel selected={category || "All categories"}>
+        <select aria-label="Activity category" value={category} onChange={e => setCategory(e.target.value)}>
+          <option value="">All categories</option>{[...categories].map(name => <option key={name}>{name}</option>)}
+        </select>
+      </WrappingSelectLabel>
+    </div>
+    <section className="activity-timeline" aria-label="Audit trail">
+      {!days.size && <><h2>{entries.length ? "No activity for these filters" : "No changes recorded yet."}</h2>
+        {!entries.length && <p>Saved edits and membership changes will appear here.</p>}</>}
+      {[...days].map(([day, rows]) => <section key={day}>
+        <h2>{day}</h2>
+        <ol>{rows.map(({ event, project }) => {
+          const time = formatTime.format(new Date(event.at));
+          return <li key={`${project?.id ?? book.id}:${event.id}`}>
+            <time dateTime={event.at}>{time}</time>
+            <span className="member-avatar" aria-hidden="true">{initials(event.actor)}</span>
+            <div>
+              <p><strong>{event.actor}</strong> {event.verb} {event.subject}</p>
+              <p className="activity-context">{event.category} · {book.name}{project && ` / ${project.name}`} · {time}</p>
+              {event.detail?.split("\n").map((detail, i) => <p key={i} className="activity-context">{detail}</p>)}
+              {(event.before || event.after) && <p className="activity-delta"><span>{event.before || "No record"}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-label="changed to" role="img"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
+                <span>{event.after || "Removed"}</span></p>}
+            </div>
+          </li>;
+        })}</ol>
+      </section>)}
+    </section>
+    {projects.map(project => <RemovedEntryReceipts key={project.id} budget={project} />)}
+  </>;
+}
+
+function CustomizationForm({ project, onSave }: {
+  project: Budget; onSave: (values: Record<string, NodeCustomization>) => string;
+}) {
+  const targets = customizationTargets(project);
+  const [target, setTarget] = useState(targets[0].id);
+  const [values, setValues] = useState<Record<string, NodeCustomization>>({});
+  const [error, setError] = useState("");
+  const colorId = useId();
+  const targetLabel = (item: typeof targets[number]) => item.section ? `${item.name} · ${sectionLabel(item.section)}` : item.name;
+  const selected = targets.find(item => item.id === target) ?? targets[0];
+  const current = values[target] ?? project.customization?.[target] ?? { code: "", color: "" };
+  const edit = (patch: Partial<NodeCustomization>) => setValues(items => ({ ...items, [target]: { ...current, ...patch } }));
+  return <form className="customization-form" onSubmit={e => {
+    e.preventDefault();
+    const result = onSave(values);
+    setError(result);
+    if (!result) setValues({});
+  }}>
+    <label>Node or spending category
+      <WrappingSelectLabel selected={targetLabel(selected)}>
+        <select value={selected.id} onChange={e => setTarget(e.target.value)}>
+          {targets.map(item => <option key={item.id} value={item.id}>{targetLabel(item)}</option>)}
+        </select>
+      </WrappingSelectLabel>
+    </label>
+    <label>Custom code<input maxLength={40} value={current.code} onChange={e => edit({ code: e.target.value })} /></label>
+    <div className="custom-color">
+      <label htmlFor={colorId}>Card color</label>
+      <input id={colorId} type="color" value={/^#[0-9a-f]{6}$/i.test(current.color) ? current.color : "#e6ebe1"} onChange={e => edit({ color: e.target.value })} />
+      <button type="button" className="secondary" disabled={!current.color} onClick={() => edit({ color: "" })}>Use default color</button>
+    </div>
+    <button className="primary" disabled={!Object.keys(values).length}>Save codes & colors</button>
+    {error && <p role="alert">{error}</p>}
+  </form>;
+}
+
+export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize, onMembers }: {
+  library: Library; currentBook?: LocalBook; onName: (name: string) => void; onPlan: (plan: Plan) => void;
+  onCustomize: (projectId: string, values: Record<string, NodeCustomization>) => string; onMembers: (bookId: string) => void;
+}) {
+  const [name, setName] = useState(library.profile.name);
+  const [bookId, setBookId] = useState(currentBook?.id ?? "");
+  const [projectId, setProjectId] = useState(library.activeProjectId === "example" ? library.example?.id : library.activeProjectId);
+  const [customizing, setCustomizing] = useState(false);
+  const book = library.books.find(b => b.id === bookId) ?? library.books[0];
+  const projects = booksWithExample(library).flatMap(projectOptions);
+  const project = (projects.find(option => option.project.id === projectId) ?? projects[0])?.project;
+  const plan = library.profile.plan ?? "Free";
+  return <div className="library-page person-page">
+    <header className="library-heading"><div><h1>Your profile</h1><p>Your name, your preferences, your books.</p></div></header>
+    <div className="profile-columns">
+      <div className="person-column">
+        <section className="profile-person">
+          <div className="profile-identity">
+            <span className="profile-avatar" aria-hidden="true">{initials(library.profile.name)}</span>
+            <div><h2>{library.profile.name || "Your local profile"}</h2><p>Local profile · not signed in</p></div>
+          </div>
+          <form onSubmit={e => { e.preventDefault(); onName(name); }}>
+            <label>Display name<input maxLength={100} value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" /></label>
+            <p className="safe-note">This name appears on your books and in Activity.</p>
+            <button className="primary">Save profile</button>
+          </form>
+        </section>
+        <section className="profile-person profile-members">
+          <div className="profile-members-head"><div><h2>Members</h2><p>Who owns this book, and who’s on it.</p></div>
+            {book && <BookSelect books={library.books} value={book.id} onChange={setBookId} label="Book membership" />}</div>
+          {book ? <><MemberRows book={book} name={library.profile.name} /><p>The same names appear in Activity.</p>
+            <button className="secondary" onClick={() => onMembers(book.id)}>Manage in Books</button></> : <p>Create a book to see its members.</p>}
+        </section>
+        <section className="profile-person profile-preferences"><h2>Preferences</h2><p>Reduce motion follows your device setting.</p></section>
+      </div>
+      <div className="person-column">
+        <section className="profile-person profile-plan">
+          <h2>Your plan</h2>
+          <div className="plan-switch" role="group" aria-label="Your plan">
+            {(["Free", "Pro"] as const).map(option => <button key={option} className="secondary" aria-pressed={plan === option} onClick={() => {
+              if (option !== plan) { setCustomizing(false); onPlan(option); }
+            }}>{option}</button>)}
+          </div>
+          <ul className="plan-features">
+            <li>Books, entries and the full Board</li>
+            <li>Custom category and node codes <span>{plan === "Pro" ? "Included" : "Pro only"}</span><small>Your own IDs in exports.</small></li>
+            <li>Custom node and category colors <span>{plan === "Pro" ? "Included" : "Pro only"}</span></li>
+          </ul>
+          {plan === "Pro" && project && <>
+            <button className="secondary" aria-expanded={customizing} onClick={() => setCustomizing(open => !open)}>Customize codes & colors</button>
+            {customizing && <div className="customization-panel">
+              <label>Project<select value={project.id} onChange={e => setProjectId(e.target.value)}>
+                {projects.map(({ project, label }) => <option key={project.id} value={project.id}>{label}</option>)}
+              </select></label>
+              <CustomizationForm key={project.id} project={project} onSave={values => onCustomize(project.id, values)} />
+            </div>}
+          </>}
+          <p className="plan-foot">Plan setting only. No billing or payment details.</p>
+        </section>
+      </div>
+    </div>
+  </div>;
+}

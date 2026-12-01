@@ -1,9 +1,20 @@
 import type { Budget } from "./model.mjs";
-export type LocalBook = { id: string; name: string; projects: Budget[] };
+import type { NodeCustomization } from "./customization-model.mjs";
+export type Plan = "Free" | "Pro";
+export type MemberRole = "Editor" | "Viewer";
+export type Member = { id: string; name: string; role: MemberRole };
+export type LocalBook = {
+  id: string;
+  name: string;
+  projects: Budget[];
+  owner?: string;
+  members?: Member[];
+  activity?: import("./activity-model.mjs").ActivityEvent[];
+};
 export type Library = {
   books: LocalBook[];
   activeProjectId: string;
-  profile: { name: string };
+  profile: { name: string; plan?: Plan };
   example?: Budget;
 };
 export type LibraryAction =
@@ -12,6 +23,9 @@ export type LibraryAction =
   | { type: "update"; project: Budget }
   | { type: "select"; id: string }
   | { type: "profile"; name: string }
+  | { type: "plan"; plan: Plan }
+  | { type: "member"; bookId: string; name: string; role: MemberRole }
+  | { type: "customize"; projectId: string; values: Record<string, NodeCustomization> }
   | { type: "example" | "remove-example" };
 export const LIBRARY_KEY: string;
 export function emptyLibrary(): Library;

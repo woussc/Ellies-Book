@@ -21,17 +21,16 @@ test("the real app renders Book-first onboarding and the approved navigation", a
     "fennuma",
     "Create a book",
     "Book name",
-    "Household",
-    "Just me",
-    "Team",
     "Continue",
     "Entries",
     "Board",
     "Books",
-    "Profile",
+    "Activity",
+    "Open your profile",
     "Skip to content",
   ])
     assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /Budget mode|>Just me<|>Team<|>Household</);
   assert.doesNotMatch(
     html,
     /Make room for|Your budget\. Your pace|No bank account connected|Saved only in this browser|>Plan by category<|>Log spending<|Function Budget Studio|classicStudioSlot|SEED_PROJECTS|Look A ·|Design preview|codex-preview|react-loading-skeleton/i,

@@ -9,6 +9,10 @@ import {
   safeSpreadsheetText,
 } from "../budget-domain.mjs";
 
+import { validActivityEvent } from "./activity-model.mjs";
+import { exportCustomization, reportCustomization, validateCustomization } from "./customization-model.mjs";
+import { parentId } from "./folio-model.mjs";
+
 export const STORAGE_KEY = "ellies-book:book:v1.md";
 export const SAMPLE_STORAGE_KEY = "ellies-book:example:v1.md";
 const PREVIEW_KEY = "ellies-book:look-a:v1";
@@ -121,6 +125,11 @@ export function validateBudget(b) {
     throw new Error("Could not read the categories in this backup.");
   }
   const categoryIds = new Set(b.categories.map((c) => c.id));
+  if (b.customization !== undefined) validateCustomization(b.customization);
+  if (b.activity !== undefined && (!object(b.activity) || !Number.isSafeInteger(b.activity.legacyCount) ||
+    b.activity.legacyCount < 0 || b.activity.legacyCount > b.events.length || !Array.isArray(b.activity.events) ||
+    (b.activity.legacyActor !== undefined && (!text(b.activity.legacyActor) || !b.activity.legacyActor.trim())) ||
+    !b.activity.events.every(validActivityEvent))) throw new Error("Could not read the activity in this backup.");
   if (b.board !== undefined) {
     const modules = ["budget", "committed", "paid", "notes"];
     const ids = (v) => Array.isArray(v) && v.every(text) && new Set(v).size === v.length;
@@ -483,20 +492,23 @@ export function editCategory(budget, id, patch) {
     ],
   };
 }
-export function reportText(budget) {
+export function reportText(budget, plan) {
   const t = totals(budget);
   const origin=carryoverStatus(budget);
+  const custom=reportCustomization(budget, plan);
+  const customSection = custom.length ? "\n\n## Custom IDs and colors\n" + custom.map(({ label, code, color }) =>
+    `- ${label}: ${[code && `Custom ID: ${code}`, color && `Color: ${color}`].filter(Boolean).join(" · ")}`).join("\n") : "";
   const repeats=budget.expenses.filter(e=>e.repeatId).map(e=>{const r=repeatTiming(budget,e);return r?`- ${e.description}: ${money(e.amount)} · ${e.status} · ${e.date}. Repeats ${r.frequency}. Amount starts ${r.startDate}; next bill ${r.nextDate??'No further bills'}; ends ${r.endDate??'No end date'}.`:'';}).filter(Boolean);
-  return `# ${budget.name}\n${budget.period} · ${budget.profile}${budget.startDate ? ` · ${budget.startDate} — ${budget.endDate}` : ''}\n\n${budget.budgetSet===false?'This period’s approved budget and allocations are not set.':`Our approved budget is ${money(budget.total)}. We've allocated ${money(t.plan)} by category.`}\n\nWe've paid ${money(t.spent)}, with ${money(t.committed)} still to pay. ${budget.budgetSet===false?'Set a budget before using Room left.':`That leaves ${money(t.left)} available after those commitments.`}\n\n## By category\n${budget.categories
+  return `# ${budget.name}\n${budget.period}${budget.startDate ? ` · ${budget.startDate} — ${budget.endDate}` : ''}\n\n${budget.budgetSet===false?'This period’s approved budget and allocations are not set.':`Our approved budget is ${money(budget.total)}. We've allocated ${money(t.plan)} by category.`}\n\nWe've paid ${money(t.spent)}, with ${money(t.committed)} still to pay. ${budget.budgetSet===false?'Set a budget before using Room left.':`That leaves ${money(t.left)} available after those commitments.`}\n\n## By category\n${budget.categories
     .map((c) => {
       const s = totals(budget, c.id);
       return `- ${c.name}: ${budget.budgetSet===false?'not set':money(c.amount)} allocated, ${money(s.spent)} paid, ${money(s.committed)} still to pay, ${budget.budgetSet===false?'not set':money(s.left)} left.`;
     })
     .join(
       "\n",
-    )}${origin?`\n\n## Budget carryover\nApproved Budget includes ${money(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.${origin.changed?' The previous month changed — review carryover; approved amounts stay unchanged.':''}`:''}${repeats.length?`\n\n## Repeating entries\n${repeats.join('\n')}`:''}\n\n## Entry notes\n${budget.expenses.filter(e=>e.notes).map(e=>`### ${e.description}\n${e.notes}`).join('\n\n') || 'No entry notes yet.'}\n\n## Notes\n${budget.notes || "No notes yet."}\n\nLeft = budget − paid − still to pay. Planned entries are ideas, not payments.\n`;
+    )}${customSection}${origin?`\n\n## Budget carryover\nApproved Budget includes ${money(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.${origin.changed?' The previous month changed — review carryover; approved amounts stay unchanged.':''}`:''}${repeats.length?`\n\n## Repeating entries\n${repeats.join('\n')}`:''}\n\n## Entry notes\n${budget.expenses.filter(e=>e.notes).map(e=>`### ${e.description}\n${e.notes}`).join('\n\n') || 'No entry notes yet.'}\n\n## Notes\n${budget.notes || "No notes yet."}\n\nLeft = budget − paid − still to pay. Planned entries are ideas, not payments.\n`;
 }
-export function csvText(budget) {
+export function csvText(budget, plan) {
   const cell = (v) => {
     // Calculated amounts are numbers, not user-authored formula text.
     const value = typeof v === "number" ? String(v) : safeSpreadsheetText(String(v));
@@ -511,13 +523,17 @@ export function csvText(budget) {
       "Available USD",
       "Owner / vendor",
       "Finance code",
+      ...(plan === "Pro" ? ["Custom ID", "Color"] : []),
     ],
     ...budget.categories.map((c) => {
       const t = totals(budget, c.id);
       // Spreadsheet imports otherwise turn a text finance code like 001230
       // into 1230. A text prefix preserves it without exporting a formula.
       const code = /^0\d/.test(c.glCode) ? `'${c.glCode}` : c.glCode;
-      return [c.name, budget.budgetSet===false?'Not set':c.amount, t.spent, t.committed, budget.budgetSet===false?'Not set':t.left, c.owner, code];
+      const custom = exportCustomization(budget, parentId(c.id), plan);
+      const customCode = custom?.code ?? "";
+      return [c.name, budget.budgetSet===false?'Not set':c.amount, t.spent, t.committed, budget.budgetSet===false?'Not set':t.left, c.owner, code,
+        ...(plan === "Pro" ? [/^0\d/.test(customCode) ? `'${customCode}` : customCode, custom?.color ?? ""] : [])];
     }),
   ]
     .map((row) => row.map(cell).join(","))

@@ -52,7 +52,7 @@ async function openProjectTool(page,name) {
 }
 
 async function navigate(page, desktop, mobile) {
-  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Profile'].includes(name))?page.getByRole('navigation',{name:page.viewportSize().width<=640?'Mobile navigation':'Main navigation',exact:true}):page;
+  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?page.getByRole('navigation',{name:page.viewportSize().width<=640?'Mobile navigation':'Main navigation',exact:true}):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button
@@ -91,7 +91,7 @@ async function checkCategoryEdit(page) {
   await page.getByRole("textbox", {name: "Book name", exact: true}).fill("Example book");
   await page.getByRole("button", {name: /^Continue/}).click();
   await page.getByRole("button", { name: /Explore an example/ }).click();
-  await navigate(page, "Your board", "Board");
+  await navigate(page, "Activity", "Activity");
   await page.getByText("No changes recorded yet.", { exact: true }).waitFor();
   await openAllocations(page);
   const amount = page.getByRole("spinbutton", {
@@ -100,18 +100,14 @@ async function checkCategoryEdit(page) {
   await amount.fill("");
   await amount.pressSequentially("375");
   await amount.press("Enter");
-  await navigate(page, "Your board", "Board");
-  await page.locator(".audit summary").click();
-  const edits = () => page.locator(".audit p").evaluateAll((rows) =>
-      rows.map((row) => row.firstChild.textContent)
-        .filter((text) => text.startsWith("Home & bills: amount ")),
-  );
-  const expected = ["Home & bills: amount 2000 → 375"];
-  assert.deepEqual(await edits(), expected);
+  const changes = (category) => page.locator(".activity-timeline li").filter({ hasText: `changed ${category} allocation` })
+    .locator(".activity-delta span").allTextContents();
+  const expected = ["Home & bills · $2,000.00", "Home & bills · $375.00"];
+  await navigate(page, "Activity", "Activity");
+  assert.deepEqual(await changes("Home & bills"), expected);
   await page.reload({ waitUntil: "networkidle" });
-  await navigate(page, "Your board", "Board");
-  await page.locator(".audit summary").click();
-  assert.deepEqual(await edits(), expected, "Saved activity must survive reload");
+  await navigate(page, "Activity", "Activity");
+  assert.deepEqual(await changes("Home & bills"), expected, "Saved activity must survive reload");
 
   await openAllocations(page);
   const zeroAmount = page.getByRole("spinbutton", {
@@ -136,14 +132,9 @@ async function checkCategoryEdit(page) {
   await openAllocations(page);
   assert.equal(await amount.inputValue(), "375");
   assert.equal(await zeroAmount.inputValue(), "");
-  await navigate(page, "Your board", "Board");
-  await page.locator(".audit summary").click();
-  assert.deepEqual(await edits(), expected);
-  const zeroEdits = await page.locator(".audit p").evaluateAll((rows) =>
-    rows.map((row) => row.firstChild.textContent)
-      .filter((text) => text.startsWith("Food & groceries: amount ")),
-  );
-  assert.deepEqual(zeroEdits, ["Food & groceries: amount 900 → 0"], "Normalized no-ops must not create audit events");
+  await navigate(page, "Activity", "Activity");
+  assert.deepEqual(await changes("Home & bills"), expected);
+  assert.deepEqual(await changes("Food & groceries"), ["Food & groceries · $900.00", "Food & groceries · $0.00"], "Normalized no-ops must not create audit events");
 }
 
 async function openAllocations(page) {
@@ -213,7 +204,9 @@ async function checkRemovedCategory(page, viewport) {
 
 async function checkReportAndAudit(page) {
   const budget=activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem("ellies-book:library:v1.md"))));
-  await openProjectTool(page,'Report');
+  await navigate(page, "Books", "Books");
+  await page.getByRole("button", {name: "Exports", exact: true}).click();
+  await navigate(page, "Report", "Report");
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.startDate));
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.endDate));
   assert.match(await page.locator(".report-entry-notes").innerText(),/November rent[\s\S]*Home repairs[\s\S]*Keep this edit/);
@@ -231,14 +224,11 @@ async function checkReportAndAudit(page) {
     assert.equal(await page.locator(selector).isVisible(), false, `${selector} must not consume space on the first printed page`);
   }
   await page.emulateMedia({media:"screen"});
-  await navigate(page,"Your board","Board");
+  await navigate(page,"Activity","Activity");
   if(page.viewportSize().width<=640) {
-    const audit=page.locator(".audit");
-    if(await audit.getAttribute("open")!==null) await audit.locator("summary").click();
     await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
-    const summary=await audit.locator("summary").boundingBox(),nav=await page.locator(".mobile-nav").boundingBox();
-    assert.ok(summary.y+summary.height<=nav.y,"Collapsed audit must be above fixed phone navigation at maximum scroll");
-    await audit.locator("summary").click();
+    const event=await page.locator(".activity-timeline li").last().boundingBox(),nav=await page.locator(".mobile-nav").boundingBox();
+    assert.ok(event.y+event.height<=nav.y,"The latest visible audit content must clear fixed phone navigation");
   }
 }
 
@@ -310,8 +300,10 @@ async function checkRestoreFeedback(page) {
   });
   await page.getByRole("heading", {name: "Your books", exact: true}).waitFor();
   await page.getByText("Backup added as new books. Your other projects are unchanged. Markdown does not include photo files.", {exact: true}).waitFor();
-  assert.equal(await page.getByRole("button", {name: "Open Restored project", exact: true}).count(), 1);
   const after = parseLibrary(await page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md")));
+  const restored = after.books.find(book => book.projects.some(project => project.name === "Restored project"));
+  await page.getByRole("button", {name: `Select book: ${restored.name}`, exact: true}).click();
+  assert.equal(await page.getByRole("button", {name: "Open Restored project", exact: true}).count(), 1);
   assert.deepEqual(after.example, before.example);
   assert.equal(after.books.length, before.books.length + 1);
 }
@@ -335,10 +327,12 @@ async function main() {
       await page.screenshot({ path: outPath, fullPage: true });
       console.log(`Captured ${vp.label} (${vp.width}px) -> ${outPath}`);
       await checkCategoryEdit(page);
+      await navigate(page, "Your board", "Board");
       await checkBoardLayout(page);
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
       await checkReportAndAudit(page);
+      await navigate(page, "Your board", "Board");
       await checkRemovedCategory(page, vp);
       await checkRestoreFeedback(page);
       console.log(`Passed keyboard, category-edit, note-mode and removed-category regressions at ${vp.width}px`);

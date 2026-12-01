@@ -1,5 +1,12 @@
 # Context Checkpoint & Handoff State - Ellie's Book
 
+## Latest checkpoint — FEN2 tabs, Activity and Profile
+
+- [Fact] Base `2fcd33f9572929a0db178dd7e7c6a23a0dff630f`; branch `devin/1796088469-tabs-activity-profile`. Ticket: `.scratch/tickets/FEN2-tabs-activity-profile.md`.
+- [Fact] Board, Entries, Books and Activity are the four main tabs. Profile holds the local name, Free/Pro setting and Pro customization. Books holds the local roster and exports. Activity records edits and preserves legacy entries. The existing Board layout and drag controls remain intact.
+- [Fact] Domain tests 53/53, rendered HTML 2/2, browser entry-date 1/1, lint exit 0, production build complete. Browser regressions passed at 1440px, 768px and 390px. Screenshots: `/home/ubuntu/shots/pr2/`. Logs: `/home/ubuntu/fennuma-*-final.log`.
+- [Fact] The full spacing matrix completed with 1,254 snapshots and zero failures per engine. Ledgers: `/home/ubuntu/shots/pr2/spacing-chromium/` and `/home/ubuntu/shots/pr2/spacing-webkit/`. Native Safari was not checked. Suggested next skills: uiux-congress and design-taste-frontend for the separate Clear Signal ticket.
+
 ## Latest checkpoint — IOS11 shared category/Ask AI spacing
 
 - [Fact] Started at `67900b39ae20e32cd87d27ef630438c2eda836c7` on `devin/1795084058-ios-capacitor`. SHUAI now authorizes a separate spacing commit and push, including previously local IOS9/IOS10 commits. IOS11 is complete in the commit containing this checkpoint. Ticket `.scratch/tickets/IOS11-spacing.md` contains measurements, verification and evidence limits.
