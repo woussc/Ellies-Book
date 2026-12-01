@@ -84,7 +84,9 @@ test('entry history and repeat identities survive carryover, switching and whole
  assert.deepEqual(next.budgetOrigins,savedOrigins);assert.equal(next.expenses.length,1);
  const lib=changeLibrary(emptyLibrary(),{type:'book',name:'Home',project:next});
  const restored=activeBudget(parseLibrary(serializeLibrary(lib)));
- assert.deepEqual(restored,next);assert.equal(carryoverStatus(restored).amount,60);
+ const {activity,...restoredBudget}=restored;
+ assert.deepEqual(restoredBudget,next);assert.equal(carryoverStatus(restored).amount,60);
+ assert.deepEqual(activity,{legacyCount:next.events.length,legacyActor:'Local owner',events:[]});
  assert.deepEqual(restored.periods.find(p=>p.period==='2026-11').expenses,source.expenses);
  const invalid=structuredClone(next);invalid.budgetOrigins[0].rows[1].carryover=999;
  assert.throws(()=>serializeBook(invalid),/carryover approvals/);
