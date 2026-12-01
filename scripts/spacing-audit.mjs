@@ -545,6 +545,16 @@ for(const engine of engines){
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
   await openProject('Long currency '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
+  const overage=m.money(-m.totals(lm.activeBudget(await getLibrary())).left);
+  await p.locator('[data-folio-content="budget"] .folio-grid-open').click();
+  const leftTile=p.locator('.folio-tile[data-section="left"]');
+  assert.equal(await leftTile.locator('.folio-tile-label').innerText(),'Over by');
+  assert.equal(await leftTile.locator('strong').innerText(),overage);
+  await click('Pull out Room left from Budget');
+  const leftWindow=p.locator('.folio-window');
+  assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
+  assert.equal(await leftWindow.locator('.folio-window-total').innerText(),overage);
+  await click('Return Room left to Budget');
   await openProject('Half width currency '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w===320});
