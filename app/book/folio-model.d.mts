@@ -1,6 +1,6 @@
 import type {Budget} from './model.mjs';
 export type FolioWindow={sourceNodeId:string;parentId:string;owner:string;section:string;webSpan:4|6};
-export type FolioView={windows:FolioWindow[];orders:Record<string,string[]>;layouts?:Record<string,import('./folio-layout.mjs').FolioRect[]>;hidden?:string[]};
+export type FolioView={windows:FolioWindow[];orders:Record<string,string[]>;layouts?:Record<string,import('./folio-layout.mjs').FolioRect[]>;hidden?:string[];displays?:Record<string,Record<string,import('./signal-model.mjs').Display>>};
 export type FolioAction={type:'lift';owner:string;section:string}|{type:'return'|'size';id:string}|{type:'order';id:string;direction:number;owner?:string}|{type:'reset'};
 export const budgetSections:string[];
 export function sectionLabel(key:string):string;

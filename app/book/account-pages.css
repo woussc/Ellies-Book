@@ -25,8 +25,9 @@
 .product-topbar .account-avatar[aria-current],
 .plan-switch button[aria-pressed=true],
 .book-subtabs button[aria-pressed=true] {
-  background: #e6ebe1;
-  color: var(--text);
+  background: #fff4eb;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .person-page .profile-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }

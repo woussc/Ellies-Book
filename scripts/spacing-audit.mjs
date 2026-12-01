@@ -319,7 +319,10 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   await click('Edit layout');await snap('arrange',md,w,{shot:shots});await click('Finish editing layout');
+   await click('Edit layout');await snap('arrange',md,w,{shot:shots});
+   const display=p.getByRole('combobox',{name:'Display for Budget',exact:true});
+   await display.selectOption('values');await snap('board-display-values',md,w,{shot:shots});
+   await display.selectOption('allocation');await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
    await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
    await p.locator('[data-folio-content="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});

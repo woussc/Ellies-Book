@@ -1,5 +1,12 @@
 # Context Checkpoint & Handoff State - Ellie's Book
 
+## Latest checkpoint — FEN3 Clear Signal
+
+- [Fact] Base `40a961303b4e825919b6bdcffeb3a4a510a6fe17`; branch `devin/1796100029-clear-signal`. Scope: `.scratch/tickets/FEN3-clear-signal.md` and `docs/adr/0012-fennuma-clear-signal.md`.
+- [Fact] The Board applies distinct action, warning, confirmation, stage and category tokens. Display choices live in viewport-scoped Folio metadata. Browser checks verified that switching views and reloading retains the preference without changing the financial export snapshot.
+- [Fact] Node suite: 244 pass, 1 browser-only skip; rendered HTML: 2 pass. Lint and production build completed. Visual regressions passed at 1440, 768 and 390px. Final screenshots: `/home/ubuntu/shots/clear-signal/` and `/home/ubuntu/shots/visual-final/`; spacing ledgers: `/home/ubuntu/shots/spacing-final-{chromium,webkit}/`.
+- [Fact] Typecheck reports unresolved Cloudflare Worker globals and module declarations on both the feature branch and clean base. [Unknown] Physical iPhone, Safari, VoiceOver, native text sizing and native storage/share remain unverified. Suggested next skills: uiux-congress and code-review.
+
 ## Latest checkpoint — FEN2 tabs, Activity and Profile
 
 - [Fact] Base `2fcd33f9572929a0db178dd7e7c6a23a0dff630f`; branch `devin/1796088469-tabs-activity-profile`. Ticket: `.scratch/tickets/FEN2-tabs-activity-profile.md`.

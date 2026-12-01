@@ -5,7 +5,7 @@
 .product-topbar .brand {flex-shrink:0;min-height:44px}
 .product-topbar nav {display:flex;gap:8px}
 .product-topbar .nav-item {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;font-size:15px;border-radius:22px;color:var(--muted)}
-.product-topbar .nav-item.active {background:#e6ebe1;color:var(--text)}
+.product-topbar .nav-item.active,.app-shell .mobile-nav button.active {background:#fff4eb;color:var(--accent)}
 .app-shell main {max-width:1440px;padding:32px 40px 40px}
 .app-shell .page-heading {margin-bottom:24px}
 .app-shell .page-heading h1 {font-size:28px;font-weight:650}
@@ -47,12 +47,9 @@
 .garden-metrics.has-large-money {grid-template-columns:1fr}
 .garden-metrics.has-large-money>div {flex-wrap:wrap}
 .garden-metrics>div:nth-child(2),.garden-metrics>div:nth-child(4) {color:#3e5f48}
-.garden-metrics>div.negative,.garden-dialog .negative {color:#9d3931}
+.garden-metrics>div.negative,.garden-dialog .negative {color:var(--danger)}
 .garden-stage {display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;white-space:nowrap}
 .garden-stage .node-glyph {width:16px;height:16px}
-.garden-stage.planned {color:#536156}
-.garden-stage.committed {color:#7b5c1c}
-.garden-stage.paid {color:#3e5f48}
 .garden-section-label {display:flex;gap:16px;align-items:baseline;justify-content:space-between;margin:0 0 32px;padding-left:32px}
 .garden-section-label h2,.garden-folded h2 {font-size:16px;font-weight:600;line-height:1.5;margin:0}
 .garden-section-label>span {font-size:12px;color:var(--garden-muted)}

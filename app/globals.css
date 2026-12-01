@@ -45,12 +45,12 @@
   --bg: #f6f4ed;
   --surface: #fffef9;
   --text: #28352e;
-  --muted: #536156;
+  --muted: #5d6964;
   --border: #d9ded3;
-  --accent: #934f3b;
+  --accent: #b84509;
   --accent-fg: #fffef9;
-  --primary-action: var(--text);
-  --primary-action-fg: var(--accent-fg);
+  --primary-action: #f47932;
+  --primary-action-fg: #2c170d;
   --radius: 16px;
   --font: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --serif: var(--font);
@@ -58,10 +58,16 @@
   --green-soft: #e7ece2;
   --note: #f0eddc;
   --commit: #c7d5c0;
-  --danger: #9d3931;
+  --danger: #b62d38;
+  --signal-confirmed: #287447;
+  --signal-planned: #a33375;
+  --signal-committed: #2c5bc5;
+  --signal-paid: #34465c;
+  --signal-left: #65747b;
+  --signal-track: #ced6d8;
   --line: #d9ded3;
   --control-boundary: #7c8877;
-  --focus: #3e5f48;
+  --focus: var(--accent);
   --white: #fff;
   --eb-accent: var(--accent);
   color-scheme: light;
@@ -1866,6 +1872,7 @@ tbody th {
 .toast-error > svg {
   color: var(--surface);
 }
+.toast-success {background:var(--signal-confirmed)}
 @keyframes toast-in {
   from {
     translate: 0 8px;

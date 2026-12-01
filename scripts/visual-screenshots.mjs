@@ -16,6 +16,7 @@ import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { activeBudget, parseLibrary } from "../app/book/library-model.mjs";
 import { serializeBook } from "../app/book/model.mjs";
+import { folioSnapshot } from "../app/book/folio-export.mjs";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000/";
 const OUT_DIR = process.env.SCREENSHOT_OUT || "artifacts/screenshots";
@@ -289,6 +290,19 @@ async function checkBoardLayout(page) {
   await page.getByRole('button',{name:'Budget settings',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
   await navigate(page,'Your board','Board');
+
+  const beforeDisplay = folioSnapshot(await stored());
+  await page.getByRole('button',{name:'Edit layout',exact:true}).click();
+  await budgetCard.locator('.folio-grid-open').click();
+  const display=page.getByRole('combobox',{name:'Display for Budget',exact:true});
+  await display.selectOption('values');
+  assert.equal(await budgetCard.locator('.signal-allocation').count(),0);
+  await display.selectOption('allocation');
+  await budgetCard.locator('.signal-allocation').waitFor();
+  await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
+  await page.reload({waitUntil:'networkidle'});
+  assert.equal((await stored()).board.folio.displays[profile].budget,'allocation');
+  assert.deepEqual(folioSnapshot(await stored()),beforeDisplay,'Display changes must not change records or exports');
 }
 
 async function checkRestoreFeedback(page) {

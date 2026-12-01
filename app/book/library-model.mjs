@@ -8,6 +8,7 @@ import {
 } from "./model.mjs";
 import { freezeLegacyActor, makeActivity, recordProjectActivity, validActivityEvent } from "./activity-model.mjs";
 import { customizationTargets, validateCustomization } from "./customization-model.mjs";
+import { usableCardColor } from "./signal-model.mjs";
 
 export const LIBRARY_KEY = "ellies-book:library:v1.md";
 const EXAMPLE_ID = "example";
@@ -224,6 +225,8 @@ export function changeLibrary(library, action) {
     const project = library.books.flatMap(b => b.projects).concat(library.example ?? []).find(p => p.id === action.projectId);
     if (!project) throw new Error("Choose a project first.");
     validateCustomization(action.values);
+    if (Object.entries(action.values).some(([id, value]) => value.color && value.color !== project.customization?.[id]?.color && !usableCardColor(value.color)))
+      throw new Error("Orange, red and green are reserved for actions, warnings and confirmations. Choose another card color.");
     const targets = new Set(customizationTargets(project).map(target => target.id));
     if (Object.keys(action.values).some(id => !targets.has(id))) throw new Error("Choose a node in this project.");
     const customization = { ...project.customization, ...action.values };
