@@ -21,6 +21,13 @@ function BookSelect({ books, value, onChange, label }: {
   </select>;
 }
 
+function WrappingSelectLabel({ selected, children }: { selected: string; children: ReactNode }) {
+  return <span className="wrapping-select">
+    {children}
+    <span aria-hidden="true">{selected}</span>
+  </span>;
+}
+
 export function MemberRows({ book, name }: { book: LocalBook; name: string }) {
   const owner = book.owner ?? (name || "Local owner");
   return <ul className="member-rows">
@@ -115,9 +122,11 @@ function ActivityTimeline({ book, project, profileName, selector }: { book: Loca
       <select aria-label="Activity person" value={person} onChange={e => setPerson(e.target.value)}>
         <option value="">Everyone</option>{[...names].map(name => <option key={name}>{name}</option>)}
       </select>
-      <select aria-label="Activity category" value={category} onChange={e => setCategory(e.target.value)}>
-        <option value="">All categories</option>{[...categories].map(name => <option key={name}>{name}</option>)}
-      </select>
+      <WrappingSelectLabel selected={category || "All categories"}>
+        <select aria-label="Activity category" value={category} onChange={e => setCategory(e.target.value)}>
+          <option value="">All categories</option>{[...categories].map(name => <option key={name}>{name}</option>)}
+        </select>
+      </WrappingSelectLabel>
     </div>
     <section className="activity-timeline" aria-label="Audit trail">
       {!days.size && <><h2>{entries.length ? "No activity for these filters" : "No changes recorded yet."}</h2>
@@ -153,6 +162,8 @@ function CustomizationForm({ project, onSave }: {
   const [values, setValues] = useState<Record<string, NodeCustomization>>({});
   const [error, setError] = useState("");
   const colorId = useId();
+  const targetLabel = (item: typeof targets[number]) => item.section ? `${item.name} · ${sectionLabel(item.section)}` : item.name;
+  const selected = targets.find(item => item.id === target) ?? targets[0];
   const current = values[target] ?? project.customization?.[target] ?? { code: "", color: "" };
   const edit = (patch: Partial<NodeCustomization>) => setValues(items => ({ ...items, [target]: { ...current, ...patch } }));
   return <form className="customization-form" onSubmit={e => {
@@ -161,9 +172,13 @@ function CustomizationForm({ project, onSave }: {
     setError(result);
     if (!result) setValues({});
   }}>
-    <label>Node or spending category<select value={target} onChange={e => setTarget(e.target.value)}>
-      {targets.map(item => <option key={item.id} value={item.id}>{item.name}{item.section && ` · ${sectionLabel(item.section)}`}</option>)}
-    </select></label>
+    <label>Node or spending category
+      <WrappingSelectLabel selected={targetLabel(selected)}>
+        <select value={selected.id} onChange={e => setTarget(e.target.value)}>
+          {targets.map(item => <option key={item.id} value={item.id}>{targetLabel(item)}</option>)}
+        </select>
+      </WrappingSelectLabel>
+    </label>
     <label>Custom code<input maxLength={40} value={current.code} onChange={e => edit({ code: e.target.value })} /></label>
     <div className="custom-color">
       <label htmlFor={colorId}>Card color</label>
