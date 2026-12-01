@@ -278,6 +278,15 @@ for(const engine of engines){
     if(innerWidth<=640&&field.rect.w<220)spacingIssues.push('Date field needs full phone width');
    }
    const textInsets=[];
+   for(const heading of document.querySelectorAll('.signal-card-heading')){
+    if(!visible(heading))continue;
+    const button=rr(heading),card=rr(heading.closest('.folio-grid-node'));
+    for(const el of heading.querySelectorAll('h2>svg,h2>span,.signal-meta,.signal-display-name')){
+     if(!visible(el))continue;
+     const r=rr(el);
+     if(r.x<button.x+11.5||r.right>button.right-11.5||r.x<card.x+15.5||r.right>card.right-15.5)textInsets.push('Board heading: '+text(heading));
+    }
+   }
    const currencyIssues=[];
    for(const el of document.querySelectorAll('.folio-grid .money')){
     if(!visible(el)||!/[0-9]/.test(el.textContent))continue;

@@ -16,7 +16,7 @@
 .folio-grid-node.signal-overview:not(.folded):not(.held),.folio-grid-node.signal-overview:not(.folded):not(.held)>[data-folio-content] {display:flex;flex-direction:column}
 .folio-grid-node.signal-overview:not(.folded):not(.held) {align-self:stretch}
 .folio-grid-node.signal-overview:not(.folded):not(.held)>[data-folio-content] {flex:1}
-.folio-board .folio-grid-open.signal-card-heading {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:4px 0}
+.folio-board .folio-grid-open.signal-card-heading {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:4px 12px}
 .folio-board .signal-card-heading,.folio-board .folio-preview,.folio-board .folio-grid-open-tail,.folio-board .folio-tile-read,.folio-board .folio-record {border:1px solid var(--folio-line);border-radius:8px}
 .folio-board .folio-tile.active .folio-tile-read {border-color:var(--accent)}
 .signal-card-heading h2,.folio-stack-summary>header h2 {display:flex;align-items:center;gap:8px;color:var(--signal-category-ink,var(--text))}
