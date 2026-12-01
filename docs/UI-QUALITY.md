@@ -22,7 +22,7 @@ Check Board, Arrange, legend, project/budget/category/entry details, folded and 
 
 Clear Signal adds Board display selection in Edit layout to the matrix, including Values with the long, over-budget amount. Visual regressions verify that a saved choice reloads without changing exported records, amounts or relationships.
 
-Signal Objects adds the source-linked Planned card, its matching Budget breakdown, and the independent eight-column tablet layout. All three modes retain the same live Planned total; opening its source does not deduct estimates or change saved money. The matrix also checks the Budget instrument's over-limit fallback and readable stage displays.
+Signal Objects adds the source-linked Planned card, its matching Budget breakdown, and an eight-column tablet layout. Until a tablet arrangement is authored, it inherits scaled desktop positions so existing shared-web intent is not lost; authored tablet overrides are independent, and Undo must restore the original presence or absence of that override. All three modes retain the same live Planned total; opening its source does not deduct estimates or change saved money. The matrix also checks the Budget instrument's over-limit fallback and readable stage displays. Interactive headings and navigation keep quiet at-rest outlines plus a distinct keyboard focus ring; static approval comps do not remove control affordances.
 
 ## Visual acceptance, every time
 
