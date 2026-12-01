@@ -219,6 +219,7 @@
 }
 @media (max-width:359px) {
   .folio-board .folio-project-heading h1 {font-size:23px}
+  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading {padding-inline:4px}
   .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading h2 {font-size:14px;gap:4px;flex-wrap:nowrap}
   .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading h2>svg {width:16px;height:16px}
   .folio-board .budget-grid-node .signal-balance-screen strong {font-size:29px}
