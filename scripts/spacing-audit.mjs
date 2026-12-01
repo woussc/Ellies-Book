@@ -618,6 +618,11 @@ for(const engine of engines){
     assert.equal(await pulled.locator('.signal-history-period').innerText(),'Nov 1, 2026 – Jan 31, 2027');
     assert.deepEqual(await pulled.locator('.signal-history-full:visible').allTextContents(),['Nov 1, 2026','Jan 31, 2027']);
     assert.ok(await pulled.locator('time').evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)),'Full dates fit on pulled-out cards');
+    assert.ok(await pulled.evaluate(el=>{
+     const plot=el.querySelector('svg').getBoundingClientRect(),dates=el.querySelector('.signal-history-dates').getBoundingClientRect();
+     const period=el.querySelector('.signal-history-period').getBoundingClientRect();
+     return Math.abs(plot.left-dates.left)<1 && Math.abs(plot.right-dates.right)<1 && period.top>=dates.bottom;
+    }),'The date row spans the plot and the full period sits below it');
     await pulled.screenshot({path:`${root}/${engine}-Household-${w}-qa-pulled-paid-history.png`});
     await click('Return Paid to Budget');
     await click('Back to project');
