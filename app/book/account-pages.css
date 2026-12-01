@@ -111,7 +111,7 @@
 }
 .wrapping-select { display: grid; min-width: 0; }
 .wrapping-select > * { grid-area: 1 / 1; }
-.wrapping-select > select { width: 100%; color: transparent; }
+.project-app-shell .wrapping-select > select { width: 100%; height: auto; align-self: stretch; color: transparent; }
 .wrapping-select option { color: var(--text); }
 .wrapping-select > span {
   align-self: center;
@@ -120,7 +120,7 @@
   pointer-events: none;
 }
 @media (forced-colors: active) {
-  .wrapping-select > select { color: CanvasText; }
+  .project-app-shell .wrapping-select > select { color: CanvasText; }
   .wrapping-select > span { background: Canvas; margin: 1px 30px 1px 1px; padding-right: 2px; }
 }
 .activity-timeline { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }

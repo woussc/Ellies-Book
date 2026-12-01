@@ -18,6 +18,10 @@ const template=m.exampleBudget();
 template.sample=false;
 template.categories[0].name='Home, bills and long-term improvements';
 const longCategory='Home, bills and long-term improvement reserves for the next renovation';
+const labelFitsSelect=label=>label.evaluate(el=>{
+ const text=el.getBoundingClientRect(),select=el.previousElementSibling.getBoundingClientRect();
+ return el.scrollWidth<=el.clientWidth && text.top>=select.top && text.bottom<=select.bottom;
+});
 template.expenses=Array.from({length:5},(_,i)=>({
  ...template.expenses[0],id:'spacing-entry-'+i,
  description:i===0?'A longer spending entry with a receipt and project details':'Spending entry '+(i+1),
@@ -444,7 +448,7 @@ for(const engine of engines){
    await snap('activity-customization',md,w,{shot:shots});
    await activityCategory.selectOption(longCategory);
    assert.equal(await selectedCategory.innerText(),longCategory);
-   assert.ok(await selectedCategory.evaluate(el=>el.scrollWidth<=el.clientWidth));
+   assert.ok(await labelFitsSelect(selectedCategory),'Activity category label fits its select');
    await plumber.waitFor();
    await snap('activity-long-category',md,w,{shot:shots});
    await activityCategory.selectOption('');
@@ -458,7 +462,7 @@ for(const engine of engines){
    await p.locator('.customization-form .wrapping-select select').selectOption({label:longCategory});
    const selectedTarget=p.locator('.customization-form .wrapping-select > span');
    assert.equal(await selectedTarget.innerText(),longCategory);
-   assert.ok(await selectedTarget.evaluate(el=>el.scrollWidth<=el.clientWidth));
+   assert.ok(await labelFitsSelect(selectedTarget),'Profile category label fits its select');
    await snap('profile-long-category',md,w,{shot:shots});
    for(const n of [1,2]){
     await picker.selectOption({label:`${activityBook.name} · General (${n})`});
