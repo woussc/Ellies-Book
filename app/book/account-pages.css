@@ -45,7 +45,7 @@
 .plan-features li > span, .member-role { color: var(--muted); font-size: 13px; margin-left: 8px; }
 .plan-features small { display: block; color: var(--muted); }
 .person-page .plan-foot { font-size: 14px; color: var(--muted); }
-.profile-members-head, .activity-filters, .member-editor, .custom-color {
+.profile-members-head, .activity-filters, .member-editor {
   display: flex;
   align-items: flex-end;
   gap: 12px;
@@ -87,7 +87,10 @@
 .customization-panel { display: grid; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .customization-panel .customization-form { display: grid; gap: 12px; margin: 0; }
 .person-page .customization-form button { margin-top: 0; }
-.customization-form input[type=color] { width: 64px; min-height: 44px; padding: 5px; }
+.custom-color { display: grid; grid-template-columns: 64px minmax(0, max-content); gap: 6px 12px; align-items: stretch; }
+.custom-color label { grid-column: 1 / -1; }
+.customization-panel .custom-color input[type=color] { width: 100%; height: auto; padding: 5px; }
+.custom-color button { min-height: 44px; }
 .activity-filters { margin-bottom: 16px; }
 .activity-filters > select { flex: 0 1 220px; }
 .activity-filters > select:first-child { flex-basis: 275px; }

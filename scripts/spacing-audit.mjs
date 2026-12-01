@@ -126,6 +126,11 @@ for(const engine of engines){
    }
    const fills=[...document.querySelectorAll('.garden-entry-open,.account-avatar')].filter(visible).map(e=>({name:text(e),background:getComputedStyle(e).backgroundColor,appearance:getComputedStyle(e).appearance}));
    const spacingIssues=[];
+   const color=document.querySelector('.custom-color input'),resetColor=document.querySelector('.custom-color button');
+   if(color&&resetColor&&visible(color)&&visible(resetColor)){
+    const a=rr(color),b=rr(resetColor);
+    if(Math.abs(a.y-b.y)>1||Math.abs(a.h-b.h)>1||b.x-a.right<7.5)spacingIssues.push('Card color field/action alignment');
+   }
    const actionContentInsets=[];
    for(const button of document.querySelectorAll('.expense-row>.text-button')){
     if(!visible(button))continue;

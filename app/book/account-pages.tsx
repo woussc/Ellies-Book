@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { projectActivity } from "./activity-model.mjs";
 import { customizationTargets, type NodeCustomization } from "./customization-model.mjs";
 import { sectionLabel } from "./folio-model.mjs";
@@ -123,6 +123,7 @@ function CustomizationForm({ project, onSave }: {
   const [target, setTarget] = useState(targets[0].id);
   const [values, setValues] = useState<Record<string, NodeCustomization>>({});
   const [error, setError] = useState("");
+  const colorId = useId();
   const current = values[target] ?? project.customization?.[target] ?? { code: "", color: "" };
   const edit = (patch: Partial<NodeCustomization>) => setValues(items => ({ ...items, [target]: { ...current, ...patch } }));
   return <form className="customization-form" onSubmit={e => {
@@ -136,7 +137,8 @@ function CustomizationForm({ project, onSave }: {
     </select></label>
     <label>Custom code<input maxLength={40} value={current.code} onChange={e => edit({ code: e.target.value })} /></label>
     <div className="custom-color">
-      <label>Card color<input type="color" value={/^#[0-9a-f]{6}$/i.test(current.color) ? current.color : "#e6ebe1"} onChange={e => edit({ color: e.target.value })} /></label>
+      <label htmlFor={colorId}>Card color</label>
+      <input id={colorId} type="color" value={/^#[0-9a-f]{6}$/i.test(current.color) ? current.color : "#e6ebe1"} onChange={e => edit({ color: e.target.value })} />
       <button type="button" className="secondary" disabled={!current.color} onClick={() => edit({ color: "" })}>Use default color</button>
     </div>
     <button className="primary" disabled={!Object.keys(values).length}>Save codes & colors</button>
