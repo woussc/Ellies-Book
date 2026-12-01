@@ -1,7 +1,7 @@
 // UI/storage adapter. Financial lineage and headroom belong to the canonical engine.
 import {validateRepeatData,repeatTiming,validRepeatDate} from './repeat-model.mjs';
 import {validateCarryoverData,carryoverStatus,budgetMonth} from './carryover-model.mjs';
-import {validateStatementData} from './statement-model.mjs';
+import {validateStatementData} from './statement-data.mjs';
 import {validateAutoSort} from './auto-sort-model.mjs';
 import {validateReceiptData} from './receipt-model.mjs';
 import {

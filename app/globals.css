@@ -5,42 +5,6 @@
   font-display: swap;
   src: url("/fonts/manrope-variable.ttf") format("truetype");
 }
-@font-face {
-  font-family: "DM Sans";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/dm-sans-regular.ttf") format("truetype");
-}
-@font-face {
-  font-family: "DM Sans";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("/fonts/dm-sans-medium.ttf") format("truetype");
-}
-@font-face {
-  font-family: "DM Sans";
-  font-style: normal;
-  font-weight: 600 700;
-  font-display: swap;
-  src: url("/fonts/dm-sans-semibold.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Lora";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/lora-regular.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Lora";
-  font-style: normal;
-  font-weight: 500 600;
-  font-display: swap;
-  src: url("/fonts/lora-medium.ttf") format("truetype");
-}
-
 :root {
   --bg: #f6f4ed;
   --surface: #fffef9;
@@ -125,10 +89,6 @@
 .node-relationship { display: block; min-height: 44px; text-align: left; color: var(--accent); font-size: 13px; line-height: 1.4; padding: 8px 0; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
 .board-node-meter { height: 3px; background: var(--border); overflow: hidden; border-radius: 2px; margin: 3px 0; }
 .board-node-meter > span { height: 100%; display: block; background: var(--accent); }
-.node-details { border-top: 1px solid var(--border); padding-top: 8px; }
-.node-details p { font-size: 13px; margin: 4px 0 8px; overflow-wrap: anywhere; }
-.node-details .node-trail { color: var(--muted); }
-.node-details .text-button { font-size: 13px; text-align: left; }
 .module-action { margin-top: 12px; text-align: left; min-height: 44px; font-size: 14px; }
 .planned-nodes { margin-top: 22px; }
 .planned-nodes h3 { font-size: 16px; margin: 0 0 6px; font-weight: 500; }
@@ -2337,8 +2297,6 @@ tbody th {
     min-height: 45px;
   }
   .mobile-nav {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
     position: fixed;
     bottom: 0;
     left: 0;
@@ -2955,15 +2913,13 @@ body::before {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-.native-app .ai-sheet,
-.native-app .size-dialog {
+.native-app .ai-sheet {
   top: env(safe-area-inset-top, 0px);
   bottom: env(safe-area-inset-bottom, 0px);
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);
   margin-block: auto;
 }
-.native-app .garden-dialog,
-.native-app .node-detail {
+.native-app .garden-dialog {
   top: env(safe-area-inset-top, 0px);
   height: calc(100dvh - env(safe-area-inset-top, 0px));
   max-height: calc(100dvh - env(safe-area-inset-top, 0px));
