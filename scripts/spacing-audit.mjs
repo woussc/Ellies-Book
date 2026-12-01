@@ -302,6 +302,10 @@ for(const engine of engines){
  await nav('Books');
  await p.getByLabel('Restore / add books',{exact:true}).setInputFiles(root+'/fixtures.fennuma');
  await p.getByText('Backup added as new books. Your other projects are unchanged.',{exact:true}).waitFor();
+ await p.getByRole('button',{name:'Select book: Long currency Household book (restored)',exact:true})
+  .getByText('1 member · 1 project',{exact:true}).waitFor();
+ await p.getByRole('button',{name:'Select book: Household book (restored)',exact:true})
+  .getByText('2 members · 4 projects',{exact:true}).waitFor();
  await openProject(selectedModes[0]+' November project');
  if(await p.getByRole('button',{name:'Dismiss notification',exact:true}).count())await click('Dismiss notification');
  baseline=finances(await getLibrary());

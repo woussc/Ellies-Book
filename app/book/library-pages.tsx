@@ -344,11 +344,13 @@ export function BooksPage({
           {books.map(item => {
             const practice = item.projects[0].sample;
             const owner = item.owner ?? (library.profile.name || "Local owner");
+            const memberCount = 1 + (item.members?.length ?? 0);
+            const projectCount = item.projects.length;
             return <button key={item.id} type="button" className="book-list-item" aria-label={`Select book: ${item.name}`}
               aria-pressed={book.id === item.id} onClick={() => { setSelectedId(item.id); setTab("Overview"); }}>
               <span className="member-avatar" aria-hidden="true">{initials(item.name)}</span>
               <span><strong>{item.name}</strong><small>{practice ? "Practice data" : `Owned by ${owner}`}</small>
-                <small>{!practice && `${(item.members?.length ?? 0) + 1} members · `}{item.projects.length} {item.projects.length === 1 ? "project" : "projects"}</small></span>
+                <small>{!practice && `${memberCount} ${memberCount === 1 ? "member" : "members"} · `}{projectCount} {projectCount === 1 ? "project" : "projects"}</small></span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
             </button>;
           })}
