@@ -1,5 +1,16 @@
 # Context Checkpoint & Handoff State - Ellie's Book
 
+## Latest checkpoint — FEN4 pre-iOS cleanup
+
+- [Fact] Branch `devin/1796115888-pre-ios-cleanup`, based on `af9d7d27e90bd0275354dddd3336ab580d00557f` (merged Clear Signal). FEN4 changes are in the commit containing this checkpoint. Ticket: `.scratch/tickets/FEN4-pre-ios-cleanup.md`.
+- [Fact] Removed the unused NodeBoard views, hooks, styles, icons and fonts. Phone navigation keeps its four tabs with equal targets, 8px gaps and 16px side insets. Clear Signal colors, charts, hierarchy and drag-only Board editing remain unchanged.
+- [Fact] Extracted statement import validation, broke its model dependency cycle, and indexed account IDs. A backup restore test covers rejection of a statement batch with an unknown account. No storage format or financial rule changed.
+- [Fact] Budget domain: 16 passed; blueprint: 48 passed; broad Node suite: 245 passed; rendered HTML: 2 passed; browser entry-date: 1 passed. Lint, production build, Pages build and iOS web bundle succeeded. Visual regressions passed at 390, 768 and 1440px. The taste inspector reported zero failures and three setup-screen warnings.
+- [Fact] Typecheck reports the same errors on the clean base and cleanup branch: missing `cloudflare:workers`, `Fetcher` and `D1Database`. Deployment and TypeScript configuration were not changed.
+- [Fact] Before/after screenshot sets for Household, Just me and Team at 390px and 1440px are under `/home/ubuntu/artifacts/{before,after}-surfaces/`. Chromium and Linux WebKit completed 1,365 spacing snapshots per engine with zero failures across all three modes at 320, 390, 430, 768 and 1440px. Ledgers: `/home/ubuntu/artifacts/after-{chromium,webkit}-{320,768}/`.
+- [Fact] The repeat, carryover and activity/customization/Folio dependency cycles remain. [Unknown] Physical iPhone, Safari, VoiceOver, native keyboard and safe areas, Xcode build, and native storage/share need separate validation.
+- Next: QA Bot persona trial before SHUAI reviews the PR; physical-device verification before native acceptance. Suggested skills: uiux-congress and code-review.
+
 ## Latest checkpoint — FEN3 Clear Signal
 
 - [Fact] Base `40a961303b4e825919b6bdcffeb3a4a510a6fe17`; branch `devin/1796100029-clear-signal`. Scope: `.scratch/tickets/FEN3-clear-signal.md` and `docs/adr/0012-fennuma-clear-signal.md`.

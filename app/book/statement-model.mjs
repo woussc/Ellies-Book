@@ -2,8 +2,7 @@
 import { validateBudget } from "./model.mjs";
 import { updateLibraryProject } from "./library-model.mjs";
 import { periodId, periodRange, validRepeatDate } from "./repeat-model.mjs";
-const text = (s, n = 200) =>
-  typeof s === "string" && s.length > 0 && s.length <= n;
+import { statementText as text } from "./statement-data.mjs";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const cents = (n) => Math.round(n * 100);
 const exactAmount = (n) =>
@@ -463,59 +462,4 @@ export function undoStatement(library, projectId, batchId) {
   };
   validateBudget(next);
   return putProject(library, next);
-}
-export function validateStatementData(budget) {
-  const data = budget.statementImports;
-  if (data === undefined) return;
-  const fail = () => {
-    throw new Error(
-      "Could not read the statement-import history in this backup.",
-    );
-  };
-  if (
-    !data ||
-    !Array.isArray(data.accounts) ||
-    !Array.isArray(data.batches) ||
-    data.accounts.length > 1000 ||
-    data.batches.length > 10000 ||
-    new Set(data.accounts.map((a) => a?.id)).size !== data.accounts.length ||
-    new Set(data.batches.map((b) => b?.id)).size !== data.batches.length
-  )
-    fail();
-  for (const a of data.accounts)
-    if (!a || !text(a.id) || !text(a.label, 80)) fail();
-  for (const b of data.batches) {
-    if (
-      !b ||
-      !text(b.id) ||
-      !data.accounts.some((a) => a.id === b.accountId) ||
-      !text(b.period) ||
-      !Number.isFinite(Date.parse(b.at)) ||
-      typeof b.undone !== "boolean" ||
-      !Array.isArray(b.items) ||
-      !b.items.length ||
-      b.items.length > 1000 ||
-      !Number.isInteger(b.excluded) ||
-      b.excluded < 0 ||
-      (b.dependsOn !== undefined &&
-        (!Array.isArray(b.dependsOn) ||
-          b.dependsOn.some((id) => !text(id) || id === b.id)))
-    )
-      fail();
-    for (const i of b.items)
-      if (
-        !i ||
-        !text(i.entryId) ||
-        !text(i.projectId) ||
-        !text(i.period) ||
-        !text(i.sourceId, 150) ||
-        !text(i.key, 400) ||
-        !["new", "match", "link"].includes(i.kind) ||
-        !i.after ||
-        i.after.id !== i.entryId ||
-        (i.kind !== "new" && !i.before) ||
-        (i.kind === "new" && i.before !== null)
-      )
-        fail();
-  }
 }

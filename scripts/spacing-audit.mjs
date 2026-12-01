@@ -166,6 +166,12 @@ for(const engine of engines){
    }
    const fills=[...document.querySelectorAll('.garden-entry-open,.account-avatar')].filter(visible).map(e=>({name:text(e),background:getComputedStyle(e).backgroundColor,appearance:getComputedStyle(e).appearance}));
    const spacingIssues=[];
+   const mobileNav=document.querySelector('.mobile-nav');
+   if(mobileNav&&visible(mobileNav)){
+    const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button')].map(rr);
+    if(tabs.length!==4||tabs.some((tab,i)=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1||(i>0&&tab.x-tabs[i-1].right<7.5)))spacingIssues.push('Phone tabs need four aligned targets with 8px gaps');
+    if(tabs.length&&(tabs[0].x-nav.x<15.5||nav.right-tabs.at(-1).right<15.5))spacingIssues.push('Phone tabs need 16px side insets');
+   }
    const color=document.querySelector('.custom-color input'),resetColor=document.querySelector('.custom-color button');
    if(color&&resetColor&&visible(color)&&visible(resetColor)){
     const a=rr(color),b=rr(resetColor);
@@ -328,7 +334,7 @@ for(const engine of engines){
   assert.equal(lm.activeBudget(await getLibrary()).profile,md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:w===430?932:w===768?1024:900});
-   const shots=(w===390&&md==='Household')||(w===1440&&md==='Team');
+   const shots=w===390||w===1440;
    await nav('Board');
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));

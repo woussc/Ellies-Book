@@ -139,8 +139,8 @@
   .app-shell .page-heading {align-items:flex-start;gap:12px}
   .app-shell .page-heading h1 {font-size:24px}
   .app-shell .page-heading p {font-size:12px}
-  .app-shell .mobile-nav {display:flex;grid-template-columns:none;justify-content:space-around;background:#fffef9;border-top:1px solid #7c8877;padding:8px 8px calc(8px + env(safe-area-inset-bottom));min-height:72px;z-index:20}
-  .mobile-nav button {min-width:60px;min-height:48px}
+  .app-shell .mobile-nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:#fffef9;border-top:1px solid #7c8877;padding:8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));min-height:72px;z-index:20}
+  .mobile-nav button {min-width:44px;min-height:48px}
   .garden-canvas {padding:16px 0 32px;background:transparent}
   .garden-toolbar {gap:8px}
   .garden-toolbar button {font-size:12px;padding:8px 10px}

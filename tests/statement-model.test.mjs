@@ -99,6 +99,17 @@ test("review is inert; an import adds Paid exactly once and survives Markdown re
   );
   assert.deepEqual(parseBook(serializeBook(project(next))), project(next));
 });
+test("restoring a book rejects a statement batch with an unknown account", () => {
+  const budget = project(applyStatement(setup(), request()));
+  const invalid = {
+    ...budget,
+    statementImports: { ...budget.statementImports, accounts: [] },
+  };
+  assert.throws(
+    () => parseBook(serializeBook(invalid)),
+    /Could not read the statement-import history/,
+  );
+});
 for (const mode of ["Household", "Just me", "Team"])
   test(`${mode}: matching open bills pays only those entries; undo restores notes and money`, () => {
     let l = setup(mode),

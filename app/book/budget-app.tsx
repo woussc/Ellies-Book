@@ -38,7 +38,6 @@ import {dismissPayeeOffer,isPayeeOfferDismissed} from './auto-sort-offers.mjs';
 import {budgetMonth,carryoverStatus,confirmBudgetStart,previousBudgetPeriod} from './carryover-model.mjs';
 import {displayDate,RepeatEditor,RepeatTiming} from './repeat-entry';
 import {openPeriod,periodId,repeatTiming,saveRepeatingEntry,skipOccurrence,stopRepeating,type RepeatOptions} from './repeat-model.mjs';
-import type {NodeBoardHandle} from "./node-board";
 import {SignalIcon} from "./signal-display";
 import { BookSetup, BooksPage } from "./library-pages";
 import { ActivityPage, ProfilePage, initials } from "./account-pages";
@@ -206,8 +205,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const [setupBookId, setSetupBookId] = useState<string | null>(null);
   const [membersBookId, setMembersBookId] = useState<string | null>(null);
   const [addingEntry, setAddingEntry] = useState(false);
-  const [editingLayout, setEditingLayout] = useState(false);
-  const boardController = useRef<NodeBoardHandle>(null);
   const boardScroll = useRef(0);
   const page = activePage ?? (budget.created ? "home" : "start");
   const navigationPage=page==='carryover'?'home':page==='statement'?'spend':page==='report'?'books':page;
@@ -292,11 +289,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     });
   }
   function go(next: Page, showMembers: string | null = null) {
-    if (editingLayout && next !== "home") {
-      if (!window.confirm("Discard this unsaved arrangement? Choose Cancel to return and use Done to save it.")) return;
-      boardController.current?.cancelArrange();
-      setEditingLayout(false);
-    }
     if (next !== "spend" && editingId) closeExpense(false);
     if (next !== "spend" && next !== "statement") setAddingEntry(false);
     if (page === "home") boardScroll.current = window.scrollY;

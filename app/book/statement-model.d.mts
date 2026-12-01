@@ -1,4 +1,4 @@
-import type { Budget, Expense } from "./model.mjs";
+import type { Expense } from "./model.mjs";
 import type { Library } from "./library-model.mjs";
 export type StatementAccount = { id: string; label: string };
 export type StatementRow = {
@@ -87,4 +87,3 @@ export function statementAccounts(
   library: Library,
   projectId: string,
 ): StatementAccount[];
-export function validateStatementData(budget: Budget): void;
