@@ -189,11 +189,18 @@ async function checkNoteModes(page) {
   await page.getByRole('button',{name:'Back to project',exact:true}).click();
 }
 
-async function checkRemovedCategory(page) {
-  await openAllocations(page);
+async function checkRemovedCategory(page, viewport) {
+  await page.locator('[data-folio-content="category-4"] .folio-grid-open').click();
+  await page.getByRole("heading", { name: "A little extra", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Category details", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Edit allocation", exact: true }).click();
+  await page.getByRole("heading", { name: "Category allocations", exact: true }).waitFor();
   await page.getByRole("button", { name: "Remove A little extra", exact: true }).click();
-  await navigate(page, "Your board", "Board");
+  await navigate(page, "Save allocations", "Save allocations");
+  assert.equal(await page.getByRole("button", { name: "Back to project", exact: true }).isVisible(), false, "Saving after removing the open category must return directly to the Board");
+  await page.locator('[data-folio-content="category-0"] .folio-grid-open').waitFor();
   assert.equal(await page.locator('[data-folio-content="category-4"]').count(),0);
+  await page.screenshot({ path: `${OUT_DIR}/${viewport.label}-selected-category-removed.png`, fullPage: true });
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
   const entriesTile=page.locator('.folio-tile[data-section="entries"] .folio-tile-read');
   if(await entriesTile.getAttribute('aria-expanded')!=='true')await entriesTile.click();
@@ -332,7 +339,7 @@ async function main() {
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
       await checkReportAndAudit(page);
-      await checkRemovedCategory(page);
+      await checkRemovedCategory(page, vp);
       await checkRestoreFeedback(page);
       console.log(`Passed keyboard, category-edit, note-mode and removed-category regressions at ${vp.width}px`);
       await context.close();
