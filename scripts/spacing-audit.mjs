@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import * as m from '../app/book/model.mjs';
 import * as lm from '../app/book/library-model.mjs';
+import {boardLayout} from '../app/book/board-model.mjs';
 import {prepareRepeats,openPeriod} from '../app/book/repeat-model.mjs';
 import {carryoverFixture} from './carryover-fixtures.mjs';
 import {newProjectActivity} from '../app/book/activity-model.mjs';
@@ -68,6 +69,19 @@ for(const [i,profile] of modes.entries()){
  const half={...structuredClone(b),id:'spacing-half-currency-'+i,name:'Half width currency '+profile,total:1200};
  half.expenses=half.expenses.map((e,j)=>{const status=j===0?'paid':'planned';return {...e,amount:j===0?1000:.01,status,history:[status]};});
  library=lm.changeLibrary(library,{type:'book',name:'Half width currency '+profile+' book',project:half});
+ const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],
+  board:{...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:'budget',x:2,y:0,w:2,h:1}]}}}};
+ library=lm.changeLibrary(library,{type:'book',name:compact.name+' book',project:compact});
+ const signal={...m.blankBudget(profile),id:'spacing-clear-signal-'+i,name:'Clear Signal QA '+profile,total:4800,budgetSet:true,created:true,period:b.period,startDate:b.startDate,endDate:'2027-01-31'};
+ const everyday=signal.categories[1];
+ signal.expenses=[
+  {...half.expenses[1],categoryId:everyday.id,date:'2026-11-03',amount:650},
+  {...b.expenses[1],categoryId:everyday.id,date:'2026-11-05',amount:1200},
+  ...[720,180,2950].map((amount,j)=>({...b.expenses[2+j],categoryId:j===2?signal.categories[2].id:everyday.id,date:['2026-11-10','2026-11-17','2026-11-20'][j],amount})),
+ ].map(({categoryId,date,description,amount,status},j)=>({categoryId,date,description,amount,status,id:`signal-qa-entry-${j}`,history:[status]}));
+ const historyDisplays={['category:'+everyday.id]:'history','budget/section:paid':'history'};
+ signal.board={...boardLayout(signal),folio:{windows:[],orders:{},displays:{phone:historyDisplays,web:historyDisplays}}};
+ library=lm.changeLibrary(library,{type:'book',name:signal.name+' book',project:signal});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
  const empty={...m.blankBudget(profile),id:'spacing-empty-'+i,name:'Empty '+profile,total:100,created:true,categories:[],startDate:'2026-11-01',endDate:'2026-11-30'};
@@ -319,9 +333,25 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   await click('Edit layout');await snap('arrange',md,w,{shot:shots});await click('Finish editing layout');
+   await click('Edit layout');await snap('arrange',md,w,{shot:shots});
+   const display=p.getByRole('combobox',{name:'Display for Budget',exact:true});
+   await display.selectOption('values');await snap('board-display-values',md,w,{shot:shots});
+   await display.selectOption('allocation');await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
    await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+   if(md==='Household'&&w===390){
+    const project=lm.activeBudget(await getLibrary());
+    const category=project.categories.find(c=>!project.expenses.some(e=>e.categoryId===c.id));
+    await p.locator(`[data-folio-content="${category.id}"] .folio-grid-open`).click();
+    const entries=p.locator('.folio-grid-node').filter({has:p.locator('.folio-tile[data-section="entries"]')});
+    assert.equal(await entries.locator('.money').count(),0);
+    await click(`Arrange ${category.name} sections`);
+    await entries.press('Shift+ArrowLeft');
+    await entries.press('Shift+ArrowLeft');
+    assert.equal(await entries.getAttribute('data-folio-columns'),'2','An empty Entries tile can shrink to half width despite spending in another category');
+    await click('Undo layout');await click('Undo layout');await click('Finish editing sections');
+    await click('Back to project');
+   }
    await p.locator('[data-folio-content="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});
    await click('Pull out Planned from Budget');await snap('budget-pulled-out',md,w,{shot:shots});
    await click('Return Planned to Budget');await click('Back to project');
@@ -468,6 +498,14 @@ for(const engine of engines){
    assert.equal(await selectedTarget.innerText(),longCategory);
    assert.ok(await labelFitsSelect(selectedTarget),'Profile category label fits its select');
    await snap('profile-long-category',md,w,{shot:shots});
+   if(w===390){
+    await p.getByLabel('Card color',{exact:true}).fill('#f47932');
+    await click('Save codes & colors');
+    const alert=p.locator('.customization-form').getByRole('alert');
+    await alert.getByText(/Orange, red and green are reserved/).waitFor();
+    assert.equal(await alert.locator('svg[aria-hidden="true"]').count(),1,'The reserved-color alert includes the error glyph');
+    await snap('profile-reserved-color-error',md,w,{shot:true});
+   }
    for(const n of [1,2]){
     await picker.selectOption({label:`${activityBook.name} · General (${n})`});
     assert.equal(await picker.inputValue(),activityBook.projects.filter(project=>project.name==='General')[n-1].id);
@@ -538,6 +576,122 @@ for(const engine of engines){
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
   await openProject('Long currency '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
+  const overage=m.money(-m.totals(lm.activeBudget(await getLibrary())).left);
+  await p.locator('[data-folio-content="budget"] .folio-grid-open').click();
+  const leftTile=p.locator('.folio-tile[data-section="left"]');
+  assert.equal(await leftTile.locator('.folio-tile-label').innerText(),'Over by');
+  assert.equal(await leftTile.locator('strong').innerText(),overage);
+  await click('Pull out Room left from Budget');
+  const leftWindow=p.locator('.folio-window');
+  assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
+  assert.equal(await leftWindow.locator('.folio-window-total').innerText(),overage);
+  await click('Return Room left to Budget');
+  if(md==='Household'){
+   await openProject('Clear Signal QA '+md);
+   for(const w of selectedWidths.filter(w=>[390,768,1440].includes(w))){
+    await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
+    await p.locator('.budget-grid-node .folio-grid-open').click();
+    const stack=p.getByRole('region',{name:'Budget smart stack'});
+    assert.ok(await stack.evaluate(el=>Math.abs(el.getBoundingClientRect().width-el.parentElement.clientWidth)<2),'Budget fills the workspace with no pulled-out cards');
+    if(w===1440){
+     assert.ok(await stack.locator('.folio-stack-summary').evaluate(el=>Math.abs(el.clientWidth+32-el.parentElement.clientWidth)<2),'Budget summary fills the card when no breakdown is open');
+     await snap('qa-budget-closed',md,w);
+    }
+    const paid=stack.locator('.folio-tile[data-section="paid"] .folio-tile-read');
+    await paid.click();
+    const breakdown=stack.getByRole('region',{name:'Paid breakdown',exact:true});
+    assert.equal(await breakdown.locator('.folio-record').count(),3);
+    const summaryBox=await stack.locator('.folio-stack-summary').boundingBox(),detailBox=await breakdown.boundingBox();
+    assert.ok(summaryBox&&detailBox);
+    if(w===1440){
+     assert.ok(detailBox.x>=summaryBox.x+summaryBox.width && Math.abs(detailBox.y-summaryBox.y)<2,'Desktop breakdown sits beside the Budget summary');
+    }else{
+     assert.ok(Math.abs(detailBox.x-summaryBox.x)<2 && detailBox.y>=summaryBox.y+summaryBox.height,'Phone and tablet breakdowns stack below the Budget summary');
+    }
+    await p.evaluate(()=>scrollTo(0,0));
+    await snap('qa-budget-paid-breakdown',md,w);
+    await paid.click();await click('Back to project');
+   }
+   if(selectedWidths.includes(320)){
+    await p.setViewportSize({width:320,height:700});await nav('Board');
+    const heading=p.getByRole('heading',{name:'Food & groceries',exact:true});
+    assert.ok(await heading.evaluate(el=>{
+     const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+     let node;
+     while((node=walker.nextNode())){
+      const index=node.data.indexOf('groceries');
+      if(index===-1)continue;
+      const range=document.createRange();
+      range.setStart(node,index);range.setEnd(node,index+'groceries'.length);
+      const rects=[...range.getClientRects()],box=el.getBoundingClientRect();
+      return rects.length===1&&rects[0].left>=box.left-1&&rects[0].right<=box.right+1;
+     }
+     return false;
+    }),'The whole word groceries fits on one line');
+    await snap('qa-categories',md,320);
+   }
+   for(const w of selectedWidths.filter(w=>w===390||w===1440)){
+    await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
+    const budget=p.locator('.budget-grid-node');
+    assert.match(await budget.locator('.signal-headline').innerText(),/^Over by\s+\$250\.00$/);
+    assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
+    assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
+    const editBorder=await p.locator('.signal-edit').evaluate(el=>getComputedStyle(el).borderTopColor);
+    const routineControls=p.locator('.signal-card-heading,.folio-preview,.folio-grid-open-tail');
+    assert.ok(await routineControls.evaluateAll((nodes,accent)=>nodes.every(el=>getComputedStyle(el).borderTopColor!==accent),editBorder),'Routine Board controls do not share the primary action outline');
+    await snap('qa-over-budget',md,w);
+    const history=p.locator('.category-grid-node .signal-history');
+    if(w===390)assert.equal(await history.locator('xpath=ancestor::*[@data-folio-columns][1]').getAttribute('data-folio-columns'),'2');
+    for(const [iso,short,medium,full] of [['2026-11-01','Nov ’26','Nov 1 ’26','Nov 1, 2026'],['2027-01-31','Jan ’27','Jan 31 ’27','Jan 31, 2027']]){
+     const time=history.locator(`time[datetime="${iso}"]`),label=time.locator('span[aria-hidden="true"]:visible');
+     assert.equal(await label.innerText(),w===390?short:full);
+     assert.equal(await time.getAttribute('title'),full);
+     assert.equal(await label.evaluate(el=>el.getClientRects().length),1,'Each date fits on one line');
+     assert.equal(await time.locator('.signal-history-medium').textContent(),medium);
+    }
+    const captions=history.locator('.signal-history-dates');
+    assert.match(await history.getAttribute('aria-label'),/Nov 1, 2026 – Jan 31, 2027/);
+    assert.ok(await captions.evaluate(el=>{
+     const [start,end]=el.querySelectorAll('time');
+     return start.scrollWidth<=start.clientWidth+1 && end.scrollWidth<=end.clientWidth+1
+       && start.getBoundingClientRect().right<=end.getBoundingClientRect().left;
+    }),'Cross-year dates fit without overlap on the card');
+    assert.ok(await captions.evaluate(el=>{
+     el.style.width='40px';
+     const truncated=[...el.querySelectorAll('time')].every(label=>{
+      const style=getComputedStyle(label);
+      return label.scrollWidth>label.clientWidth && style.overflowX==='hidden' && style.textOverflow==='ellipsis';
+     });
+     el.style.removeProperty('width');
+     return truncated;
+    }),'Labels truncate instead of overlapping when squeezed');
+    await history.screenshot({path:`${root}/${engine}-Household-${w}-qa-paid-history.png`});
+    await budget.locator('.folio-grid-open').click();
+    const labels=p.locator('.folio-tile-label .signal-stage');
+    assert.equal(await labels.count(),3);
+    assert.ok(await labels.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.parentElement.clientWidth+1)),'Each stage fits alongside or above its pull-out control');
+    const segments=p.locator('.folio-tile-read[aria-expanded="false"]');
+    assert.ok(await segments.evaluateAll((nodes,accent)=>nodes.every(el=>{
+     const button=getComputedStyle(el);
+     return button.borderBottomColor!==accent && parseFloat(button.borderBottomLeftRadius)>0
+       && getComputedStyle(el.closest('.folio-tile')).overflowY==='visible';
+    }),editBorder),'Routine segment buttons have complete, unclipped neutral borders');
+    await snap('qa-budget-tiles',md,w);
+    await click('Pull out Paid from Budget');
+    const pulled=p.locator('.folio-window .signal-history');
+    assert.equal(await pulled.locator('.signal-history-period').innerText(),'Nov 1, 2026 – Jan 31, 2027');
+    assert.deepEqual(await pulled.locator('.signal-history-full:visible').allTextContents(),['Nov 1, 2026','Jan 31, 2027']);
+    assert.ok(await pulled.locator('time').evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)),'Full dates fit on pulled-out cards');
+    assert.ok(await pulled.evaluate(el=>{
+     const plot=el.querySelector('svg').getBoundingClientRect(),dates=el.querySelector('.signal-history-dates').getBoundingClientRect();
+     const period=el.querySelector('.signal-history-period').getBoundingClientRect();
+     return Math.abs(plot.left-dates.left)<1 && Math.abs(plot.right-dates.right)<1 && period.top>=dates.bottom;
+    }),'The date row spans the plot and the full period sits below it');
+    await pulled.screenshot({path:`${root}/${engine}-Household-${w}-qa-pulled-paid-history.png`});
+    await click('Return Paid to Budget');
+    await click('Back to project');
+   }
+  }
   await openProject('Half width currency '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w===320});
@@ -545,10 +699,20 @@ for(const engine of engines){
     const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
     assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
     await click('Edit layout');await card.locator('.folio-grid-open').click();
+    const narrowDisplay=p.getByRole('combobox',{name:`Display for ${category.name}`,exact:true});
+    assert.equal(await narrowDisplay.isDisabled(),true,'A half-width 320px category cannot save a chart it cannot show');
+    assert.equal(await narrowDisplay.inputValue(),'values');
     const before=await card.evaluate(el=>el.getBoundingClientRect().x);
     await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
     await click('Undo layout');await click('Finish editing layout');
    }
+  }
+  if(selectedWidths.includes(430)){
+   await p.setViewportSize({width:430,height:844});await openProject('Compact budget '+md);await nav('Board');
+   const compactBudget=p.locator('.budget-grid-node');
+   assert.equal(await compactBudget.getAttribute('data-folio-columns'),'2','A fitting phone Budget keeps its saved two-column span');
+   assert.equal(await compactBudget.evaluate(el=>getComputedStyle(el).gridColumnStart),'3','A fitting phone Budget keeps its saved x position');
+   await snap('compact-phone-budget',md,430,{shot:true});
   }
   await openProject('Empty '+md);
   for(const w of selectedWidths){

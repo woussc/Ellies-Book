@@ -18,6 +18,8 @@ Allocations also checks the new-category field/action gap, matching heights and 
 
 Check Board, Arrange, legend, project/budget/category/entry details, folded and paginated trails, empty trails, Entries add/edit/remove confirmation/filters, empty and populated Books, new-book setup, dated project setup, allocations, Profile, Budget settings, Report and collapsed/expanded Ask AI. Existing visual regressions also check layout persistence and financial invariance. The spacing gate fails on document overflow, field escape, undersized or overlapping active controls, heading/connector collisions, native button fills, mismatched paired controls, cramped text/action groups and card-text inset violations. Entry stage actions must have at least 16px clear text/icon insets on both sides. Entry cards must keep their rounded border, 16px content insets and visible stage glyph. Modal-background elements are excluded; focus must settle before evaluating scroll clearance.
 
+Clear Signal adds Board display selection in Edit layout to the matrix, including Values with the long, over-budget amount. Visual regressions verify that a saved choice reloads without changing exported records, amounts or relationships.
+
 ## Visual acceptance, every time
 
 - Inspect each page in each mode, not just a clean example.

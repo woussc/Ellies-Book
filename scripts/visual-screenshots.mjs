@@ -16,6 +16,7 @@ import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { activeBudget, parseLibrary } from "../app/book/library-model.mjs";
 import { serializeBook } from "../app/book/model.mjs";
+import { folioSnapshot } from "../app/book/folio-export.mjs";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000/";
 const OUT_DIR = process.env.SCREENSHOT_OUT || "artifacts/screenshots";
@@ -232,7 +233,7 @@ async function checkReportAndAudit(page) {
   }
 }
 
-async function checkBoardLayout(page) {
+async function checkBoardLayout(page, viewport) {
   await page.locator('.folio-grid').waitFor();
   const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   const before = await stored();
@@ -280,6 +281,9 @@ async function checkBoardLayout(page) {
   const restored=await stored();assert.deepEqual(restored,initial,'Resize and Undo leave all project facts and the original layout intact');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   await page.locator('[data-folio-content="budget"] .folio-grid-open').click();
+  await page.getByRole('button',{name:'Arrange Budget sections',exact:true}).click();
+  assert.equal(await page.getByRole('combobox',{name:/^Display for /}).count(),0,'Inline stage tiles do not have a display picker');
+  await page.getByRole('button',{name:'Finish editing sections',exact:true}).click();
   await page.getByRole('button',{name:'Pull out Planned from Budget',exact:true}).click();
   assert.equal(await page.locator('.folio-window').count(),1);
   await page.getByRole('button',{name:'Return Planned to Budget',exact:true}).click();
@@ -289,6 +293,31 @@ async function checkBoardLayout(page) {
   await page.getByRole('button',{name:'Budget settings',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
   await navigate(page,'Your board','Board');
+
+  const beforeDisplay = folioSnapshot(await stored());
+  await page.getByRole('button',{name:'Edit layout',exact:true}).click();
+  await budgetCard.locator('.folio-grid-open').click();
+  const display=page.getByRole('combobox',{name:'Display for Budget',exact:true});
+  await display.selectOption('values');
+  assert.equal(await budgetCard.locator('.signal-allocation').count(),0);
+  await display.selectOption('history');
+  const history=budgetCard.locator('.signal-history');
+  const plot=await history.getByRole('img').boundingBox();
+  const {startDate,endDate}=await stored();
+  const startLabel=await history.locator(`time[datetime="${startDate}"]`).boundingBox();
+  const endLabel=await history.locator(`time[datetime="${endDate}"]`).boundingBox();
+  const zero=await history.getByText('$0.00',{exact:true}).boundingBox();
+  assert.ok(plot&&startLabel&&endLabel&&zero,'Paid history must show the plot and both axes');
+  assert.ok(Math.abs(startLabel.x-plot.x)<1,'The start date must begin at the plot origin');
+  assert.ok(Math.abs(endLabel.x+endLabel.width-plot.x-plot.width)<1,'The end date must align with the end of the plot');
+  assert.ok(zero.x+zero.width<plot.x,'Zero belongs on the vertical axis');
+  await history.screenshot({path:`${OUT_DIR}/${viewport.label}-paid-history.png`});
+  await display.selectOption('allocation');
+  await budgetCard.locator('.signal-allocation').waitFor();
+  await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
+  await page.reload({waitUntil:'networkidle'});
+  assert.equal((await stored()).board.folio.displays[profile].budget,'allocation');
+  assert.deepEqual(folioSnapshot(await stored()),beforeDisplay,'Display changes must not change records or exports');
 }
 
 async function checkRestoreFeedback(page) {
@@ -328,7 +357,7 @@ async function main() {
       console.log(`Captured ${vp.label} (${vp.width}px) -> ${outPath}`);
       await checkCategoryEdit(page);
       await navigate(page, "Your board", "Board");
-      await checkBoardLayout(page);
+      await checkBoardLayout(page, vp);
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
       await checkReportAndAudit(page);

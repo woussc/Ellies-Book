@@ -9,6 +9,7 @@ import {renderMarkdownDocument} from "../markdown-render";
 import {displayDate,RepeatTiming} from './repeat-entry';
 import {ReceiptEntryDetail} from './receipt-photos';
 import {budgetMonth,carryoverStatus,previousBudgetPeriod} from './carryover-model.mjs';
+import {SignalIcon,SignalStage} from './signal-display';
 import "./project-garden.css";
 
 const marks: Record<string,ReactNode> = {
@@ -17,16 +18,13 @@ const marks: Record<string,ReactNode> = {
   budget:<><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M17 13h4v4h-4a2 2 0 0 1 0-4Z"/></>,
   entry:<path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6"/>,
   note:<path d="M5 3h9l5 5v13H5ZM14 3v5h5M8 12h8M8 16h6"/>,
-  planned:<><circle cx="12" cy="12" r="9" strokeDasharray="2.5 3.2"/><path d="M9 12h6"/></>,
-  committed:<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
-  paid:<><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>,
-  alert:<path d="M10.3 4.4a2 2 0 0 1 3.4 0l7.5 13A2 2 0 0 1 19.5 20h-15a2 2 0 0 1-1.7-2.6ZM12 9v4M12 16h.01"/>,
 };
 export function NodeGlyph({kind}:{kind:string}) {
-  return <svg className="node-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={['planned','paid','committed','alert'].includes(kind)?2:1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{marks[kind]}</svg>;
+  if (!marks[kind]) return <SignalIcon kind={kind==='alert'?'warning':kind} size={20}/>;
+  return <svg className="node-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{marks[kind]}</svg>;
 }
 export function Stage({value}:{value:string}) {
-  return <span className={`garden-stage ${value}`}><NodeGlyph kind={value}/>{value[0].toUpperCase()+value.slice(1)}</span>;
+  return <span className={`garden-stage ${value}`}><SignalStage stage={value}/></span>;
 }
 export function BudgetStatus({budget}:{budget:Budget}) {
   const t=gardenView(budget).summary;
@@ -47,23 +45,23 @@ export function BudgetStatus({budget}:{budget:Budget}) {
 }
 type Props = {
   periodControls: ReactNode;
-  budget: Budget; book: {id:string;name:string}; onBooks:()=>void; storageError: boolean;
+  budget: Budget; book: {id:string;name:string}; onBooks:()=>void; onEntries:()=>void; storageError: boolean;
   setBudget: (next: SetStateAction<Budget>)=>boolean;
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
   onExpense:(entry:Expense)=>void; plan:import('./library-model.mjs').Plan;
 };
-export default function ProjectGarden({budget,book,onBooks,setBudget,onPlan,onSettings,onSpend,onExpense,plan,storageError,onCarryover,periodControls}:Props) {
+export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,onPlan,onSettings,onSpend,onExpense,plan,storageError,onCarryover,periodControls}:Props) {
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
   return <div className="project-garden">
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} periodControls={periodControls} tools={
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} periodControls={periodControls} tools={
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
     }/>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
     {legend && <GardenDialog title="Node & color legend" onClose={()=>setLegend(false)}>
       <h2>Record types</h2><ul className="garden-legend">{[['project','Project'],['budget','Budget status'],['category','Category allocation'],['entry','Spending entry'],['note','Entry-owned note']].map(([kind,label])=><li key={kind}><NodeGlyph kind={kind}/>{label}</li>)}</ul>
       <h2>Entry stages</h2><ul className="garden-legend"><li><Stage value="planned"/>Uncommitted estimate; included in forecast.</li><li><Stage value="committed"/>Agreed or billed; still to pay.</li><li><Stage value="paid"/>Money already paid.</li></ul>
-      <h2>Balances & relationships</h2><p>Room left = Approved Budget − Paid − Committed. Planned estimates do not reduce Room left. Allocation is not planned spending.</p><p><span className="negative"><NodeGlyph kind="alert"/>Over by</span> is an attention condition, not an entry stage. Green marks paid amounts or positive Room left; neutral marks Planned, ochre marks Committed. Words and glyphs always accompany color.</p><p>Book and parent labels show ownership and entry membership. Sage marks the selected section. Notes and Markdown links belong to their entry, not a separate Board node.</p>
+      <h2>Balances & relationships</h2><p>Room left = Approved Budget − Paid − Committed. Planned estimates do not reduce Room left. Allocation is not planned spending.</p><p><span className="negative"><NodeGlyph kind="alert"/>Over by</span> is a warning, not an entry stage. Orange marks actions and selections; green marks confirmed outcomes only. Stage colors always have a label and a glyph.</p><p>Book and parent labels show ownership and entry membership. Notes and Markdown links belong to their entry, not a separate Board node.</p>
     </GardenDialog>}
     {detail && <GardenDialog key={detail} className={detail.startsWith('entry:')?'receipt-entry-dialog':''} actions={detail.startsWith('entry:')?<button className="outline-button receipt-desktop-edit" onClick={()=>{const entry=budget.expenses.find(e=>e.id===detail.slice(6));if(entry){setDetail(null);onExpense(entry);}}}>Edit entry</button>:undefined} title={detail==='project'?budget.name:detail==='budget'?'Budget details':detail.startsWith('entry:')?budget.expenses.find(e=>e.id===detail.slice(6))?.description??'Entry':budget.categories.find(c=>c.id===detail.slice(9))?.name??'Category'} onClose={()=>setDetail(null)}>
       {detail.startsWith('entry:')?(()=>{

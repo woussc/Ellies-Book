@@ -39,6 +39,7 @@ import {budgetMonth,carryoverStatus,confirmBudgetStart,previousBudgetPeriod} fro
 import {displayDate,RepeatEditor,RepeatTiming} from './repeat-entry';
 import {openPeriod,periodId,repeatTiming,saveRepeatingEntry,skipOccurrence,stopRepeating,type RepeatOptions} from './repeat-model.mjs';
 import type {NodeBoardHandle} from "./node-board";
+import {SignalIcon} from "./signal-display";
 import { BookSetup, BooksPage } from "./library-pages";
 import { ActivityPage, ProfilePage, initials } from "./account-pages";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
@@ -533,7 +534,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       className={`toast toast-${toast.kind}${page === "start" ? " setup-toast" : ""}`}
       role={toast.kind === "error" ? "alert" : "status"}
     >
-      <Icon name={toast.kind === "success" ? "check" : toast.kind} size={18} />
+      {toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}
       {toast.text}
       <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
         <Icon name="close" size={16} />
@@ -972,7 +973,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     "Entries",
                     `${budget.name} · Add, correct or change the stage of one entry.`,
                   )}
-                  {toast&&<div ref={entryNotice} tabIndex={-1} className={`entries-notice entries-notice-${toast.kind}`} role={toast.kind==='error'?'alert':'status'}><Icon name={toast.kind==='success'?'check':toast.kind} size={18}/><span>{toast.text}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><Icon name="close" size={16}/></button></div>}
+                  {toast&&<div ref={entryNotice} tabIndex={-1} className={`entries-notice entries-notice-${toast.kind}`} role={toast.kind==='error'?'alert':'status'}>{toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}<span>{toast.text}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><Icon name="close" size={16}/></button></div>}
                   <StatementImportHistory book={book}/>
                   <AutoSort budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={<><button className="primary" onClick={openNewEntry}>Add entry</button><button className="secondary auto-sort-import" onClick={()=>go('statement')} disabled={storageError}>Import statement</button></>}>{offerContent=>(
                   <div className={`content-grid spend-grid${addingEntry || editingId || offerContent ? "" : " entries-list-only"}`}>
@@ -1237,6 +1238,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
                     onBooks={()=>go('books')}
+                    onEntries={()=>go('spend')}
                     key={`${budget.id}:${periodId(budget)}`}
                     budget={budget}
                     setBudget={setBudget}

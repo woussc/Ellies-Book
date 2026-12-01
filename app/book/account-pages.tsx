@@ -7,6 +7,7 @@ import { sectionLabel } from "./folio-model.mjs";
 import type { Library, LocalBook, MemberRole, Plan } from "./library-model.mjs";
 import type { Budget } from "./model.mjs";
 import { RemovedEntryReceipts } from "./receipt-photos";
+import { SignalIcon } from "./signal-display";
 import "./account-pages.css";
 
 export function initials(name: string) {
@@ -186,7 +187,7 @@ function CustomizationForm({ project, onSave }: {
       <button type="button" className="secondary" disabled={!current.color} onClick={() => edit({ color: "" })}>Use default color</button>
     </div>
     <button className="primary" disabled={!Object.keys(values).length}>Save codes & colors</button>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert" className="signal-warning"><SignalIcon kind="error"/>{error}</p>}
   </form>;
 }
 

@@ -5,10 +5,61 @@ import {boardLayout} from '../app/book/board-model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
 import {mergeFolioPlacement,restoreFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+import {comparisonRows,paidHistory,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,signalRing,signalSegments,usableCardColor} from '../app/book/signal-model.mjs';
 
 const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
 const at=(rects,id)=>rects.find(r=>r.id===id);
 const clear=rects=>rects.every((a,i)=>rects.every((b,j)=>i===j||!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)));
+
+test('Clear Signal derives displays from exact project and category facts',()=>{
+ const b=exampleBudget(),[home,everyday]=b.categories;
+ const row=(id,categoryId,date,amount,status,history=[status])=>({id,categoryId,date,amount,status,history,description:id});
+ b.total=4800;b.startDate='2026-11-01';b.endDate='2026-11-30';
+ b.expenses=[row('Deposit',home.id,'2026-11-03',180,'paid',['planned','committed','paid']),row('Open',home.id,'2026-11-10',1200,'committed'),
+  row('Groceries',everyday.id,'2026-11-12',720,'paid'),row('Eating out',everyday.id,'2026-11-15',180,'paid'),
+  row('Other',b.categories[2].id,'2026-11-15',770,'paid'),row('Estimate',home.id,'2026-11-19',650,'planned')];
+ const project=signalData(b,'budget'), category=signalData(b,home.id);
+ assert.deepEqual(project,{approved:4800,planned:650,committed:1200,paid:1850,exposure:3050,left:1750,count:6});
+ assert.deepEqual(signalRing(project,true),{amount:1750,basis:4800});
+ assert.deepEqual(signalRing(category,false),{amount:180,basis:1380});
+ assert.deepEqual(signalSegments(project,true),{segments:[['paid',1850],['committed',1200],['left',1750]],max:4800,limit:null});
+ assert.deepEqual(comparisonRows(b,everyday.id).map(({label,amount})=>[label,amount]),[['Groceries',720],['Eating out',180]]);
+ assert.deepEqual(paidHistory(b,'budget'),{start:'2026-11-01',end:'2026-11-30',amount:1850,points:[
+  {date:'2026-11-03',amount:180},{date:'2026-11-12',amount:900},{date:'2026-11-15',amount:1850},
+ ]});
+ assert.equal(paidHistory(b,home.id),null);
+ assert.equal(paidHistory({...b,startDate:'2026-11-04'},'budget'),null);
+ assert.equal(signalRing(signalData({...b,total:0},'budget'),true),null);
+ assert.equal(signalSegments(signalData({...b,total:0},'budget'),true),null);
+ assert.equal(signalData({...b,budgetSet:false},'budget').left,null);
+ assert.equal(signalSegments(signalData({...b,total:2500},'budget'),true).limit,2500/3050);
+ assert.equal(safeDisplay({...b,total:2500},'budget','ring'),'allocation');
+ assert.equal(safeDisplay({...b,total:0},'budget','ring'),'values');
+ assert.equal(safeDisplay(b,home.id,'history'),'values');
+});
+
+test('Clear Signal choices are validated viewport-scoped view metadata',()=>{
+ const b=exampleBudget(),id=b.categories[0].id,source=sourceId(id,'paid');
+ b.board={...boardLayout(b),folio:{...folioView(b),displays:{phone:{budget:'values',[source]:'history'},web:{budget:'ring'}}}};
+ const after=parseBook(serializeBook(b));
+ assert.deepEqual(after.board.folio.displays,b.board.folio.displays);
+ assert.equal(signalDisplay(after,'phone','budget'),'values');
+ assert.equal(signalDisplay(after,'web','budget'),'ring');
+ assert.equal(signalDisplay(after,'phone',id,'paid',source),'history');
+ assert.equal(signalDisplay(after,'web',id,'paid',source),'values');
+ assert.deepEqual(signalOptions(id,'planned'),['values','comparison']);
+ assert.deepEqual(folioSnapshot(after),folioSnapshot({...after,board:undefined}));
+ assert.throws(()=>parseBook(serializeBook({...after,board:{...after.board,folio:{...after.board.folio,displays:{web:{budget:'pie'}}}}})),/display preferences/);
+ assert.deepEqual(after.expenses,b.expenses);
+ assert.equal(usableCardColor('#f47932'),false);
+ assert.equal(usableCardColor('#b62d38'),false);
+ assert.equal(usableCardColor('#287447'),false);
+ assert.equal(usableCardColor('#7342b5'),true);
+ const desktop=signalRects(['home','everyday','travel','together'],false,{budget:2,travel:3},'travel');
+ assert.ok(clear(desktop));
+ assert.deepEqual(desktop.map(({id,x,y,w})=>[id,x,y,w]),[['budget',0,0,8],['travel',8,0,4],['home',0,3,4],['everyday',4,3,4],['together',8,3,4]]);
+ assert.equal(signalRects(['home'],true,{}).find(r=>r.id==='budget').w,4);
+});
 
 test('wide compact names get clean unsaved default groups rather than displaced singleton holes',()=>{
  const ids=['home','food','cloud','contractors','operations'],heights={budget:3,home:4,food:3,cloud:1,contractors:1,operations:1};
