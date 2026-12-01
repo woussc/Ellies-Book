@@ -172,8 +172,9 @@
   .folio-board .folio-scope-bar {margin-bottom:8px}
   .folio-board .signal-overview {padding:12px 16px;border-radius:23px}
   .folio-board .signal-card-heading h2 {font-size:17px}
-  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading {padding-inline:8px;margin-inline:-8px;width:calc(100% + 16px)}
-  .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading h2 {gap:6px}
+  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading {padding-inline:8px;margin-inline:-8px;width:calc(100% + 16px);flex-wrap:nowrap}
+  .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading h2 {gap:6px;width:auto;min-width:0;flex:1}
+  .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-heading-tail {flex-shrink:0}
   .folio-board .category-grid-node .signal-card-heading h2>svg {width:18px;height:18px}
   .folio-board .budget-grid-node .signal-card-heading .signal-meta {gap:5px;font-size:11px}
   .budget-grid-node .signal-card-heading .money {font-size:12px}
