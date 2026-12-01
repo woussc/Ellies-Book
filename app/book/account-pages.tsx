@@ -51,19 +51,32 @@ export function MemberEditor({ onAdd }: { onAdd: (name: string, role: MemberRole
   </form>;
 }
 
-export function ActivityPage({ library, currentBook }: { library: Library; currentBook?: LocalBook }) {
-  const books = [...library.books, ...(library.example
+function booksWithExample(library: Library) {
+  return [...library.books, ...(library.example
     ? [{ id: "example-book", name: "Example book", projects: [library.example] }] : [])];
+}
+
+function projectOptions(book: LocalBook) {
+  const reserved = new Set(["All projects", ...book.projects.map(project => project.name)]);
+  const labels = new Set<string>();
+  return book.projects.map(project => {
+    let label = project.name;
+    if (label === "All projects" || book.projects.some(other => other !== project && other.name === label)) {
+      let number = 1;
+      do { label = `${project.name} (${number++})`; } while (reserved.has(label) || labels.has(label));
+    }
+    labels.add(label);
+    return { project, label: `${book.name} · ${label}` };
+  });
+}
+
+export function ActivityPage({ library, currentBook }: { library: Library; currentBook?: LocalBook }) {
+  const books = booksWithExample(library);
   const [scope, setScope] = useState("");
-  const scopes = books.flatMap(book => [null, ...book.projects].map(project => {
-    const sameName = project ? book.projects.filter(other => other.name === project.name) : [];
-    const label = project
-      ? sameName.length > 1 || project.name === "All projects"
-        ? `${project.name} (${sameName.indexOf(project) + 1})`
-        : project.name
-      : "All projects";
-    return { book, project, label: `${book.name} · ${label}`, value: JSON.stringify([book.id, project?.id ?? null]) };
-  }));
+  const scopes = books.flatMap(book => [
+    { project: null, label: `${book.name} · All projects` },
+    ...projectOptions(book),
+  ].map(option => ({ ...option, book, value: JSON.stringify([book.id, option.project?.id ?? null]) })));
   const selected = scopes.find(option => option.value === scope) ??
     scopes.find(option => !option.project && option.book.id === (currentBook?.id ?? (library.activeProjectId === "example" ? "example-book" : ""))) ??
     scopes[0];
@@ -171,8 +184,8 @@ export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize,
   const [projectId, setProjectId] = useState(library.activeProjectId === "example" ? library.example?.id : library.activeProjectId);
   const [customizing, setCustomizing] = useState(false);
   const book = library.books.find(b => b.id === bookId) ?? library.books[0];
-  const projects = [...library.books.flatMap(b => b.projects), ...(library.example ? [library.example] : [])];
-  const project = projects.find(p => p.id === projectId) ?? projects[0];
+  const projects = booksWithExample(library).flatMap(projectOptions);
+  const project = (projects.find(option => option.project.id === projectId) ?? projects[0])?.project;
   const plan = library.profile.plan ?? "Free";
   return <div className="library-page person-page">
     <header className="library-heading"><div><h1>Your profile</h1><p>Your name, your preferences, your books.</p></div></header>
@@ -208,7 +221,7 @@ export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize,
             <button className="secondary" aria-expanded={customizing} onClick={() => setCustomizing(open => !open)}>Customize codes & colors</button>
             {customizing && <div className="customization-panel">
               <label>Project<select value={project.id} onChange={e => setProjectId(e.target.value)}>
-                {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {projects.map(({ project, label }) => <option key={project.id} value={project.id}>{label}</option>)}
               </select></label>
               <CustomizationForm key={project.id} project={project} onSave={values => onCustomize(project.id, values)} />
             </div>}
