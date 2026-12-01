@@ -32,7 +32,7 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,o
   return <>
     <button className="folio-grid-open signal-card-heading" onClick={onOpen}>
       <h2><SignalIcon kind={project?'budget':categoryKind(name)} size={20}/><span>{title}</span></h2>
-      {!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{entries.length} {entries.length===1?'entry':'entries'}</span>)}
+      <span className="signal-heading-tail">{!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{entries.length} {entries.length===1?'entry':'entries'}</span>)}<SignalIcon kind="chevron" size={16}/></span>
     </button>
     {!folded&&<>
       {project?<div className={`signal-balance-screen${overage?' signal-balance-over':''}${long?' signal-balance-long':''}`}>
@@ -62,7 +62,7 @@ export function SignalPlanned({budget,folded,onOpen}:{budget:Budget;folded:boole
   const uncategorized=round(entries.filter(e=>!budget.categories.some(c=>c.id===e.categoryId)).reduce((sum,e)=>sum+e.amount,0));
   if(uncategorized>0)rows.push({id:'uncategorized',name:'Uncategorised',amount:uncategorized});
   return <>
-    <button className="folio-grid-open signal-card-heading" data-source-id={sourceId('budget','planned')+':source'} onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2>{!folded&&<span className="signal-meta">From Budget</span>}</button>
+    <button className="folio-grid-open signal-card-heading" data-source-id={sourceId('budget','planned')+':source'} onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2><span className="signal-heading-tail">{!folded&&<span className="signal-meta">From Budget</span>}<SignalIcon kind="chevron" size={16}/></span></button>
     {!folded&&<><div className={`signal-planned-value${money(data.planned).length>11?' signal-long-money':''}`}><strong className="money">{money(data.planned)}</strong><span>{entries.length} {entries.length===1?'entry':'entries'}<br/>not deducted</span></div>
       {rows.length>0?<dl className="signal-plan-split">{rows.map(c=><div key={c.id}><dt>{c.name}</dt><dd className="money">{money(c.amount)}</dd></div>)}</dl>:<p className="signal-meta">No Planned estimates yet.</p>}
       </>}

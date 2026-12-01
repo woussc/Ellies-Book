@@ -42,6 +42,9 @@
 .folio-board .signal-category-category {background:#cbd2e6;--signal-category-ink:#27324d;--folio-line:#44538466}
 .folio-board .signal-overview :is(.signal-meta,.signal-display-name,.signal-footer,.signal-comparison figcaption,.signal-ring p) {color:inherit}
 .folio-board .signal-card-heading {border-color:transparent;border-radius:8px;min-height:44px}
+.signal-heading-tail {display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.signal-heading-tail .signal-meta {min-width:0}
+.signal-heading-tail .money {min-width:0;overflow-wrap:anywhere}
 .folio-board .folio-grid-open.signal-card-heading {padding:4px 12px;gap:4px 8px;margin-inline:-12px;width:calc(100% + 24px)}
 .folio-board .signal-card-heading h2 {color:inherit;letter-spacing:-.035em;font-size:21px;line-height:1.3}
 .folio-board .signal-card-heading:hover {border-color:transparent}

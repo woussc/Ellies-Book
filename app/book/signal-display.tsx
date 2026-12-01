@@ -16,6 +16,7 @@ const paths: Record<string, React.ReactNode> = {
   committed: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
   paid: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 10l2 2 4-4M9 16h6"/>,
   left: <path d="M4 7h16M4 12h12M4 17h8"/>,
+  chevron: <path d="m10 7 5 5-5 5"/>,
   warning: <path d="m12 3 10 17H2Zm0 6v4m0 3h.01"/>,
   error: <><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></>,
   confirmed: <><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>,
