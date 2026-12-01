@@ -38,7 +38,7 @@
 .folio-workspace-head{display:flex;gap:24px;flex-wrap:wrap;align-items:center;margin:16px 0 24px}
 .folio-workspace{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:start}
 .folio-parent,.folio-window{grid-column:span 6;padding:16px;border:1px solid var(--folio-line);border-radius:24px;background:var(--folio-paper);min-width:0;scroll-margin-top:24px}
-.folio-parent>header,.folio-window>header,.folio-selected>header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+.folio-stack-summary>header,.folio-window>header,.folio-selected>header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
 .folio-parent header p{font-size:12px;color:#59665c;margin-top:4px}
 .folio-approved{font-size:13px;color:#59665c;margin:0 0 16px!important;line-height:1.7}
 .folio-approved .money{color:var(--folio-ink)}
@@ -58,6 +58,12 @@
 .folio-tile-order{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:8px}
 .folio-tile-order button{font-size:12px!important;flex:1;padding:8px!important}
 .folio-selected{margin-top:16px;padding-top:16px;border-top:1px solid var(--folio-line)}
+@media(min-width:1001px){
+ .folio-budget-wide{grid-column:1/-1}
+ .folio-budget-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+ .folio-budget-split>.folio-stack-details{min-width:0;border-left:1px solid var(--folio-line);padding-left:24px}
+ .folio-budget-split .folio-selected{margin-top:0;padding-top:0;border-top:0}
+}
 .folio-records{display:grid;gap:12px;margin-top:16px}
 .folio-board .folio-record{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:16px;text-align:left;gap:8px;font-size:14px;overflow-wrap:anywhere}
 .folio-record .money{font-size:18px;white-space:normal}
@@ -222,7 +228,7 @@
 .folio-tile-count{display:block;font-size:12px;color:#536156;margin-top:8px}
 .folio-overage{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font-size:14px;line-height:1.5;color:var(--danger)}
 .folio-overage .money{white-space:nowrap}
-.folio-parent>.folio-overage{margin:-8px 0 16px}
+.folio-stack-summary>.folio-overage{margin:-8px 0 16px}
 @media(max-width:360px){.folio-tiles{grid-template-columns:minmax(0,1fr)}.folio-stages{--stage-gap:24px}}
 @media(max-width:360px){.folio-project-period .period-controls{grid-template-columns:minmax(0,1fr)}.folio-project-period .period-controls>button{justify-self:end}}
 /* Stacked pull-outs are intentionally full-width, as in the approved phone. */

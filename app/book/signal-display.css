@@ -19,10 +19,10 @@
 .folio-board .folio-grid-open.signal-card-heading {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:4px 0}
 .folio-board .signal-card-heading,.folio-board .folio-preview,.folio-board .folio-grid-open-tail,.folio-board .folio-tile-read,.folio-board .folio-record {border:1px solid var(--folio-line);border-radius:8px}
 .folio-board .folio-tile.active .folio-tile-read {border-color:var(--accent)}
-.signal-card-heading h2,.folio-parent>header h2 {display:flex;align-items:center;gap:8px;color:var(--signal-category-ink,var(--text))}
+.signal-card-heading h2,.folio-stack-summary>header h2 {display:flex;align-items:center;gap:8px;color:var(--signal-category-ink,var(--text))}
 .folio-board .signal-card-heading h2 {flex-wrap:wrap;max-width:100%;overflow-wrap:normal}
 .signal-card-heading h2>span {flex:1 1 min-content;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.signal-card-heading svg,.folio-parent>header h2 svg {flex:none}
+.signal-card-heading svg,.folio-stack-summary>header h2 svg {flex:none}
 .folio-board .folded .signal-card-heading,.folio-board .folded .signal-card-heading h2 {justify-content:center}
 .signal-card-heading:hover h2,.folio-grid-open-tail:hover {text-decoration:underline;text-underline-offset:3px}
 .signal-card-heading:active,.folio-grid-open-tail:active {background:color-mix(in srgb,var(--text) 6%,transparent)}

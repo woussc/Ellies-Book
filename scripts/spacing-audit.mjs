@@ -588,6 +588,30 @@ for(const engine of engines){
   await click('Return Room left to Budget');
   if(md==='Household'){
    await openProject('Clear Signal QA '+md);
+   for(const w of selectedWidths.filter(w=>[390,768,1440].includes(w))){
+    await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
+    await p.locator('.budget-grid-node .folio-grid-open').click();
+    const stack=p.getByRole('region',{name:'Budget smart stack'});
+    assert.ok(await stack.evaluate(el=>Math.abs(el.getBoundingClientRect().width-el.parentElement.clientWidth)<2),'Budget fills the workspace with no pulled-out cards');
+    if(w===1440){
+     assert.ok(await stack.locator('.folio-stack-summary').evaluate(el=>Math.abs(el.clientWidth+32-el.parentElement.clientWidth)<2),'Budget summary fills the card when no breakdown is open');
+     await snap('qa-budget-closed',md,w);
+    }
+    const paid=stack.locator('.folio-tile[data-section="paid"] .folio-tile-read');
+    await paid.click();
+    const breakdown=stack.getByRole('region',{name:'Paid breakdown',exact:true});
+    assert.equal(await breakdown.locator('.folio-record').count(),3);
+    const summaryBox=await stack.locator('.folio-stack-summary').boundingBox(),detailBox=await breakdown.boundingBox();
+    assert.ok(summaryBox&&detailBox);
+    if(w===1440){
+     assert.ok(detailBox.x>=summaryBox.x+summaryBox.width && Math.abs(detailBox.y-summaryBox.y)<2,'Desktop breakdown sits beside the Budget summary');
+    }else{
+     assert.ok(Math.abs(detailBox.x-summaryBox.x)<2 && detailBox.y>=summaryBox.y+summaryBox.height,'Phone and tablet breakdowns stack below the Budget summary');
+    }
+    await p.evaluate(()=>scrollTo(0,0));
+    await snap('qa-budget-paid-breakdown',md,w);
+    await paid.click();await click('Back to project');
+   }
    if(selectedWidths.includes(320)){
     await p.setViewportSize({width:320,height:700});await nav('Board');
     const heading=p.getByRole('heading',{name:'Food & groceries',exact:true});
