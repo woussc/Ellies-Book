@@ -19,6 +19,15 @@ import {
   totals,
 } from "../app/book/model.mjs";
 
+test("report headings omit legacy presets and retain the period dates", () => {
+  for (const profile of ["Household", "Just me", "Team"]) {
+    const b = blankBudget(profile, { name: "November check-in", period: "2026-11",
+      startDate: "2026-11-01", endDate: "2026-11-30" });
+    assert.deepEqual(reportText(b).split("\n").slice(0, 2),
+      ["# November check-in", "2026-11 · 2026-11-01 — 2026-11-30"]);
+  }
+});
+
 test("correcting Coffee updates every money projection and preserves the original in the book", () => {
   const b = blankBudget("Team");
   b.total = 2000;

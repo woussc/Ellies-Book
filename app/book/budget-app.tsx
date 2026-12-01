@@ -1255,7 +1255,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </div>
                       <h2>{budget.name}</h2>
                       <p className="report-period">
-                        {budget.period} · {budget.profile}{budget.startDate && <> · {budget.startDate} — {budget.endDate}</>}
+                        {budget.period}{budget.startDate && <> · {budget.startDate} — {budget.endDate}</>}
                       </p>
                       <p className="report-story">
                         {budget.budgetSet===false?<>This period’s budget is not set yet. So far, we’ve </>:<>We’re working with <strong>{money(budget.total)}</strong>. So far, we’ve </>}
