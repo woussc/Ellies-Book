@@ -22,6 +22,7 @@
 .signal-card-heading h2,.folio-stack-summary>header h2 {display:flex;align-items:center;gap:8px;color:var(--signal-category-ink,var(--text))}
 .folio-board .signal-card-heading h2 {flex-wrap:wrap;max-width:100%;overflow-wrap:normal}
 .signal-card-heading h2>span {flex:1 1 min-content;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.category-grid-node .signal-card-heading h2>span {overflow:visible;overflow-wrap:break-word}
 .signal-card-heading svg,.folio-stack-summary>header h2 svg {flex:none}
 .folio-board .folded .signal-card-heading,.folio-board .folded .signal-card-heading h2 {justify-content:center}
 .signal-card-heading:hover h2,.folio-grid-open-tail:hover {text-decoration:underline;text-underline-offset:3px}
@@ -113,6 +114,9 @@
   .folio-board .folio-project-actions {margin-top:0}
   .budget-grid-node .signal-headline strong {font-size:32px}
   .category-grid-node .signal-headline strong {font-size:18px}
+  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading {padding-inline:8px}
+  .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading h2 {width:100%;gap:4px}
+  .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading h2 svg {width:16px;height:16px}
   .signal-figures dd {font-size:14px}
   .signal-figures dt,.signal-meta,.signal-footer {font-size:11px}
   .signal-figures dt svg {width:12px;height:12px}

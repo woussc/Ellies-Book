@@ -280,11 +280,28 @@ for(const engine of engines){
    const textInsets=[];
    for(const heading of document.querySelectorAll('.signal-card-heading')){
     if(!visible(heading))continue;
-    const button=rr(heading),card=rr(heading.closest('.folio-grid-node'));
+    const node=heading.closest('.folio-grid-node'),button=rr(heading),card=rr(node);
+    const category=node.classList.contains('category-grid-node');
+    const compact=category&&innerWidth<=640&&Number(node.dataset.folioColumns)<=2;
+    const inset=compact?8:12;
     for(const el of heading.querySelectorAll('h2>svg,h2>span,.signal-meta,.signal-display-name')){
      if(!visible(el))continue;
      const r=rr(el);
-     if(r.x<button.x+11.5||r.right>button.right-11.5||r.x<card.x+15.5||r.right>card.right-15.5)textInsets.push('Board heading: '+text(heading));
+     if(r.x<button.x+inset-.5||r.right>button.right-inset+.5||r.x<card.x+15.5||r.right>card.right-15.5)textInsets.push('Board heading: '+text(heading));
+    }
+    if(category){
+     const title=heading.querySelector('h2>span'),range=document.createRange();
+     range.selectNodeContents(title);
+     const box=rr(title),lines=[...range.getClientRects()].filter(r=>r.width>0);
+     if(lines.some(r=>r.left<box.x-1||r.right>box.right+1||r.top<box.y-1||r.bottom>box.bottom+1))textInsets.push('Category title overflows: '+text(title));
+     if(compact&&lines.length>1){
+      const h2=title.parentElement,icon=h2.querySelector('svg'),probe=title.cloneNode(true);
+      probe.style.cssText='position:fixed;visibility:hidden;width:max-content;white-space:nowrap;';
+      h2.append(probe);
+      const fits=rr(probe).w+rr(icon).w+parseFloat(getComputedStyle(h2).columnGap)<=rr(h2).w;
+      probe.remove();
+      if(fits)textInsets.push('Category title wrapped despite fitting: '+text(title));
+     }
     }
    }
    const currencyIssues=[];
@@ -601,8 +618,19 @@ for(const engine of engines){
   assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
   assert.equal(await leftWindow.locator('.folio-window-total').innerText(),overage);
   await click('Return Room left to Budget');
+  await openProject('Clear Signal QA '+md);
+  for(const w of selectedWidths.filter(w=>w<=430)){
+   await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Board');
+   await snap('qa-phone-board',md,w);
+   if(md==='Household'&&w===390){
+    const title=p.getByRole('heading',{name:'Home & bills',exact:true}).locator('span');
+    assert.equal(await title.evaluate(el=>{
+     const range=document.createRange();range.selectNodeContents(el);
+     return range.getClientRects().length;
+    }),1,'Home & bills fits on one line on a half-width 390px card');
+   }
+  }
   if(md==='Household'){
-   await openProject('Clear Signal QA '+md);
    for(const w of selectedWidths.filter(w=>[390,768,1440].includes(w))){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
     await p.locator('.budget-grid-node .folio-grid-open').click();
@@ -709,7 +737,7 @@ for(const engine of engines){
   }
   await openProject('Half width currency '+md);
   for(const w of selectedWidths){
-   await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w===320});
+   await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w<=430});
    if(w===320){
     const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
     assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
