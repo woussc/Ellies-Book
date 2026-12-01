@@ -38,6 +38,9 @@
 .folio-board .signal-category-home {background:var(--signal-home);--signal-category-ink:#202c3f;--folio-line:#34465c55}
 .folio-board .signal-category-everyday {background:var(--signal-everyday);--signal-category-ink:#17343f;--folio-line:#244f5866}
 .folio-board .signal-category-travel {background:var(--signal-travel);--signal-category-ink:#34382f;--folio-line:#4f514d66}
+.folio-grid:not(.editing) .signal-category-travel::before,.folio-grid:not(.editing) .signal-category-travel::after {content:"";position:absolute;top:50%;width:13px;height:26px;transform:translateY(-50%);background:var(--bg);border:1px solid var(--folio-line);pointer-events:none}
+.folio-grid:not(.editing) .signal-category-travel::before {left:-1px;border-left:0;border-radius:0 999px 999px 0}
+.folio-grid:not(.editing) .signal-category-travel::after {right:-1px;border-right:0;border-radius:999px 0 0 999px}
 .folio-board .signal-category-together {background:var(--signal-together);--signal-category-ink:#472338;--folio-line:#67374e55}
 .folio-board .signal-category-category {background:#cbd2e6;--signal-category-ink:#27324d;--folio-line:#44538466}
 .folio-board .signal-overview :is(.signal-meta,.signal-display-name,.signal-footer,.signal-comparison figcaption,.signal-ring p) {color:inherit}

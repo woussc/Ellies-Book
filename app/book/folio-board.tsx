@@ -19,7 +19,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   const [page,setPage]=useState<Record<string,number>>({});
   const [ghost,setGhost]=useState<{x:number;y:number;text:string}|null>(null);
   const gesture=useRef<{x:number;y:number;owner:string;section:string;cancelled?:boolean;moved?:boolean}|null>(null),ignoreClick=useRef(false);
-  const root=useRef<HTMLDivElement>(null),focusTarget=useRef<string|null>(null);
+  const root=useRef<HTMLDivElement>(null),focusTarget=useRef<string|null>(null),returnToPlanned=useRef(false);
   const view=folioView(budget),categories=folioCategories(budget),t=totals(budget);
   const custom = plan === 'Pro' ? budget.customization : undefined;
   const tint = (id:string) => cardTint(custom?.[id]?.color);
@@ -28,8 +28,8 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   if(owner && owner!=='budget' && !categories.some(c=>c.id===owner))open(null);
 
   function save(action:FolioAction){const ok=setBudget(b=>changeFolio(b,action));setNotice(ok?'Layout saved. Money is unchanged.':'Layout is only on this page. Download a backup before leaving.');}
-  function open(next:string|null){setOwner(next);setArranging(false);setNotice('');}
-  function openPlanned(){const source=sourceId('budget','planned'),lifted=view.windows.some(w=>w.sourceNodeId===source);setActive(a=>({...a,budget:lifted?null:'planned'}));if(lifted)focusTarget.current=source;open('budget');}
+  function open(next:string|null){if(next===null&&returnToPlanned.current){focusTarget.current=sourceId('budget','planned')+':source';returnToPlanned.current=false;}setOwner(next);setArranging(false);setNotice('');}
+  function openPlanned(){const source=sourceId('budget','planned'),lifted=view.windows.some(w=>w.sourceNodeId===source);returnToPlanned.current=true;setActive(a=>({...a,budget:lifted?null:'planned'}));focusTarget.current=source+(lifted?'':':breakdown');open('budget');}
   function parentName(id:string){return id==='budget'?'Budget':categories.find(c=>c.id===id)?.name??'Category';}
   function overBudget(section:string){return section==='left'&&budget.budgetSet!==false&&t.left<0;}
   function cardLabel(section:string){return overBudget(section)?'Over by':sectionLabel(section);}
@@ -70,7 +70,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       <FolioCanvas key={id} budget={budget} setBudget={setBudget} onOpen={()=>{}} onEntry={()=>{}} editing={arranging} stack={{owner:id,ids:sections(budget,id),fullWidth:fullSections(id),render:s=>tile(id,s,sections(budget,id).indexOf(s))}}/>
       </div>
       <div className="folio-stack-details">
-      {selected&&<section className="folio-selected" aria-label={`${cardLabel(selected)} breakdown`}><header><h3>{cardLabel(selected)} · breakdown</h3><button className="folio-icon outline-button" aria-label={`Hide ${cardLabel(selected)} breakdown`} onClick={()=>setActive(a=>({...a,[id]:null}))}><Glyph kind="close"/></button></header>{breakdown(id,selected)}</section>}
+      {selected&&<section className="folio-selected" data-source-id={sourceId(id,selected)+':breakdown'} tabIndex={-1} aria-label={`${cardLabel(selected)} breakdown`}><header><h3>{cardLabel(selected)} · breakdown</h3><button className="folio-icon outline-button" aria-label={`Hide ${cardLabel(selected)} breakdown`} onClick={()=>setActive(a=>({...a,[id]:null}))}><Glyph kind="close"/></button></header>{breakdown(id,selected)}</section>}
       {id==='budget'?<aside className="folio-relationship" aria-label="How budget figures relate"><h3>How the figures relate</h3><dl className="folio-stages">{[['Planned','Estimate'],['Committed','Still unpaid'],['Paid','Money spent']].map(([stage,definition])=><div key={stage}><dt>{stage}</dt><dd>{definition}</dd></div>)}</dl><p>Room left = Approved − Paid − open Committed.</p><p>Planned does not reduce Room left. Paid replaces the matching commitment; it never counts twice.</p><button className="outline-button" onClick={()=>onDetail('budget')}>Budget details & settings</button></aside>:<button className="outline-button folio-allocation" onClick={()=>onDetail('category:'+id)}>Category details</button>}
       </div>
     </section>

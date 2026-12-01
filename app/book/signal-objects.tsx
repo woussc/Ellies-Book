@@ -1,5 +1,5 @@
 import { money, round, type Budget } from './model.mjs';
-import { categoryOverage, folioCategories, sectionEntries } from './folio-model.mjs';
+import { categoryOverage, folioCategories, sectionEntries, sourceId } from './folio-model.mjs';
 import { displayDate } from './repeat-entry';
 import { categoryKind, safeDisplay, signalData, signalDisplay, signalRing } from './signal-model.mjs';
 import { SignalChart, SignalDial, SignalFigures, SignalIcon, SignalStage, SignalWarning } from './signal-display';
@@ -62,7 +62,7 @@ export function SignalPlanned({budget,bookName,folded,onOpen}:{budget:Budget;boo
   const uncategorized=round(entries.filter(e=>!budget.categories.some(c=>c.id===e.categoryId)).reduce((sum,e)=>sum+e.amount,0));
   if(uncategorized>0)rows.push({id:'uncategorized',name:'Uncategorised',amount:uncategorized});
   return <>
-    <button className="folio-grid-open signal-card-heading" onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2>{!folded&&<span className="signal-meta">From Budget</span>}</button>
+    <button className="folio-grid-open signal-card-heading" data-source-id={sourceId('budget','planned')+':source'} onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2>{!folded&&<span className="signal-meta">From Budget</span>}</button>
     {!folded&&<><div className={`signal-planned-value${money(data.planned).length>11?' signal-long-money':''}`}><strong className="money">{money(data.planned)}</strong><span>{entries.length} {entries.length===1?'entry':'entries'}<br/>not deducted</span></div>
       {rows.length>0?<dl className="signal-plan-split">{rows.map(c=><div key={c.id}><dt>{c.name}</dt><dd className="money">{money(c.amount)}</dd></div>)}</dl>:<p className="signal-meta">No Planned estimates yet.</p>}
       <p className="signal-source-path">{bookName&&`${bookName.replace(/ \(restored\)$/,'')} / `}{budget.name} / Budget</p></>}

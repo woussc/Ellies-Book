@@ -370,6 +370,7 @@ for(const engine of engines){
    await plannedSource.locator('.signal-card-heading').click();
    const plannedBreakdown=p.getByRole('region',{name:'Planned breakdown',exact:true});
    await plannedBreakdown.waitFor();
+   await p.waitForFunction(()=>document.activeElement?.matches('.folio-selected'));
    assert.equal(await p.locator('.folio-tile[data-section="planned"] strong').innerText(),plannedTotal,'The source summary opens the same Planned total');
    await snap('planned-source',md,w,{shot:shots});
    if(w===390){
@@ -381,6 +382,7 @@ for(const engine of engines){
     await click('Return Planned to Budget');
    }
    await click('Back to project');
+   await p.waitForFunction(()=>document.activeElement?.matches('.signal-planned-node .signal-card-heading'));
    await click('Edit layout');await snap('arrange',md,w,{shot:shots});
    const display=p.getByRole('combobox',{name:'Display for Budget',exact:true});
    await display.selectOption('values');await snap('board-display-values',md,w,{shot:shots});
