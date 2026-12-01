@@ -145,7 +145,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const source=stack?.sources?.[selected]??(stack?.sources&&Object.values(stack.sources)[0]);
  const displayOwner=stack?(source?.owner??''):selected;
  const displaySource=source&&Object.keys(stack?.sources??{}).find(id=>stack?.sources?.[id]===source);
- const displayName=source?.name??(selected==='budget'?'Budget':categories.find(c=>c.id===selected)?.name);
+ const displayName=stack?source?.name:(selected==='budget'?'Budget':categories.find(c=>c.id===selected)?.name);
  const display=signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
  function saveDisplay(choice:Display) {
   const id=displaySource??parentId(displayOwner);

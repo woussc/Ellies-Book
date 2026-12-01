@@ -281,6 +281,9 @@ async function checkBoardLayout(page, viewport) {
   const restored=await stored();assert.deepEqual(restored,initial,'Resize and Undo leave all project facts and the original layout intact');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   await page.locator('[data-folio-content="budget"] .folio-grid-open').click();
+  await page.getByRole('button',{name:'Arrange Budget sections',exact:true}).click();
+  assert.equal(await page.getByRole('combobox',{name:/^Display for /}).count(),0,'Inline stage tiles do not have a display picker');
+  await page.getByRole('button',{name:'Finish editing sections',exact:true}).click();
   await page.getByRole('button',{name:'Pull out Planned from Budget',exact:true}).click();
   assert.equal(await page.locator('.folio-window').count(),1);
   await page.getByRole('button',{name:'Return Planned to Budget',exact:true}).click();
