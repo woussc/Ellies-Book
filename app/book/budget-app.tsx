@@ -64,24 +64,14 @@ function BrandMark({ size = 28 }: { size?: number }) {
 }
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
-    activity: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
-    book: (
-      <>
-        <path d="M12 5C8 2 4 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-3-1-7-2-10 1v15" />
-        <path d="m16 9 2 2 3-4" />
-      </>
-    ),
+    activity: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+    book: <path d="M3 4h6a3 3 0 0 1 3 3v14a5 5 0 0 0-5-2H3ZM12 7a3 3 0 0 1 3-3h6v15h-4a5 5 0 0 0-5 2" />,
     home: (
       <>
         <path d="m3 11 9-8 9 8M5 10v11h14V10M10 21v-7h4v7" />
       </>
     ),
-    plan: (
-      <>
-        <rect x="4" y="3" width="16" height="18" rx="3" />
-        <path d="M8 8h8M8 12h4M8 16h7" />
-      </>
-    ),
+    plan: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6" />,
     plus: (
       <>
         <circle cx="12" cy="12" r="9" />
@@ -126,14 +116,7 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
       </>
     ),
     close: <path d="m6 6 12 12M6 18 18 6" />,
-    flow: (
-      <>
-        <rect x="8" y="2" width="8" height="5" rx="1" />
-        <rect x="1" y="17" width="8" height="5" rx="1" />
-        <rect x="15" y="17" width="8" height="5" rx="1" />
-        <path d="M12 7v5M5 17v-5h14v5" />
-      </>
-    ),
+    flow: <path d="M3 3h8v10H3ZM15 3h6v6h-6ZM3 17h8v4H3ZM15 13h6v8h-6Z" />,
     download: (
       <>
         <path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4" />
@@ -147,7 +130,7 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

@@ -15,13 +15,13 @@ import "./project-garden.css";
 const marks: Record<string,ReactNode> = {
   project:<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>,
   category:<>{[[3,3],[14,3],[3,14],[14,14]].map(([x,y])=><rect key={`${x}:${y}`} x={x} y={y} width="7" height="7" rx="1.8"/>)}</>,
-  budget:<><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M17 13h4v4h-4a2 2 0 0 1 0-4Z"/></>,
+  budget:<path d="M4 7V5a2 2 0 0 1 2-2h12M4 7h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a1 1 0 0 1 1-1ZM17 12h4v5h-4a2.5 2.5 0 0 1 0-5Z"/>,
   entry:<path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6"/>,
   note:<path d="M5 3h9l5 5v13H5ZM14 3v5h5M8 12h8M8 16h6"/>,
 };
 export function NodeGlyph({kind}:{kind:string}) {
   if (!marks[kind]) return <SignalIcon kind={kind==='alert'?'warning':kind} size={20}/>;
-  return <svg className="node-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{marks[kind]}</svg>;
+  return <svg className="node-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{marks[kind]}</svg>;
 }
 export function Stage({value}:{value:string}) {
   return <span className={`garden-stage ${value}`}><SignalStage stage={value}/></span>;

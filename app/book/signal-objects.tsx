@@ -27,7 +27,7 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,o
       <span className="signal-meta">{project?<><SignalIcon kind="left"/>Left to spend</>:<SignalStage stage="paid"/>}</span>
       <strong className="money">{project?data.left===null?'Unavailable':money(data.left):money(data.paid)}</strong>
     </>}
-    {project&&<p className="signal-balance-note">{data.left===null?'Set an approved budget to see Left.':'After paid + committed'}</p>}
+    {project&&data.left===null&&<p className="signal-balance-note">Set an approved budget to see Left.</p>}
   </div>;
   return <>
     <button className="folio-grid-open signal-card-heading" onClick={onOpen}>
@@ -42,7 +42,7 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,o
       {project&&data.approved===null&&data.exposure>0&&<span className="signal-warning"><SignalIcon kind="warning"/>Unbudgeted</span>}
       {project&&data.approved===0&&!data.count&&<p className="signal-meta">0 entries</p>}
       {!(project&&display==='ring')&&!paired&&<div className="signal-chart" key={display}><SignalChart budget={budget} owner={id} display={display}/></div>}
-      {project?<><SignalFigures data={data} project stacked={long||width<215}/><p className="signal-footer"><span>Planned stays separate.</span><span>USD</span></p></>:<>
+      {project?<SignalFigures data={data} project stacked={long||width<215}/>:<>
         {paired?<div className={`signal-paired-values${long||width<265?' signal-paired-stacked':''}`}>
           {(['paid','planned'] as const).map(stage=>{
             const rows=sectionEntries(budget,id,stage),first=rows[0];
@@ -56,7 +56,7 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,o
   </>;
 }
 
-export function SignalPlanned({budget,bookName,folded,onOpen}:{budget:Budget;bookName?:string;folded:boolean;onOpen:()=>void}) {
+export function SignalPlanned({budget,folded,onOpen}:{budget:Budget;folded:boolean;onOpen:()=>void}) {
   const data=signalData(budget,'budget'),entries=sectionEntries(budget,'budget','planned');
   const rows=folioCategories(budget).map(c=>({id:c.id,name:c.name,amount:round(sectionEntries(budget,c.id,'planned').reduce((sum,e)=>sum+e.amount,0))})).filter(c=>c.amount>0);
   const uncategorized=round(entries.filter(e=>!budget.categories.some(c=>c.id===e.categoryId)).reduce((sum,e)=>sum+e.amount,0));
@@ -65,6 +65,6 @@ export function SignalPlanned({budget,bookName,folded,onOpen}:{budget:Budget;boo
     <button className="folio-grid-open signal-card-heading" data-source-id={sourceId('budget','planned')+':source'} onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2>{!folded&&<span className="signal-meta">From Budget</span>}</button>
     {!folded&&<><div className={`signal-planned-value${money(data.planned).length>11?' signal-long-money':''}`}><strong className="money">{money(data.planned)}</strong><span>{entries.length} {entries.length===1?'entry':'entries'}<br/>not deducted</span></div>
       {rows.length>0?<dl className="signal-plan-split">{rows.map(c=><div key={c.id}><dt>{c.name}</dt><dd className="money">{money(c.amount)}</dd></div>)}</dl>:<p className="signal-meta">No Planned estimates yet.</p>}
-      <p className="signal-source-path">{bookName&&`${bookName.replace(/ \(restored\)$/,'')} / `}{budget.name} / Budget</p></>}
+      </>}
   </>;
 }

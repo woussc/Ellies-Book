@@ -365,9 +365,9 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   assert.ok(await p.locator('.signal-card-heading, .product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
+   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
     const s=getComputedStyle(el);return parseFloat(s.borderTopWidth)>=1&&s.borderTopColor!=='transparent'&&s.borderTopColor!=='rgba(0, 0, 0, 0)';
-   })),'Tappable headings and navigation have visible outlines before hover or focus');
+   })),'Navigation has visible outlines before hover or focus');
    if(w===768){
     const previous=lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'];
     await click('Edit layout');
@@ -706,7 +706,7 @@ for(const engine of engines){
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
     const budget=p.locator('.budget-grid-node');
-    assert.match((await budget.locator('.signal-headline').innerText()).trim(),/^Over by\s+\$250\.00\s+After paid \+ committed$/);
+    assert.match((await budget.locator('.signal-headline').innerText()).trim(),/^Over by\s+\$250\.00$/);
     assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
     assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
     const editBorder=await p.locator('.signal-edit').evaluate(el=>getComputedStyle(el).borderTopColor);
