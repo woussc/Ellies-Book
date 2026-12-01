@@ -101,6 +101,7 @@ for(const engine of engines){
  let p=await context.newPage();p.setDefaultTimeout(8000);
  const runtimeErrors=[];
  p.on('pageerror',e=>runtimeErrors.push(String(e)));
+ const settle=()=>p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
@@ -131,7 +132,7 @@ for(const engine of engines){
  let baseline=null;
  async function snap(state,md,w,{shot=true}={}){
   // Sample final geometry, not a content reflow's FLIP transition.
-  await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+  await settle();
   const data=await p.evaluate((state)=>{
    const modal=document.querySelector('dialog[open],.ai-sheet');
    const visible=e=>{let r=e.getBoundingClientRect();const closed=e.closest('details:not([open])');return (!closed||closed.querySelector('summary')?.contains(e))&&r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&(!modal||modal.contains(e));};
@@ -365,6 +366,36 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
+   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
+    const s=getComputedStyle(el);return parseFloat(s.borderTopWidth)>=1&&s.borderTopColor!=='transparent'&&s.borderTopColor!=='rgba(0, 0, 0, 0)';
+   })),'Navigation has visible outlines before hover or focus');
+   if(w===768){
+    const previous=lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'];
+    await click('Edit layout');
+    const budgetCard=p.locator('.budget-grid-node');
+    await budgetCard.focus();await budgetCard.press('ArrowDown');
+    await click('Undo layout');
+    assert.deepEqual(lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'],previous,'Undo restores the authored tablet key, not its inherited desktop fallback');
+    await click('Finish editing layout');
+   }
+   const plannedSource=p.locator('.signal-planned-node');
+   const plannedTotal=await plannedSource.locator('.signal-planned-value>.money').innerText();
+   await plannedSource.locator('.signal-card-heading').click();
+   const plannedBreakdown=p.getByRole('region',{name:'Planned breakdown',exact:true});
+   await plannedBreakdown.waitFor();
+   await p.waitForFunction(()=>document.activeElement?.matches('.folio-selected'));
+   assert.equal(await p.locator('.folio-tile[data-section="planned"] strong').innerText(),plannedTotal,'The source summary opens the same Planned total');
+   await snap('planned-source',md,w,{shot:shots});
+   if(w===390){
+    await click('Pull out Planned from Budget');await click('Back to project');
+    await plannedSource.locator('.signal-card-heading').click();
+    assert.equal(await p.locator('.folio-window').count(),1,'A lifted source is reused, not duplicated');
+    assert.equal(await p.getByRole('region',{name:'Planned breakdown',exact:true}).count(),0,'The original section is not rendered twice');
+    await snap('planned-source-lifted',md,w,{shot:shots});
+    await click('Return Planned to Budget');
+   }
+   await click('Back to project');
+   await p.waitForFunction(()=>document.activeElement?.matches('.signal-planned-node .signal-card-heading'));
    await click('Edit layout');await snap('arrange',md,w,{shot:shots});
    const display=p.getByRole('combobox',{name:'Display for Budget',exact:true});
    await display.selectOption('values');await snap('board-display-values',md,w,{shot:shots});
@@ -387,7 +418,11 @@ for(const engine of engines){
    await p.locator('[data-folio-content="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});
    await click('Pull out Planned from Budget');await snap('budget-pulled-out',md,w,{shot:shots});
    await click('Return Planned to Budget');await click('Back to project');
+   // The returning canvas measures and animates its cards after mounting.
+   // Wait before aiming a pointer at a heading, not only before measuring it.
+   await settle();
    await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();
+   await p.locator('.folio-parent.category-parent').waitFor();
    await snap('category-stack',md,w,{shot:shots});
    await click('Category details');await snap('category-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
    const entriesTile=p.locator('.folio-tile[data-section="entries"] .folio-tile-read');
@@ -676,7 +711,7 @@ for(const engine of engines){
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
     const budget=p.locator('.budget-grid-node');
-    assert.match(await budget.locator('.signal-headline').innerText(),/^Over by\s+\$250\.00$/);
+    assert.match((await budget.locator('.signal-headline').innerText()).trim(),/^Over by\s+\$250\.00$/);
     assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
     assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
     const editBorder=await p.locator('.signal-edit').evaluate(el=>getComputedStyle(el).borderTopColor);

@@ -96,6 +96,16 @@ export function hydrateFolioRects(saved,defaults){
  const ids=new Set(defaults.map(r=>r.id)),known=new Set(saved?.map(r=>r.id)),missing=defaults.filter(r=>!known.has(r.id));
  return {rects:[...(saved??[]).filter(r=>ids.has(r.id)),...missing],unsaved:new Set(missing.map(r=>r.id))};
 }
+// Old tablets shared the twelve-column web profile. Adapt that intent only
+// until this eight-column profile is authored; never rewrite the desktop copy.
+export function savedFolioRects(layouts,profile,owner){
+ const saved=layouts?.[owner?profile+':'+owner:profile];
+ if(saved!==undefined||profile!=='web:tablet')return saved;
+ return layouts?.[owner?'web:'+owner:'web']?.map(r=>{
+  const x=Math.min(7,Math.round(r.x*2/3)),right=Math.min(8,Math.round((r.x+r.w)*2/3));
+  return {...r,x,w:Math.max(1,right-x)};
+ });
+}
 // Canonical rectangles -> natural content -> temporary editor chrome.
 // Resolve all sizes before packing; no card gets priority just because it grows last.
 function resolveFolio(authored,m,columns,unsaved=new Set()){

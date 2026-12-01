@@ -1,4 +1,5 @@
 export type FolioRect={id:string;x:number;y:number;w:number;h:number;heightEdited?:boolean};
+export function savedFolioRects(layouts:Record<string,FolioRect[]>|undefined,profile:string,owner?:string):FolioRect[]|undefined;
 export function folioNameOnly(rect:FolioRect,currencyMinSpan:number):boolean;
 export function folioMinimumRows(contentPixels:number,row:number,narrowSummary?:boolean):number;
 export function folioRowLimit(rects:FolioRect[],phone:boolean):number;

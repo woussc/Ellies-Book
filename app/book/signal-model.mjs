@@ -17,7 +17,7 @@ export function signalDisplay(budget, viewport, owner, section, source = parentI
   const value = budget.board?.folio?.displays?.[viewport]?.[source];
   if (signalOptions(owner, section).includes(value)) return value;
   if (section) return 'values';
-  if (owner === 'budget') return 'allocation';
+  if (owner === 'budget') return 'ring';
   const name = budget.categories.find(category => category.id === owner)?.name;
   return categoryKind(name) === 'home' ? 'ring' : categoryKind(name) === 'everyday' ? 'comparison' : 'values';
 }
@@ -72,21 +72,33 @@ export function signalSegments(data, budget) {
   return { segments, max, limit: budget && data.approved < max ? data.approved / max : null };
 }
 
-export function signalRects(ids, phone, heights, travel) {
+export const plannedCardId = 'budget/section:planned';
+
+export function signalRects(ids, phone, heights, columns = phone ? 4 : 12) {
   const height = id => heights[id] ?? 1;
   const rect = (id, x, y, w, h = height(id)) => ({ id, x, y, w, h, heightEdited:false });
-  const side = ids.includes(travel) ? travel : undefined;
-  const initial = phone ? [rect('budget',0,0,4)] :
-    [rect('budget',0,0,side ? 8 : 12,Math.max(height('budget'),side ? height(side) : 1)),
-      ...(side ? [rect(side,8,0,4,Math.max(height('budget'),height(side)))] : [])];
-  const others = phone ? ids : ids.filter(id => id !== side), perRow = phone ? 2 : 3, span = phone ? 2 : 4;
-  let y = initial[0].h;
-  for(let i = 0; i < others.length; i += perRow) {
-    const row = others.slice(i,i+perRow), h = Math.max(...row.map(height));
-    row.forEach((id,index) => initial.push(rect(id,index*span,y,span,h)));
-    y += h;
+  const categories = ids.filter(id=>id!==plannedCardId);
+  const top=categories.slice(0,2), lower=categories.slice(2);
+  const result=[];
+  let y=0;
+  if(columns===12){
+    const h=Math.max(height('budget'),...top.map(height));
+    result.push(rect('budget',0,0,top.length?6:12,h));
+    top.forEach((id,i)=>result.push(rect(id,6+i*3,0,top.length===1?6:3,h)));
+    y=h;
+  }else{
+    result.push(rect('budget',0,0,columns));y=height('budget');
+    if(top.length){const h=Math.max(...top.map(height));top.forEach((id,i)=>result.push(rect(id,i*columns/2,y,columns/2,h)));y+=h;}
   }
-  return initial;
+  if(ids.includes(plannedCardId))lower.push(plannedCardId);
+  for(let i=0;i<lower.length;){
+    // Phone lower objects occupy a full row. Tablet uses two balanced panes.
+    const perRow=phone?1:columns===8?2:3,group=lower.slice(i,i+perRow);
+    const h=Math.max(...group.map(height)),span=phone||columns===8&&group.length===1?columns:4;
+    group.forEach((id,index)=>result.push(rect(id,index*span,y,span,h)));
+    y+=h;i+=group.length;
+  }
+  return result;
 }
 
 export function signalRing(data, budget) {

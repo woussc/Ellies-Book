@@ -22,6 +22,8 @@ Check Board, Arrange, legend, project/budget/category/entry details, folded and 
 
 Clear Signal adds Board display selection in Edit layout to the matrix, including Values with the long, over-budget amount. Visual regressions verify that a saved choice reloads without changing exported records, amounts or relationships.
 
+Signal Objects adds the source-linked Planned card, its matching Budget breakdown, and an eight-column tablet layout. Until a tablet arrangement is authored, it inherits scaled desktop positions so existing shared-web intent is not lost; authored tablet overrides are independent, and Undo must restore the original presence or absence of that override. All three modes retain the same live Planned total; opening its source does not deduct estimates or change saved money. The matrix also checks the Budget instrument's over-limit fallback and readable stage displays. SHUAI's refinement removes the within-node heading outlines and Travel cutouts: headings use a small always-visible chevron from the specimen, retain 44px targets, hover/pressed feedback and a distinct keyboard focus ring. Navigation retains quiet at-rest outlines. Keep essential stage/amount labels and the single Planned “not deducted” note; omit repeated stage explanations, redundant source breadcrumbs and idle layout instructions.
+
 ## Visual acceptance, every time
 
 - Inspect each page in each mode, not just a clean example.

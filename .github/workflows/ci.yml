@@ -71,7 +71,7 @@ jobs:
   visual-screenshots:
     name: Playwright visual screenshots (1440 / 768 / 390)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     needs: build-and-test
     steps:
       - name: Checkout repository
@@ -130,9 +130,17 @@ jobs:
             sleep 1
           done
           CAPTURE_FAILED=0
-          # The script waits for the server to be ready, then captures each
-          # viewport. It resolves `playwright` from the local node_modules.
-          node scripts/spacing-audit.mjs || CAPTURE_FAILED=1
+          # Keep the full two-engine matrix, but run isolated browser audits
+          # concurrently rather than spending one job budget on them serially.
+          mkdir -p "$SPACING_OUT"
+          ENGINES=chromium SPACING_OUT="$SPACING_OUT/chromium" node scripts/spacing-audit.mjs > artifacts/spacing-chromium.log 2>&1 &
+          CHROMIUM_AUDIT_PID=$!
+          ENGINES=webkit SPACING_OUT="$SPACING_OUT/webkit" node scripts/spacing-audit.mjs > artifacts/spacing-webkit.log 2>&1 &
+          WEBKIT_AUDIT_PID=$!
+          wait "$CHROMIUM_AUDIT_PID" || CAPTURE_FAILED=1
+          wait "$WEBKIT_AUDIT_PID" || CAPTURE_FAILED=1
+          cat artifacts/spacing-chromium.log
+          cat artifacts/spacing-webkit.log
           node scripts/visual-screenshots.mjs || CAPTURE_FAILED=1
           # Always stop the server.
           kill "$SERVER_PID" 2>/dev/null || true
