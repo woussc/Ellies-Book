@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type SetS
 import {money,type Budget} from './model.mjs';
 import {folioView,folioCategories,sectionAmount,parentId} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
+import {savedFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
 import {useFolioDrag} from './use-folio-drag';
 import {categoryKind,displayLabels,plannedCardId,signalData,signalDisplay,signalOptions,signalRects,usableCardColor,type Display} from './signal-model.mjs';
 import {SignalCard,SignalPlanned,longSignalMoney,valuesOnly} from './signal-objects';
@@ -67,7 +67,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const historyKey=budget.id+':'+layoutKey+':'+(stack?.ids??cards.map(c=>c.id).filter(id=>!hidden.includes(id))).join(',');
  const [naturalMinimums,setNaturalMinimums]=useState<Record<string,number>>({}),[contentPixels,setContentPixels]=useState<Record<string,number>>({}),[moneyWidths,setMoneyWidths]=useState<Record<string,number>>({}),[wordWidths,setWordWidths]=useState<Record<string,number>>({});
  function compactSpan(id:string){const fallback=Math.max(0,...(categories.find(c=>c.id===id)?.name??'').split(/\s+/).map(word=>word.length))*(phone?10:12)*.65;return Math.min(columns,Math.max(compactMinSpan,Math.ceil(((wordWidths[id]??fallback)+50)/((width+16)/columns))));}
- const defaults=stack?stackDefaults(stack,columns,naturalMinimums):signalRects(cards.map(c=>c.id),phone,naturalMinimums,columns),stored=folioView(budget).layouts?.[layoutKey];
+ const defaults=stack?stackDefaults(stack,columns,naturalMinimums):signalRects(cards.map(c=>c.id),phone,naturalMinimums,columns),stored=savedFolioRects(folioView(budget).layouts,layoutProfile,stack?.owner);
  const {rects:candidate,unsaved}=hydrateFolioRects(stored,defaults),authored=preview??candidate,foldedIds=new Set<string>(),minWidths:Record<string,number>={};
  // Nominal PlexMono advance is only a first-render fallback. Actual widths
  // include tracking and the active browser font, including after fonts load.

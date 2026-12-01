@@ -6,6 +6,26 @@ import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOver
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
 import {mergeFolioPlacement,restoreFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
 import {comparisonRows,paidHistory,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,signalRing,signalSegments,usableCardColor,plannedCardId} from '../app/book/signal-model.mjs';
+import {savedFolioRects} from '../app/book/folio-layout.mjs';
+
+test('legacy web arrangements seed tablet boards and stacks without changing saved desktop intent',()=>{
+ const b=exampleBudget(),home=b.categories[0].id;
+ const web=[{id:'budget',x:6,y:4,w:6,h:2,heightEdited:true},{id:home,x:0,y:7,w:6,h:3,heightEdited:false}];
+ const stack=[{id:'planned',x:6,y:9,w:6,h:2,heightEdited:true}],layouts={web,'web:budget':stack},before=JSON.stringify(layouts);
+ const tablet=savedFolioRects(layouts,'web:tablet');
+ assert.deepEqual(tablet,web.map(r=>({...r,x:r.x*2/3,w:r.w*2/3})));
+ assert.deepEqual(savedFolioRects(layouts,'web:tablet','budget'),stack.map(r=>({...r,x:4,w:4})));
+ assert.equal(savedFolioRects(layouts,'phone'),undefined,'Phone never inherits desktop positions');
+ assert.equal(JSON.stringify(layouts),before,'Compatibility reads do not migrate or mutate desktop metadata');
+ const own=[{id:'budget',x:0,y:19,w:8,h:2}];
+ assert.deepEqual(savedFolioRects({...layouts,'web:tablet':own},'web:tablet'),own,'Authored tablet layout wins');
+ assert.deepEqual(savedFolioRects({...layouts,'web:tablet':[]},'web:tablet'),[],'An explicit empty layout is not legacy');
+ b.board={...boardLayout(b),folio:{...folioView(b),layouts:{...layouts,'web:tablet':tablet}}};
+ const after=parseBook(serializeBook(b));
+ assert.deepEqual(after.board.folio.layouts.web,web);
+ assert.deepEqual(after.board.folio.layouts['web:tablet'],tablet);
+ assert.deepEqual(folioSnapshot(after),folioSnapshot({...after,board:undefined}));
+});
 
 const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
 const at=(rects,id)=>rects.find(r=>r.id===id);
