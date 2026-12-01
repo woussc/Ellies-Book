@@ -160,7 +160,7 @@
 .folio-edge.nw{top:0;left:0;cursor:nwse-resize}.folio-edge.ne{top:0;right:0;cursor:nesw-resize}.folio-edge.sw{bottom:0;left:0;cursor:nesw-resize}.folio-edge.se{bottom:0;right:0;cursor:nwse-resize}
 .folio-edge.nw::after,.folio-edge.ne::after,.folio-edge.sw::after,.folio-edge.se::after{display:none}
 .folio-stack-grid .folio-grid-node{background:var(--folio-paper)!important;border-radius:16px;container-type:inline-size}
-.folio-stack-grid .folio-tile{border:0;padding:0;background:transparent;min-height:0}
+.folio-stack-grid .folio-tile{border:0;padding:0;background:transparent;min-height:0;overflow:visible}
 .folio-lifted-grid{grid-column:span 6;min-width:0}
 .folio-stack-grid .folio-window{border:0;border-radius:0;padding:0;background:transparent}
 .folio-stack-grid .editing .folio-window>header button{visibility:hidden;pointer-events:none}
@@ -168,7 +168,6 @@
 .folio-stack-grid .folio-tile-read{padding:8px;width:100%}
 .folio-stack-grid .folio-tile-label{padding:0}
 .folio-stack-grid .folio-tile-label .signal-stage{white-space:nowrap}
-.folio-stack-grid .folio-tile-foot{color:var(--accent)}
 @container (width < 135px){
  .folio-stack-grid .folio-tile{grid-template-rows:auto auto 1fr}
  .folio-stack-grid .folio-tile-label{grid-column:1/-1}

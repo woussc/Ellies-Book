@@ -201,7 +201,7 @@ function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,onEntrie
  const overage=project?Math.max(0,-(data.left??0)):categoryOverage(budget,id);
  return <>
   <button className="folio-grid-open signal-card-heading" onClick={onOpen}>
-   <h2><SignalIcon kind={project?'budget':categoryKind(name)} size={20}/>{title}</h2>
+   <h2><SignalIcon kind={project?'budget':categoryKind(name)} size={20}/><span>{title}</span></h2>
    {!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{displayLabels[display]}</span>)}
   </button>
   {!folded&&<>

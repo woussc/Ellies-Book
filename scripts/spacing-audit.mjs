@@ -588,12 +588,33 @@ for(const engine of engines){
   await click('Return Room left to Budget');
   if(md==='Household'){
    await openProject('Clear Signal QA '+md);
+   if(selectedWidths.includes(320)){
+    await p.setViewportSize({width:320,height:700});await nav('Board');
+    const heading=p.getByRole('heading',{name:'Food & groceries',exact:true});
+    assert.ok(await heading.evaluate(el=>{
+     const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+     let node;
+     while((node=walker.nextNode())){
+      const index=node.data.indexOf('groceries');
+      if(index===-1)continue;
+      const range=document.createRange();
+      range.setStart(node,index);range.setEnd(node,index+'groceries'.length);
+      const rects=[...range.getClientRects()],box=el.getBoundingClientRect();
+      return rects.length===1&&rects[0].left>=box.left-1&&rects[0].right<=box.right+1;
+     }
+     return false;
+    }),'The whole word groceries fits on one line');
+    await snap('qa-categories',md,320);
+   }
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
     const budget=p.locator('.budget-grid-node');
     assert.match(await budget.locator('.signal-headline').innerText(),/^Over by\s+\$250\.00$/);
     assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
     assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
+    const editBorder=await p.locator('.signal-edit').evaluate(el=>getComputedStyle(el).borderTopColor);
+    const routineControls=p.locator('.signal-card-heading,.folio-preview,.folio-grid-open-tail');
+    assert.ok(await routineControls.evaluateAll((nodes,accent)=>nodes.every(el=>getComputedStyle(el).borderTopColor!==accent),editBorder),'Routine Board controls do not share the primary action outline');
     await snap('qa-over-budget',md,w);
     const history=p.locator('.category-grid-node .signal-history');
     if(w===390)assert.equal(await history.locator('xpath=ancestor::*[@data-folio-columns][1]').getAttribute('data-folio-columns'),'2');
@@ -625,6 +646,12 @@ for(const engine of engines){
     const labels=p.locator('.folio-tile-label .signal-stage');
     assert.equal(await labels.count(),3);
     assert.ok(await labels.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.parentElement.clientWidth+1)),'Each stage fits alongside or above its pull-out control');
+    const segments=p.locator('.folio-tile-read[aria-expanded="false"]');
+    assert.ok(await segments.evaluateAll((nodes,accent)=>nodes.every(el=>{
+     const button=getComputedStyle(el);
+     return button.borderBottomColor!==accent && parseFloat(button.borderBottomLeftRadius)>0
+       && getComputedStyle(el.closest('.folio-tile')).overflowY==='visible';
+    }),editBorder),'Routine segment buttons have complete, unclipped neutral borders');
     await snap('qa-budget-tiles',md,w);
     await click('Pull out Paid from Budget');
     const pulled=p.locator('.folio-window .signal-history');
