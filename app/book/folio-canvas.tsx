@@ -122,7 +122,8 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
   if(root.current?.contains(document.activeElement)){pendingFocus.current=document.activeElement?.closest('.folio-grid-node')?.querySelector<HTMLElement>('[data-folio-content]')?.dataset.folioContent??null;}
   const ok=setBudget(b=>({...b,board:{...boardLayout(b),folio:{...folioView(b),layouts:{...folioView(b).layouts,[layoutKey]:[...next,...candidate.filter(r=>hidden.includes(r.id))]}}}}));
-  setUndo(u=>({...u,[historyKey]:[...(u[historyKey]??[]).slice(-19),stored?structuredClone(stored):null]}));
+  const previous=folioView(budget).layouts?.[layoutKey];
+  setUndo(u=>({...u,[historyKey]:[...(u[historyKey]??[]).slice(-19),previous?structuredClone(previous):null]}));
   setNotice(ok?'Layout saved. Money is unchanged.':'Layout is not saved. Download a backup before leaving.');
  }
  useLayoutEffect(()=>{if(!pendingFocus.current)return;const node=[...root.current?.querySelectorAll<HTMLElement>('[data-folio-content]')??[]].find(n=>n.dataset.folioContent===pendingFocus.current);node?.parentElement?.focus({preventScroll:true});pendingFocus.current=null;});
