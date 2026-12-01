@@ -55,9 +55,15 @@ export function ActivityPage({ library, currentBook }: { library: Library; curre
   const books = [...library.books, ...(library.example
     ? [{ id: "example-book", name: "Example book", projects: [library.example] }] : [])];
   const [scope, setScope] = useState("");
-  const scopes = books.flatMap(book => [null, ...book.projects].map(project => ({
-    book, project, value: JSON.stringify([book.id, project?.id ?? null]),
-  })));
+  const scopes = books.flatMap(book => [null, ...book.projects].map(project => {
+    const sameName = project ? book.projects.filter(other => other.name === project.name) : [];
+    const label = project
+      ? sameName.length > 1 || project.name === "All projects"
+        ? `${project.name} (${sameName.indexOf(project) + 1})`
+        : project.name
+      : "All projects";
+    return { book, project, label: `${book.name} · ${label}`, value: JSON.stringify([book.id, project?.id ?? null]) };
+  }));
   const selected = scopes.find(option => option.value === scope) ??
     scopes.find(option => !option.project && option.book.id === (currentBook?.id ?? (library.activeProjectId === "example" ? "example-book" : ""))) ??
     scopes[0];
@@ -65,7 +71,7 @@ export function ActivityPage({ library, currentBook }: { library: Library; curre
     <header className="library-heading"><div><h1>Activity</h1><p>Who changed what, and in which category.</p></div></header>
     {selected ? <ActivityTimeline book={selected.book} project={selected.project} profileName={library.profile.name} selector={reset =>
       <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
-        {scopes.map(({ book, project, value }) => <option key={value} value={value}>{book.name} · {project?.name ?? "All projects"}</option>)}
+        {scopes.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
       </select>
     } /> : <section className="empty-library"><h2>No activity yet</h2><p>Create a book and save a change to start its audit trail.</p></section>}
   </div>;
