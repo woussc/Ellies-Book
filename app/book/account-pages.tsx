@@ -203,6 +203,12 @@ export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize,
           </form>
         </section>
         <section className="profile-person profile-preferences"><h2>Preferences</h2><p>Reduce motion follows your device setting.</p></section>
+        <section className="profile-person profile-members">
+          <div className="profile-members-head"><div><h2>Members</h2><p>Who owns this book, and who’s on it.</p></div>
+            {book && <BookSelect books={library.books} value={book.id} onChange={setBookId} label="Book membership" />}</div>
+          {book ? <><MemberRows book={book} name={library.profile.name} /><p>The same names appear in Activity.</p>
+            <button className="secondary" onClick={() => onMembers(book.id)}>Manage in Books</button></> : <p>Create a book to see its members.</p>}
+        </section>
       </div>
       <div className="person-column">
         <section className="profile-person profile-plan">
@@ -227,12 +233,6 @@ export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize,
             </div>}
           </>}
           <p className="plan-foot">Plan setting only. No billing or payment details.</p>
-        </section>
-        <section className="profile-person">
-          <div className="profile-members-head"><div><h2>Members</h2><p>Who owns this book, and who’s on it.</p></div>
-            {book && <BookSelect books={library.books} value={book.id} onChange={setBookId} label="Book membership" />}</div>
-          {book ? <><MemberRows book={book} name={library.profile.name} /><p>The same names appear in Activity.</p>
-            <button className="secondary" onClick={() => onMembers(book.id)}>Manage in Books</button></> : <p>Create a book to see its members.</p>}
         </section>
       </div>
     </div>

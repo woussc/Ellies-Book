@@ -129,6 +129,7 @@
   .person-page .profile-person { margin-bottom: 0; }
   .profile-plan { grid-row: 2; }
   .profile-preferences { grid-row: 3; }
+  .profile-members { grid-row: 4; }
   .person-page .profile-person, .activity-timeline { padding: 16px; }
   .activity-timeline li { grid-template-columns: 36px minmax(0, 1fr); }
   .activity-timeline li > time { display: none; }
