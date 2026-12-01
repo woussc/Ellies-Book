@@ -72,6 +72,15 @@ for(const [i,profile] of modes.entries()){
  const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],
   board:{...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:'budget',x:2,y:0,w:2,h:1}]}}}};
  library=lm.changeLibrary(library,{type:'book',name:compact.name+' book',project:compact});
+ const signal={...m.blankBudget(profile),id:'spacing-clear-signal-'+i,name:'Clear Signal QA '+profile,total:4800,budgetSet:true,created:true,period:b.period,startDate:b.startDate,endDate:b.endDate};
+ const everyday=signal.categories[1];
+ signal.expenses=[
+  {...half.expenses[1],categoryId:everyday.id,date:'2026-11-03',amount:650},
+  {...b.expenses[1],categoryId:everyday.id,date:'2026-11-05',amount:1200},
+  ...[720,180,2950].map((amount,j)=>({...b.expenses[2+j],categoryId:j===2?signal.categories[2].id:everyday.id,date:['2026-11-10','2026-11-17','2026-11-20'][j],amount})),
+ ].map(({categoryId,date,description,amount,status},j)=>({categoryId,date,description,amount,status,id:`signal-qa-entry-${j}`,history:[status]}));
+ signal.board={...boardLayout(signal),folio:{windows:[],orders:{},displays:{phone:{['category:'+everyday.id]:'history'},web:{['category:'+everyday.id]:'history'}}}};
+ library=lm.changeLibrary(library,{type:'book',name:signal.name+' book',project:signal});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
  const empty={...m.blankBudget(profile),id:'spacing-empty-'+i,name:'Empty '+profile,total:100,created:true,categories:[],startDate:'2026-11-01',endDate:'2026-11-30'};
@@ -563,6 +572,31 @@ for(const engine of engines){
   assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
   assert.equal(await leftWindow.locator('.folio-window-total').innerText(),overage);
   await click('Return Room left to Budget');
+  if(md==='Household'){
+   await openProject('Clear Signal QA '+md);
+   for(const w of selectedWidths.filter(w=>w===390||w===1440)){
+    await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
+    const budget=p.locator('.budget-grid-node');
+    assert.match(await budget.locator('.signal-headline').innerText(),/^Over by\s+\$250\.00$/);
+    assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
+    assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
+    await snap('qa-over-budget',md,w);
+    const history=p.locator('.category-grid-node .signal-history');
+    if(w===390)assert.equal(await history.locator('xpath=ancestor::*[@data-folio-columns][1]').getAttribute('data-folio-columns'),'2');
+    for(const [iso,short] of [['2026-11-01','Nov 1'],['2026-11-30','Nov 30']]){
+     const label=history.locator(`time[datetime="${iso}"] span[aria-hidden="true"]`);
+     assert.equal(await label.innerText(),short);
+     assert.equal(await label.evaluate(el=>el.getClientRects().length),1,'Each date fits on one line');
+    }
+    await history.screenshot({path:`${root}/${engine}-Household-${w}-qa-paid-history.png`});
+    await budget.locator('.folio-grid-open').click();
+    const labels=p.locator('.folio-tile-label .signal-stage');
+    assert.equal(await labels.count(),3);
+    assert.ok(await labels.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.parentElement.clientWidth+1)),'Each stage fits alongside or above its pull-out control');
+    await snap('qa-budget-tiles',md,w);
+    await click('Back to project');
+   }
+  }
   await openProject('Half width currency '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w===320});

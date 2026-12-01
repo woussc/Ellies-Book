@@ -190,11 +190,13 @@ function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,onEntrie
    {!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{displayLabels[display]}</span>)}
   </button>
   {!folded&&<>
-   <div className={`signal-headline${long?' signal-long-money':''}`}>
-    <span className="signal-meta">{project?'Left':'Paid'}</span>
-    <strong className={`money${project&&overage?' negative':''}`}>{project?data.left===null?'Unavailable':money(data.left):money(data.paid)}</strong>
+   <div className={`signal-headline${long?' signal-long-money':''}${project&&overage?' signal-headline-over':''}`}>
+    {project&&overage?<><span className="signal-warning"><SignalIcon kind="warning"/>{data.approved===0?'Unbudgeted':'Over by'}</span><strong className="money">{money(overage)}</strong></>:<>
+     <span className="signal-meta">{project?'Left':'Paid'}</span>
+     <strong className="money">{project?data.left===null?'Unavailable':money(data.left):money(data.paid)}</strong>
+    </>}
    </div>
-   {overage>0&&(project&&data.approved===0?<span className="signal-warning"><SignalIcon kind="warning"/>Unbudgeted</span>:<SignalWarning amount={overage}/>)}
+   {!project&&overage>0&&<SignalWarning amount={overage}/>}
    {project&&data.approved===null&&data.exposure>0&&<span className="signal-warning"><SignalIcon kind="warning"/>Unbudgeted</span>}
    {project&&data.approved===0&&!data.count&&<p className="signal-meta">0 entries</p>}
    <div className="signal-chart" key={display}><SignalChart budget={budget} owner={id} display={display}/></div>

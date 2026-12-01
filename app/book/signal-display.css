@@ -16,7 +16,8 @@
 .folio-grid-node.signal-overview:not(.folded):not(.held),.folio-grid-node.signal-overview:not(.folded):not(.held)>[data-folio-content] {display:flex;flex-direction:column}
 .folio-grid-node.signal-overview:not(.folded):not(.held) {align-self:stretch}
 .folio-grid-node.signal-overview:not(.folded):not(.held)>[data-folio-content] {flex:1}
-.folio-board .folio-grid-open.signal-card-heading {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px}
+.folio-board .folio-grid-open.signal-card-heading {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:4px 8px}
+.folio-board .signal-card-heading,.folio-board .folio-preview,.folio-board .folio-grid-open-tail,.folio-board .folio-tile-read,.folio-board .folio-record {border:1px solid var(--accent);border-radius:8px}
 .signal-card-heading h2,.folio-parent>header h2 {display:flex;align-items:center;gap:8px;color:var(--signal-category-ink,var(--text))}
 .signal-card-heading svg,.folio-parent>header h2 svg {flex:none}
 .folio-board .folded .signal-card-heading,.folio-board .folded .signal-card-heading h2 {justify-content:center}
@@ -29,7 +30,7 @@
 .signal-headline {display:grid;gap:0;margin:8px 0 4px}
 .signal-headline strong {font-size:24px;line-height:1.25;letter-spacing:-.035em;font-weight:500}
 .budget-grid-node .signal-headline strong {font-size:40px}
-.signal-headline .negative {color:var(--danger)}
+.signal-headline-over strong {color:var(--danger)}
 .signal-figures {display:grid;gap:8px;margin:12px 0}
 .budget-grid-node .signal-figures:not(.stacked) {grid-template-columns:repeat(3,minmax(0,1fr))}
 .signal-figures dd {margin:2px 0 0;font-size:16px}
@@ -37,9 +38,10 @@
 .signal-figures>div {min-width:0}
 .category-grid-node .signal-figures>div {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 8px;border-top:1px solid var(--folio-line);padding-top:8px}
 .category-grid-node .signal-figures dd {font-size:13px}
-.folio-board .signal-footer,.folio-board .folio-grid-open-tail {border-top:1px solid var(--folio-line);margin-top:auto;padding-top:10px}
-.folio-board .folio-grid-open-tail {color:var(--accent)}
+.folio-board .signal-footer {border-top:1px solid var(--folio-line);margin-top:auto;padding-top:10px}
+.folio-board .folio-grid-open-tail {margin-top:auto;padding:8px;color:var(--accent)}
 .folio-board .signal-previews {margin-bottom:8px}
+.folio-board .folio-preview {padding:8px}
 .signal-display-choice {font-size:13px;flex-wrap:wrap}
 .signal-display-choice select {color:var(--text)}
 .folio-project-actions .signal-edit {background:var(--primary-action);color:var(--primary-action-fg);border-color:var(--accent)}
@@ -58,6 +60,7 @@
 .signal-allocation-key {display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .signal-allocation-key>span {display:grid;justify-items:center;flex-basis:0;min-width:max-content;font-size:11px;color:var(--muted)}
 .signal-allocation-key svg {width:12px;height:12px}
+.signal-allocation-limit {display:grid;gap:4px;margin-top:8px}
 .signal-ring {display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin:10px 0}
 .signal-ring p {font-size:12px;color:var(--muted)}
 .signal-ring-dial {position:relative;width:72px;height:72px;flex:none}
@@ -75,6 +78,7 @@
 .signal-history-scale {grid-column:1/-1}
 .signal-history-zero {align-self:end}
 .signal-history figcaption {grid-column:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.signal-history figcaption time {white-space:nowrap}
 .signal-history figcaption time:last-child {text-align:right}
 .signal-history svg {display:block;width:100%;height:auto;max-height:105px;overflow:visible;margin:6px 0}
 .signal-history svg path {fill:none;vector-effect:non-scaling-stroke}

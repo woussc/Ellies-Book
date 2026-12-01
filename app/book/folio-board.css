@@ -143,7 +143,7 @@
 .folio-layout-toolbar>button{flex:none}
 .folio-grid-guides{display:grid;gap:16px;position:absolute;inset:0;pointer-events:none;z-index:-1}
 .folio-grid-guides>span{border:1px solid #d9ded3;background:#e7ece240;border-radius:18px}
-.folio-drop-slot{border:2px dashed var(--accent);border-radius:20px;background:#f4793220;align-self:stretch;pointer-events:none}
+.folio-drop-slot{border:2px dashed var(--signal-left);border-radius:20px;background:color-mix(in srgb,var(--signal-track) 30%,transparent);align-self:stretch;pointer-events:none}
 .folio-drop-slot.invalid{border-color:var(--danger);background:#fff0f0}
 .folio-edge{position:absolute;z-index:12;touch-action:none}
 .folio-body-zone{position:absolute;z-index:13;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);touch-action:pan-y;cursor:grab}
@@ -159,14 +159,23 @@
 .folio-edge.nw,.folio-edge.ne,.folio-edge.sw,.folio-edge.se{width:44px;height:44px}
 .folio-edge.nw{top:0;left:0;cursor:nwse-resize}.folio-edge.ne{top:0;right:0;cursor:nesw-resize}.folio-edge.sw{bottom:0;left:0;cursor:nesw-resize}.folio-edge.se{bottom:0;right:0;cursor:nwse-resize}
 .folio-edge.nw::after,.folio-edge.ne::after,.folio-edge.sw::after,.folio-edge.se::after{display:none}
-.folio-stack-grid .folio-grid-node{background:var(--folio-paper)!important;border-radius:16px}
+.folio-stack-grid .folio-grid-node{background:var(--folio-paper)!important;border-radius:16px;container-type:inline-size}
 .folio-stack-grid .folio-tile{border:0;padding:0;background:transparent;min-height:0}
 .folio-lifted-grid{grid-column:span 6;min-width:0}
 .folio-stack-grid .folio-window{border:0;border-radius:0;padding:0;background:transparent}
 .folio-stack-grid .editing .folio-window>header button{visibility:hidden;pointer-events:none}
 @media(max-width:1000px){.folio-lifted-grid{grid-column:span 12}}
-.folio-stack-grid .folio-tile-read{padding:0;margin-top:12px;width:100%}
-.folio-stack-grid .folio-tile-label{padding-right:44px}
+.folio-stack-grid .folio-tile-read{padding:8px;width:100%}
+.folio-stack-grid .folio-tile-label{padding:0}
+.folio-stack-grid .folio-tile-label .signal-stage{white-space:nowrap}
+.folio-stack-grid .folio-tile-foot{color:var(--accent)}
+@container (width < 135px){
+ .folio-stack-grid .folio-tile{grid-template-rows:auto auto 1fr}
+ .folio-stack-grid .folio-tile-label{grid-column:1/-1}
+ .folio-stack-grid .folio-tile>.folio-lift{grid-row:2}
+ .folio-stack-grid .folio-tile-read{grid-row:3}
+ .folio-stack-grid .editing .folio-tile-read{grid-row:2}
+}
 .folio-stack-grid .folio-lift{top:0;right:0}
 .folio-stack-grid .editing .folio-lift{display:none}
 .folio-stack-grid .folio-grid-open{min-height:44px}

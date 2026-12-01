@@ -51,9 +51,12 @@ function SignalAllocation({ data, project }: { data:SignalData; project:boolean 
       {limit !== null && <i style={{ left:`${limit * 100}%` }}/>}
     </div>
     <div className="signal-allocation-key">
-      {segments.map(([stage,amount]) => <span key={stage} style={{ flexGrow: amount / max }}><SignalStage stage={stage}/><span>{percent(amount,max)}</span></span>)}
+      {segments.filter(([stage]) => limit === null || stage !== 'left').map(([stage,amount]) => <span key={stage} style={{ flexGrow: amount / max }}><SignalStage stage={stage}/><span>{percent(amount,max)}</span></span>)}
     </div>
-    {limit !== null && <p className="signal-warning"><SignalIcon kind="warning"/>The marker is 100% of Approved.</p>}
+    {limit !== null && data.approved !== null && <div className="signal-allocation-limit">
+      <p className="signal-warning"><SignalIcon kind="warning"/><span>Red line: <span className="money">{money(data.approved)}</span> approved limit.</span></p>
+      <p className="signal-meta">The bar beyond the line is over budget. Percentages are shares of the <span className="money">{money(max)}</span> total paid plus open commitments.</p>
+    </div>}
   </div>;
 }
 
@@ -81,10 +84,14 @@ function Comparison({ budget, owner, section }: { budget:Budget; owner:string; s
   </figure>;
 }
 
+const historyDate = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const historyDateWithYear = new Intl.DateTimeFormat('en-US',{month:'numeric',day:'numeric',year:'2-digit',timeZone:'UTC'});
+
 function History({ budget, owner }: { budget:Budget; owner:string }) {
   const history = paidHistory(budget,owner);
   if (!history) return null;
   const { start, end, points, amount } = history, first = Date.parse(start), last = Date.parse(end);
+  const dateFormat = start.slice(0,4) === end.slice(0,4) ? historyDate : historyDateWithYear;
   const x = (date:string) => (Date.parse(date) - first) / (last - first) * 320;
   const y = (value:number) => 90 - value / amount * 82;
   const path = points.reduce((line, point) => `${line} H ${x(point.date)} V ${y(point.amount)}`, 'M 0 90') + ' H 320';
@@ -95,7 +102,7 @@ function History({ budget, owner }: { budget:Budget; owner:string }) {
       <path className="signal-history-axis" d="M0 0V90H320"/>
       <path className="signal-history-line" d={path}/>
     </svg>
-    <figcaption><time dateTime={start}>{displayDate(start)}</time><time dateTime={end}>{displayDate(end)}</time></figcaption>
+    <figcaption>{[start,end].map(date => <time key={date} dateTime={date} title={displayDate(date)}><span aria-hidden="true">{dateFormat.format(Date.parse(date))}</span><span className="sr-only">{displayDate(date)}</span></time>)}</figcaption>
   </figure>;
 }
 
