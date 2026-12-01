@@ -24,6 +24,17 @@ for(const profile of ['Household','Just me','Team'])test(`full backup restores a
  assert.deepEqual(new Uint8Array(await parsed.assets[0].blob.arrayBuffer()),new Uint8Array(await blob.arrayBuffer()));
  assert.equal(receiptManifest(restored).length,1);
 });
+test('a one-person photo backup retains its original owner in a different local profile',async()=>{
+ const {library}=await fixture(),original=changeLibrary(library,{type:'profile',name:'Morgan'});
+ const parsed=await parseReceiptBackup(await createReceiptBackup(original,async()=>blob));
+ const restorer=changeLibrary(emptyLibrary(),{type:'profile',name:'Jordan'});
+ const restored=restoreLibrary(restorer,parsed.markdown);
+ assert.equal(restored.books[0].owner,'Morgan');
+ assert.equal(restored.books[0].members,undefined);
+ assert.equal(restored.profile.name,'Jordan');
+ assert.equal(parsed.assets.length,1);
+ assert.deepEqual(activeBudget(restored).receiptData,activeBudget(original).receiptData);
+});
 test('a full backup never silently omits missing or damaged historical assets',async()=>{
  const {library}=await fixture();
  await assert.rejects(createReceiptBackup(library,async()=>{throw Error('missing');}),/unavailable/);

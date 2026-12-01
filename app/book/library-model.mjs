@@ -277,12 +277,10 @@ export function restoreLibrary(library, markdown) {
       );
       bookId ??= merged.books.at(-1).id;
     }
-    if (book.members || book.activity || book.owner) {
-      const owner = book.owner ?? incoming.profile?.name;
-      merged = { ...merged, books: merged.books.map(b => b.id === bookId
-        ? { ...b, ...(owner ? { owner } : {}), ...(book.members ? { members: book.members } : {}),
-          ...(book.activity ? { activity: book.activity } : {}) } : b) };
-    }
+    const owner = book.owner ?? (incoming.profile?.name.trim() || "Local owner");
+    merged = { ...merged, books: merged.books.map(b => b.id === bookId
+      ? { ...b, owner, ...(book.members ? { members: book.members } : {}),
+        ...(book.activity ? { activity: book.activity } : {}) } : b) };
   }
   if (!incoming.books.length)
     throw new Error("This backup has no personal books to add.");

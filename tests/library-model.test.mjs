@@ -76,6 +76,24 @@ test("an unnamed restorer's edits do not impersonate the recorded owner", () => 
   assert.equal(projectActivity(activeBudget(added))[0].actor, "Local owner");
 });
 
+test("Markdown restore preserves the original owner with or without added members", () => {
+  const originalProfile = changeLibrary(emptyLibrary(), { type: "profile", name: "Morgan" });
+  const restorer = changeLibrary(emptyLibrary(), { type: "profile", name: "Jordan" });
+  const studio = changeLibrary(originalProfile, { type: "book", name: "Studio", project: {
+    ...project("solo"), ...newProjectActivity("Morgan", "solo"),
+  } });
+  const withMember = changeLibrary(studio, { type: "member", bookId: studio.books[0].id, name: "Sam", role: "Viewer" });
+  for (const source of [studio, withMember]) {
+    const restored = parseLibrary(serializeLibrary(restoreLibrary(restorer, serializeLibrary(source))));
+    assert.equal(restored.books[0].owner, "Morgan");
+    assert.deepEqual(restored.books[0].members, source.books[0].members);
+    assert.equal(restored.profile.name, "Jordan");
+    assert.equal(projectActivity(activeBudget(restored))[0].actor, "Morgan");
+  }
+  const restoredCopy = restoreLibrary(restorer, serializeLibrary(restoreLibrary(restorer, serializeLibrary(studio))));
+  assert.equal(restoredCopy.books[0].owner, "Morgan");
+});
+
 test("customization Activity uses the card label and the spending category for filtering", () => {
   const budget = project("custom-activity");
   budget.categories[0].name = "Home & bills";
