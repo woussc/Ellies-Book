@@ -77,10 +77,14 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  // Nominal PlexMono advance is only a first-render fallback. Actual widths
  // include tracking and the active browser font, including after fonts load.
  for(const r of candidate){
-  const data=signalData(budget,stack?'budget':r.id);
-  const amounts=r.id==='budget'?[budget.total,data.left??0,data.planned,data.committed,data.paid]:[data.exposure,...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,4).map(e=>e.amount)];
-  const advance=(r.id==='budget'?(phone?32:40):phone?18:24)*.6,currencyWidth=moneyWidths[r.id]??Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance);
-  const moneyWidth=34+(stack?Math.max(currencyWidth+(stack.sources?0:18),wordWidths[r.id]??0):currencyWidth);
+  let currencyWidth=moneyWidths[r.id]??0;
+  if(!stack&&moneyWidths[r.id]===undefined){
+   const data=signalData(budget,r.id);
+   const amounts=r.id==='budget'?[budget.total,data.left??0,data.planned,data.committed,data.paid]:[data.exposure,...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,4).map(e=>e.amount)];
+   const advance=(r.id==='budget'?(phone?32:40):phone?18:24)*.6;
+   currencyWidth=Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance);
+  }
+  const moneyWidth=34+(stack?Math.max(currencyWidth+(currencyWidth&&!stack.sources?18:0),wordWidths[r.id]??0):currencyWidth);
   let minWidth=Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&minWidth>2)minWidth=4;
   if(!stack&&r.id!=='budget'&&(preview||!unsaved.has(r.id))&&folioNameOnly(authored.find(a=>a.id===r.id)??r,minWidth))foldedIds.add(r.id);
   minWidths[r.id]=stack?Math.max(2,minWidth):r.id==='budget'?folioBudgetMinSpan(width,currencyWidth,phone):foldedIds.has(r.id)?compactSpan(r.id):Math.max(compactSpan(r.id),minWidth);

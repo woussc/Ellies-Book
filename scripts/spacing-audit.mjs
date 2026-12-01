@@ -339,6 +339,19 @@ for(const engine of engines){
    await display.selectOption('allocation');await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
    await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+   if(md==='Household'&&w===390){
+    const project=lm.activeBudget(await getLibrary());
+    const category=project.categories.find(c=>!project.expenses.some(e=>e.categoryId===c.id));
+    await p.locator(`[data-folio-content="${category.id}"] .folio-grid-open`).click();
+    const entries=p.locator('.folio-grid-node').filter({has:p.locator('.folio-tile[data-section="entries"]')});
+    assert.equal(await entries.locator('.money').count(),0);
+    await click(`Arrange ${category.name} sections`);
+    await entries.press('Shift+ArrowLeft');
+    await entries.press('Shift+ArrowLeft');
+    assert.equal(await entries.getAttribute('data-folio-columns'),'2','An empty Entries tile can shrink to half width despite spending in another category');
+    await click('Undo layout');await click('Undo layout');await click('Finish editing sections');
+    await click('Back to project');
+   }
    await p.locator('[data-folio-content="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});
    await click('Pull out Planned from Budget');await snap('budget-pulled-out',md,w,{shot:shots});
    await click('Return Planned to Budget');await click('Back to project');
