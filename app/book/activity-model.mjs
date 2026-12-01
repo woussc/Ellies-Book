@@ -1,5 +1,7 @@
 import { money } from "./model.mjs";
 import { periodId } from "./repeat-model.mjs";
+import { customizationTargets } from "./customization-model.mjs";
+import { sectionLabel } from "./folio-model.mjs";
 
 const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -56,10 +58,19 @@ export function recordProjectActivity(previous, next, actor) {
       verb: "changed", before: summary(before), after: summary(current) });
   }
   if (previous.name !== next.name) add({ category: "Budget", subject: "project name", verb: "changed", before: previous.name, after: next.name });
+  const targets = byId(customizationTargets(next));
   for (const [id, value] of Object.entries(next.customization ?? {})) {
     const old = previous.customization?.[id];
-    if (!same(old, value)) add({ category: "Customization", subject: id, verb: "changed",
-      before: [old?.code, old?.color].filter(Boolean).join(" · "), after: [value.code, value.color].filter(Boolean).join(" · ") });
+    const target = targets.get(id);
+    const changed = ["code", "color"].filter(key => (old?.[key] ?? "") !== value[key]);
+    if (!target || !changed.length) continue;
+    const category = target.name.trim() || "Unnamed category";
+    const label = target.section ? `${category} · ${sectionLabel(target.section)}` : category;
+    const summary = (item) => changed.map(key => item?.[key] || "Default").join(" · ");
+    add({ category, subject: target.owner === "budget" || target.section
+        ? `the ${label} card’s ${changed.join(" and ")}` : `${label} ${changed.join(" and ")}`,
+      verb: changed.every(key => !value[key]) ? "reset" : "set",
+      before: summary(old), after: summary(value) });
   }
   const activity = previous.activity ?? { legacyCount: previous.events.length, events: [] };
   const logged = next.events.slice(previous.events.length);

@@ -45,6 +45,23 @@ test("creation keeps the creating profile while older events use the book owner"
   assert.equal(projectActivity({ ...budget, activity: undefined })[0].actor, "Local owner");
 });
 
+test("customization Activity uses the card label and the spending category for filtering", () => {
+  const budget = project("custom-activity");
+  budget.categories[0].name = "Home & bills";
+  let library = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: budget });
+  library = changeLibrary(library, { type: "plan", plan: "Pro" });
+  library = changeLibrary(library, { type: "customize", projectId: budget.id, values: {
+    budget: { code: "B-1", color: "#123456" },
+    [`category:${budget.categories[0].id}`]: { code: "HOME", color: "" },
+  } });
+  const [card, category] = projectActivity(activeBudget(library));
+  assert.equal(card.verb, "set");
+  assert.equal(card.subject, "the Budget card’s code and color");
+  assert.equal(category.subject, "Home & bills code");
+  assert.equal(category.category, "Home & bills");
+  assert.equal(category.after, "HOME");
+});
+
 test("book membership and the named actor of saved edits survive backup and restore", () => {
   let library = changeLibrary(emptyLibrary(), { type: "profile", name: "Shuai" });
   library = changeLibrary(library, { type: "book", name: "Studio", project: project("winter") });

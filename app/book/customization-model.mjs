@@ -5,10 +5,10 @@ export function customizationTargets(project) {
   for (const view of [...(project.periods ?? []).map(period => ({ ...project, ...period })), project]) {
     for (const owner of ["budget", ...view.categories.map(c => c.id)]) {
       const name = view.categories.find(c => c.id === owner)?.name ?? "Budget";
-      targets.set(parentId(owner), { id: parentId(owner), name });
+      targets.set(parentId(owner), { id: parentId(owner), name, owner });
       for (const section of sections(view, owner)) {
         const id = sourceId(owner, section);
-        targets.set(id, { id, name, section });
+        targets.set(id, { id, name, owner, section });
       }
     }
   }
