@@ -21,11 +21,30 @@ import {
 
 test("report headings omit legacy presets and retain the period dates", () => {
   for (const profile of ["Household", "Just me", "Team"]) {
-    const b = blankBudget(profile, { name: "November check-in", period: "2026-11",
-      startDate: "2026-11-01", endDate: "2026-11-30" });
+    const b = { ...blankBudget(profile), name: "November check-in", period: "2026-11",
+      startDate: "2026-11-01", endDate: "2026-11-30" };
     assert.deepEqual(reportText(b).split("\n").slice(0, 2),
       ["# November check-in", "2026-11 · 2026-11-01 — 2026-11-30"]);
   }
+});
+
+test("Pro reports and finance output retain custom IDs and colors separately from finance codes", () => {
+  const budget = blankBudget();
+  budget.categories[0].glCode = "001230";
+  const customized = { ...budget, customization: {
+    budget: { code: "ROOT", color: "#223344" },
+    "budget/section:paid": { code: "PAID", color: "" },
+    "category:category-0": { code: "HOME", color: "#112233" },
+  } };
+  assert.equal(reportText(customized, "Free"), reportText(budget));
+  assert.equal(csvText(customized, "Free"), csvText(budget));
+  const report = reportText(customized, "Pro");
+  assert.match(report, /Budget: Custom ID: ROOT · Color: #223344/);
+  assert.match(report, /Budget · Paid: Custom ID: PAID/);
+  assert.match(report, /Home & bills: Custom ID: HOME · Color: #112233/);
+  const [header, category] = csvText(customized, "Pro").split("\r\n");
+  assert.match(header, /"Finance code","Custom ID","Color"$/);
+  assert.match(category, /"'001230","HOME","#112233"$/);
 });
 
 test("correcting Coffee updates every money projection and preserves the original in the book", () => {

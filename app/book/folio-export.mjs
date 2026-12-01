@@ -1,12 +1,13 @@
 import {totals, round} from './model.mjs';
 import {folioView, sections, sectionAmount, sectionLabel, parentId, sourceId} from './folio-model.mjs';
 import {safeSpreadsheetText} from '../budget-domain.mjs';
+import {exportCustomization} from './customization-model.mjs';
 
 const cents=value=>Math.round(round(value)*100);
 const xml=value=>Array.from(String(value??'')).filter(c=>c.charCodeAt(0)>=32||[9,10,13].includes(c.charCodeAt(0))).join('').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'})[c]);
 export function folioSnapshot(budget, book={id:'example-book',name:'Example book'}, plan='Free') {
   const project=`project:${budget.id}`,root=`book:${book.id}`;
-  const custom=local=>plan==='Pro'?budget.customization?.[local]:undefined;
+  const custom=local=>exportCustomization(budget,local,plan);
   const id=local=>`${project}/${custom(local)?.code?'custom:'+custom(local).code:local}`;
   const meta=local=>({...custom(local)?.code&&{code:custom(local).code},...custom(local)?.color&&{color:custom(local).color}});
   const nodes=[{id:root,parentId:'',kind:'Book',name:book.name},{id:project,parentId:root,kind:'Project',name:budget.name,startDate:budget.startDate||'',endDate:budget.endDate||'',period:budget.period,currency:'USD'},{id:id('budget'),parentId:project,kind:'Budget',name:'Budget',...meta('budget')}];

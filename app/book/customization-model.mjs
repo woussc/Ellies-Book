@@ -1,4 +1,17 @@
-import { parentId, sections, sourceId } from "./folio-model.mjs";
+import { parentId, sectionLabel, sections, sourceId } from "./folio-model.mjs";
+
+export const exportCustomization = (project, id, plan) =>
+  plan === "Pro" ? project.customization?.[id] : undefined;
+
+export function reportCustomization(project, plan) {
+  if (plan !== "Pro" || !project.customization) return [];
+  return customizationTargets({ ...project, periods: [] }).flatMap(target => {
+    const value = exportCustomization(project, target.id, plan);
+    if (!value?.code && !value?.color) return [];
+    return [{ ...value, id: target.id, label: target.section
+      ? `${target.name} · ${sectionLabel(target.section)}` : target.name }];
+  });
+}
 
 export function customizationTargets(project) {
   const targets = new Map();

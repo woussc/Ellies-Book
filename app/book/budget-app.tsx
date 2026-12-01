@@ -25,6 +25,7 @@ import {
 import { useBook } from "./use-book";
 import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
 import { buildAiReadyPack } from "./ai-portal.mjs";
+import { reportCustomization } from "./customization-model.mjs";
 import AskAiSheet from "./ask-ai-sheet";
 import { registerNativeShare } from "./ai-share";
 import ProjectGarden, {Stage} from "./project-garden";
@@ -488,19 +489,20 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     );
   }
   async function share() {
+    const text = reportText(budget, library.profile.plan);
     try {
-      if (await shareReport(budget.name, reportText(budget))) {
+      if (await shareReport(budget.name, text)) {
         notify("Report shared.");
       } else if (navigator.share) {
-        await navigator.share({ title: budget.name, text: reportText(budget) });
+        await navigator.share({ title: budget.name, text });
         notify("Report shared.");
       } else {
-        await navigator.clipboard.writeText(reportText(budget));
+        await navigator.clipboard.writeText(text);
         notify("Report copied. Paste it into a message or email.");
       }
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
-        if (await download(reportText(budget), "budget-report.md")) {
+        if (await download(text, "budget-report.md")) {
           notify("Your report export is ready instead.");
         }
       }
@@ -525,6 +527,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const needsBudget = !budget.created && !["start", "books", "activity", "profile"].includes(page);
   const currentBook = library.books.find(book => book.projects.some(project => project.id === budget.id));
   const plan = library.profile.plan ?? "Free";
+  const reportCustom = page === "report" ? reportCustomization(budget, plan) : [];
   function saveAccount(action: LibraryAction, success: string) {
     try {
       if (!libraryAction(action)) return "Could not save this change to this device.";
@@ -1311,6 +1314,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                           ? "is allocated above the approved budget."
                           : "of the total budget is not assigned to categories."}</>}
                       </p>
+                      {reportCustom.length > 0 && <>
+                        <h3>Custom IDs and colors</h3>
+                        <ul>{reportCustom.map(({ id, label, code, color }) => <li key={id}>
+                          {label}: {[code && `Custom ID: ${code}`, color && `Color: ${color}`].filter(Boolean).join(" · ")}
+                        </li>)}</ul>
+                      </>}
                       <h3>Entry notes</h3>
                       {origin&&<p className="carryover-origin">Approved Budget includes {money(origin.amount)} carryover from {budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.{origin.changed?' The previous month changed; review carryover before relying on it.':''}</p>}
                       <div className="report-entry-notes">
@@ -1354,7 +1363,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <button
                         className="secondary full"
                         onClick={async () => {
-                          if (await download(reportText(budget), "budget-report.md")) {
+                          if (await download(reportText(budget, plan), "budget-report.md")) {
                             notify("Report export ready.");
                           }
                         }}
@@ -1372,7 +1381,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                           className="outline-button"
                           onClick={async () => {
                             if (await download(
-                              csvText(budget),
+                              csvText(budget, plan),
                               "budget-finance.csv",
                               "text/csv;charset=utf-8",
                             )) notify("Finance CSV exported.");

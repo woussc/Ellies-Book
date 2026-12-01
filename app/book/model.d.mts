@@ -109,8 +109,8 @@ export function totals(
   left: number;
   forecast: number;
 };
-export function reportText(budget: Budget): string;
-export function csvText(budget: Budget): string;
+export function reportText(budget: Budget, plan?: "Free" | "Pro"): string;
+export function csvText(budget: Budget, plan?: "Free" | "Pro"): string;
 export function lifecycle(expenses: Expense[]): {
   lifecycleLines: { id: string; amount: number; stage: string }[];
   transitions: {
