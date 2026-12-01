@@ -45,6 +45,19 @@ test("creation keeps the creating profile while older events use the book owner"
   assert.equal(projectActivity({ ...budget, activity: undefined })[0].actor, "Local owner");
 });
 
+test("an unnamed restorer's edits do not impersonate the recorded owner", () => {
+  const studio = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: project("original") });
+  const backup = { ...studio, books: [{ ...studio.books[0], owner: "Avery" }] };
+  const restored = restoreLibrary(emptyLibrary(), serializeLibrary(backup));
+  const edited = changeLibrary(restored, { type: "update", project: { ...activeBudget(restored), name: "Edited here" } });
+  assert.equal(edited.books[0].owner, "Avery");
+  assert.equal(activeBudget(edited).activity.events.at(-1).actor, "Local owner");
+  const added = changeLibrary(edited, { type: "project", bookId: edited.books[0].id, project: {
+    ...project("new", "New project"), ...newProjectActivity(edited.profile.name, "New project"),
+  } });
+  assert.equal(projectActivity(activeBudget(added))[0].actor, "Local owner");
+});
+
 test("customization Activity uses the card label and the spending category for filtering", () => {
   const budget = project("custom-activity");
   budget.categories[0].name = "Home & bills";

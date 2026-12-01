@@ -241,7 +241,7 @@ export function updateLibraryProject(library, project) {
   if (project.sample && library.example?.id === project.id)
     return { ...library, example: recordProjectActivity(library.example, project, library.profile.name) };
   return { ...library, books: library.books.map(book => ({ ...book, projects: book.projects.map(previous =>
-    previous.id === project.id ? recordProjectActivity(previous, project, library.profile.name || book.owner) : previous) })) };
+    previous.id === project.id ? recordProjectActivity(previous, project, library.profile.name) : previous) })) };
 }
 
 export function restoreLibrary(library, markdown) {

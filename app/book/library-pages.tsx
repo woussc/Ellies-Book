@@ -84,7 +84,7 @@ export function BookSetup({
         owner: "",
         glCode: "",
       })),
-      ...newProjectActivity(actor || book?.owner || "", title),
+      ...newProjectActivity(actor, title),
     });
   }
   return (
