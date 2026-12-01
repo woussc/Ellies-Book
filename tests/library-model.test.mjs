@@ -106,9 +106,18 @@ test("customization Activity uses the card label and the spending category for f
   const [card, category] = projectActivity(activeBudget(library));
   assert.equal(card.verb, "set");
   assert.equal(card.subject, "the Budget card’s code and color");
+  assert.equal(card.before, "No custom code · Default color");
   assert.equal(category.subject, "Home & bills code");
   assert.equal(category.category, "Home & bills");
   assert.equal(category.after, "HOME");
+  assert.equal(category.before, "No custom code");
+  library = changeLibrary(library, { type: "customize", projectId: budget.id, values: {
+    budget: { code: "", color: "" },
+  } });
+  const reset = projectActivity(activeBudget(library)).at(-1);
+  assert.equal(reset.verb, "reset");
+  assert.equal(reset.before, "B-1 · #123456");
+  assert.equal(reset.after, "No custom code · Default color");
 });
 
 test("book membership and the named actor of saved edits survive backup and restore", () => {

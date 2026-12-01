@@ -66,7 +66,7 @@ export function recordProjectActivity(previous, next, actor) {
     if (!target || !changed.length) continue;
     const category = target.name.trim() || "Unnamed category";
     const label = target.section ? `${category} · ${sectionLabel(target.section)}` : category;
-    const summary = (item) => changed.map(key => item?.[key] || "Default").join(" · ");
+    const summary = (item) => changed.map(key => item?.[key] || (key === "code" ? "No custom code" : "Default color")).join(" · ");
     add({ category, subject: target.owner === "budget" || target.section
         ? `the ${label} card’s ${changed.join(" and ")}` : `${label} ${changed.join(" and ")}`,
       verb: changed.every(key => !value[key]) ? "reset" : "set",
