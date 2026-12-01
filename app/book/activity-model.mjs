@@ -7,7 +7,7 @@ const periods = (project) => new Map([...(project.periods ?? []), project].map(p
 const byId = (records) => new Map(records.map(item => [item.id, item]));
 const categoryName = (category) => category ? category.name.trim() || "Unnamed category" : "Uncategorized";
 const entrySummary = (entry, category) => entry
-  ? [titleCase(entry.status), money(entry.amount), category, entry.date, entry.payee, entry.notes,
+  ? [entry.description, titleCase(entry.status), money(entry.amount), category, entry.date, entry.payee, entry.notes,
     entry.receiptIds?.length ? `${entry.receiptIds.length} receipt photo(s)` : ""].filter(Boolean).join(" · ")
   : "";
 

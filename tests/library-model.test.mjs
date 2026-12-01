@@ -57,6 +57,18 @@ test("book membership and the named actor of saved edits survive backup and rest
   assert.deepEqual(activeBudget(restored).activity, activeBudget(disk).activity);
 });
 
+test("an entry rename shows the old and new descriptions in Activity", () => {
+  const budget = project("rename");
+  const entry = { id: "ticket", description: "Train ticket", categoryId: budget.categories[0].id,
+    amount: 42, status: "planned", date: "2026-11-01", history: ["planned"] };
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: { ...budget, expenses: [entry] } });
+  const updated = changeLibrary(library, { type: "update", project: { ...activeBudget(library),
+    expenses: [{ ...entry, description: "Airport train" }] } });
+  const [event] = activeBudget(updated).activity.events;
+  assert.match(event.before, /^Train ticket · /);
+  assert.match(event.after, /^Airport train · /);
+});
+
 test("edits in a blank legacy category still save and appear in Activity", () => {
   const budget = project("unnamed");
   const category = budget.categories[0];
