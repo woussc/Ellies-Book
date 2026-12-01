@@ -37,6 +37,7 @@ for(const [i,profile] of modes.entries()){
  b.autoSortRules=[{id:'spacing-payee-'+i,payee:'Netflix',categoryId:b.categories[1].id,profile,paused:false},{id:'spacing-payee-long-'+i,payee:'A very long merchant payee name with extra receipt references and project details',categoryId:b.categories[0].id,profile,paused:true},{id:'spacing-payee-missing-'+i,payee:'Old category payee',categoryId:'missing-category',profile,paused:false}];
  b=prepareRepeats(b);
  library=lm.changeLibrary(library,{type:'book',name:profile+' book',project:b});
+ library=lm.changeLibrary(library,{type:'member',bookId:library.books.at(-1).id,name:'Avery Reynolds',role:'Viewer'});
  const negative={...structuredClone(b),id:'spacing-currency-'+i,name:'Long currency '+profile,total:1.11};
  negative.expenses=negative.expenses.map((e,j)=>{const status=j===0?'committed':j===1?'paid':'planned';return {...e,amount:j<2?99999999.99+j/100:.01,status,history:[status]};});
  library=lm.changeLibrary(library,{type:'book',name:'Long currency '+profile+' book',project:negative});
@@ -64,13 +65,28 @@ for(const engine of engines){
  p.on('pageerror',e=>runtimeErrors.push(String(e)));
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
-  await p.locator(p.viewportSize().width<=640?'.mobile-nav':'.product-topbar nav').getByRole('button',{name:n,exact:true}).click();
+  if(n==='Profile')await click('Open your profile');
+  else await p.locator(p.viewportSize().width<=640?'.mobile-nav':'.product-topbar nav').getByRole('button',{name:n,exact:true}).click();
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
  };
- const mode=async n=>{await p.getByRole('group',{name:'Budget mode'}).getByRole('button',{name:n,exact:true}).click();};
  const getLibrary=async()=>{const s=await p.evaluate(()=>localStorage.getItem('ellies-book:library:v1.md'));return s?lm.parseLibrary(s):lm.emptyLibrary();};
+ const openProject=async name=>{
+  await nav('Books');
+  const book=(await getLibrary()).books.find(b=>b.projects.some(project=>project.name===name));
+  await click('Select book: '+book.name);
+  await click('Open '+name);
+  await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
+ };
+ const openReport=async()=> {
+  const current=await getLibrary(),book=current.books.find(b=>b.projects.some(project=>project.id===current.activeProjectId));
+  await nav('Books');
+  const section=p.locator('.library-book').filter({has:p.getByRole('heading',{name:book.name,exact:true})});
+  await section.getByRole('button',{name:'Exports',exact:true}).click();
+  await section.getByRole('button',{name:'Report',exact:true}).click();
+  await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
+ };
  const finances=l=>JSON.stringify(l.books.flatMap(b=>b.projects).map(b=>{const x=structuredClone(b);delete x.board;return x;}).sort((a,b)=>a.id.localeCompare(b.id)));
  let baseline=null;
  async function snap(state,md,w,{shot=true}={}){
@@ -108,7 +124,7 @@ for(const engine of engines){
      if(found)crossings.push({heading:h.textContent,path:path.getAttribute('data-relationship')});
     }
    }
-   const fills=[...document.querySelectorAll('.garden-entry-open,.mode-switch button')].filter(visible).map(e=>({name:text(e),background:getComputedStyle(e).backgroundColor,appearance:getComputedStyle(e).appearance}));
+   const fills=[...document.querySelectorAll('.garden-entry-open,.account-avatar')].filter(visible).map(e=>({name:text(e),background:getComputedStyle(e).backgroundColor,appearance:getComputedStyle(e).appearance}));
    const spacingIssues=[];
    const actionContentInsets=[];
    for(const button of document.querySelectorAll('.expense-row>.text-button')){
@@ -203,7 +219,7 @@ for(const engine of engines){
     const shareRow=Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>1;
     if(Math.abs(a.h-b.h)>1||(shareRow&&Math.abs(a.bottom-b.bottom)>1))spacingIssues.push('Amount/category alignment');
    }
-   for(const [first,last,gap] of [['.empty-library p','.empty-library button',24],['.profile-person button','.profile-person .safe-note',16]]){
+   for(const [first,last,gap] of [['.empty-library p','.empty-library button',24],['.profile-person .safe-note','.profile-person button',16]]){
     const a=document.querySelector(first),b=document.querySelector(last);
     if(a&&b&&visible(a)&&visible(b)&&rr(b).y-rr(a).bottom<gap-1)spacingIssues.push('Text/action spacing: '+first);
    }
@@ -246,19 +262,20 @@ for(const engine of engines){
  await p.goto(base);
  await nav('Books');await p.getByRole('heading',{name:'A place for your next chapter.',exact:true}).waitFor();
  for(const md of selectedModes){
-  await mode(md);
-  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w===320?700:w===390?844:w===430?932:w===768?1024:900});await snap('empty-books',md,w,{shot:w===390});}
+  for(const w of selectedWidths){
+   await p.setViewportSize({width:w,height:w===320?700:w===390?844:w===430?932:w===768?1024:900});
+   await nav('Books');await snap('empty-books',md,w,{shot:w===390});
+   await nav('Activity');await snap('empty-activity',md,w,{shot:w===390});
+  }
  }
+ await nav('Books');
  await p.getByLabel('Restore / add books',{exact:true}).setInputFiles(root+'/fixtures.fennuma');
  await p.getByText('Backup added as new books. Your other projects are unchanged.',{exact:true}).waitFor();
- await mode('Household');await nav('Books');
- await p.getByRole('button',{name:'Open Household November project',exact:true}).click();
+ await openProject(selectedModes[0]+' November project');
  if(await p.getByRole('button',{name:'Dismiss notification',exact:true}).count())await click('Dismiss notification');
  baseline=finances(await getLibrary());
  for(const md of selectedModes){
-  await mode(md);
-  await nav('Books');
-  await p.getByRole('button',{name:'Open '+md+' November project',exact:true}).click();
+  await openProject(md+' November project');
   assert.equal(lm.activeBudget(await getLibrary()).profile,md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:w===430?932:w===768?1024:900});
@@ -282,7 +299,7 @@ for(const engine of engines){
    if(await previousPage.isEnabled())await previousPage.click();
    await p.locator('.folio-record').first().click();await snap('entry-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
    await click('Next 4');await snap('trail-last-page',md,w,{shot:shots});await click('Back to project');
-   await nav('Entries');await p.locator('.entry-filters').getByRole('button',{name:'All',exact:true}).click();await snap('entries-add',md,w,{shot:shots});
+   await nav('Entries');await p.locator('.entry-filters').getByRole('button',{name:'All',exact:true}).click();await click('Add entry');await snap('entries-add',md,w,{shot:shots});
    if(w<=640){await click('Add photo');await snap('receipt-source-choice',md,w,{shot:shots});await p.locator('.receipt-dialog').getByRole('button',{name:'Back',exact:true}).click();}
    await p.getByLabel('Choose receipt photo',{exact:true}).setInputFiles('tests/fixtures/receipt-local.jpg');
    await p.getByRole('heading',{name:'Check your photo',exact:true}).waitFor();await snap('receipt-preview',md,w,{shot:shots});
@@ -300,7 +317,7 @@ for(const engine of engines){
     await offerContext.addInitScript(value=>localStorage.setItem('ellies-book:library:v1.md',value),savedFixture);
     p=await offerContext.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>runtimeErrors.push(String(e)));baseline=null;
     try{
-     await p.goto(base);await nav('Entries');
+     await p.goto(base);await nav('Entries');await click('Add entry');
      const before=lm.activeBudget(await getLibrary());assert.equal(before.profile,md);
      await p.getByLabel('Payee (optional)',{exact:true}).fill(payee);await p.getByLabel('What’s it for?',{exact:true}).fill('Spacing learning offer');
      await p.getByLabel('Spending amount',{exact:true}).fill('15.49');await p.locator('.spending-form select').first().selectOption(template.categories[1].id);await p.locator('.spending-form select').first().selectOption(template.categories[0].id);
@@ -357,17 +374,23 @@ for(const engine of engines){
    await snap('setup-project',md,w,{shot:shots});
    await p.getByRole('textbox',{name:'Project name',exact:true}).fill('Spacing review project');await p.getByRole('spinbutton',{name:'Project budget ($)',exact:true}).fill('1200');
    await p.getByRole('button',{name:/^Continue/}).click();await snap('setup-categories',md,w,{shot:shots});await click('Back');await click('Back');await click('Cancel');
-   await nav('Profile');await snap('profile-data',md,w,{shot:shots});
-   await click('Edit project details');await p.getByRole('heading',{name:'Budget settings',exact:true}).waitFor();await snap('budget-settings',md,w,{shot:shots});
+   await nav('Activity');await snap('activity',md,w,{shot:shots});
+   await p.getByLabel('Activity person').selectOption('Avery Reynolds');await snap('activity-filter',md,w,{shot:shots});
+   await nav('Profile');await snap('profile-free',md,w,{shot:shots});
+   await click('Pro');await snap('profile-pro',md,w,{shot:shots});
+   await click('Customize codes & colors');await snap('profile-pro-customization',md,w,{shot:shots});
+   await click('Free');
+   await nav('Board');await click('Open budget details');await click('Budget settings');
+   await p.getByRole('heading',{name:'Budget settings',exact:true}).waitFor();await snap('budget-settings',md,w,{shot:shots});
    await p.getByLabel('Start date',{exact:true}).scrollIntoViewIfNeeded();await p.evaluate(()=>scrollBy(0,-200));
    if(w<=430)await p.screenshot({path:root+`/${engine}-${md.replaceAll(' ','-')}-${w}-dates-viewport.png`});
    await click('Edit category allocations');await snap('allocations',md,w,{shot:shots});
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
-   await nav('Board');await click('Report');await snap('report',md,w,{shot:shots});
+   await openReport();await snap('report',md,w,{shot:shots});
    await click('Ask AI');await snap('ask-ai',md,w,{shot:shots});
    await p.locator('.ai-exact-copy summary').click();await snap('ask-ai-expanded',md,w,{shot:shots});await p.locator('.ai-sheet').getByRole('button',{name:'Close',exact:true}).click();
   }
-  await nav('Books');await click('Open Future '+md);
+  await openProject('Future '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
    await nav('Board');await snap('future-budget-unset',md,w,{shot:w===390});
@@ -376,9 +399,9 @@ for(const engine of engines){
    await click('Back to project');
    await nav('Entries');await snap('future-planned-entries',md,w,{shot:w===390});
    await p.locator('.expense-edit').first().click();await snap('future-repeat-edit',md,w,{shot:w===390});await click('Cancel');
-   await nav('Board');await click('Report');await snap('future-report',md,w,{shot:w===390});
+   await openReport();await snap('future-report',md,w,{shot:w===390});
   }
-  await nav('Books');await click('Open Carryover unset '+md);
+  await openProject('Carryover unset '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
    await nav('Board');await click('Start from October');await snap('carryover-review',md,w,{shot:w===390||w===1440});
@@ -389,7 +412,7 @@ for(const engine of engines){
    await p.getByRole('button',{name:/^(Set|Approve) November budget/}).click();
    await p.getByRole('alert').filter({hasText:'negative'}).waitFor();await snap('carryover-negative-error',md,w,{shot:w===390});await click('Cancel');
   }
-  await nav('Books');await click('Open Carryover adjusted '+md);
+  await openProject('Carryover adjusted '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
    await nav('Board');await snap('carryover-source-changed',md,w,{shot:w===390});
@@ -397,11 +420,11 @@ for(const engine of engines){
    await snap('carryover-adjustment',md,w,{shot:w===390||w===1440});await click('Cancel');
    await click('Open budget details');await p.getByRole('dialog').getByText('Budget approval history',{exact:true}).click();await snap('carryover-history',md,w,{shot:w===390});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
   }
-  await nav('Books');await click('Open Carryover empty '+md);
+  await openProject('Carryover empty '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
-  await nav('Books');await click('Open Long currency '+md);
+  await openProject('Long currency '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
-  await nav('Books');await click('Open Half width currency '+md);
+  await openProject('Half width currency '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w===320});
    if(w===320){
@@ -413,7 +436,7 @@ for(const engine of engines){
     await click('Undo layout');await click('Finish editing layout');
    }
   }
-  await nav('Books');await click('Open Empty '+md);
+  await openProject('Empty '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
    await nav('Board');await snap('empty-board',md,w,{shot:w===390});

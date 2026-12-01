@@ -21,6 +21,8 @@ export type Expense = {
   notes?: string;
 };
 export type Budget = {
+  activity?: import('./activity-model.mjs').ProjectActivity;
+  customization?: Record<string, import('./customization-model.mjs').NodeCustomization>;
   receiptData?: import('./receipt-model.mjs').ReceiptData;
   autoSortRules?:import('./auto-sort-model.mjs').PayeeRule[];
   statementImports?:import('./statement-model.mjs').StatementData;

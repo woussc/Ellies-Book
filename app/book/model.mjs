@@ -9,6 +9,9 @@ import {
   safeSpreadsheetText,
 } from "../budget-domain.mjs";
 
+import { validActivityEvent } from "./activity-model.mjs";
+import { validateCustomization } from "./customization-model.mjs";
+
 export const STORAGE_KEY = "ellies-book:book:v1.md";
 export const SAMPLE_STORAGE_KEY = "ellies-book:example:v1.md";
 const PREVIEW_KEY = "ellies-book:look-a:v1";
@@ -121,6 +124,10 @@ export function validateBudget(b) {
     throw new Error("Could not read the categories in this backup.");
   }
   const categoryIds = new Set(b.categories.map((c) => c.id));
+  if (b.customization !== undefined) validateCustomization(b.customization);
+  if (b.activity !== undefined && (!object(b.activity) || !Number.isSafeInteger(b.activity.legacyCount) ||
+    b.activity.legacyCount < 0 || b.activity.legacyCount > b.events.length || !Array.isArray(b.activity.events) ||
+    !b.activity.events.every(validActivityEvent))) throw new Error("Could not read the activity in this backup.");
   if (b.board !== undefined) {
     const modules = ["budget", "committed", "paid", "notes"];
     const ids = (v) => Array.isArray(v) && v.every(text) && new Set(v).size === v.length;

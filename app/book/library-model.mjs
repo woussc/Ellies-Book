@@ -6,10 +6,15 @@ import {
   serializeBook,
   validateBudget,
 } from "./model.mjs";
+import { makeActivity, recordProjectActivity, validActivityEvent } from "./activity-model.mjs";
+import { customizationTargets, validateCustomization } from "./customization-model.mjs";
 
 export const LIBRARY_KEY = "ellies-book:library:v1.md";
 const EXAMPLE_ID = "example";
 const newId = () => crypto.randomUUID();
+const roles = ["Editor", "Viewer"];
+const nameValid = (name) => typeof name === "string" && name.length <= 100 && !!name.trim();
+const activityValid = (events) => Array.isArray(events) && events.every(validActivityEvent);
 
 export function emptyLibrary() {
   return { books: [], activeProjectId: "", profile: { name: "" } };
@@ -22,7 +27,8 @@ function validate(library) {
     typeof library.activeProjectId !== "string" ||
     !library.profile ||
     typeof library.profile.name !== "string" ||
-    library.profile.name.length > 100
+    library.profile.name.length > 100 ||
+    (library.profile.plan !== undefined && !["Free", "Pro"].includes(library.profile.plan))
   ) {
     throw new Error("This library is not a supported Ellie’s Book backup.");
   }
@@ -37,7 +43,12 @@ function validate(library) {
       typeof book.name !== "string" ||
       !book.name.trim() ||
       !Array.isArray(book.projects) ||
-      !book.projects.length
+      !book.projects.length ||
+      (book.owner !== undefined && !nameValid(book.owner)) ||
+      (book.members !== undefined && (!Array.isArray(book.members) ||
+        !book.members.every(member => member && nameValid(member.name) && typeof member.id === "string" && member.id && roles.includes(member.role)) ||
+        new Set(book.members.map(member => member.id)).size !== book.members.length)) ||
+      (book.activity !== undefined && !activityValid(book.activity))
     ) {
       throw new Error("This library contains an invalid book.");
     }
@@ -180,22 +191,35 @@ export function changeLibrary(library, action) {
   } else if (action.type === "update") {
     if (action.project.id !== activeBudget(library)?.id)
       throw new Error("Open this project before editing it.");
-    next =
-      library.activeProjectId === EXAMPLE_ID
-        ? { ...library, example: action.project }
-        : {
-            ...library,
-            books: library.books.map((book) => ({
-              ...book,
-              projects: book.projects.map((project) =>
-                project.id === action.project.id ? action.project : project,
-              ),
-            })),
-          };
+    next = updateLibraryProject(library, action.project);
   } else if (action.type === "select") {
     next = { ...library, activeProjectId: action.id };
   } else if (action.type === "profile") {
-    next = { ...library, profile: { name: action.name.trim() } };
+    next = { ...library, profile: { ...library.profile, name: action.name.trim() } };
+  } else if (action.type === "plan") {
+    next = { ...library, profile: { ...library.profile, plan: action.plan } };
+  } else if (action.type === "member") {
+    const name = action.name.trim();
+    const book = library.books.find(b => b.id === action.bookId);
+    if (!book || !nameValid(name) || !roles.includes(action.role)) throw new Error("Choose a book, member name and role.");
+    const actor = library.profile.name || "Local owner";
+    if ([book.owner ?? actor, ...(book.members ?? []).map(m => m.name)].some(n => n.toLowerCase() === name.toLowerCase()))
+      throw new Error("A member with that name is already on this book.");
+    const member = { id: newId(), name, role: action.role };
+    const event = makeActivity(actor, { category: "Members", subject: name, verb: "added",
+      before: "Not a member", after: action.role });
+    next = { ...library, books: library.books.map(b => b === book
+      ? { ...b, members: [...(b.members ?? []), member], activity: [...(b.activity ?? []), event] } : b) };
+  } else if (action.type === "customize") {
+    if (library.profile.plan !== "Pro") throw new Error("Custom codes and colors require Pro.");
+    const project = library.books.flatMap(b => b.projects).concat(library.example ?? []).find(p => p.id === action.projectId);
+    if (!project) throw new Error("Choose a project first.");
+    validateCustomization(action.values);
+    const targets = new Set(customizationTargets(project).map(target => target.id));
+    if (Object.keys(action.values).some(id => !targets.has(id))) throw new Error("Choose a node in this project.");
+    const customization = { ...project.customization, ...action.values };
+    validateCustomization(customization);
+    next = updateLibraryProject(library, { ...project, customization });
   } else if (action.type === "example") {
     next = {
       ...library,
@@ -211,6 +235,13 @@ export function changeLibrary(library, action) {
     };
   }
   return validate(next);
+}
+
+export function updateLibraryProject(library, project) {
+  if (library.example?.id === project.id)
+    return { ...library, example: recordProjectActivity(library.example, project, library.profile.name) };
+  return { ...library, books: library.books.map(book => ({ ...book, projects: book.projects.map(previous =>
+    previous.id === project.id ? recordProjectActivity(previous, project, library.profile.name) : previous) })) };
 }
 
 export function restoreLibrary(library, markdown) {
@@ -235,6 +266,12 @@ export function restoreLibrary(library, markdown) {
           : { type: "book", name: `${book.name} (restored)`, project },
       );
       bookId ??= merged.books.at(-1).id;
+    }
+    if (book.members || book.activity || book.owner) {
+      const owner = book.owner ?? incoming.profile?.name;
+      merged = { ...merged, books: merged.books.map(b => b.id === bookId
+        ? { ...b, ...(owner ? { owner } : {}), ...(book.members ? { members: book.members } : {}),
+          ...(book.activity ? { activity: book.activity } : {}) } : b) };
     }
   }
   if (!incoming.books.length)

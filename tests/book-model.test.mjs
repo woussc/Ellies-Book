@@ -406,7 +406,9 @@ test("exploring an example cannot replace the only copy of unsaved personal edit
     assert.equal(book.setBudget(exampleBudget()), false);
     let retained;
     book.setBudget(budget => { retained = budget; return budget; });
-    assert.deepEqual(retained, unsaved, 'The downloadable in-memory book must retain every unsaved edit');
+    const { activity, ...retainedBudget } = retained;
+    assert.deepEqual(retainedBudget, unsaved, 'The downloadable in-memory book must retain every unsaved edit');
+    assert.equal(activity.events.length, 1, 'The unsaved edit and its audit event are retained together');
     assert.equal(activeBudget(parseLibrary(map.get(LIBRARY_KEY))).notes, 'Original note');
     assert.equal(map.has(STORAGE_KEY), false, 'The legacy single-book key is not rewritten');
     assert.equal(map.has(SAMPLE_STORAGE_KEY), false);
@@ -414,7 +416,7 @@ test("exploring an example cannot replace the only copy of unsaved personal edit
     assert.equal(book.setBudget(retained), true);
     assert.equal(book.setBudget(exampleBudget()), true);
     book.removeExample();
-    assert.deepEqual(activeBudget(parseLibrary(map.get(LIBRARY_KEY))), unsaved);
+    assert.deepEqual(activeBudget(parseLibrary(map.get(LIBRARY_KEY))), retained);
   `], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
 });

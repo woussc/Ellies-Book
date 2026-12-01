@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { folioSnapshot } from "../app/book/folio-export.mjs";
 import {
   blankBudget,
   serializeBook,
@@ -32,6 +33,49 @@ const storage = (initial = {}) => {
     removeItem: (k) => data.delete(k),
   };
 };
+
+test("book membership and the named actor of saved edits survive backup and restore", () => {
+  let library = changeLibrary(emptyLibrary(), { type: "profile", name: "Shuai" });
+  library = changeLibrary(library, { type: "book", name: "Studio", project: project("winter") });
+  library = changeLibrary(library, { type: "member", bookId: library.books[0].id, name: "Avery", role: "Editor" });
+  const budget = activeBudget(library);
+  const category = budget.categories[0];
+  const entry = { id: "ticket", description: "Train ticket", categoryId: category.id, amount: 42, status: "planned", date: "2026-11-01", history: ["planned"] };
+  library = changeLibrary(library, { type: "update", project: { ...budget, expenses: [entry] } });
+  library = changeLibrary(library, { type: "update", project: { ...activeBudget(library), expenses: [{ ...entry, status: "paid", history: ["planned", "paid"] }] } });
+  library = changeLibrary(library, { type: "profile", name: "New display name" });
+  const disk = parseLibrary(serializeLibrary(library));
+  assert.equal(disk.books[0].members[0].name, "Avery");
+  assert.deepEqual(activeBudget(disk).activity.events.map(({ actor, category, verb, subject }) => [actor, category, verb, subject]), [
+    ["Shuai", category.name, "added", "Train ticket"],
+    ["Shuai", category.name, "changed", "Train ticket"],
+  ]);
+  assert.match(activeBudget(disk).activity.events.at(-1).before, /Planned/);
+  assert.match(activeBudget(disk).activity.events.at(-1).after, /Paid/);
+  const restored = restoreLibrary(disk, serializeLibrary(disk));
+  assert.deepEqual(restored.books.at(-1).members, disk.books[0].members);
+  assert.deepEqual(activeBudget(restored).activity, activeBudget(disk).activity);
+});
+
+test("only Pro can edit custom export IDs; Free hides them without losing the settings", () => {
+  let library = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: project("winter") });
+  const category = activeBudget(library).categories[0];
+  const nodeId = "category:" + category.id;
+  const edit = { type: "customize", projectId: "winter", values: { [nodeId]: { code: "TRAVEL-01", color: "#6d5750" } } };
+  assert.throws(() => changeLibrary(library, edit), /Pro/);
+  library = changeLibrary(library, { type: "plan", plan: "Pro" });
+  library = changeLibrary(library, edit);
+  const customExport = () => folioSnapshot(activeBudget(library), library.books[0], library.profile.plan);
+  const snapshot = customExport();
+  assert.equal(snapshot.Nodes.find(n => n.kind === "Category").id, "project:winter/custom:TRAVEL-01");
+  assert.ok(snapshot.Relationships.some(r => r.toId === "project:winter/custom:TRAVEL-01"));
+  assert.equal(snapshot.Nodes.find(n => n.kind === "Category").color, "#6d5750");
+  library = changeLibrary(library, { type: "plan", plan: "Free" });
+  assert.notEqual(customExport().Nodes.find(n => n.kind === "Category").id, "project:winter/custom:TRAVEL-01");
+  library = parseLibrary(serializeLibrary(library));
+  library = changeLibrary(library, { type: "plan", plan: "Pro" });
+  assert.deepEqual(customExport(), snapshot);
+});
 
 test("legacy Markdown becomes one book and project without touching the saved original", () => {
   const budget = project("old", "Our November");

@@ -6,9 +6,6 @@
 .product-topbar nav {display:flex;gap:8px}
 .product-topbar .nav-item {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;font-size:15px;border-radius:22px;color:var(--muted)}
 .product-topbar .nav-item.active {background:#e6ebe1;color:var(--text)}
-.mode-switch {display:flex;align-items:center;padding:4px;border:1px solid #7c8877;border-radius:28px;background:#fffef9;flex-shrink:0}
-.mode-switch button {appearance:none;border:0;background:transparent;padding:10px 13px;min-height:44px;white-space:nowrap;font-size:14px;border-radius:24px;color:var(--text)}
-.mode-switch button[aria-pressed=true] {background:#e6ebe1;font-weight:650}
 .app-shell main {max-width:1440px;padding:32px 40px 40px}
 .app-shell .page-heading {margin-bottom:24px}
 .app-shell .page-heading h1 {font-size:28px;font-weight:650}
@@ -141,8 +138,6 @@
   .product-topbar .brand {font-size:19px;gap:6px}
   .product-topbar .brand svg {width:24px;height:24px}
   .product-topbar nav {display:none}
-  .mode-switch {margin-left:auto;padding:3px}
-  .mode-switch button {padding:8px 10px;font-size:12px}
   .app-shell main {padding:24px 16px calc(100px + env(safe-area-inset-bottom))}
   .app-shell .page-heading {align-items:flex-start;gap:12px}
   .app-shell .page-heading h1 {font-size:24px}
@@ -181,8 +176,6 @@
 }
 @media(max-width:360px) {
   .app-shell .product-topbar {flex-wrap:nowrap;padding:10px 12px;gap:8px}
-  .product-topbar .brand span {display:none}
-  .mode-switch button {font-size:12px;padding:8px 10px}
   .app-shell main {padding-left:12px;padding-right:12px}
   .garden-budget {padding:24px}
   .garden-metrics {grid-template-columns:1fr;gap:24px}

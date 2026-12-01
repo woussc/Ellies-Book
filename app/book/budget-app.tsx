@@ -17,7 +17,6 @@ import {
   exampleBudget,
   localDate,
   money,
-  serializeBook,
   reportText,
   removeExpense,
   round,
@@ -39,28 +38,31 @@ import {budgetMonth,carryoverStatus,confirmBudgetStart,previousBudgetPeriod} fro
 import {displayDate,RepeatEditor,RepeatTiming} from './repeat-entry';
 import {openPeriod,periodId,repeatTiming,saveRepeatingEntry,skipOccurrence,stopRepeating,type RepeatOptions} from './repeat-model.mjs';
 import type {NodeBoardHandle} from "./node-board";
-import { BookSetup, BooksPage, ProfilePage } from "./library-pages";
-import { changeLibrary, emptyLibrary, serializeLibrary } from "./library-model.mjs";
-import ReceiptEditor, {ReceiptCount, RemovedEntryReceipts, emptyReceiptDraft, type ReceiptDraft} from './receipt-photos';
+import { BookSetup, BooksPage } from "./library-pages";
+import { ActivityPage, ProfilePage, initials } from "./account-pages";
+import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
+import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "./folio-export.mjs";
+import ReceiptEditor, {ReceiptCount, emptyReceiptDraft, type ReceiptDraft} from './receipt-photos';
 import {setEntryReceipts} from './receipt-model.mjs';
 import {createReceiptBackup, parseReceiptBackup} from './receipt-files.mjs';
 import {readReceipt, receiptAssetsForSave} from './receipt-storage';
 import "./workspace.css";
 import { renderMarkdownDocument } from "../markdown-render";
-import type { Budget, Category, Expense, Profile } from "./model.mjs";
-type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "profile" | "carryover" | "statement";
+import type { Budget, Category, Expense } from "./model.mjs";
+type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement";
 type ToastKind = "success" | "error" | "info";
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
   { id: "home", label: "Your board", short: "Board", icon: "flow" },
   { id: "spend", label: "Entries", short: "Entries", icon: "plan" },
   { id: "books", label: "Your books", short: "Books", icon: "book" },
-  { id: "profile", label: "Your profile", short: "Profile", icon: "person" },
+  { id: "activity", label: "Activity", short: "Activity", icon: "activity" },
 ];
 function BrandMark({ size = 28 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27Q10 3 18 20" fill="none" stroke="#28352E" strokeWidth="4" strokeLinecap="round"/><path d="M14 28Q23 6 28 27" fill="none" stroke="#C7D5C0" strokeWidth="4" strokeLinecap="round"/><circle cx="18" cy="6" r="3" fill="#C87963"/></svg>;
 }
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
+    activity: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     book: (
       <>
         <path d="M12 5C8 2 4 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-3-1-7-2-10 1v15" />
@@ -185,13 +187,10 @@ export default function BudgetApp() {
   useEffect(() => watchNativeKeyboard(registerNativeShare), []);
   const book = useBook();
   const [activePage, setPage] = useState<Page | null>(null);
-  const [selectedMode, setMode] = useState<Profile | null>(null);
   const [toast, setToast] = useState<{text: string; kind: ToastKind} | null>(null);
-  return <ProjectWorkspace key={`${book.budget.id}:${periodId(book.budget)}:${book.budget.startDate}:${book.budget.endDate}`} book={book} mode={selectedMode ?? book.budget.profile} setMode={setMode} activePage={activePage} setPage={setPage} toast={toast} setToast={setToast} />;
+  return <ProjectWorkspace key={`${book.budget.id}:${periodId(book.budget)}:${book.budget.startDate}:${book.budget.endDate}`} book={book} activePage={activePage} setPage={setPage} toast={toast} setToast={setToast} />;
 }
-function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setToast}: {
-  mode: Profile;
-  setMode: (mode: Profile) => void;
+function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   book: ReturnType<typeof useBook>;
   activePage: Page | null;
   setPage: (page: Page | null) => void;
@@ -203,11 +202,13 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
     return saveBudget(next, budget.id,periodId(budget));
   }
   const [setupBookId, setSetupBookId] = useState<string | null>(null);
+  const [membersBookId, setMembersBookId] = useState<string | null>(null);
+  const [addingEntry, setAddingEntry] = useState(false);
   const [editingLayout, setEditingLayout] = useState(false);
   const boardController = useRef<NodeBoardHandle>(null);
   const boardScroll = useRef(0);
   const page = activePage ?? (budget.created ? "home" : "start");
-  const navigationPage=page==='carryover'?'home':page==='statement'?'spend':page;
+  const navigationPage=page==='carryover'?'home':page==='statement'?'spend':page==='report'?'books':page;
   async function download(content: string, name: string, type = "text/markdown") {
     try {
       await saveFile(content, name, type);
@@ -288,14 +289,16 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
       events: [...next.events, { text: action, at: new Date().toISOString() }],
     });
   }
-  function go(next: Page) {
+  function go(next: Page, showMembers: string | null = null) {
     if (editingLayout && next !== "home") {
       if (!window.confirm("Discard this unsaved arrangement? Choose Cancel to return and use Done to save it.")) return;
       boardController.current?.cancelArrange();
       setEditingLayout(false);
     }
     if (next !== "spend" && editingId) closeExpense(false);
+    if (next !== "spend" && next !== "statement") setAddingEntry(false);
     if (page === "home") boardScroll.current = window.scrollY;
+    if (next === "books") setMembersBookId(showMembers);
     setPage(next);
     window.scrollTo({ top: 0 });
     setTimeout(() => {
@@ -314,6 +317,7 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
     if (editingId && !window.confirm("Switch entries and discard these unsaved edits?")) return;
     // Opening an entry is not consent to the pending learn offer.
     setLearnPayee(null);
+    setAddingEntry(false);
     if (!editingId) {newEntryDraft.current = draft;newRepeatDraft.current=repeatDraft;newCategoryManual.current=categoryManual;newReceiptDraft.current=receiptDraft;}
     receiptBaseline.current = JSON.stringify(expense);
     setReceiptDraft({ids: [...(expense.receiptIds ?? [])], assets: []});
@@ -343,6 +347,16 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
       const target = editingTrigger.current?.isConnected ? editingTrigger.current : entriesHeading.current;
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "nearest" });
+    });
+  }
+  function openNewEntry() {
+    if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
+    if (editingId) closeExpense(false);
+    setLearnPayee(null);
+    setAddingEntry(true);
+    requestAnimationFrame(() => {
+      spendingForm.current?.scrollIntoView({ block: "start" });
+      spendingForm.current?.querySelector("input")?.focus({ preventScroll: true });
     });
   }
   function deleteExpense() {
@@ -390,13 +404,17 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
       );
     }
   }
-  const markdownBackup = () => download(serializeBook(budget), 'ellies-book.md');
   const markdownBackupAll = () => download(serializeLibrary(library), 'ellies-book-library.md');
-  async function fullBackup(all = false) {
+  async function fullBackup(all = false, project = budget, scope?: LocalBook) {
     if (backupBusy) return;
     setBackupBusy(true);setBackupError('');
     try {
-      const selected = all ? library : changeLibrary(emptyLibrary(), {type: 'book', name: bookName, project: {...budget, sample: false}});
+      const selected = all ? library : {
+        profile: library.profile,
+        activeProjectId: project.sample ? "example-backup" : project.id,
+        books: [{ ...(scope ?? currentBook ?? { id: "example-book", name: bookName }),
+          projects: [{ ...project, sample: false, ...(project.sample ? { id: "example-backup" } : {}) }] }],
+      };
       const content = await createReceiptBackup(selected, readReceipt);
       await download(content, all ? 'fennuma-all-books.fennuma' : 'fennuma-project.fennuma', 'application/json');
     } catch (error) {setBackupError(error instanceof Error ? error.message : 'Could not prepare this backup. Try again.');}
@@ -408,12 +426,12 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
     setSetupBookId(bookId);
     go("start");
   }
-  function selectProject(projectId: string) {
+  function selectProject(projectId: string, nextPage: Page = "home") {
     const saved = libraryAction({ type: "select", id: projectId });
     setEditingId(null);
     setDraft({payee:"",description: "", amount: "", categoryId: "", status: "paid", date: localDate(), notes: ""});
     setCategoryManual(false);setLearnPayee(null);
-    go("home");
+    go(nextPage);
     if (!saved) notify("Project is open on this page only. Download all books before leaving.", "error");
   }
   async function addExpense(e: FormEvent) {
@@ -504,16 +522,35 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
       {action}
     </header>{periodControls}</>
   );
-  const needsBudget = (!budget.created || budget.profile !== mode) && !["start", "books", "profile"].includes(page);
-  const modeLibrary = {...library, books: library.books.map(b=>({...b,projects:b.projects.filter(p=>p.profile===mode)})).filter(b=>b.projects.length)};
-  function switchMode(next: Profile) {
-    if (next === mode) return;
-    if (editingId && !window.confirm("Leave this entry without saving?")) return;
-    setMode(next);
-    const project=library.books.flatMap(b=>b.projects).find(p=>p.profile===next);
-    if (project) selectProject(project.id); else go("books");
-  }
+  const needsBudget = !budget.created && !["start", "books", "activity", "profile"].includes(page);
   const currentBook = library.books.find(book => book.projects.some(project => project.id === budget.id));
+  const plan = library.profile.plan ?? "Free";
+  function saveAccount(action: LibraryAction, success: string) {
+    try {
+      if (!libraryAction(action)) return "Could not save this change to this device.";
+      notify(success);
+      return "";
+    } catch (error) {
+      return error instanceof Error ? error.message : "Could not save this change.";
+    }
+  }
+  function showAccountResult(message: string) {
+    if (message) notify(message, "error");
+  }
+  async function exportProject(project: Budget, scope: Pick<LocalBook, "id" | "name">, format: "md" | "zip" | "xlsx") {
+    const snapshot = folioSnapshot(project, scope, plan);
+    if (format === "md") {
+      if (await download(folioMarkdown(snapshot), `Fennuma-${project.id}.md`)) notify("Export ready.");
+      return;
+    }
+    try {
+      await saveFile(format === "zip" ? folioTables(snapshot) : folioWorkbook(snapshot),
+        `Fennuma-${project.id}.${format}`, format === "zip" ? "application/zip" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      notify("Export ready.");
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
+    }
+  }
   return (
     <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
@@ -540,8 +577,10 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
             </button>
           ))}
         </nav>
-        <div className="mode-switch" role="group" aria-label="Budget mode">
-          {(["Household","Just me","Team"] as Profile[]).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>switchMode(m)}>{m}</button>)}
+        <div className="account-control">
+          <span>{plan}</span>
+          <button className="account-avatar" aria-label="Open your profile" aria-current={page === "profile" ? "page" : undefined}
+            onClick={() => go("profile")}>{initials(library.profile.name)}</button>
         </div>
       </header>
       <div className="main-column">
@@ -557,7 +596,6 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
                 onClick={() => {
                   try {
                     const personal = removeExample();
-                    setMode(personal.profile);
                     go(personal.created ? "home" : "start");
                     notify(
                       "Example removed. Your own budget is right where you left it.",
@@ -610,15 +648,23 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
             </>
           ) : (
             <>
-              {page === "start" && <BookSetup mode={mode} key={`${mode}:${setupBookId || "new-book"}`} book={modeLibrary.books.find(book => book.id === setupBookId)} onCancel={() => go("books")} onExample={() => { setMode("Household"); setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
+              {page === "start" && <BookSetup key={setupBookId || "new-book"} book={library.books.find(book => book.id === setupBookId)} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
                 const saved = libraryAction(setupBookId ? {type:"project",bookId:setupBookId,project} : {type:"book",name,project});
                 setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
                 setCategoryManual(false);setLearnPayee(null);
                 go("home");
                 notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
               }} />}
-              {page === "books" && <BooksPage library={modeLibrary} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject} onRestore={restore} onBackup={backupAll} onMarkdown={markdownBackupAll} backupBusy={backupBusy} />}
-              {page === "profile" && <ProfilePage library={library} onName={name => { const saved = libraryAction({type:"profile", name}); notify(saved ? "Local profile saved." : "Profile is not saved. Download all books before leaving.",saved ? "success":"error"); }} onBackup={backupAll} onProjectBackup={backup} onMarkdown={markdownBackupAll} backupBusy={backupBusy} onRestore={restore} onSettings={() => go("settings")} hasProject={budget.created} />}
+              {page === "books" && <BooksPage library={library} currentBookId={membersBookId} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject}
+                onRestore={restore} onBackup={backupAll} onMarkdown={markdownBackupAll} backupBusy={backupBusy}
+                onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
+                onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
+              {page === "activity" && <ActivityPage library={library} currentBook={currentBook} />}
+              {page === "profile" && <ProfilePage library={library} currentBook={currentBook}
+                onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
+                onPlan={plan => showAccountResult(saveAccount({ type: "plan", plan }, `${plan} plan selected.`))}
+                onCustomize={(projectId, values) => saveAccount({ type: "customize", projectId, values }, "Codes and colors saved.")}
+                onMembers={bookId => go("books", bookId)} />}
               {backupError && <p role="alert" className="error receipt-save-error">{backupError}</p>}
               {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${budgetMonth(budget)} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
                 try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Your board is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
@@ -666,29 +712,6 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
                       {budget.notes && <details className="book-backup"><summary>Earlier project notes</summary><p>Preserved from your existing book. Copy relevant details into an entry’s note; nothing has been assigned or removed automatically.</p><div className="markdown-preview">{renderMarkdownDocument(budget.notes)}</div></details>}
                     </aside>
                   </div>
-                  <details className="book-backup">
-                    <summary>Keep a copy of your book</summary>
-                    <p>
-                      A full backup keeps categories, spending, notes and current
-                      and historical receipt photos together. Clearing browser
-                      data removes local originals. Keep a downloaded copy.
-                    </p>
-                    <button className="secondary" onClick={backup} disabled={backupBusy}>
-                      {backupBusy ? 'Preparing backup…' : 'Full book backup (with photos)'} <Icon name="download" size={18} />
-                    </button>
-                    <button className="secondary" onClick={markdownBackup}>Markdown only — photos not included</button>
-                    <label className="restore-book">
-                      Restore a book (.fennuma or .md)
-                      <input
-                        type="file"
-                        accept=".md,.fennuma,text/markdown,application/json"
-                        onChange={(e) => {
-                          void restore(e.target.files?.[0]);
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
-                  </details>
                 </>
               )}
               {page === "plan" && (
@@ -935,13 +958,16 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
                   )}
                   {toast&&<div ref={entryNotice} tabIndex={-1} className={`entries-notice entries-notice-${toast.kind}`} role={toast.kind==='error'?'alert':'status'}><Icon name={toast.kind==='success'?'check':toast.kind} size={18}/><span>{toast.text}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><Icon name="close" size={16}/></button></div>}
                   <StatementImportHistory book={book}/>
-                  <AutoSort budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={<><button className="primary" onClick={()=>{if(editingId&&!window.confirm('Add a new entry and discard these unsaved edits?'))return;if(editingId)closeExpense(false);setLearnPayee(null);requestAnimationFrame(()=>{spendingForm.current?.scrollIntoView({block:'start'});spendingForm.current?.querySelector('input')?.focus({preventScroll:true});});}}>Add entry</button><button className="secondary auto-sort-import" onClick={()=>go('statement')} disabled={storageError}>Import statement</button></>}>{offerContent=>(
-                  <div className="content-grid spend-grid">
-                    {offerContent || <form ref={spendingForm} className="paper spending-form" onSubmit={addExpense}>
+                  <AutoSort budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={<><button className="primary" onClick={openNewEntry}>Add entry</button><button className="secondary auto-sort-import" onClick={()=>go('statement')} disabled={storageError}>Import statement</button></>}>{offerContent=>(
+                  <div className={`content-grid spend-grid${addingEntry || editingId || offerContent ? "" : " entries-list-only"}`}>
+                    {offerContent || (addingEntry || editingId) && <form ref={spendingForm} className="paper spending-form" onSubmit={addExpense}>
                       <fieldset className="entry-edit-fields" disabled={savingReceipt}>
                       <div className="spending-form-heading">
                         <h2>{editingId ? "Edit entry" : "Add entry"}</h2>
-                        {editingId && <button type="button" className="text-button" onClick={() => closeExpense()}>Cancel</button>}
+                        <button type="button" className="text-button" onClick={() => {
+                          if (editingId) closeExpense();
+                          else { setAddingEntry(false); requestAnimationFrame(() => entriesHeading.current?.focus()); }
+                        }}>Cancel</button>
                       </div>
                       {editingId && <p className="hint editing-hint">Correct this entry below. Your totals update when you save.</p>}
                       <label className="field">Payee (optional)<input maxLength={100} placeholder="e.g. Netflix" value={draft.payee} onChange={e=>setDraft({...draft,payee:e.target.value})}/></label>
@@ -1193,6 +1219,7 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
                   <ProjectGarden
                     periodControls={page==='home'?periodControls:null}
                     book={currentBook??{id:'example-book',name:'Example book'}}
+                    plan={plan}
                     onBooks={()=>go('books')}
                     key={`${budget.id}:${periodId(budget)}`}
                     budget={budget}
@@ -1204,18 +1231,10 @@ function ProjectWorkspace({book, mode, setMode, activePage, setPage, toast, setT
                     onSpend={(categoryId) => {
                       if (categoryId) setDraft(d => ({ ...d, categoryId }));
                       go("spend");
+                      if (!editingId) setAddingEntry(true);
                     }}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
-                    onReport={() => go("report")}
-                    onBackup={backup}
                   />
-                  <details className="audit board-audit" open={!budget.events.length}>
-                    <summary>Activity & audit trail</summary>
-                    {budget.events.length ? [...budget.events].reverse().map((ev, i) => (
-                      <p key={i}>{ev.text.split(/(-?\$[\d,]+\.\d{2})/g).map((part,index)=>index%2?<span className="money" key={index}>{part}</span>:part)}<small>{new Date(ev.at).toLocaleString()}</small></p>
-                    )) : <p>No changes recorded yet.</p>}
-                    <RemovedEntryReceipts budget={budget}/>
-                  </details>
                 </section>
               )}
               {page === "report" && (

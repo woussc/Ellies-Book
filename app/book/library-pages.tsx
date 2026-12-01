@@ -9,27 +9,24 @@ import {
   round,
   totals,
 } from "./model.mjs";
-import type { Budget, Profile } from "./model.mjs";
-import type { Library, LocalBook } from "./library-model.mjs";
+import type { Budget } from "./model.mjs";
+import type { Library, LocalBook, MemberRole } from "./library-model.mjs";
+import { MemberEditor, MemberRows, initials } from "./account-pages";
 
 export function BookSetup({
   book,
   onCreate,
   onCancel,
   onExample,
-  mode = "Household",
 }: {
   book?: LocalBook;
   onCreate: (bookName: string, project: Budget) => void;
   onCancel: () => void;
   onExample: () => void;
-  mode?: Profile;
 }) {
   const [step, setStep] = useState(book ? 1 : 0);
   const [name, setName] = useState("");
-  const [profile, setProfile] = useState<Profile>(
-    book?.projects[0].profile ?? mode,
-  );
+  const profile = book?.projects[0].profile ?? "Household";
   const [projectName, setProjectName] = useState("");
   const [total, setTotal] = useState("");
   const [period, setPeriod] = useState(localDate().slice(0, 7));
@@ -143,30 +140,6 @@ export function BookSetup({
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
-              <fieldset>
-                <legend>{profile} categories</legend>
-                <div className="template-choices">
-                  {([mode] as Profile[]).map((item) => (
-                    <button
-                      type="button"
-                      key={item}
-                      aria-pressed={profile === item}
-                      className={profile === item ? "selected" : ""}
-                      onClick={() => {
-                        setProfile(item);
-                        setCategories(
-                          profiles[item].map((name) => ({ name, amount: "" })),
-                        );
-                      }}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-                <p className="hint">
-                  {mode === "Team" ? "Projects, accountable owners and finance codes." : mode === "Just me" ? "Personal plans and everyday spending." : "Shared bills, household spending and family plans."}
-                </p>
-              </fieldset>
             </>
           )}
           {step === 1 && (
@@ -313,6 +286,11 @@ export function BookSetup({
 
 export function BooksPage({
   library,
+  currentBookId,
+  onAddMember,
+  onExport,
+  onReport,
+  onProjectBackup,
   onNewBook,
   onNewProject,
   onOpen,
@@ -322,6 +300,11 @@ export function BooksPage({
   backupBusy,
 }: {
   library: Library;
+  currentBookId: string | null;
+  onAddMember: (bookId: string, name: string, role: MemberRole) => string;
+  onExport: (project: Budget, book: Pick<LocalBook, "id" | "name">, format: "md" | "zip" | "xlsx") => void;
+  onReport: (projectId: string) => void;
+  onProjectBackup: (project: Budget, book: LocalBook) => void;
   onNewBook: () => void;
   onNewProject: (bookId: string) => void;
   onOpen: (projectId: string) => void;
@@ -330,18 +313,25 @@ export function BooksPage({
   onMarkdown: () => void;
   backupBusy: boolean;
 }) {
+  const [selectedId, setSelectedId] = useState(currentBookId);
+  const [tab, setTab] = useState<"Overview" | "Members" | "Exports">(currentBookId ? "Members" : "Overview");
+  const books: LocalBook[] = [...library.books, ...(library.example
+    ? [{ id: "example-book", name: "Example book", projects: [library.example] }] : [])];
+  const book = books.find(b => b.id === selectedId) ?? books.find(b => b.projects.some(p => p.id === library.activeProjectId))
+    ?? (library.activeProjectId === "example" ? books.find(b => b.id === "example-book") : null) ?? books[0];
+  const example = book?.projects[0].sample;
   return (
     <div className="library-page">
       <header className="library-heading">
         <div>
           <h1>Your books</h1>
-          <p>Separate plans. A place for each one.</p>
+          <p>Every book you own or are part of.</p>
         </div>
         <button className="primary" onClick={onNewBook}>
           + New book
         </button>
       </header>
-      {!library.books.length && (
+      {!books.length && (
         <section className="empty-library">
           <h2>A place for your next chapter.</h2>
           <p>Create a book, then give its first project a budget.</p>
@@ -350,20 +340,46 @@ export function BooksPage({
           </button>
         </section>
       )}
-      {library.books.map((book) => (
-        <section key={book.id} className="library-book">
+      {book && <div className="books-grid">
+        <div className="book-list" role="group" aria-label="Choose a book">
+          {books.map(item => {
+            const practice = item.projects[0].sample;
+            const owner = item.owner ?? (library.profile.name || "Local owner");
+            return <button key={item.id} type="button" className="book-list-item" aria-label={`Select book: ${item.name}`}
+              aria-pressed={book.id === item.id} onClick={() => { setSelectedId(item.id); setTab("Overview"); }}>
+              <span className="member-avatar" aria-hidden="true">{initials(item.name)}</span>
+              <span><strong>{item.name}</strong><small>{practice ? "Practice data" : `Owned by ${owner}`}</small>
+                <small>{!practice && `${(item.members?.length ?? 0) + 1} members · `}{item.projects.length} {item.projects.length === 1 ? "project" : "projects"}</small></span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+            </button>;
+          })}
+        </div>
+        <section className="library-book">
           <header>
             <div>
-              <p className="eyebrow">
-                {book.projects[0].profile} book · {book.projects.length}{" "}
-                {book.projects.length === 1 ? "project" : "projects"}
-              </p>
               <h2>{book.name}</h2>
+              {example && <p>Practice data, separate from your books.</p>}
             </div>
-            <button className="secondary" onClick={() => onNewProject(book.id)}>
+            {!example && <button className="secondary" onClick={() => onNewProject(book.id)}>
               + New project
-            </button>
+            </button>}
           </header>
+          <div className="book-subtabs" role="group" aria-label={`${book.name} details`}>
+            {(["Overview", "Members", "Exports"] as const).filter(option => !example || option !== "Members").map(option =>
+              <button key={option} className="secondary" aria-pressed={tab === option} onClick={() => setTab(option)}>{option}</button>)}
+          </div>
+          {tab === "Members" && !example && <section className="book-details-section">
+            <h3>Members</h3><MemberRows book={book} name={library.profile.name} />
+            <p>This list stays on this device. Adding a name does not invite anyone or grant access.</p>
+            <MemberEditor key={book.id} onAdd={(name, role) => onAddMember(book.id, name, role)} />
+          </section>}
+          {tab === "Exports" && <section className="book-details-section">
+            <h3>Exports</h3><p>Download current entries, notes and relationships for each project.</p>
+            {book.projects.map(project => <ProjectExports key={project.id} project={project}
+              onExport={format => onExport(project, book, format)} onReport={() => onReport(example ? "example" : project.id)}
+              onBackup={example ? undefined : () => onProjectBackup(project, book)} backupBusy={backupBusy} />)}
+          </section>}
+          {tab === "Overview" && <>
           {book.projects.map((project) => {
             const t = totals(project);
             return (
@@ -397,15 +413,16 @@ export function BooksPage({
                 <button
                   className="secondary"
                   aria-label={`Open ${project.name}`}
-                  onClick={() => onOpen(project.id)}
+                  onClick={() => onOpen(example ? "example" : project.id)}
                 >
                   Open ↗
                 </button>
               </article>
             );
           })}
+          </>}
         </section>
-      ))}
+      </div>}
       <div className="library-backup">
         <p>Saved in this browser only. A download is your portable copy.</p>
         <button className="secondary" onClick={onBackup} disabled={backupBusy}>
@@ -428,123 +445,18 @@ export function BooksPage({
   );
 }
 
-export function ProfilePage({
-  library,
-  onName,
-  onBackup,
-  onProjectBackup,
-  onMarkdown,
-  backupBusy,
-  onRestore,
-  onSettings,
-  hasProject,
-}: {
-  library: Library;
-  onName: (name: string) => void;
-  onBackup: () => void;
-  onProjectBackup: () => void;
-  onMarkdown: () => void;
-  backupBusy: boolean;
-  onRestore: (file?: File) => void;
-  onSettings: () => void;
-  hasProject: boolean;
+function ProjectExports({ project, onExport, onReport, onBackup, backupBusy }: {
+  project: Budget; onExport: (format: "md" | "zip" | "xlsx") => void;
+  onReport: () => void; onBackup?: () => void; backupBusy?: boolean;
 }) {
-  const [name, setName] = useState(library.profile.name);
-  return (
-    <div className="library-page">
-      <header className="library-heading">
-        <div>
-          <h1>Your profile</h1>
-          <p>A little about you. Your books stay yours.</p>
-        </div>
-      </header>
-      <div className="profile-columns">
-        <section className="profile-person">
-          <div className="profile-identity">
-            <span className="profile-avatar">
-              {library.profile.name.charAt(0).toUpperCase() || "Y"}
-            </span>
-            <div>
-              <h2>{library.profile.name || "Your local profile"}</h2>
-              <p>Local profile · not signed in</p>
-            </div>
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onName(name);
-            }}
-          >
-            <label>
-              Display name
-              <input
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoComplete="nickname"
-              />
-            </label>
-            <button className="primary">Save profile</button>
-          </form>
-          <p className="safe-note">
-            This name stays on this device. It does not create an account.
-          </p>
-        </section>
-        <div>
-          <section className="profile-section">
-            <p className="eyebrow">Your books, on this device</p>
-            <h2>Keep a copy close.</h2>
-            <p>
-              {library.books.length} local{" "}
-              {library.books.length === 1 ? "book" : "books"}. Nothing is
-              uploaded. Clearing browser data removes local books.
-            </p>
-            <div className="profile-actions">
-              <button className="secondary" onClick={onBackup} disabled={backupBusy}>
-                {backupBusy ? 'Preparing backup…' : 'Download all books (with photos)'}
-              </button>
-              {hasProject && (
-                <button className="secondary" onClick={onProjectBackup} disabled={backupBusy}>
-                  Full book backup (with photos)
-                </button>
-              )}
-              <button className="secondary" onClick={onMarkdown}>Markdown only — photos not included</button>
-              <label className="secondary file-button">
-                Restore / add books
-                <input
-                  type="file"
-                  accept=".md,.fennuma,text/markdown,application/json"
-                  onChange={(e) => {
-                    onRestore(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-            </div>
-            <p className="hint">
-              Restore adds copies. It never replaces your other books. Full
-              backups include current and historical photos. Markdown keeps
-              notes and history references, but not photo files.
-            </p>
-          </section>
-          <section className="profile-section">
-            <p className="eyebrow">Account & sync</p>
-            <h2>Not signed in.</h2>
-            <p>
-              Login and cloud saving are not connected yet. Use a downloaded
-              backup to move your books between devices.
-            </p>
-          </section>
-          {hasProject && (
-            <section className="profile-section">
-              <h2>Current project</h2>
-              <button className="secondary" onClick={onSettings}>
-                Edit project details
-              </button>
-            </section>
-          )}
-        </div>
-      </div>
+  return <div className="project-exports">
+    <h4>{project.name}</h4>
+    <div>
+      <button className="secondary" onClick={() => onExport("md")}>Markdown</button>
+      <button className="secondary" onClick={() => onExport("zip")}>Tables (CSV ZIP)</button>
+      <button className="secondary" onClick={() => onExport("xlsx")}>Excel (.xlsx)</button>
+      <button className="secondary" onClick={onReport}>Report</button>
+      {onBackup && <button className="secondary" onClick={onBackup} disabled={backupBusy}>Full book backup (with photos)</button>}
     </div>
-  );
+  </div>;
 }

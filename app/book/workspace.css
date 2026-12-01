@@ -1,3 +1,4 @@
+.app-shell .spend-grid.entries-list-only { grid-template-columns: minmax(0, 1fr); }
 .workspace.scope-button {
   width: 100%;
   text-align: left;
