@@ -48,6 +48,7 @@ import {setEntryReceipts} from './receipt-model.mjs';
 import {createReceiptBackup, parseReceiptBackup} from './receipt-files.mjs';
 import {readReceipt, receiptAssetsForSave} from './receipt-storage';
 import "./workspace.css";
+import "./signal-objects.css";
 import { renderMarkdownDocument } from "../markdown-render";
 import type { Budget, Category, Expense } from "./model.mjs";
 type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement";
@@ -59,7 +60,7 @@ const pages: { id: Page; label: string; short: string; icon: string }[] = [
   { id: "activity", label: "Activity", short: "Activity", icon: "activity" },
 ];
 function BrandMark({ size = 28 }: { size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27Q10 3 18 20" fill="none" stroke="#28352E" strokeWidth="4" strokeLinecap="round"/><path d="M14 28Q23 6 28 27" fill="none" stroke="#C7D5C0" strokeWidth="4" strokeLinecap="round"/><circle cx="18" cy="6" r="3" fill="#C87963"/></svg>;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V9a5 5 0 0 1 10 0v1M5 13h12M11 21V8a4 4 0 0 1 8 0"/></svg>;
 }
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {

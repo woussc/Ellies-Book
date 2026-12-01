@@ -33,7 +33,7 @@ export function SignalStage({ stage }: { stage: string }) {
 export function SignalFigures({ data, project, stacked }: { data:SignalData; project:boolean; stacked?:boolean }) {
   return <dl className={`signal-figures${stacked?' stacked':''}`}>
     {(['planned', 'committed', 'paid'] as const).filter(stage => project || data[stage] > 0).map(stage =>
-      <div key={stage}><dt><SignalStage stage={stage}/></dt><dd className="money">{money(data[stage])}</dd></div>)}
+      <div key={stage} className={`signal-readout signal-readout-${stage}`}><dt><SignalStage stage={stage}/></dt><dd><span className="money">{money(data[stage])}</span>{project&&<small className="signal-readout-note">{stage==='planned'?'Not deducted':stage==='committed'?'Still unpaid':'Recorded spend'}</small>}</dd></div>)}
   </dl>;
 }
 
@@ -60,13 +60,26 @@ function SignalAllocation({ data, project }: { data:SignalData; project:boolean 
   </div>;
 }
 
+export function SignalDial({ amount, basis, project = false }: { amount:number; basis:number; project?:boolean }) {
+  const ratio = Math.max(0,Math.min(1,amount / basis)), label = project ? 'left' : 'paid';
+  const ticks=project?40:60, radius=project?46:61, center=project?60:90;
+  const circumference=2*Math.PI*radius;
+  return <div className={`signal-instrument-dial${project?' signal-left-dial':' signal-paid-dial'}`} role="img" aria-label={`${percent(amount,basis)} ${label} of ${money(basis)} ${project?'Approved':'paid plus committed'}`}>
+    <svg viewBox={`0 0 ${center*2} ${center*2}`} aria-hidden="true">
+      {!project&&<circle cx={center} cy={center} r="88" className="signal-dial-face"/>}
+      {Array.from({length:ticks},(_,i)=>{const angle=(i*360/ticks-90)*Math.PI/180,inner=project?55:i%5===0?72:77,outer=project?58:82;return <line key={i} x1={center+Math.cos(angle)*inner} y1={center+Math.sin(angle)*inner} x2={center+Math.cos(angle)*outer} y2={center+Math.sin(angle)*outer} className={i%5===0?'signal-dial-tick major':'signal-dial-tick'}/>;})}
+      <circle cx={center} cy={center} r={radius} className="signal-dial-track"/>
+      <circle cx={center} cy={center} r={radius} className="signal-dial-value" strokeDasharray={`${ratio*circumference} ${circumference}`} transform={`rotate(-90 ${center} ${center})`}/>
+      {!project&&<path d="M87 31 90 15 93 31Z" className="signal-dial-pointer" transform={`rotate(${ratio*360} 90 90)`}/>}
+    </svg>
+    <div aria-hidden="true"><strong>{(amount/basis*100).toFixed(1)}<small>%</small></strong><span>{label}</span></div>
+  </div>;
+}
+
 function Ring({ amount, basis, project }: { amount:number; basis:number; project:boolean }) {
-  const ratio = amount / basis, label = project ? 'left' : 'paid';
+  const label = project ? 'left' : 'paid';
   return <div className={`signal-ring signal-${label}`}>
-    <div className="signal-ring-dial">
-      <svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="31" className="signal-ring-track"/><circle cx="36" cy="36" r="31" className="signal-ring-value" pathLength="100" strokeDasharray={`${ratio * 100} 100`} transform="rotate(-90 36 36)"/></svg>
-      <span><strong>{percent(amount,basis)}</strong>{label}</span>
-    </div>
+    <SignalDial amount={amount} basis={basis} project={project}/>
     <p>of <span className="money">{money(basis)}</span><br/>{project?'Approved':'paid + committed'}</p>
   </div>;
 }

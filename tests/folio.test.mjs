@@ -5,7 +5,7 @@ import {boardLayout} from '../app/book/board-model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
 import {mergeFolioPlacement,restoreFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
-import {comparisonRows,paidHistory,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,signalRing,signalSegments,usableCardColor} from '../app/book/signal-model.mjs';
+import {comparisonRows,paidHistory,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,signalRing,signalSegments,usableCardColor,plannedCardId} from '../app/book/signal-model.mjs';
 
 const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
 const at=(rects,id)=>rects.find(r=>r.id===id);
@@ -55,10 +55,29 @@ test('Clear Signal choices are validated viewport-scoped view metadata',()=>{
  assert.equal(usableCardColor('#b62d38'),false);
  assert.equal(usableCardColor('#287447'),false);
  assert.equal(usableCardColor('#7342b5'),true);
- const desktop=signalRects(['home','everyday','travel','together'],false,{budget:2,travel:3},'travel');
+ const desktop=signalRects(['home','everyday','travel','together'],false,{budget:2,travel:3});
  assert.ok(clear(desktop));
- assert.deepEqual(desktop.map(({id,x,y,w})=>[id,x,y,w]),[['budget',0,0,8],['travel',8,0,4],['home',0,3,4],['everyday',4,3,4],['together',8,3,4]]);
+ assert.deepEqual(desktop.map(({id,x,y,w})=>[id,x,y,w]),[['budget',0,0,6],['home',6,0,3],['everyday',9,0,3],['travel',0,2,4],['together',4,2,4]]);
  assert.equal(signalRects(['home'],true,{}).find(r=>r.id==='budget').w,4);
+});
+
+test('Signal Objects keep responsive source cards collision-free and saved views financially inert',()=>{
+ const b=exampleBudget(),before=folioSnapshot(b);
+ const ids=[...b.categories.map(c=>c.id),plannedCardId];
+ b.board={...boardLayout(b),folio:{...folioView(b),layouts:{},hidden:[plannedCardId]}};
+ for(const [profile,columns] of [['phone',4],['web:tablet',8],['web',12]]){
+  const rects=signalRects(ids,columns===4,{budget:4,[ids[0]]:5,[plannedCardId]:3},columns);
+  assert.ok(clear(rects),profile+' has no overlapping cards');
+  assert.deepEqual(new Set(rects.map(r=>r.id)),new Set(['budget',...ids]));
+  assert.ok(rects.every(r=>r.x>=0&&r.x+r.w<=columns),profile+' is in bounds');
+  assert.ok(at(rects,plannedCardId).y>=at(rects,'budget').h,'Planned is a separate source card');
+  b.board.folio.layouts[profile]=rects;
+ }
+ const restored=parseBook(serializeBook(b));
+ assert.deepEqual(restored.board.folio,b.board.folio,'Tablet layouts and hidden source cards survive backup');
+ assert.deepEqual(folioSnapshot(restored),before,'The layout never changes money or entries');
+ assert.equal(signalDisplay(exampleBudget(),'web','budget'),'ring','The default instrument shows Left / Approved');
+ assert.ok(clear(signalRects([],false,{})),'Empty books keep Budget');
 });
 
 test('wide compact names get clean unsaved default groups rather than displaced singleton holes',()=>{

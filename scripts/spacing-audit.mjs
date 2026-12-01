@@ -365,6 +365,22 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
+   const plannedSource=p.locator('.signal-planned-node');
+   const plannedTotal=await plannedSource.locator('.signal-planned-value>.money').innerText();
+   await plannedSource.locator('.signal-card-heading').click();
+   const plannedBreakdown=p.getByRole('region',{name:'Planned breakdown',exact:true});
+   await plannedBreakdown.waitFor();
+   assert.equal(await p.locator('.folio-tile[data-section="planned"] strong').innerText(),plannedTotal,'The source summary opens the same Planned total');
+   await snap('planned-source',md,w,{shot:shots});
+   if(w===390){
+    await click('Pull out Planned from Budget');await click('Back to project');
+    await plannedSource.locator('.signal-card-heading').click();
+    assert.equal(await p.locator('.folio-window').count(),1,'A lifted source is reused, not duplicated');
+    assert.equal(await p.getByRole('region',{name:'Planned breakdown',exact:true}).count(),0,'The original section is not rendered twice');
+    await snap('planned-source-lifted',md,w,{shot:shots});
+    await click('Return Planned to Budget');
+   }
+   await click('Back to project');
    await click('Edit layout');await snap('arrange',md,w,{shot:shots});
    const display=p.getByRole('combobox',{name:'Display for Budget',exact:true});
    await display.selectOption('values');await snap('board-display-values',md,w,{shot:shots});
@@ -676,7 +692,7 @@ for(const engine of engines){
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
     const budget=p.locator('.budget-grid-node');
-    assert.match(await budget.locator('.signal-headline').innerText(),/^Over by\s+\$250\.00$/);
+    assert.match(await budget.locator('.signal-headline').innerText(),/^Over by\s+\$250\.00\s+After paid \+ committed$/);
     assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
     assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
     const editBorder=await p.locator('.signal-edit').evaluate(el=>getComputedStyle(el).borderTopColor);
