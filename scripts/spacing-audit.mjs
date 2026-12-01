@@ -38,6 +38,11 @@ for(const [i,profile] of modes.entries()){
  b=prepareRepeats(b);
  library=lm.changeLibrary(library,{type:'book',name:profile+' book',project:b});
  library=lm.changeLibrary(library,{type:'member',bookId:library.books.at(-1).id,name:'Avery Reynolds',role:'Viewer'});
+ const activityBookId=library.books.at(-1).id;
+ const second={...m.blankBudget(profile),id:'spacing-secondary-'+i,name:profile+' second project',created:true};
+ library=lm.changeLibrary(library,{type:'project',bookId:activityBookId,project:second});
+ library=lm.changeLibrary(library,{type:'update',project:{...lm.activeBudget(library),name:second.name,notes:'Secondary project note.',
+  events:[...second.events,{text:'Secondary project activity',at:'2026-11-22T12:00:00.000Z'}]}});
  const negative={...structuredClone(b),id:'spacing-currency-'+i,name:'Long currency '+profile,total:1.11};
  negative.expenses=negative.expenses.map((e,j)=>{const status=j===0?'committed':j===1?'paid':'planned';return {...e,amount:j<2?99999999.99+j/100:.01,status,history:[status]};});
  library=lm.changeLibrary(library,{type:'book',name:'Long currency '+profile+' book',project:negative});
@@ -84,7 +89,9 @@ for(const engine of engines){
   await nav('Books');
   const section=p.locator('.library-book').filter({has:p.getByRole('heading',{name:book.name,exact:true})});
   await section.getByRole('button',{name:'Exports',exact:true}).click();
-  await section.getByRole('button',{name:'Report',exact:true}).click();
+  const active=lm.activeBudget(current);
+  await section.locator('.project-exports').filter({has:p.getByRole('heading',{name:active.name,exact:true})})
+   .getByRole('button',{name:'Report',exact:true}).click();
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
  };
  const finances=l=>JSON.stringify(l.books.flatMap(b=>b.projects).map(b=>{const x=structuredClone(b);delete x.board;return x;}).sort((a,b)=>a.id.localeCompare(b.id)));
@@ -380,6 +387,15 @@ for(const engine of engines){
    await p.getByRole('textbox',{name:'Project name',exact:true}).fill('Spacing review project');await p.getByRole('spinbutton',{name:'Project budget ($)',exact:true}).fill('1200');
    await p.getByRole('button',{name:/^Continue/}).click();await snap('setup-categories',md,w,{shot:shots});await click('Back');await click('Back');await click('Cancel');
    await nav('Activity');await snap('activity',md,w,{shot:shots});
+   const activityScope=p.getByLabel('Activity book and project');
+   const otherActivity=p.getByText('Local owner recorded Secondary project activity',{exact:true});
+   await otherActivity.waitFor();
+   await activityScope.selectOption({label:md+' book · '+md+' November project'});
+   assert.equal(await otherActivity.count(),0);
+   await activityScope.selectOption({label:md+' book · '+md+' second project'});
+   await otherActivity.waitFor();
+   assert.equal(await p.getByText('Local owner added Avery Reynolds',{exact:true}).count(),0);
+   await activityScope.selectOption({label:md+' book · All projects'});
    await p.getByLabel('Activity person').selectOption('Avery Reynolds');await snap('activity-filter',md,w,{shot:shots});
    await nav('Profile');await snap('profile-free',md,w,{shot:shots});
    await click('Pro');await snap('profile-pro',md,w,{shot:shots});

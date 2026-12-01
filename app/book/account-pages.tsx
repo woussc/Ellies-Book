@@ -54,25 +54,33 @@ export function MemberEditor({ onAdd }: { onAdd: (name: string, role: MemberRole
 export function ActivityPage({ library, currentBook }: { library: Library; currentBook?: LocalBook }) {
   const books = [...library.books, ...(library.example
     ? [{ id: "example-book", name: "Example book", projects: [library.example] }] : [])];
-  const [bookId, setBookId] = useState(currentBook?.id ?? (library.example?.id === library.activeProjectId ? "example-book" : ""));
-  const book = books.find(b => b.id === bookId) ?? books[0];
+  const [scope, setScope] = useState("");
+  const scopes = books.flatMap(book => [null, ...book.projects].map(project => ({
+    book, project, value: JSON.stringify([book.id, project?.id ?? null]),
+  })));
+  const selected = scopes.find(option => option.value === scope) ??
+    scopes.find(option => !option.project && option.book.id === (currentBook?.id ?? (library.activeProjectId === "example" ? "example-book" : ""))) ??
+    scopes[0];
   return <div className="library-page activity-page">
     <header className="library-heading"><div><h1>Activity</h1><p>Who changed what, and in which category.</p></div></header>
-    {book ? <ActivityTimeline key={book.id} book={book} profileName={library.profile.name} selector={
-      <BookSelect books={books} value={book.id} onChange={setBookId} label="Activity book" />
+    {selected ? <ActivityTimeline book={selected.book} project={selected.project} profileName={library.profile.name} selector={reset =>
+      <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
+        {scopes.map(({ book, project, value }) => <option key={value} value={value}>{book.name} · {project?.name ?? "All projects"}</option>)}
+      </select>
     } /> : <section className="empty-library"><h2>No activity yet</h2><p>Create a book and save a change to start its audit trail.</p></section>}
   </div>;
 }
 
-function ActivityTimeline({ book, profileName, selector }: { book: LocalBook; profileName: string; selector: ReactNode }) {
+function ActivityTimeline({ book, project, profileName, selector }: { book: LocalBook; project: Budget | null; profileName: string; selector: (reset: () => void) => ReactNode }) {
   const [person, setPerson] = useState("");
   const [category, setCategory] = useState("");
+  const projects = project ? [project] : book.projects;
   const entries = [
-    ...(book.activity ?? []).map(event => ({ event, project: null })),
-    ...book.projects.flatMap(project => projectActivity(project).map(event => ({ event, project }))),
+    ...(project ? [] : (book.activity ?? [])).map(event => ({ event, project: null })),
+    ...projects.flatMap(project => projectActivity(project).map(event => ({ event, project }))),
   ].reverse().sort((a, b) => Date.parse(b.event.at) - Date.parse(a.event.at));
   const names = new Set([book.owner ?? (profileName || "Local owner"), ...(book.members ?? []).map(member => member.name), ...entries.map(({ event }) => event.actor)]);
-  const categories = new Set([...book.projects.flatMap(p => p.categories.map(c => c.name)), ...entries.map(({ event }) => event.category)]);
+  const categories = new Set([...projects.flatMap(p => p.categories.map(c => c.name)), ...entries.map(({ event }) => event.category)]);
   const formatDay = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
   const formatTime = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
   const days = new Map<string, typeof entries>();
@@ -83,7 +91,7 @@ function ActivityTimeline({ book, profileName, selector }: { book: LocalBook; pr
   }
   return <>
     <div className="activity-filters">
-      {selector}
+      {selector(() => { setPerson(""); setCategory(""); })}
       <select aria-label="Activity person" value={person} onChange={e => setPerson(e.target.value)}>
         <option value="">Everyone</option>{[...names].map(name => <option key={name}>{name}</option>)}
       </select>
@@ -112,7 +120,7 @@ function ActivityTimeline({ book, profileName, selector }: { book: LocalBook; pr
         })}</ol>
       </section>)}
     </section>
-    {book.projects.map(project => <RemovedEntryReceipts key={project.id} budget={project} />)}
+    {projects.map(project => <RemovedEntryReceipts key={project.id} budget={project} />)}
   </>;
 }
 
