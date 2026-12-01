@@ -74,12 +74,24 @@
 .signal-comparison>div>div:first-child,.signal-history-scale,.signal-history figcaption {display:flex;align-items:baseline;justify-content:space-between;gap:2px 8px;flex-wrap:wrap;font-size:12px}
 .signal-comparison-track {margin-top:4px;min-height:7px}
 .signal-comparison figcaption,.signal-history figcaption,.signal-history .signal-history-zero {font-size:11px;color:var(--muted)}
-.signal-history {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px}
+.signal-history {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;container-type:inline-size}
 .signal-history-scale {grid-column:1/-1}
 .signal-history-zero {align-self:end}
-.signal-history figcaption {grid-column:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.signal-history figcaption time {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.signal-history figcaption {grid-column:1/-1;display:grid;grid-template-columns:subgrid}
+.signal-history-dates {grid-column:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.signal-history-dates time {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .signal-history figcaption time:last-child {text-align:right}
+.signal-history-period {grid-column:1/-1}
+.signal-history-medium,.signal-history-full,.signal-history-pulled .signal-history-short {display:none}
+.signal-history-pulled .signal-history-full {display:inline}
+@container (width >= 175px) and (width < 230px){
+  .signal-history:not(.signal-history-pulled) time:has(.signal-history-medium) .signal-history-short {display:none}
+  .signal-history:not(.signal-history-pulled) .signal-history-medium {display:inline}
+}
+@container (width >= 230px){
+  .signal-history-short {display:none}
+  .signal-history-full {display:inline}
+}
 .signal-history svg {display:block;width:100%;height:auto;max-height:105px;overflow:visible;margin:6px 0}
 .signal-history svg path {fill:none;vector-effect:non-scaling-stroke}
 .signal-history-axis {stroke:var(--signal-left)}

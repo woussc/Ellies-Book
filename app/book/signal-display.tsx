@@ -87,23 +87,31 @@ function Comparison({ budget, owner, section }: { budget:Budget; owner:string; s
 const historyDate = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 const historyMonth = new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'});
 
-function History({ budget, owner }: { budget:Budget; owner:string }) {
+function History({ budget, owner, showPeriod }: { budget:Budget; owner:string; showPeriod:boolean }) {
   const history = paidHistory(budget,owner);
   if (!history) return null;
   const { start, end, points, amount } = history, first = Date.parse(start), last = Date.parse(end);
   const spansYears = start.slice(0,4) !== end.slice(0,4);
-  const axisDate = (date:string) => spansYears ? `${historyMonth.format(Date.parse(date))} ’${date.slice(2,4)}` : historyDate.format(Date.parse(date));
+  const period = `${displayDate(start)} – ${displayDate(end)}`;
   const x = (date:string) => (Date.parse(date) - first) / (last - first) * 320;
   const y = (value:number) => 90 - value / amount * 82;
   const path = points.reduce((line, point) => `${line} H ${x(point.date)} V ${y(point.amount)}`, 'M 0 90') + ' H 320';
-  return <figure className="signal-history" aria-label="Cumulative Paid in USD">
+  return <figure className={`signal-history${showPeriod?' signal-history-pulled':''}`} aria-label={`Cumulative Paid in USD · ${period}`}>
     <div className="signal-history-scale"><span>Paid · USD</span><strong className="money">{money(amount)}</strong></div>
     <span className="signal-history-zero money">{money(0)}</span>
     <svg viewBox="0 0 320 92" preserveAspectRatio="none" role="img" aria-label={points.map(point => `${displayDate(point.date)}: ${money(point.amount)}`).join('; ')}>
       <path className="signal-history-axis" d="M0 0V90H320"/>
       <path className="signal-history-line" d={path}/>
     </svg>
-    <figcaption>{[start,end].map(date => <time key={date} dateTime={date} title={displayDate(date)}><span aria-hidden="true">{axisDate(date)}</span><span className="sr-only">{displayDate(date)}</span></time>)}</figcaption>
+    <figcaption>
+      <div className="signal-history-dates">{[start,end].map(date => <time key={date} dateTime={date} title={displayDate(date)}>
+        <span className="signal-history-short" aria-hidden="true">{spansYears ? `${historyMonth.format(Date.parse(date))} ’${date.slice(2,4)}` : historyDate.format(Date.parse(date))}</span>
+        {spansYears && <span className="signal-history-medium" aria-hidden="true">{historyDate.format(Date.parse(date))} ’{date.slice(2,4)}</span>}
+        <span className="signal-history-full" aria-hidden="true">{displayDate(date)}</span>
+        <span className="sr-only">{displayDate(date)}</span>
+      </time>)}</div>
+      {showPeriod && <span className="signal-history-period">{period}</span>}
+    </figcaption>
   </figure>;
 }
 
@@ -114,6 +122,6 @@ export function SignalChart({ budget, owner, section, display }: { budget:Budget
     return <SignalAllocation data={data} project={project}/>;
   if (ring) return <Ring {...ring} project={project}/>;
   if (display === 'comparison') return <Comparison budget={budget} owner={owner} section={section}/>;
-  if (display === 'history') return <History budget={budget} owner={owner}/>;
+  if (display === 'history') return <History budget={budget} owner={owner} showPeriod={!!section}/>;
   return null;
 }

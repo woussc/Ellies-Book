@@ -79,7 +79,8 @@ for(const [i,profile] of modes.entries()){
   {...b.expenses[1],categoryId:everyday.id,date:'2026-11-05',amount:1200},
   ...[720,180,2950].map((amount,j)=>({...b.expenses[2+j],categoryId:j===2?signal.categories[2].id:everyday.id,date:['2026-11-10','2026-11-17','2026-11-20'][j],amount})),
  ].map(({categoryId,date,description,amount,status},j)=>({categoryId,date,description,amount,status,id:`signal-qa-entry-${j}`,history:[status]}));
- signal.board={...boardLayout(signal),folio:{windows:[],orders:{},displays:{phone:{['category:'+everyday.id]:'history'},web:{['category:'+everyday.id]:'history'}}}};
+ const historyDisplays={['category:'+everyday.id]:'history','budget/section:paid':'history'};
+ signal.board={...boardLayout(signal),folio:{windows:[],orders:{},displays:{phone:historyDisplays,web:historyDisplays}}};
  library=lm.changeLibrary(library,{type:'book',name:signal.name+' book',project:signal});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
@@ -583,13 +584,15 @@ for(const engine of engines){
     await snap('qa-over-budget',md,w);
     const history=p.locator('.category-grid-node .signal-history');
     if(w===390)assert.equal(await history.locator('xpath=ancestor::*[@data-folio-columns][1]').getAttribute('data-folio-columns'),'2');
-    for(const [iso,short,full] of [['2026-11-01','Nov ’26','Nov 1, 2026'],['2027-01-31','Jan ’27','Jan 31, 2027']]){
-     const time=history.locator(`time[datetime="${iso}"]`),label=time.locator('span[aria-hidden="true"]');
-     assert.equal(await label.innerText(),short);
+    for(const [iso,short,medium,full] of [['2026-11-01','Nov ’26','Nov 1 ’26','Nov 1, 2026'],['2027-01-31','Jan ’27','Jan 31 ’27','Jan 31, 2027']]){
+     const time=history.locator(`time[datetime="${iso}"]`),label=time.locator('span[aria-hidden="true"]:visible');
+     assert.equal(await label.innerText(),w===390?short:full);
      assert.equal(await time.getAttribute('title'),full);
      assert.equal(await label.evaluate(el=>el.getClientRects().length),1,'Each date fits on one line');
+     assert.equal(await time.locator('.signal-history-medium').textContent(),medium);
     }
-    const captions=history.locator('figcaption');
+    const captions=history.locator('.signal-history-dates');
+    assert.match(await history.getAttribute('aria-label'),/Nov 1, 2026 – Jan 31, 2027/);
     assert.ok(await captions.evaluate(el=>{
      const [start,end]=el.querySelectorAll('time');
      return start.scrollWidth<=start.clientWidth+1 && end.scrollWidth<=end.clientWidth+1
@@ -610,6 +613,13 @@ for(const engine of engines){
     assert.equal(await labels.count(),3);
     assert.ok(await labels.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.parentElement.clientWidth+1)),'Each stage fits alongside or above its pull-out control');
     await snap('qa-budget-tiles',md,w);
+    await click('Pull out Paid from Budget');
+    const pulled=p.locator('.folio-window .signal-history');
+    assert.equal(await pulled.locator('.signal-history-period').innerText(),'Nov 1, 2026 – Jan 31, 2027');
+    assert.deepEqual(await pulled.locator('.signal-history-full:visible').allTextContents(),['Nov 1, 2026','Jan 31, 2027']);
+    assert.ok(await pulled.locator('time').evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)),'Full dates fit on pulled-out cards');
+    await pulled.screenshot({path:`${root}/${engine}-Household-${w}-qa-pulled-paid-history.png`});
+    await click('Return Paid to Budget');
     await click('Back to project');
    }
   }
