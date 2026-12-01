@@ -5,6 +5,7 @@ const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const periods = (project) => new Map([...(project.periods ?? []), project].map(p => [periodId(p), p]));
 const byId = (records) => new Map(records.map(item => [item.id, item]));
+const categoryName = (category) => category ? category.name.trim() || "Unnamed category" : "Uncategorized";
 const entrySummary = (entry, category) => entry
   ? [titleCase(entry.status), money(entry.amount), category, entry.date, entry.payee, entry.notes,
     entry.receiptIds?.length ? `${entry.receiptIds.length} receipt photo(s)` : ""].filter(Boolean).join(" · ")
@@ -29,8 +30,8 @@ export function recordProjectActivity(previous, next, actor) {
     for (const key of new Set([...oldEntries.keys(), ...entries.keys()])) {
       const old = oldEntries.get(key), entry = entries.get(key);
       if (same(old, entry)) continue;
-      const was = oldCategories.get(old?.categoryId)?.name ?? "Uncategorized";
-      const now = categories.get(entry?.categoryId)?.name ?? "Uncategorized";
+      const was = categoryName(oldCategories.get(old?.categoryId));
+      const now = categoryName(categories.get(entry?.categoryId));
       add({ category: entry ? now : was, subject: entry?.description ?? old.description,
         verb: old ? entry ? "changed" : "removed" : "added",
         before: entrySummary(old, was), after: entrySummary(entry, now) });
@@ -39,7 +40,7 @@ export function recordProjectActivity(previous, next, actor) {
       const old = oldCategories.get(key), category = categories.get(key);
       if (same(old, category)) continue;
       const summary = (c) => c ? [c.name, money(c.amount), c.owner, c.glCode].filter(Boolean).join(" · ") : "";
-      const name = category?.name ?? old.name;
+      const name = categoryName(category ?? old);
       add({ category: name, subject: `${name} allocation`, verb: old ? category ? "changed" : "removed" : "added",
         before: summary(old), after: summary(category) });
     }

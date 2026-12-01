@@ -57,6 +57,19 @@ test("book membership and the named actor of saved edits survive backup and rest
   assert.deepEqual(activeBudget(restored).activity, activeBudget(disk).activity);
 });
 
+test("edits in a blank legacy category still save and appear in Activity", () => {
+  const budget = project("unnamed");
+  const category = budget.categories[0];
+  category.name = "";
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: budget });
+  const entry = { id: "ticket", description: "Train ticket", categoryId: category.id, amount: 42, status: "planned", date: "2026-11-01", history: ["planned"] };
+  const updated = changeLibrary(library, { type: "update", project: { ...budget, expenses: [entry],
+    categories: budget.categories.map(c => c.id === category.id ? { ...c, amount: 50 } : c) } });
+  const saved = activeBudget(parseLibrary(serializeLibrary(updated)));
+  assert.deepEqual(saved.expenses, [entry]);
+  assert.deepEqual(saved.activity.events.map(e => e.category), ["Unnamed category", "Unnamed category"]);
+});
+
 test("only Pro can edit custom export IDs; Free hides them without losing the settings", () => {
   let library = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: project("winter") });
   const category = activeBudget(library).categories[0];
