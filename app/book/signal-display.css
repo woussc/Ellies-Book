@@ -78,7 +78,7 @@
 .signal-history-scale {grid-column:1/-1}
 .signal-history-zero {align-self:end}
 .signal-history figcaption {grid-column:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.signal-history figcaption time {white-space:nowrap}
+.signal-history figcaption time {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .signal-history figcaption time:last-child {text-align:right}
 .signal-history svg {display:block;width:100%;height:auto;max-height:105px;overflow:visible;margin:6px 0}
 .signal-history svg path {fill:none;vector-effect:non-scaling-stroke}

@@ -85,13 +85,14 @@ function Comparison({ budget, owner, section }: { budget:Budget; owner:string; s
 }
 
 const historyDate = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-const historyDateWithYear = new Intl.DateTimeFormat('en-US',{month:'numeric',day:'numeric',year:'2-digit',timeZone:'UTC'});
+const historyMonth = new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'});
 
 function History({ budget, owner }: { budget:Budget; owner:string }) {
   const history = paidHistory(budget,owner);
   if (!history) return null;
   const { start, end, points, amount } = history, first = Date.parse(start), last = Date.parse(end);
-  const dateFormat = start.slice(0,4) === end.slice(0,4) ? historyDate : historyDateWithYear;
+  const spansYears = start.slice(0,4) !== end.slice(0,4);
+  const axisDate = (date:string) => spansYears ? `${historyMonth.format(Date.parse(date))} ’${date.slice(2,4)}` : historyDate.format(Date.parse(date));
   const x = (date:string) => (Date.parse(date) - first) / (last - first) * 320;
   const y = (value:number) => 90 - value / amount * 82;
   const path = points.reduce((line, point) => `${line} H ${x(point.date)} V ${y(point.amount)}`, 'M 0 90') + ' H 320';
@@ -102,7 +103,7 @@ function History({ budget, owner }: { budget:Budget; owner:string }) {
       <path className="signal-history-axis" d="M0 0V90H320"/>
       <path className="signal-history-line" d={path}/>
     </svg>
-    <figcaption>{[start,end].map(date => <time key={date} dateTime={date} title={displayDate(date)}><span aria-hidden="true">{dateFormat.format(Date.parse(date))}</span><span className="sr-only">{displayDate(date)}</span></time>)}</figcaption>
+    <figcaption>{[start,end].map(date => <time key={date} dateTime={date} title={displayDate(date)}><span aria-hidden="true">{axisDate(date)}</span><span className="sr-only">{displayDate(date)}</span></time>)}</figcaption>
   </figure>;
 }
 

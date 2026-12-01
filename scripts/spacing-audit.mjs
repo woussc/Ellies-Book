@@ -72,7 +72,7 @@ for(const [i,profile] of modes.entries()){
  const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],
   board:{...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:'budget',x:2,y:0,w:2,h:1}]}}}};
  library=lm.changeLibrary(library,{type:'book',name:compact.name+' book',project:compact});
- const signal={...m.blankBudget(profile),id:'spacing-clear-signal-'+i,name:'Clear Signal QA '+profile,total:4800,budgetSet:true,created:true,period:b.period,startDate:b.startDate,endDate:b.endDate};
+ const signal={...m.blankBudget(profile),id:'spacing-clear-signal-'+i,name:'Clear Signal QA '+profile,total:4800,budgetSet:true,created:true,period:b.period,startDate:b.startDate,endDate:'2027-01-31'};
  const everyday=signal.categories[1];
  signal.expenses=[
   {...half.expenses[1],categoryId:everyday.id,date:'2026-11-03',amount:650},
@@ -583,11 +583,27 @@ for(const engine of engines){
     await snap('qa-over-budget',md,w);
     const history=p.locator('.category-grid-node .signal-history');
     if(w===390)assert.equal(await history.locator('xpath=ancestor::*[@data-folio-columns][1]').getAttribute('data-folio-columns'),'2');
-    for(const [iso,short] of [['2026-11-01','Nov 1'],['2026-11-30','Nov 30']]){
-     const label=history.locator(`time[datetime="${iso}"] span[aria-hidden="true"]`);
+    for(const [iso,short,full] of [['2026-11-01','Nov ’26','Nov 1, 2026'],['2027-01-31','Jan ’27','Jan 31, 2027']]){
+     const time=history.locator(`time[datetime="${iso}"]`),label=time.locator('span[aria-hidden="true"]');
      assert.equal(await label.innerText(),short);
+     assert.equal(await time.getAttribute('title'),full);
      assert.equal(await label.evaluate(el=>el.getClientRects().length),1,'Each date fits on one line');
     }
+    const captions=history.locator('figcaption');
+    assert.ok(await captions.evaluate(el=>{
+     const [start,end]=el.querySelectorAll('time');
+     return start.scrollWidth<=start.clientWidth+1 && end.scrollWidth<=end.clientWidth+1
+       && start.getBoundingClientRect().right<=end.getBoundingClientRect().left;
+    }),'Cross-year dates fit without overlap on the card');
+    assert.ok(await captions.evaluate(el=>{
+     el.style.width='40px';
+     const truncated=[...el.querySelectorAll('time')].every(label=>{
+      const style=getComputedStyle(label);
+      return label.scrollWidth>label.clientWidth && style.overflowX==='hidden' && style.textOverflow==='ellipsis';
+     });
+     el.style.removeProperty('width');
+     return truncated;
+    }),'Labels truncate instead of overlapping when squeezed');
     await history.screenshot({path:`${root}/${engine}-Household-${w}-qa-paid-history.png`});
     await budget.locator('.folio-grid-open').click();
     const labels=p.locator('.folio-tile-label .signal-stage');
