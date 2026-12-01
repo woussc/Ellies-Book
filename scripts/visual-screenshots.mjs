@@ -242,7 +242,13 @@ async function checkBoardLayout(page) {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await page.locator('.garden-links').count(),0,'Board is line-free');
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
-  await page.getByRole('button',{name:'Taller',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:/^(Move left|Wider|Earlier|Later)$/}).count(),0);
+  const budgetCard=page.locator('.folio-grid-node').filter({has:page.locator('[data-folio-content="budget"]')});
+  const originalBox=await budgetCard.boundingBox();
+  await budgetCard.locator('.folio-grid-open').click();
+  const selectedBox=await budgetCard.boundingBox();
+  assert.equal(selectedBox.height,originalBox.height,'Selection never adds editor height');
+  await budgetCard.focus();await budgetCard.press('Shift+ArrowDown');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   const after = await stored();
   const profile=page.viewportSize().width<=640?'phone':'web';
@@ -255,21 +261,24 @@ async function checkBoardLayout(page) {
   // threshold. Release must keep the requested authored width, not snap back.
   const initial=await stored(),category=initial.categories[0],rect=()=>stored().then(b=>b.board.folio.layouts[profile].find(r=>r.id===category.id));
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
-  await page.locator('.folio-layout-toolbar select').selectOption(category.id);
-  let foldedEdits=0;
-  while((await rect()).w>1){await page.getByRole('button',{name:'Narrower',exact:true}).click();foldedEdits++;}
   const card=page.locator('.folio-grid-node').filter({has:page.locator(`[data-folio-content="${category.id}"]`)});
-  await card.locator('.folio-grid-resize').scrollIntoViewIfNeeded();
+  await card.scrollIntoViewIfNeeded();await card.locator('.folio-grid-open').click();
+  const unfoldedWidth=(await rect()).w;
+  let foldedEdits=0;
+  for(let i=0;i<12;i++){const w=(await rect()).w;await card.focus();await card.press('Shift+ArrowLeft');if((await rect()).w===w)break;foldedEdits++;}
+  assert.equal(await card.evaluate(el=>el.classList.contains('folded')),true,'Keyboard reaches the readable compact minimum');
+  const foldedWidth=(await rect()).w;
+  await card.scrollIntoViewIfNeeded();
   const start=await card.evaluate(el=>({w:Number(getComputedStyle(el).gridColumnEnd.split('span ')[1]),pitch:(el.parentElement.getBoundingClientRect().width+16)/(innerWidth<=640?4:12)}));
-  const handle=await card.locator('.folio-grid-resize').boundingBox(),x=handle.x+handle.width/2,y=handle.y+handle.height/2;
-  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+start.pitch,y,{steps:8});
+  const handle=await card.locator('.folio-edge.e').boundingBox(),x=handle.x+handle.width-3,y=handle.y+handle.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+(unfoldedWidth-start.w)*start.pitch,y,{steps:8});
   await page.waitForFunction(id=>!document.querySelector(`[data-folio-content="${id}"]`).parentElement.classList.contains('folded'),category.id);
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.mouse.up();
-  assert.equal((await rect()).w,start.w+1,'A folded resize keeps its exact content-space width on release');
+  assert.equal((await rect()).w,unfoldedWidth,'A folded resize keeps its exact content-space width on release');
   assert.equal(await card.evaluate(el=>el.classList.contains('folded')),false,'The card remains expanded after release');
   await page.getByRole('button',{name:'Undo layout',exact:true}).click();
-  assert.equal((await rect()).w,1,'Undo restores the folded authored width');
+  assert.equal((await rect()).w,foldedWidth,'Undo restores the folded authored width');
   for(let i=0;i<foldedEdits;i++)await page.getByRole('button',{name:'Undo layout',exact:true}).click();
   const restored=await stored();assert.deepEqual(restored,initial,'Resize and Undo leave all project facts and the original layout intact');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();

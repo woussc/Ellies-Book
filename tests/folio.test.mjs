@@ -1,13 +1,91 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
+import {boardLayout} from '../app/book/board-model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+import {mergeFolioPlacement,restoreFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
 
 const measures=(minH={},minW={},folded=[])=>({minH,minW,folded:new Set(folded)});
 const at=(rects,id)=>rects.find(r=>r.id===id);
 const clear=rects=>rects.every((a,i)=>rects.every((b,j)=>i===j||!(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y)));
+
+test('wide compact names get clean unsaved default groups rather than displaced singleton holes',()=>{
+ const ids=['home','food','cloud','contractors','operations'],heights={budget:3,home:4,food:3,cloud:1,contractors:1,operations:1};
+ const desktop=defaultFolioRects(ids,false,heights,2);
+ assert.ok(clear(desktop));
+ assert.deepEqual(desktop.filter(r=>['cloud','contractors','operations'].includes(r.id)).map(r=>[r.x,r.y,r.w]),[[10,0,2],[10,1,2],[10,2,2]],'Desktop compact sidebar is contiguous');
+ const phone=defaultFolioRects(ids,true,heights,2);
+ assert.ok(clear(phone));
+ assert.deepEqual(phone.filter(r=>['cloud','contractors','operations'].includes(r.id)).map(r=>[r.x,r.y,r.w]),[[0,7,2],[2,7,2],[0,8,4]],'Phone compact pair fills the row and the trailing card uses full width');
+});
+
+test('two-column categories retain spending even with a prior compact marker',()=>{
+ const legacy={id:'legacy',x:0,y:0,w:2,h:3},compact={...legacy,id:'compact',x:2,compact:true};
+ assert.equal(folioNameOnly(legacy,2),false,'Existing amounts still fit and remain visible');
+ assert.equal(folioNameOnly(compact,2),false,'Prior experimental compact markers cannot hide spending');
+ assert.equal(folioNameOnly({...compact,w:3},2),false);
+ assert.equal(folioNameOnly({...compact,w:1},2),true,'A true one-column card still keeps its name');
+ const b=exampleBudget(),before=totals(b);
+ b.board={...boardLayout(b),folio:{windows:[],orders:{},layouts:{web:[legacy,compact]}}};
+ const restored=parseBook(serializeBook(b));
+ assert.deepEqual(restored.board.folio.layouts.web,[legacy,compact]);
+ assert.deepEqual(totals(restored),before);
+});
+
+test('full two-column summaries pack at 16px gaps without an unnecessary rounding row',()=>{
+ const body={budget:272,home:304,food:184,cloud:184,contractors:184,operations:184};
+ const heights=Object.fromEntries(Object.entries(body).map(([id,pixels])=>[id,folioMinimumRows(pixels,80)]));
+ const rects=defaultFolioRects(['home','food','cloud','contractors','operations'],false,heights,2);
+ const tracks=folioTracks(rects,body,80),starts=[0];for(const size of tracks)starts.push(starts.at(-1)+size+16);
+ for(const [above,below] of [['cloud','contractors'],['contractors','operations'],['budget','food']])assert.equal(starts[at(rects,below).y]-starts[at(rects,above).y]-body[above],16);
+ assert.equal(heights.home,4,'The taller first category keeps a separate row boundary');
+});
+
+test('ambiguous legacy heights are preserved; explicitly automatic heights stay content-sized',()=>{
+ const minimum=folioMinimumRows(184,80);
+ assert.equal(minimum,2);
+ assert.equal(folioCardHeight(184,3,minimum,80),272,'An unmarked prior resize cannot silently shrink');
+ assert.equal(folioCardHeight(184,3,minimum,80,false),184,'An explicitly automatic summary remains content-sized');
+ assert.equal(folioCardHeight(184,3,minimum,80,true),272,'A deliberate new vertical resize is honored');
+ assert.equal(folioCardHeight(184,4,minimum,80),368,'An unambiguously enlarged legacy card keeps its size');
+});
+
+test('new automatic spans and long-name sidebar bodies keep exact gaps without inflating wide peers',()=>{
+ const ids=['home','food','cloud','contractors','operations'],body={budget:272,home:304,food:184,cloud:200,contractors:216,operations:224};
+ const heights=Object.fromEntries(Object.entries(body).map(([id,pixels])=>[id,folioMinimumRows(pixels,80,ids.slice(2).includes(id))]));
+ const rects=defaultFolioRects(ids,false,heights,2),tracks=folioTracks(rects,body,80),starts=[0];
+ for(const h of tracks)starts.push(starts.at(-1)+h+16);
+ for(const [above,below] of [['cloud','contractors'],['contractors','operations']])
+  assert.equal(starts[at(rects,below).y]-starts[at(rects,above).y]-body[above],16);
+ assert.equal(heights.home,4,'The approved wide-card minimum is unchanged');
+ assert.ok(rects.every(r=>r.heightEdited===false),'Every new default explicitly records automatic height');
+ const saved=[{id:'cloud',x:10,y:0,w:2,h:3,heightEdited:false}];
+ assert.equal(fitFolioRects(saved,measures({cloud:2}),12)[0].h,2,'Marked automatic layout spans follow the measured minimum');
+ assert.equal(fitFolioRects(saved,measures(),12)[0].h,3,'An unvisited profile preserves its last known span');
+});
+
+test('explicit height intent survives the real backup validator without changing money',()=>{
+ const b=exampleBudget(),before=totals(b),rect={id:b.categories[0].id,x:0,y:0,w:2,h:3,heightEdited:true};
+ b.board={...boardLayout(b),folio:{windows:[],orders:{},layouts:{web:[rect]}}};
+ const restored=parseBook(serializeBook(b));
+ assert.deepEqual(restored.board.folio.layouts.web,[rect]);
+ assert.deepEqual(totals(restored),before);
+ rect.heightEdited='yes';
+ assert.throws(()=>serializeBook(b),/Folio height preference/);
+});
+
+test('hiding then restoring a shortened automatic card does not falsely displace its neighbor',()=>{
+ const authored=[{id:'a',x:0,y:0,w:2,h:3,heightEdited:false},{id:'b',x:0,y:2,w:2,h:2,heightEdited:false}];
+ const before=fitFolioRects(authored,measures({a:2,b:2}),12);
+ const hiddenSave=mergeFolioPlacement(authored,before,before);
+ const visible=fitFolioRects(hiddenSave.filter(r=>r.id!=='a'),measures({b:2}),12);
+ const all=hiddenSave.map(r=>at(visible,r.id)??r);
+ const restored=restoreFolioRects(all,new Set(['a','b']),new Set(['a']),12,8);
+ const saved=mergeFolioPlacement(hiddenSave,all,restored);
+ assert.deepEqual([at(saved,'b').x,at(saved,'b').y],[0,2],'A two-row automatic card fits above its original neighbor');
+ assert.equal(at(saved,'a').heightEdited,false,'Remembering its last measured span is not a manual resize');
+});
 
 test('Budget figures use measured currency so larger text stays whole at full phone width',()=>{
  assert.equal(folioBudgetColumns(350,9,true,168),1);
@@ -158,10 +236,13 @@ test('content-sized rows leave exactly 16px below Budget without stretching it t
  assert.deepEqual(folioTracks([{id:'a',x:0,y:0,w:1,h:1},{id:'b',x:0,y:3,w:1,h:1}],{a:72,b:80},80),[72,80,80,80]);
 });
 
-test('folded row peers reserve their longest label without stretching to full cards',()=>{
- const result=fitFolioRects([{id:'budget',x:0,y:0,w:10,h:5},{id:'long',x:10,y:0,w:1,h:2},{id:'short',x:11,y:0,w:1,h:1},{id:'below',x:11,y:1,w:1,h:1}],measures({budget:5,long:2,short:1,below:1},{},['long','short','below']),12);
- assert.equal(result.find(r=>r.id==='short').h,2);
- assert.ok(result.find(r=>r.id==='below').y>=2);
+test('folded cards keep their own height beside a taller folded peer',()=>{
+ for(const authoredHeight of [1,4]){
+  const result=fitFolioRects([{id:'budget',x:0,y:0,w:10,h:5},{id:'long',x:10,y:0,w:1,h:authoredHeight},{id:'short',x:11,y:0,w:1,h:1},{id:'below',x:11,y:1,w:1,h:1}],measures({budget:5,long:2,short:1,below:1},{},['long','short','below']),12);
+  assert.equal(result.find(r=>r.id==='long').h,Math.max(2,authoredHeight),'Own natural minimum and authored size are honored');
+  assert.equal(result.find(r=>r.id==='short').h,1,'A valid one-row drop stays one row beside natural or authored tall peers');
+  assert.equal(result.find(r=>r.id==='below').y,1);
+ }
 });
 
 test('pointer snapping follows content-sized row boundaries, not a fixed pixel pitch',()=>{

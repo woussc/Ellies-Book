@@ -1,5 +1,19 @@
-export function folioCardHeight(contentPixels,requestedRows,minimumRows,row){
- return Math.ceil(Math.max(contentPixels,requestedRows>minimumRows?requestedRows*(row+16)-16:0)/8)*8;
+export function folioCardHeight(contentPixels,requestedRows,minimumRows,row,heightEdited){
+ // Unmarked older layouts cannot distinguish an automatic span from a resize.
+ // Preserve their authored height; only an explicit false marks content sizing.
+ return Math.ceil(Math.max(contentPixels,heightEdited!==false&&requestedRows>minimumRows?requestedRows*(row+16)-16:0)/8)*8;
+}
+export function folioNameOnly(rect,currencyMinSpan){
+ return rect.w<currencyMinSpan;
+}
+export function folioMinimumRows(contentPixels,row,narrowSummary=false){
+ // Row tracks absorb the final eight-pixel rounding step without reserving
+ // a whole extra row and aligning a short summary with a taller Budget.
+ return Math.max(1,narrowSummary?Math.floor((contentPixels+16)/(row+16)):Math.ceil((contentPixels+8)/(row+16)));
+}
+export function folioRowLimit(rects,phone){
+ const reserve=Math.max(2,...rects.map(r=>r.h));
+ return Math.min(10000,Math.max(phone?14:8,...rects.map(r=>r.y+r.h+reserve)));
 }
 export function folioBudgetColumns(cardWidth,moneyLength,phone,currencyWidth=moneyLength*(phone?11:12)){
  return (cardWidth-42)/2<currencyWidth+26?1:2;
@@ -18,12 +32,66 @@ export function nearestFolioRow(starts,position,pitch){
  for(let i=1;i<starts.length;i++)if(Math.abs(starts[i]-position)<Math.abs(starts[nearest]-position))nearest=i;
  return nearest;
 }
-export function defaultFolioRects(ids,phone,heights={}){
+export function defaultFolioRects(ids,phone,heights={},compactSpan=1){
  const h=id=>heights[id]??1,budget=h('budget'),top=Math.max(h(ids[0]),phone?h(ids[1]):budget);
- const initial=phone?[{id:'budget',x:0,y:0,w:4,h:budget},{id:ids[0],x:0,y:budget,w:2,h:h(ids[0])},{id:ids[1],x:2,y:budget,w:2,h:h(ids[1])},{id:ids[2],x:0,y:budget+top,w:1,h:h(ids[2])},{id:ids[3],x:1,y:budget+top,w:1,h:h(ids[3])}]:[{id:'budget',x:4,y:0,w:6,h:budget},{id:ids[0],x:0,y:0,w:4,h:h(ids[0])},{id:ids[1],x:4,y:budget,w:6,h:h(ids[1])},{id:ids[2],x:10,y:0,w:1,h:h(ids[2])},{id:ids[3],x:11,y:0,w:1,h:h(ids[3])}];
- return initial.filter(r=>r.id).concat(ids.slice(4).map((id,i)=>({id,x:phone?2:i===0?10:(i-1)%3*4,y:phone?budget+top+i*h(id):i===0?Math.max(h(ids[2]),h(ids[3])):top+h(ids[1])+Math.floor((i-1)/3)*h(id),w:phone?2:i===0?2:4,h:h(id)})));
+ const compact=Math.max(1,Math.min(phone?4:2,compactSpan)),stacked=compact*2>(phone?4:2),compactHeight=stacked?h(ids[2])+h(ids[3]):Math.max(h(ids[2]),h(ids[3]));
+ const initial=phone?[{id:'budget',x:0,y:0,w:4,h:budget},{id:ids[0],x:0,y:budget,w:2,h:h(ids[0])},{id:ids[1],x:2,y:budget,w:2,h:h(ids[1])},{id:ids[2],x:0,y:budget+top,w:compact,h:h(ids[2])},{id:ids[3],x:stacked?0:compact,y:budget+top+(stacked?h(ids[2]):0),w:compact,h:h(ids[3])}]:[{id:'budget',x:4,y:0,w:6,h:budget},{id:ids[0],x:0,y:0,w:4,h:h(ids[0])},{id:ids[1],x:4,y:budget,w:6,h:h(ids[1])},{id:ids[2],x:10,y:0,w:compact,h:h(ids[2])},{id:ids[3],x:stacked?10:10+compact,y:stacked?h(ids[2]):0,w:compact,h:h(ids[3])}];
+ const result=initial.filter(r=>r.id).concat(ids.slice(4).map((id,i)=>({id,x:phone?(compact>1?0:2):i===0?10:(i-1)%3*4,y:phone?budget+top+(compact>1?compactHeight:0)+i*h(id):i===0?compactHeight:top+h(ids[1])+Math.floor((i-1)/3)*h(id),w:phone?(compact>1?4:2):i===0?2:4,h:h(id)})));
+ return result.map(r=>({...r,heightEdited:false}));
 }
 const overlaps=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+// Keep every unaffected card fixed. Collisions take the nearest free slot,
+// with reading order as the tie-break. A full grid rejects the whole edit.
+export function pushFolioRects(rects,target,columns,maxRows){
+ if(target.x<0||target.y<0||target.x+target.w>columns||target.y+target.h>maxRows)return null;
+ const peers=rects.filter(r=>r.id!==target.id),placed=[target,...peers.filter(r=>!overlaps(r,target))];
+ for(const r of peers.filter(r=>overlaps(r,target))){
+  let best=null,distance=Infinity;
+  for(let y=0;y<=maxRows-r.h;y++)for(let x=0;x<=columns-r.w;x++){
+   const d=Math.abs(x-r.x)+Math.abs(y-r.y),p={...r,x,y};
+   if(d<distance&&!placed.some(a=>overlaps(a,p))){best=p;distance=d;}
+  }
+  if(!best)return null;
+  placed.push(best);
+ }
+ return rects.map(r=>placed.find(p=>p.id===r.id));
+}
+export function restoreFolioRects(rects,wanted,previouslyHidden,columns,maxRows){
+ let visible=rects.filter(r=>wanted.has(r.id)&&!previouslyHidden.has(r.id));
+ for(const remembered of rects.filter(r=>wanted.has(r.id)&&previouslyHidden.has(r.id))){
+  let next=pushFolioRects([...visible,remembered],remembered,columns,maxRows);
+  if(!next){
+   const options=[];
+   for(let y=0;y<=maxRows-remembered.h;y++)for(let x=0;x<=columns-remembered.w;x++)options.push({...remembered,x,y});
+   options.sort((a,b)=>(Math.abs(a.x-remembered.x)+Math.abs(a.y-remembered.y))-(Math.abs(b.x-remembered.x)+Math.abs(b.y-remembered.y))||a.y-b.y||a.x-b.x);
+   for(const target of options){next=pushFolioRects([...visible,target],target,columns,maxRows);if(next)break;}
+  }
+  if(!next)return null;
+  visible=next;
+ }
+ return rects.map(r=>visible.find(v=>v.id===r.id)??r);
+}
+// Only deliberate changes cross from responsive content space into storage.
+// In particular, an untouched peer must return to its authored slot later.
+export function mergeFolioPlacement(authored,before,after,editedId){
+ // Automatic h is a last-measured hint for restoration while unmounted, not an authored size.
+ return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;const edited=source.id===editedId,heightChanged=edited&&a.h!==b.h;return {...source,x:edited||a.x!==b.x?b.x:source.x,y:edited||a.y!==b.y?b.y:source.y,w:edited&&a.w!==b.w?b.w:source.w,h:heightChanged||source.heightEdited===false?b.h:source.h,...(heightChanged?{heightEdited:true}:{})};});
+}
+export function folioDragTarget(rect,edge,dx,dy,{pitch,rows,rowPitch,columns,maxRows,minW=1,minH=1}){
+ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),r={...rect};
+ const at=i=>rows[i]??rows.at(-1)+(i-rows.length+1)*rowPitch;
+ const rowAt=p=>nearestFolioRow(rows,p,rowPitch);
+ if(edge==='move'){
+  r.x=clamp(Math.round(rect.x+dx/pitch),0,columns-rect.w);
+  r.y=clamp(rowAt(at(rect.y)+dy),0,maxRows-rect.h);
+ }else{
+  if(edge.includes('e'))r.w=clamp(Math.round(rect.w+dx/pitch),minW,columns-rect.x);
+  if(edge.includes('w')){r.x=clamp(Math.round(rect.x+dx/pitch),0,rect.x+rect.w-minW);r.w=rect.x+rect.w-r.x;}
+  if(edge.includes('s'))r.h=clamp(rowAt(at(rect.y+rect.h)+dy)-rect.y,minH,maxRows-rect.y);
+  if(edge.includes('n')){r.y=clamp(rowAt(at(rect.y)+dy),0,rect.y+rect.h-minH);r.h=rect.y+rect.h-r.y;}
+ }
+ return r;
+}
 export function hydrateFolioRects(saved,defaults){
  const ids=new Set(defaults.map(r=>r.id)),known=new Set(saved?.map(r=>r.id)),missing=defaults.filter(r=>!known.has(r.id));
  return {rects:[...(saved??[]).filter(r=>ids.has(r.id)),...missing],unsaved:new Set(missing.map(r=>r.id))};
@@ -33,29 +101,20 @@ export function hydrateFolioRects(saved,defaults){
 function resolveFolio(authored,m,columns,unsaved=new Set()){
  return authored.map((r,i)=>{
   const w=Math.min(columns,Math.max(r.w,m.minW[r.id]??1));
-  return {id:r.id,i,late:unsaved.has(r.id),x:Math.max(0,Math.min(columns-w,r.x)),y:Math.max(0,r.y),w,h:Math.max(r.h,m.minH[r.id]??1)};
+  return {id:r.id,i,late:unsaved.has(r.id),x:Math.max(0,Math.min(columns-w,r.x)),y:Math.max(0,r.y),w,h:r.heightEdited===false?m.minH[r.id]??r.h:Math.max(r.h,m.minH[r.id]??1)};
  });
 }
-function packFolio(rects,folded=new Set(),first){
- let current=rects;
- for(let round=0;round<=rects.length*4;round++){
-  const placed=[],order=[...current].sort((a,b)=>(b.id===first)-(a.id===first)||!!a.late-!!b.late||a.y-b.y||a.x-b.x||a.i-b.i);
-  for(const source of order){
-   const r={...source};
-   for(let hits;(hits=placed.filter(p=>overlaps(r,p))).length;)r.y=Math.max(...hits.map(p=>p.y+p.h));
-   placed.push(r);
-  }
-  let grew=false;
-  for(const r of placed)if(folded.has(r.id)){
-   const h=Math.max(...placed.filter(p=>folded.has(p.id)&&p.y===r.y).map(p=>p.h));
-   if(h>r.h){r.h=h;grew=true;}
-  }
-  current=placed;if(!grew)break;
+function packFolio(rects,first){
+ const placed=[],order=[...rects].sort((a,b)=>(b.id===first)-(a.id===first)||!!a.late-!!b.late||a.y-b.y||a.x-b.x||a.i-b.i);
+ for(const source of order){
+  const r={...source};
+  for(let hits;(hits=placed.filter(p=>overlaps(r,p))).length;)r.y=Math.max(...hits.map(p=>p.y+p.h));
+  placed.push(r);
  }
- return current.sort((a,b)=>a.i-b.i);
+ return placed.sort((a,b)=>a.i-b.i);
 }
 export function fitFolioRects(authored,measures,columns,unsaved){
- return packFolio(resolveFolio(authored,measures,columns,unsaved),measures.folded);
+ return packFolio(resolveFolio(authored,measures,columns,unsaved));
 }
 export function editorFolioRects(content,selected,chromeRows){
  return packFolio(content.map(r=>({...r,late:false,h:r.h+(r.id===selected?Math.max(0,chromeRows):0)})));
@@ -68,6 +127,7 @@ export function commitFolioEdit(authored,measures,columns,id,delta,unsaved){
  const keys=['x','y','w','h'].filter(k=>delta[k]!==undefined&&delta[k]!==seen[k]);
  if(!keys.length)return authored;
  const source=authored.find(r=>r.id===id),edited={...source};
+ if(keys.includes('h'))edited.heightEdited=true;
  for(const k of keys)edited[k]=k==='w'?Math.min(columns,Math.max(id==='budget'?2:1,delta.w)):Math.max(k==='h'?1:0,delta[k]);
  if(source.w===1&&delta.w<seen.w)edited.w=1;
  // Width changes may also need a column adjustment. Persist that same in-bounds
@@ -75,7 +135,7 @@ export function commitFolioEdit(authored,measures,columns,id,delta,unsaved){
  edited.x=Math.min(edited.x,columns-edited.w);
  let next=authored.map(r=>r.id===id?edited:r);
  const self=resolveFolio(next,measures,columns).find(r=>r.id===id);
- const wanted=packFolio(content.map(r=>r.id===id?{...self,y:keys.includes('y')?self.y:seen.y}:r),measures.folded,id);
+ const wanted=packFolio(content.map(r=>r.id===id?{...self,y:keys.includes('y')?self.y:seen.y}:r),id);
  for(let round=0;round<=authored.length;round++){
   const got=fitFolioRects(next,measures,columns),off=wanted.filter((w,i)=>got[i].y!==w.y).map(w=>w.id);
   if(!off.length)break;

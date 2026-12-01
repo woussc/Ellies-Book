@@ -74,7 +74,8 @@ for(const engine of engines){
  const finances=l=>JSON.stringify(l.books.flatMap(b=>b.projects).map(b=>{const x=structuredClone(b);delete x.board;return x;}).sort((a,b)=>a.id.localeCompare(b.id)));
  let baseline=null;
  async function snap(state,md,w,{shot=true}={}){
-  await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(90);
+  // Sample final geometry, not a content reflow's FLIP transition.
+  await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
   const data=await p.evaluate((state)=>{
    const modal=document.querySelector('dialog[open],.ai-sheet');
    const visible=e=>{let r=e.getBoundingClientRect();const closed=e.closest('details:not([open])');return (!closed||closed.querySelector('summary')?.contains(e))&&r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&(!modal||modal.contains(e));};
@@ -307,7 +308,7 @@ for(const engine of engines){
      await p.locator('.auto-sort-offer').waitFor({state:'visible'});
      assert.equal(lm.activeBudget(await getLibrary()).expenses.length,before.expenses.length+1,'Learning starts only after one saved entry');
      await snap(state,md,w,{shot:shots});await click('Not now');
-    }catch(error){console.error('Learning scenario failed',JSON.stringify({engine,mode:md,width:w,state,fields:await p.locator('.spending-form input,.spending-form select').evaluateAll(fields=>fields.map(e=>({type:e.type,value:e.value,valid:e.validity.valid}))),notice:await p.locator('.entries-notice').textContent().catch(()=>null)}));throw error;}
+    }catch(error){await p.screenshot({path:`${root}/${engine}-${md.replaceAll(' ','-')}-${w}-learning-failure.png`,fullPage:true});console.error('Learning scenario failed',JSON.stringify({engine,mode:md,width:w,state,modals:await p.locator('dialog[open]').allTextContents(),fields:await p.locator('.spending-form input,.spending-form select').evaluateAll(fields=>fields.map(e=>({type:e.type,value:e.value,valid:e.validity.valid}))),notice:await p.locator('.entries-notice').textContent().catch(()=>null)}));throw error;}
     finally{await offerContext.close();p=mainPage;baseline=savedBaseline;}
    }
    await p.locator('.auto-sort-toggle').click();await snap('auto-sort-rules',md,w,{shot:shots});
@@ -406,9 +407,9 @@ for(const engine of engines){
    if(w===320){
     const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
     assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
-    await click('Edit layout');await p.locator('.folio-layout-toolbar select').selectOption(category.id);
+    await click('Edit layout');await card.locator('.folio-grid-open').click();
     const before=await card.evaluate(el=>el.getBoundingClientRect().x);
-    await click('Move right');assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
+    await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
     await click('Undo layout');await click('Finish editing layout');
    }
   }
