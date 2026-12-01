@@ -365,6 +365,18 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
+   assert.ok(await p.locator('.signal-card-heading, .product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
+    const s=getComputedStyle(el);return parseFloat(s.borderTopWidth)>=1&&s.borderTopColor!=='transparent'&&s.borderTopColor!=='rgba(0, 0, 0, 0)';
+   })),'Tappable headings and navigation have visible outlines before hover or focus');
+   if(w===768){
+    const previous=lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'];
+    await click('Edit layout');
+    const budgetCard=p.locator('.budget-grid-node');
+    await budgetCard.focus();await budgetCard.press('ArrowDown');
+    await click('Undo layout');
+    assert.deepEqual(lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'],previous,'Undo restores the authored tablet key, not its inherited desktop fallback');
+    await click('Finish editing layout');
+   }
    const plannedSource=p.locator('.signal-planned-node');
    const plannedTotal=await plannedSource.locator('.signal-planned-value>.money').innerText();
    await plannedSource.locator('.signal-card-heading').click();
