@@ -165,7 +165,7 @@ export function changeLibrary(library, action) {
       ),
     );
     const project = { ...action.project, sample: false };
-    if (ids.has(project.id) || project.id === EXAMPLE_ID) project.id = newId();
+    if (ids.has(project.id) || project.id === EXAMPLE_ID || project.id === library.example?.id) project.id = newId();
     if (action.type === "book") {
       next = {
         ...library,
@@ -238,7 +238,7 @@ export function changeLibrary(library, action) {
 }
 
 export function updateLibraryProject(library, project) {
-  if (library.example?.id === project.id)
+  if (project.sample && library.example?.id === project.id)
     return { ...library, example: recordProjectActivity(library.example, project, library.profile.name) };
   return { ...library, books: library.books.map(book => ({ ...book, projects: book.projects.map(previous =>
     previous.id === project.id ? recordProjectActivity(previous, project, library.profile.name) : previous) })) };
@@ -252,6 +252,7 @@ export function restoreLibrary(library, markdown) {
     : { books: [{ name: "Restored book", projects: [parseBook(markdown)] }] };
   let merged = library;
   const usedIds=new Set(library.books.flatMap(b=>b.projects.map(p=>p.id)));
+  if (library.example) usedIds.add(library.example.id);
   for (const book of incoming.books) {
     let bookId;
     // A restored copy can sit beside its original. Import history points into

@@ -104,6 +104,20 @@ test("Pro category export preserves the finance code beside the custom ID in eve
   assert.match(Buffer.from(folioWorkbook(snapshot)).toString(), /project:coded\/custom:CUSTOM[^\r\n]*?>007400<\/t>/);
 });
 
+test("an old Markdown backup of the retained example restores as an independently editable project", () => {
+  const library = changeLibrary(emptyLibrary(), { type: "example" });
+  const restored = restoreLibrary(library, serializeBook(library.example));
+  const copy = activeBudget(restored);
+  assert.notEqual(copy.id, library.example.id);
+  for (const current of [restored, { ...restored, activeProjectId: library.example.id, books: [{
+    ...restored.books[0], projects: [{ ...copy, id: library.example.id }],
+  }] }]) {
+    const updated = changeLibrary(current, { type: "update", project: { ...activeBudget(current), notes: "Personal edit" } });
+    assert.equal(activeBudget(updated).notes, "Personal edit");
+    assert.deepEqual(updated.example, library.example);
+  }
+});
+
 test("legacy Markdown becomes one book and project without touching the saved original", () => {
   const budget = project("old", "Our November");
   budget.notes = "---\ntags: [home]\n---\n[[category-0|People]]\n";
