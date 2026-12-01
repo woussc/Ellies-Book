@@ -475,6 +475,14 @@ for(const engine of engines){
    assert.equal(await selectedTarget.innerText(),longCategory);
    assert.ok(await labelFitsSelect(selectedTarget),'Profile category label fits its select');
    await snap('profile-long-category',md,w,{shot:shots});
+   if(w===390){
+    await p.getByLabel('Card color',{exact:true}).fill('#f47932');
+    await click('Save codes & colors');
+    const alert=p.locator('.customization-form').getByRole('alert');
+    await alert.getByText(/Orange, red and green are reserved/).waitFor();
+    assert.equal(await alert.locator('svg[aria-hidden="true"]').count(),1,'The reserved-color alert includes the error glyph');
+    await snap('profile-reserved-color-error',md,w,{shot:true});
+   }
    for(const n of [1,2]){
     await picker.selectOption({label:`${activityBook.name} · General (${n})`});
     assert.equal(await picker.inputValue(),activityBook.projects.filter(project=>project.name==='General')[n-1].id);
