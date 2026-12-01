@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import * as m from '../app/book/model.mjs';
 import * as lm from '../app/book/library-model.mjs';
+import {boardLayout} from '../app/book/board-model.mjs';
 import {prepareRepeats,openPeriod} from '../app/book/repeat-model.mjs';
 import {carryoverFixture} from './carryover-fixtures.mjs';
 import {newProjectActivity} from '../app/book/activity-model.mjs';
@@ -68,6 +69,9 @@ for(const [i,profile] of modes.entries()){
  const half={...structuredClone(b),id:'spacing-half-currency-'+i,name:'Half width currency '+profile,total:1200};
  half.expenses=half.expenses.map((e,j)=>{const status=j===0?'paid':'planned';return {...e,amount:j===0?1000:.01,status,history:[status]};});
  library=lm.changeLibrary(library,{type:'book',name:'Half width currency '+profile+' book',project:half});
+ const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],
+  board:{...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:'budget',x:2,y:0,w:2,h:1}]}}}};
+ library=lm.changeLibrary(library,{type:'book',name:compact.name+' book',project:compact});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
  const empty={...m.blankBudget(profile),id:'spacing-empty-'+i,name:'Empty '+profile,total:100,created:true,categories:[],startDate:'2026-11-01',endDate:'2026-11-30'};
@@ -555,6 +559,13 @@ for(const engine of engines){
     await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
     await click('Undo layout');await click('Finish editing layout');
    }
+  }
+  if(selectedWidths.includes(430)){
+   await p.setViewportSize({width:430,height:844});await openProject('Compact budget '+md);await nav('Board');
+   const compactBudget=p.locator('.budget-grid-node');
+   assert.equal(await compactBudget.getAttribute('data-folio-columns'),'2','A fitting phone Budget keeps its saved two-column span');
+   assert.equal(await compactBudget.evaluate(el=>getComputedStyle(el).gridColumnStart),'3','A fitting phone Budget keeps its saved x position');
+   await snap('compact-phone-budget',md,430,{shot:true});
   }
   await openProject('Empty '+md);
   for(const w of selectedWidths){

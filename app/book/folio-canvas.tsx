@@ -72,7 +72,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   const advance=(r.id==='budget'?(phone?32:40):phone?18:24)*.6,currencyWidth=moneyWidths[r.id]??Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance),moneyWidth=currencyWidth+34;
   let minWidth=Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&minWidth>2)minWidth=4;
   if(!stack&&r.id!=='budget'&&(preview||!unsaved.has(r.id))&&folioNameOnly(authored.find(a=>a.id===r.id)??r,minWidth))foldedIds.add(r.id);
-  minWidths[r.id]=stack?Math.max(2,minWidth):r.id==='budget'?(phone?4:folioBudgetMinSpan(width,currencyWidth,false)):foldedIds.has(r.id)?compactSpan(r.id):Math.max(compactSpan(r.id),minWidth);
+  minWidths[r.id]=stack?Math.max(2,minWidth):r.id==='budget'?folioBudgetMinSpan(width,currencyWidth,phone):foldedIds.has(r.id)?compactSpan(r.id):Math.max(compactSpan(r.id),minWidth);
  }
  const isFolded=(r:FolioRect)=>!stack&&foldedIds.has(r.id);
  const rowMinimums={...naturalMinimums,...(!stack&&!preview?Object.fromEntries(defaults.filter(r=>unsaved.has(r.id)).map(r=>[r.id,r.h])):{})};
@@ -198,7 +198,7 @@ function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,onEntrie
    {project&&data.approved===null&&data.exposure>0&&<span className="signal-warning"><SignalIcon kind="warning"/>Unbudgeted</span>}
    {project&&data.approved===0&&!data.count&&<p className="signal-meta">0 entries</p>}
    <div className="signal-chart" key={display}><SignalChart budget={budget} owner={id} display={display}/></div>
-   {project?<><SignalFigures data={data} project stacked={long}/><p className="signal-footer">Planned is separate. It does not reduce Left.</p></>:<>
+   {project?<><SignalFigures data={data} project stacked={long||width<215}/><p className="signal-footer">Planned is separate. It does not reduce Left.</p></>:<>
     {display==='values'&&width>=215&&entries.length>0?<div className="folio-grid-previews signal-previews">{entries.slice(0,3).map(e=><button className="folio-preview" key={e.id} onClick={()=>onEntry(e.id)}><span>{e.description}</span><strong className="money">{money(e.amount)}</strong><small><SignalStage stage={e.status}/> · {displayDate(e.date)}{e.notes?' · Note':''}</small></button>)}</div>:<SignalFigures data={{...data,paid:0}} project={false}/>}
     {entries.length===0&&onEntries?<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Entries</button>:<button className="folio-grid-open-tail" aria-label={`Open ${title} smart stack`} onClick={onOpen}>{entries.length} {entries.length===1?'entry':'entries'} · {budget.name}</button>}
    </>}
