@@ -74,7 +74,7 @@
 .signal-comparison>div>div:first-child,.signal-history-scale,.signal-history figcaption {display:flex;align-items:baseline;justify-content:space-between;gap:2px 8px;flex-wrap:wrap;font-size:12px}
 .signal-comparison-track {margin-top:4px;min-height:7px}
 .signal-comparison figcaption,.signal-history figcaption,.signal-history .signal-history-zero {font-size:11px;color:var(--muted)}
-.signal-history {--history-columns:32px minmax(0,1fr);--history-gap:8px;display:grid;grid-template-columns:var(--history-columns);column-gap:var(--history-gap);container-type:inline-size}
+.signal-history {--history-columns:34px minmax(0,1fr);--history-gap:8px;display:grid;grid-template-columns:var(--history-columns);column-gap:var(--history-gap);container-type:inline-size}
 .signal-history-scale {grid-column:1/-1}
 .signal-history-zero {align-self:end}
 .signal-history figcaption {grid-column:1/-1;display:grid;grid-template-columns:var(--history-columns);column-gap:var(--history-gap)}
@@ -97,6 +97,7 @@
 .signal-history-axis {stroke:var(--signal-left)}
 .signal-history-line {stroke:var(--signal-paid);stroke-width:2}
 .signal-headline .money,.signal-figures .money,.signal-meta .money,.signal-ring .money,.signal-comparison .money,.signal-history .money {white-space:normal;overflow-wrap:anywhere}
+.signal-history .signal-history-zero {white-space:nowrap}
 @media (min-width:1001px) {
   .app-shell .product-topbar {padding-inline:64px;min-height:68px}
   .app-shell main {padding-inline:64px}
