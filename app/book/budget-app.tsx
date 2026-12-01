@@ -528,6 +528,18 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const currentBook = library.books.find(book => book.projects.some(project => project.id === budget.id));
   const plan = library.profile.plan ?? "Free";
   const reportCustom = page === "report" ? reportCustomization(budget, plan) : [];
+  const notification = toast && page !== "spend" && (
+    <div
+      className={`toast toast-${toast.kind}${page === "start" ? " setup-toast" : ""}`}
+      role={toast.kind === "error" ? "alert" : "status"}
+    >
+      <Icon name={toast.kind === "success" ? "check" : toast.kind} size={18} />
+      {toast.text}
+      <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
+        <Icon name="close" size={16} />
+      </button>
+    </div>
+  );
   function saveAccount(action: LibraryAction, success: string) {
     try {
       if (!libraryAction(action)) return "Could not save this change to this device.";
@@ -639,6 +651,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
             </div>
           )}
           {legacy && ["start", "books", "profile"].includes(page) && <div className="legacy-notice"><p>Your earlier Function Budget Studio data stays unchanged on this device.</p><button className="secondary" onClick={() => download(legacy,"ellies-book-legacy-copy.json","application/json")}>Download earlier data</button></div>}
+          {page === "start" && notification}
           {needsBudget ? (
             <>
               {header(
@@ -1428,22 +1441,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
         ))}
       </nav>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
-      {toast && page!=='spend' && (
-        <div
-          className={`toast toast-${toast.kind}`}
-          role={toast.kind === "error" ? "alert" : "status"}
-        >
-          <Icon name={toast.kind === "success" ? "check" : toast.kind} size={18} />
-          {toast.text}
-          <button
-            className="icon-button"
-            aria-label="Dismiss notification"
-            onClick={() => setToast(null)}
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
+      {page !== "start" && notification}
     </div>
   );
 }

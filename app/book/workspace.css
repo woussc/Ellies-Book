@@ -239,6 +239,14 @@
   background: var(--surface);
   cursor: pointer;
 }
+.toast.setup-toast {
+  position: static;
+  transform: none;
+  margin: 0 auto 16px;
+  max-width: 100%;
+  width: fit-content;
+  animation: none;
+}
 .setup-actions {
   display: flex;
   justify-content: space-between;
