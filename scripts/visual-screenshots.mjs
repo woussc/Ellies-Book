@@ -249,7 +249,9 @@ async function checkBoardLayout(page, viewport) {
   await budgetCard.focus();await budgetCard.press('Shift+ArrowDown');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   const after = await stored();
-  const profile=page.viewportSize().width<=640?'phone':'web';
+  const profile=page.viewportSize().width<=640?'phone':page.viewportSize().width<1100?'web:tablet':'web';
+  const columns=profile==='phone'?4:profile==='web:tablet'?8:12;
+  const displayProfile=profile==='phone'?'phone':'web';
   const height=after.board.folio.layouts[profile].find(rect=>rect.id==='budget').h;
   delete before.board; delete after.board;
   assert.deepEqual(after,before,'Layout must not change records, notes, or money');
@@ -267,7 +269,7 @@ async function checkBoardLayout(page, viewport) {
   assert.equal(await card.evaluate(el=>el.classList.contains('folded')),true,'Keyboard reaches the readable compact minimum');
   const foldedWidth=(await rect()).w;
   await card.scrollIntoViewIfNeeded();
-  const start=await card.evaluate(el=>({w:Number(getComputedStyle(el).gridColumnEnd.split('span ')[1]),pitch:(el.parentElement.getBoundingClientRect().width+16)/(innerWidth<=640?4:12)}));
+  const start=await card.evaluate((el,columns)=>({w:Number(getComputedStyle(el).gridColumnEnd.split('span ')[1]),pitch:(el.parentElement.getBoundingClientRect().width+16)/columns}),columns);
   const handle=await card.locator('.folio-edge.e').boundingBox(),x=handle.x+handle.width-3,y=handle.y+handle.height/2;
   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+(unfoldedWidth-start.w)*start.pitch,y,{steps:8});
   await page.waitForFunction(id=>!document.querySelector(`[data-folio-content="${id}"]`).parentElement.classList.contains('folded'),category.id);
@@ -316,7 +318,7 @@ async function checkBoardLayout(page, viewport) {
   await budgetCard.locator('.signal-allocation').waitFor();
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   await page.reload({waitUntil:'networkidle'});
-  assert.equal((await stored()).board.folio.displays[profile].budget,'allocation');
+  assert.equal((await stored()).board.folio.displays[displayProfile].budget,'allocation');
   assert.deepEqual(folioSnapshot(await stored()),beforeDisplay,'Display changes must not change records or exports');
 }
 
