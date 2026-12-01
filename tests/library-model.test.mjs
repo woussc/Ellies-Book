@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { newProjectActivity, projectActivity } from "../app/book/activity-model.mjs";
 import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "../app/book/folio-export.mjs";
 import {
   blankBudget,
@@ -33,6 +34,16 @@ const storage = (initial = {}) => {
     removeItem: (k) => data.delete(k),
   };
 };
+
+test("creation keeps the creating profile while older events use the book owner", () => {
+  const budget = { ...project("new", "Kitchen"), ...newProjectActivity("Shuai", "Kitchen") };
+  const [created] = projectActivity(budget, "Avery");
+  assert.equal(created.actor, "Shuai");
+  assert.equal(created.verb, "created");
+  assert.equal(created.subject, "Kitchen");
+  assert.equal(projectActivity({ ...budget, activity: undefined }, "Avery")[0].actor, "Avery");
+  assert.equal(projectActivity({ ...budget, activity: undefined })[0].actor, "Local owner");
+});
 
 test("book membership and the named actor of saved edits survive backup and restore", () => {
   let library = changeLibrary(emptyLibrary(), { type: "profile", name: "Shuai" });

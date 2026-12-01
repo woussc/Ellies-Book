@@ -15,6 +15,13 @@ export function makeActivity(actor, event) {
   return { ...event, id: crypto.randomUUID(), at: new Date().toISOString(), actor: actor || "Local owner" };
 }
 
+export function newProjectActivity(actor, name) {
+  const event = makeActivity(actor, { category: "Project", subject: name, verb: "created" });
+  return { activity: { legacyCount: 0, events: [event] }, events: [
+    { at: event.at, text: "Project created with its own budget and categories" },
+  ] };
+}
+
 export function recordProjectActivity(previous, next, actor) {
   const events = [];
   const add = (event) => events.push(makeActivity(actor, event));
@@ -65,10 +72,10 @@ export function recordProjectActivity(previous, next, actor) {
   return { ...next, activity: { ...activity, events: [...activity.events, ...events] } };
 }
 
-export function projectActivity(project) {
+export function projectActivity(project, owner = "Local owner") {
   const legacy = project.events.slice(0, project.activity?.legacyCount ?? project.events.length);
   return [
-    ...legacy.map((event, index) => ({ id: `legacy-${index}`, at: event.at, actor: "Unknown",
+    ...legacy.map((event, index) => ({ id: `legacy-${index}`, at: event.at, actor: owner,
       category: "Project", subject: event.text, verb: "recorded" })),
     ...(project.activity?.events ?? []),
   ];

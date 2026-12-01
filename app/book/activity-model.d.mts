@@ -12,4 +12,5 @@ export type ActivityEvent = {
   detail?: string;
 };
 export type ProjectActivity = { legacyCount: number; events: ActivityEvent[] };
-export function projectActivity(project: Budget): ActivityEvent[];
+export function projectActivity(project: Budget, owner?: string): ActivityEvent[];
+export function newProjectActivity(actor: string, name: string): Pick<Budget, "activity" | "events">;

@@ -12,14 +12,17 @@ import {
 import type { Budget } from "./model.mjs";
 import type { Library, LocalBook, MemberRole } from "./library-model.mjs";
 import { MemberEditor, MemberRows, initials } from "./account-pages";
+import { newProjectActivity } from "./activity-model.mjs";
 
 export function BookSetup({
   book,
+  actor,
   onCreate,
   onCancel,
   onExample,
 }: {
   book?: LocalBook;
+  actor: string;
   onCreate: (bookName: string, project: Budget) => void;
   onCancel: () => void;
   onExample: () => void;
@@ -65,9 +68,10 @@ export function BookSetup({
     }
     if (endDate < startDate) { setError("End date must be on or after start date."); return; }
     const project = blankBudget(profile);
+    const title = projectName.trim() || "General";
     onCreate(book?.name ?? name.trim(), {
       ...project,
-      name: projectName.trim() || "General",
+      name: title,
       total: round(total),
       period,
       startDate,
@@ -80,12 +84,7 @@ export function BookSetup({
         owner: "",
         glCode: "",
       })),
-      events: [
-        {
-          text: "Project created with its own budget and categories",
-          at: new Date().toISOString(),
-        },
-      ],
+      ...newProjectActivity(actor || book?.owner || "", title),
     });
   }
   return (
