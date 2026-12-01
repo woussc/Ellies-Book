@@ -54,7 +54,8 @@ test('stopping a repeat records the action as well as removing Planned occurrenc
   assert.ok(project.expenses.length<previous.expenses.length);
   const saved=activeBudget(changeLibrary(library,{type:'update',project}));
   assert.ok(saved.activity.events.some(e=>e.verb==='removed'&&e.subject==='Rent'));
-  assert.ok(saved.activity.events.some(e=>e.subject===project.events.at(-1).text&&e.at===project.events.at(-1).at));
+  assert.ok(saved.activity.events.some(e=>e.detail===project.events.at(-1).text));
+  assert.ok(!saved.activity.events.some(e=>e.verb==='recorded'));
 });
 
 test('this entry only is default; future amount edits preserve earlier records and paid future occurrences',()=>{

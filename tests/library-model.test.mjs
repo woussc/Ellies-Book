@@ -69,6 +69,21 @@ test("an entry rename shows the old and new descriptions in Activity", () => {
   assert.match(event.after, /^Airport train · /);
 });
 
+test("a corrected entry is one saved row with the explicit audit message as detail", () => {
+  const budget = project("correction");
+  const entry = { id: "bill", description: "Plumber booking", categoryId: budget.categories[0].id,
+    amount: 42, status: "committed", date: "2026-11-01", history: ["committed"] };
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: { ...budget, expenses: [entry] } });
+  const text = "Corrected Plumber booking: Status: committed → paid";
+  const updated = changeLibrary(library, { type: "update", project: { ...activeBudget(library),
+    expenses: [{ ...entry, status: "paid", history: ["committed", "paid"] }],
+    events: [{ text, at: "2026-11-01T09:00:00.000Z" }] } });
+  const [event, ...rest] = activeBudget(parseLibrary(serializeLibrary(updated))).activity.events;
+  assert.deepEqual(rest, []);
+  assert.equal(event.subject, entry.description);
+  assert.equal(event.detail, text);
+});
+
 test("edits in a blank legacy category still save and appear in Activity", () => {
   const budget = project("unnamed");
   const category = budget.categories[0];

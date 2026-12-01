@@ -56,7 +56,11 @@ export function recordProjectActivity(previous, next, actor) {
   }
   const activity = previous.activity ?? { legacyCount: previous.events.length, events: [] };
   const logged = next.events.slice(previous.events.length);
-  for (const event of logged) events.push({ ...makeActivity(actor, { category: "Project", subject: event.text, verb: "recorded" }), at: event.at });
+  if (events.length && logged.length) {
+    events[0].detail = logged.map(event => event.text).join("\n");
+  } else {
+    for (const event of logged) events.push({ ...makeActivity(actor, { category: "Project", subject: event.text, verb: "recorded" }), at: event.at });
+  }
   if (!events.length) return next;
   return { ...next, activity: { ...activity, events: [...activity.events, ...events] } };
 }
@@ -73,5 +77,5 @@ export function projectActivity(project) {
 export function validActivityEvent(event) {
   return event && ["id", "actor", "category", "subject", "verb", "at"].every(key => typeof event[key] === "string" && event[key]) &&
     Number.isFinite(Date.parse(event.at)) &&
-    ["before", "after"].every(key => event[key] === undefined || typeof event[key] === "string");
+    ["before", "after", "detail"].every(key => event[key] === undefined || typeof event[key] === "string");
 }

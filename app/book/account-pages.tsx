@@ -118,6 +118,7 @@ function ActivityTimeline({ book, project, profileName, selector }: { book: Loca
             <div>
               <p><strong>{event.actor}</strong> {event.verb} {event.subject}</p>
               <p className="activity-context">{event.category} · {book.name}{project && ` / ${project.name}`} · {time}</p>
+              {event.detail?.split("\n").map((detail, i) => <p key={i} className="activity-context">{detail}</p>)}
               {(event.before || event.after) && <p className="activity-delta"><span>{event.before || "No record"}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-label="changed to" role="img"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
                 <span>{event.after || "Removed"}</span></p>}

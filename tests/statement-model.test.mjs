@@ -217,7 +217,8 @@ test("a mixed statement import records the Paid link alongside the new entry", (
   ], { id: "mixed" }));
   const saved = project(next);
   assert.ok(saved.activity.events.some(e => e.verb === "added" && e.subject === "Water"));
-  assert.ok(saved.activity.events.some(e => e.subject === "Statement import: 1 entries added, 0 marked Paid, 1 linked to Paid."));
+  assert.ok(saved.activity.events.some(e => e.detail === "Statement import: 1 entries added, 0 marked Paid, 1 linked to Paid."));
+  assert.ok(!saved.activity.events.some(e => e.verb === "recorded"));
 });
 
 test("cross-format likely matches require an explicit Paid link; duplicates never create another expense", () => {

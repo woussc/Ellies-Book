@@ -9,6 +9,7 @@ export type ActivityEvent = {
   verb: string;
   before?: string;
   after?: string;
+  detail?: string;
 };
 export type ProjectActivity = { legacyCount: number; events: ActivityEvent[] };
 export function projectActivity(project: Budget): ActivityEvent[];
