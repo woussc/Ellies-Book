@@ -36,7 +36,7 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,o
     </button>
     {!folded&&<>
       {project?<div className={`signal-balance-screen${overage?' signal-balance-over':''}${long?' signal-balance-long':''}`}>
-        {headline}{ring&&!long&&width>=270&&<SignalDial {...ring} project/>}
+        {headline}{ring&&<SignalDial {...ring} project/>}
       </div>:!paired&&headline}
       {!project&&overage>0&&<SignalWarning amount={overage}/>}
       {project&&data.approved===null&&data.exposure>0&&<span className="signal-warning"><SignalIcon kind="warning"/>Unbudgeted</span>}
