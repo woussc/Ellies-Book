@@ -6,6 +6,7 @@ import * as m from '../app/book/model.mjs';
 import * as lm from '../app/book/library-model.mjs';
 import {prepareRepeats,openPeriod} from '../app/book/repeat-model.mjs';
 import {carryoverFixture} from './carryover-fixtures.mjs';
+import {newProjectActivity} from '../app/book/activity-model.mjs';
 import {setEntryReceipts} from '../app/book/receipt-model.mjs';
 import {receiptHash,createReceiptBackup} from '../app/book/receipt-files.mjs';
 const receiptBytes=await fs.readFile(new URL('../tests/fixtures/receipt-local.jpg',import.meta.url));
@@ -39,12 +40,22 @@ for(const [i,profile] of modes.entries()){
  library=lm.changeLibrary(library,{type:'book',name:profile+' book',project:b});
  library=lm.changeLibrary(library,{type:'member',bookId:library.books.at(-1).id,name:'Avery Reynolds',role:'Viewer'});
  const activityBookId=library.books.at(-1).id;
+ library=lm.changeLibrary(library,{type:'plan',plan:'Pro'});
+ library=lm.changeLibrary(library,{type:'customize',projectId:b.id,values:{
+  budget:{code:'ROOT',color:'#223344'},[`category:${b.categories[0].id}`]:{code:'HOME',color:'#112233'}
+ }});
+ library=lm.changeLibrary(library,{type:'plan',plan:'Free'});
  for (const number of [1,2]) {
   const project={...m.blankBudget(profile),id:`spacing-general-${i}-${number}`,name:'General',created:true};
   library=lm.changeLibrary(library,{type:'project',bookId:activityBookId,project});
   library=lm.changeLibrary(library,{type:'update',project:{...project,
    events:[{text:`General project ${number} activity`,at:'2026-11-22T12:00:00.000Z'}]}});
  }
+ const audited={...m.blankBudget(profile),id:`spacing-audit-${i}`,name:'Audit example',created:true,
+  ...newProjectActivity('Avery Reynolds','Audit example')};
+ const entry={id:'audit-plumber',description:'Plumber booking',categoryId:audited.categories[0].id,amount:42,status:'committed',date:'2026-11-01',history:['committed']};
+ library=lm.changeLibrary(library,{type:'project',bookId:activityBookId,project:{...audited,expenses:[entry]}});
+ library=lm.changeLibrary(library,{type:'update',project:m.editExpense(lm.activeBudget(library),entry.id,{status:'paid'})});
  const negative={...structuredClone(b),id:'spacing-currency-'+i,name:'Long currency '+profile,total:1.11};
  negative.expenses=negative.expenses.map((e,j)=>{const status=j===0?'committed':j===1?'paid':'planned';return {...e,amount:j<2?99999999.99+j/100:.01,status,history:[status]};});
  library=lm.changeLibrary(library,{type:'book',name:'Long currency '+profile+' book',project:negative});
@@ -383,9 +394,19 @@ for(const engine of engines){
    await p.locator('.entry-filters').getByRole('button',{name:'Committed',exact:true}).click();await snap('entries-filter',md,w,{shot:shots});
    await nav('Books');await snap('books',md,w,{shot:shots});
    await p.locator('.library-book').filter({has:p.getByRole('button',{name:'Open '+md+' November project',exact:true})}).getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});await click('Cancel');
-   await nav('Books');await click('+ New book');await snap('setup-book',md,w,{shot:shots});
-   await p.getByRole('textbox',{name:'Book name',exact:true}).fill('Spacing review book');await p.getByRole('button',{name:/^Continue/}).click();
+   if(w===390||w===1440){
+    await nav('Profile');await click('Save profile');
+    await p.getByText('Local profile saved.',{exact:true}).waitFor();
+   }
+   await nav('Books');await click('+ New book');
+   await p.getByRole('textbox',{name:'Book name',exact:true}).fill('Spacing review book');
+   if(w===390||w===1440)await p.locator('.setup-toast').getByText('Local profile saved.',{exact:true}).waitFor();
+   await snap('setup-book',md,w,{shot:shots});
+   const nextSetup=p.getByRole('button',{name:/^Continue/});
+   if(w===390)await nextSetup.tap();
+   else await nextSetup.click();
    await snap('setup-project',md,w,{shot:shots});
+   if(await p.locator('.setup-toast').count())await click('Dismiss notification');
    await p.getByRole('textbox',{name:'Project name',exact:true}).fill('Spacing review project');await p.getByRole('spinbutton',{name:'Project budget ($)',exact:true}).fill('1200');
    await p.getByRole('button',{name:/^Continue/}).click();await snap('setup-categories',md,w,{shot:shots});await click('Back');await click('Back');await click('Cancel');
    await nav('Activity');await snap('activity',md,w,{shot:shots});
@@ -403,10 +424,37 @@ for(const engine of engines){
    await general2.waitFor();assert.equal(await general1.count(),0);
    assert.equal(await p.getByText('Local owner added Avery Reynolds',{exact:true}).count(),0);
    await activityScope.selectOption({label:activityBook.name+' · All projects'});
+   await activityScope.selectOption({label:activityBook.name+' · Audit example'});
+   await p.getByText('Avery Reynolds created Audit example',{exact:true}).waitFor();
+   const plumber=p.locator('.activity-timeline li').filter({hasText:'Plumber booking'});
+   assert.equal(await plumber.count(),1);
+   await plumber.getByText(/Corrected Plumber booking/).waitFor();
+   await snap('activity-single-edit',md,w,{shot:shots});
+   await activityScope.selectOption({label:activityBook.name+' · All projects'});
+   const categoryLabel=lm.activeBudget(activityLibrary).categories[0].name;
+   const activityCategory=p.getByLabel('Activity category');
+   assert.equal(await p.getByLabel('Activity person').locator('option').filter({hasText:/^Unknown$/}).count(),0);
+   await activityCategory.selectOption(categoryLabel);
+   await p.getByText(`Local owner set ${categoryLabel} code and color`,{exact:true}).waitFor();
+   await snap('activity-customization',md,w,{shot:shots});
+   await activityCategory.selectOption('');
    await p.getByLabel('Activity person').selectOption('Avery Reynolds');await snap('activity-filter',md,w,{shot:shots});
    await nav('Profile');await snap('profile-free',md,w,{shot:shots});
    await click('Pro');await snap('profile-pro',md,w,{shot:shots});
+   if(await p.locator('.toast').count())await click('Dismiss notification');
    await click('Customize codes & colors');await snap('profile-pro-customization',md,w,{shot:shots});
+   const picker=p.locator('.customization-panel > label select');
+   for(const n of [1,2]){
+    await picker.selectOption({label:`${activityBook.name} · General (${n})`});
+    assert.equal(await picker.inputValue(),activityBook.projects.filter(project=>project.name==='General')[n-1].id);
+   }
+   if(w===1440){
+    await p.evaluate(()=>scrollTo(0,0));
+    const members=await p.locator('.profile-members .member-rows').boundingBox(),custom=await p.locator('.customization-panel').boundingBox();
+    assert.ok(members.x+members.width<=custom.x);
+    assert.ok(members.y+members.height<=p.viewportSize().height);
+   }
+   await snap('profile-project-labels',md,w,{shot:shots});
    await click('Free');
    await nav('Board');await click('Open budget details');await click('Budget settings');
    await p.getByRole('heading',{name:'Budget settings',exact:true}).waitFor();await snap('budget-settings',md,w,{shot:shots});
@@ -415,6 +463,20 @@ for(const engine of engines){
    await click('Edit category allocations');await snap('allocations',md,w,{shot:shots});
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
    await openReport();await snap('report',md,w,{shot:shots});
+   assert.doesNotMatch(await p.locator('.report-period').innerText(),/Household|Just me|Team/);
+   assert.equal(await p.getByRole('heading',{name:'Custom IDs and colors'}).count(),0);
+   if(w===390||w===1440){
+    await nav('Profile');await click('Pro');await openReport();
+    if(await p.locator('.toast').count())await click('Dismiss notification');
+    await p.getByText(`${categoryLabel}: Custom ID: HOME · Color: #112233`,{exact:true}).waitFor();
+    await snap('report-pro-customization',md,w,{shot:shots});
+    for(const [name,extension,pattern] of [['Download report','.md',/Custom ID: HOME · Color: #112233/],['Export for finance','.csv',/"HOME","#112233"/]]){
+     const [download]=await Promise.all([p.waitForEvent('download'),click(name)]);
+     assert.ok(download.suggestedFilename().endsWith(extension));
+     assert.match(await fs.readFile(await download.path(),'utf8'),pattern);
+    }
+    await nav('Profile');await click('Free');await openReport();
+   }
    await click('Ask AI');await snap('ask-ai',md,w,{shot:shots});
    await p.locator('.ai-exact-copy summary').click();await snap('ask-ai-expanded',md,w,{shot:shots});await p.locator('.ai-sheet').getByRole('button',{name:'Close',exact:true}).click();
   }
