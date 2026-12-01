@@ -90,11 +90,12 @@ function History({ budget, owner }: { budget:Budget; owner:string }) {
   const path = points.reduce((line, point) => `${line} H ${x(point.date)} V ${y(point.amount)}`, 'M 0 90') + ' H 320';
   return <figure className="signal-history" aria-label="Cumulative Paid in USD">
     <div className="signal-history-scale"><span>Paid · USD</span><strong className="money">{money(amount)}</strong></div>
+    <span className="signal-history-zero money">{money(0)}</span>
     <svg viewBox="0 0 320 92" preserveAspectRatio="none" role="img" aria-label={points.map(point => `${displayDate(point.date)}: ${money(point.amount)}`).join('; ')}>
-      <path className="signal-history-axis" d="M1 0V91H320"/>
+      <path className="signal-history-axis" d="M0 0V90H320"/>
       <path className="signal-history-line" d={path}/>
     </svg>
-    <figcaption><span className="money">{money(0)}</span><span>{displayDate(start)}</span><span>{displayDate(end)}</span></figcaption>
+    <figcaption><time dateTime={start}>{displayDate(start)}</time><time dateTime={end}>{displayDate(end)}</time></figcaption>
   </figure>;
 }
 

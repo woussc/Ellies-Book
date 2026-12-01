@@ -233,7 +233,7 @@ async function checkReportAndAudit(page) {
   }
 }
 
-async function checkBoardLayout(page) {
+async function checkBoardLayout(page, viewport) {
   await page.locator('.folio-grid').waitFor();
   const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   const before = await stored();
@@ -297,6 +297,18 @@ async function checkBoardLayout(page) {
   const display=page.getByRole('combobox',{name:'Display for Budget',exact:true});
   await display.selectOption('values');
   assert.equal(await budgetCard.locator('.signal-allocation').count(),0);
+  await display.selectOption('history');
+  const history=budgetCard.locator('.signal-history');
+  const plot=await history.getByRole('img').boundingBox();
+  const {startDate,endDate}=await stored();
+  const startLabel=await history.locator(`time[datetime="${startDate}"]`).boundingBox();
+  const endLabel=await history.locator(`time[datetime="${endDate}"]`).boundingBox();
+  const zero=await history.getByText('$0.00',{exact:true}).boundingBox();
+  assert.ok(plot&&startLabel&&endLabel&&zero,'Paid history must show the plot and both axes');
+  assert.ok(Math.abs(startLabel.x-plot.x)<1,'The start date must begin at the plot origin');
+  assert.ok(Math.abs(endLabel.x+endLabel.width-plot.x-plot.width)<1,'The end date must align with the end of the plot');
+  assert.ok(zero.x+zero.width<plot.x,'Zero belongs on the vertical axis');
+  await history.screenshot({path:`${OUT_DIR}/${viewport.label}-paid-history.png`});
   await display.selectOption('allocation');
   await budgetCard.locator('.signal-allocation').waitFor();
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
@@ -342,7 +354,7 @@ async function main() {
       console.log(`Captured ${vp.label} (${vp.width}px) -> ${outPath}`);
       await checkCategoryEdit(page);
       await navigate(page, "Your board", "Board");
-      await checkBoardLayout(page);
+      await checkBoardLayout(page, vp);
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
       await checkReportAndAudit(page);
