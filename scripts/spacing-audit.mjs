@@ -548,6 +548,9 @@ for(const engine of engines){
     const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
     assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
     await click('Edit layout');await card.locator('.folio-grid-open').click();
+    const narrowDisplay=p.getByRole('combobox',{name:`Display for ${category.name}`,exact:true});
+    assert.equal(await narrowDisplay.isDisabled(),true,'A half-width 320px category cannot save a chart it cannot show');
+    assert.equal(await narrowDisplay.inputValue(),'values');
     const before=await card.evaluate(el=>el.getBoundingClientRect().x);
     await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
     await click('Undo layout');await click('Finish editing layout');

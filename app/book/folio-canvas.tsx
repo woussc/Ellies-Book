@@ -10,6 +10,12 @@ import {categoryKind,displayLabels,safeDisplay,signalData,signalDisplay,signalOp
 import {SignalChart,SignalFigures,SignalIcon,SignalStage,SignalWarning} from './signal-display';
 
 const subscribe=(fn:()=>void)=>{const m=matchMedia('(max-width:640px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);};
+function longSignalMoney(data:ReturnType<typeof signalData>){
+ return [data.approved,data.left,data.planned,data.committed,data.paid,data.exposure].some(amount=>amount!==null&&money(amount).length>11);
+}
+function valuesOnly(id:string,width:number,long:boolean){
+ return width<145||id!=='budget'&&width<440&&long;
+}
 // Measure unwrapped text with the browser's real font and tracking. Fixed,
 // hidden sibling probes inherit the same selectors without changing flow.
 function intrinsicMoneyWidth(content:HTMLElement){
@@ -146,14 +152,17 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const displayOwner=stack?(source?.owner??''):selected;
  const displaySource=source&&Object.keys(stack?.sources??{}).find(id=>stack?.sources?.[id]===source);
  const displayName=stack?source?.name:(selected==='budget'?'Budget':categories.find(c=>c.id===selected)?.name);
- const display=signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
+ const selectedRect=!stack&&visible.find(r=>r.id===selected);
+ const displayConstrained=selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected)));
+ const display=displayConstrained?'values':signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
+ const displayChoices=displayConstrained?(['values'] as const):signalOptions(displayOwner,source?.section);
  function saveDisplay(choice:Display) {
   const id=displaySource??parentId(displayOwner);
   const ok=setBudget(b=>{const folio=folioView(b);return {...b,board:{...boardLayout(b),folio:{...folio,displays:{...folio.displays,[profile]:{...folio.displays?.[profile],[id]:choice}}}}};});
   setNotice(ok?'Display saved. Money is unchanged.':'Display is not saved. Download a backup before leaving.');
  }
  function handles(r:FolioRect){return editing&&selected===r.id?<>{(['n','e','s','w','nw','ne','sw','se'] as FolioEdge[]).map(edge=><span key={edge} className={`folio-edge ${edge}`} aria-hidden="true" onPointerDown={e=>drag.start(e,r,edge)} onTouchStart={e=>drag.start(e,r,edge,true)}/>)}{(box(r).w<104||box(r).h<104)&&<span className="folio-body-zone" aria-hidden="true" onPointerDown={e=>drag.start(e,r,'move')} onTouchStart={e=>drag.start(e,r,'move',true)}/>}</>:null;}
- return <section className={`folio-grid-section ${stack?'folio-stack-grid':''}`}><div className="folio-layout-toolbar">{editing?<><p>{phone?'Swipe to scroll. Hold the body to move. Tap a card, then drag a grip to resize.':'Drag the body to move. Drag an edge or corner to resize.'}<span>Neighbours take the nearest free space. No room? The card returns.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move; Shift and arrow keys resize. Escape cancels a drag.</span></p>{displayName&&<label className="signal-display-choice">Display for {displayName}<select value={display} onChange={e=>saveDisplay(e.target.value as Display)}>{signalOptions(displayOwner,source?.section).map(choice=><option key={choice} value={choice}>{displayLabels[choice]}</option>)}</select></label>}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button>{!stack&&<button className="outline-button" onClick={()=>{setCardDraft(categories.filter(c=>!hidden.includes(c.id)).map(c=>c.id));setCardError('');cardsDialog.current?.showModal();}}>Show cards</button>}</>:null}</div>
+ return <section className={`folio-grid-section ${stack?'folio-stack-grid':''}`}><div className="folio-layout-toolbar">{editing?<><p>{phone?'Swipe to scroll. Hold the body to move. Tap a card, then drag a grip to resize.':'Drag the body to move. Drag an edge or corner to resize.'}<span>Neighbours take the nearest free space. No room? The card returns.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move; Shift and arrow keys resize. Escape cancels a drag.</span></p>{displayName&&<label className="signal-display-choice">Display for {displayName}<select value={display} disabled={!!displayConstrained} onChange={e=>saveDisplay(e.target.value as Display)}>{displayChoices.map(choice=><option key={choice} value={choice}>{displayConstrained?'Values — widen for charts':displayLabels[choice]}</option>)}</select></label>}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button>{!stack&&<button className="outline-button" onClick={()=>{setCardDraft(categories.filter(c=>!hidden.includes(c.id)).map(c=>c.id));setCardError('');cardsDialog.current?.showModal();}}>Show cards</button>}</>:null}</div>
  {!stack&&<dialog ref={cardsDialog} className="folio-cards-dialog" aria-labelledby="folio-cards-title"><div><h2 id="folio-cards-title">Show cards</h2><p>Choose what you see, not what your book contains.</p><label><span>Budget</span><input type="checkbox" checked disabled readOnly/></label>{categories.map(c=><label key={c.id}><span>{c.name}</span><input type="checkbox" checked={cardDraft.includes(c.id)} onChange={e=>setCardDraft(ids=>e.target.checked?[...ids,c.id]:ids.filter(id=>id!==c.id))}/></label>)}{cardError&&<p role="alert">{cardError}</p>}<div className="folio-cards-actions"><button className="outline-button" onClick={()=>cardsDialog.current?.close()}>Cancel</button><button className="outline-button" onClick={saveCards}>Done</button></div></div></dialog>}
  <div ref={root} className={`folio-grid ${editing?'editing':''}`} style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:tracks.map(n=>`${n}px`).join(' ')}} aria-label="Project budget and category map">
  {editing&&<div className="folio-grid-guides" aria-hidden="true" style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:tracks.map(n=>`${n}px`).join(' ')}}>{Array.from({length:columns*tracks.length},(_,i)=><span key={i}/>)}</div>}
@@ -171,8 +180,8 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
 function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,onEntries}:{budget:Budget;id:string;name?:string;profile:string;width:number;folded:boolean;onOpen:()=>void;onEntry:(id:string)=>void;onEntries?:()=>void}) {
  const project=id==='budget',data=signalData(budget,id),title=project?'Budget':name??'Category';
  const choice=signalDisplay(budget,profile,id);
- const long=[data.approved,data.left,data.planned,data.committed,data.paid,data.exposure].some(amount=>amount!==null&&money(amount).length>11);
- const display=width<145||!project&&long&&width<440?'values':safeDisplay(budget,id,choice);
+ const long=longSignalMoney(data);
+ const display=valuesOnly(id,width,long)?'values':safeDisplay(budget,id,choice);
  const entries=budget.expenses.filter(e=>e.categoryId===id);
  const overage=project?Math.max(0,-(data.left??0)):categoryOverage(budget,id);
  return <>
