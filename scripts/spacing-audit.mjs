@@ -389,13 +389,15 @@ for(const engine of engines){
    await nav('Activity');await snap('activity',md,w,{shot:shots});
    const activityScope=p.getByLabel('Activity book and project');
    const otherActivity=p.getByText('Local owner recorded Secondary project activity',{exact:true});
+   const activityLibrary=await getLibrary();
+   const activityBook=activityLibrary.books.find(b=>b.projects.some(project=>project.id===activityLibrary.activeProjectId));
    await otherActivity.waitFor();
-   await activityScope.selectOption({label:md+' book · '+md+' November project'});
+   await activityScope.selectOption({label:activityBook.name+' · '+md+' November project'});
    assert.equal(await otherActivity.count(),0);
-   await activityScope.selectOption({label:md+' book · '+md+' second project'});
+   await activityScope.selectOption({label:activityBook.name+' · '+md+' second project'});
    await otherActivity.waitFor();
    assert.equal(await p.getByText('Local owner added Avery Reynolds',{exact:true}).count(),0);
-   await activityScope.selectOption({label:md+' book · All projects'});
+   await activityScope.selectOption({label:activityBook.name+' · All projects'});
    await p.getByLabel('Activity person').selectOption('Avery Reynolds');await snap('activity-filter',md,w,{shot:shots});
    await nav('Profile');await snap('profile-free',md,w,{shot:shots});
    await click('Pro');await snap('profile-pro',md,w,{shot:shots});
