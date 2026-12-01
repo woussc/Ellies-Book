@@ -128,6 +128,7 @@ export function validateBudget(b) {
   if (b.customization !== undefined) validateCustomization(b.customization);
   if (b.activity !== undefined && (!object(b.activity) || !Number.isSafeInteger(b.activity.legacyCount) ||
     b.activity.legacyCount < 0 || b.activity.legacyCount > b.events.length || !Array.isArray(b.activity.events) ||
+    (b.activity.legacyActor !== undefined && (!text(b.activity.legacyActor) || !b.activity.legacyActor.trim())) ||
     !b.activity.events.every(validActivityEvent))) throw new Error("Could not read the activity in this backup.");
   if (b.board !== undefined) {
     const modules = ["budget", "committed", "paid", "notes"];

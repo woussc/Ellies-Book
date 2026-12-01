@@ -83,10 +83,16 @@ export function recordProjectActivity(previous, next, actor) {
   return { ...next, activity: { ...activity, events: [...activity.events, ...events] } };
 }
 
-export function projectActivity(project, owner = "Local owner") {
+export function freezeLegacyActor(project, actor) {
+  const activity = project.activity ?? { legacyCount: project.events.length, events: [] };
+  if (!activity.legacyCount || activity.legacyActor) return project;
+  return { ...project, activity: { ...activity, legacyActor: actor.trim() || "Local owner" } };
+}
+
+export function projectActivity(project) {
   const legacy = project.events.slice(0, project.activity?.legacyCount ?? project.events.length);
   return [
-    ...legacy.map((event, index) => ({ id: `legacy-${index}`, at: event.at, actor: owner,
+    ...legacy.map((event, index) => ({ id: `legacy-${index}`, at: event.at, actor: project.activity?.legacyActor ?? "Local owner",
       category: "Project", subject: event.text, verb: "recorded" })),
     ...(project.activity?.events ?? []),
   ];

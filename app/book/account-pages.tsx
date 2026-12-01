@@ -97,7 +97,7 @@ function ActivityTimeline({ book, project, profileName, selector }: { book: Loca
   const owner = book.owner ?? (profileName || "Local owner");
   const entries = [
     ...(project ? [] : (book.activity ?? [])).map(event => ({ event, project: null })),
-    ...projects.flatMap(project => projectActivity(project, owner).map(event => ({ event, project }))),
+    ...projects.flatMap(project => projectActivity(project).map(event => ({ event, project }))),
   ].reverse().sort((a, b) => Date.parse(b.event.at) - Date.parse(a.event.at));
   const names = new Set([owner, ...(book.members ?? []).map(member => member.name), ...entries.map(({ event }) => event.actor)]);
   const categories = new Set([...projects.flatMap(p => p.categories.map(c => c.name)), ...entries.map(({ event }) => event.category)]);

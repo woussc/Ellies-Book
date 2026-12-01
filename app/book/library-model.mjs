@@ -6,7 +6,7 @@ import {
   serializeBook,
   validateBudget,
 } from "./model.mjs";
-import { makeActivity, recordProjectActivity, validActivityEvent } from "./activity-model.mjs";
+import { freezeLegacyActor, makeActivity, recordProjectActivity, validActivityEvent } from "./activity-model.mjs";
 import { customizationTargets, validateCustomization } from "./customization-model.mjs";
 
 export const LIBRARY_KEY = "ellies-book:library:v1.md";
@@ -81,6 +81,15 @@ function validate(library) {
   return library;
 }
 
+function withLegacyActors(library) {
+  return {
+    ...library,
+    books: library.books.map(book => ({ ...book, projects: book.projects.map(project =>
+      freezeLegacyActor(project, book.owner ?? library.profile.name)) })),
+    ...(library.example ? { example: freezeLegacyActor(library.example, library.profile.name) } : {}),
+  };
+}
+
 export function activeBudget(library) {
   if (library.activeProjectId === EXAMPLE_ID) return library.example;
   return (
@@ -112,14 +121,14 @@ export function parseLibrary(markdown) {
     throw new Error("Choose an Ellie’s Book Markdown library backup.");
   try {
     const data = JSON.parse(match[1]);
-    return validate({
+    return withLegacyActors(validate({
       ...data,
       books: data.books.map((book) => ({
         ...book,
         projects: book.projects.map(parseBook),
       })),
       ...(data.example ? { example: parseBook(data.example) } : {}),
-    });
+    }));
   } catch {
     throw new Error(
       "This library could not be read safely. Your saved books have not been replaced.",
@@ -153,7 +162,7 @@ export function readLibrary(storage) {
     library.example = selected;
     library.activeProjectId = EXAMPLE_ID;
   }
-  return validate(library);
+  return withLegacyActors(validate(library));
 }
 
 export function changeLibrary(library, action) {
@@ -195,7 +204,7 @@ export function changeLibrary(library, action) {
   } else if (action.type === "select") {
     next = { ...library, activeProjectId: action.id };
   } else if (action.type === "profile") {
-    next = { ...library, profile: { ...library.profile, name: action.name.trim() } };
+    next = { ...withLegacyActors(library), profile: { ...library.profile, name: action.name.trim() } };
   } else if (action.type === "plan") {
     next = { ...library, profile: { ...library.profile, plan: action.plan } };
   } else if (action.type === "member") {
@@ -234,7 +243,7 @@ export function changeLibrary(library, action) {
       activeProjectId: library.books[0]?.projects[0]?.id ?? "",
     };
   }
-  return validate(next);
+  return withLegacyActors(validate(next));
 }
 
 export function updateLibraryProject(library, project) {
@@ -249,7 +258,7 @@ export function restoreLibrary(library, markdown) {
     markdown,
   )
     ? parseLibrary(markdown)
-    : { books: [{ name: "Restored book", projects: [parseBook(markdown)] }] };
+    : { books: [{ name: "Restored book", projects: [freezeLegacyActor(parseBook(markdown), "")] }] };
   let merged = library;
   const usedIds=new Set(library.books.flatMap(b=>b.projects.map(p=>p.id)));
   if (library.example) usedIds.add(library.example.id);

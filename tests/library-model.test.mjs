@@ -37,12 +37,30 @@ const storage = (initial = {}) => {
 
 test("creation keeps the creating profile while older events use the book owner", () => {
   const budget = { ...project("new", "Kitchen"), ...newProjectActivity("Shuai", "Kitchen") };
-  const [created] = projectActivity(budget, "Avery");
+  const [created] = projectActivity(budget);
   assert.equal(created.actor, "Shuai");
   assert.equal(created.verb, "created");
   assert.equal(created.subject, "Kitchen");
-  assert.equal(projectActivity({ ...budget, activity: undefined }, "Avery")[0].actor, "Avery");
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: budget });
+  const old = { ...library, books: [{ ...library.books[0], owner: "Avery", projects: [{ ...budget, activity: undefined }] }] };
+  const migrated = parseLibrary(serializeLibrary(old));
+  assert.equal(projectActivity(activeBudget(migrated))[0].actor, "Avery");
   assert.equal(projectActivity({ ...budget, activity: undefined })[0].actor, "Local owner");
+});
+
+test("ownerless legacy Activity keeps its migrated actor after rename, reload and restore", () => {
+  const budget = project("old");
+  const created = changeLibrary(emptyLibrary(), { type: "book", name: "Studio", project: budget });
+  const old = { ...created, profile: { name: "Morgan" }, books: [{
+    ...created.books[0], projects: [{ ...budget, events: [{ text: "Imported history", at: "2026-11-01T00:00:00Z" }] }],
+  }] };
+  const migrated = parseLibrary(serializeLibrary(old));
+  const renamed = changeLibrary(migrated, { type: "profile", name: "Jordan" });
+  const reloaded = parseLibrary(serializeLibrary(renamed));
+  const restored = restoreLibrary(changeLibrary(emptyLibrary(), { type: "profile", name: "Taylor" }), serializeLibrary(reloaded));
+  for (const library of [migrated, renamed, reloaded, restored]) {
+    assert.equal(projectActivity(activeBudget(library))[0].actor, "Morgan");
+  }
 });
 
 test("an unnamed restorer's edits do not impersonate the recorded owner", () => {
