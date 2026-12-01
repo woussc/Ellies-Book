@@ -46,6 +46,17 @@ test('skip persists through full library restore; stopping keeps paid history an
   assert.equal(openPeriod(next,'2027-02').expenses.length,0);
   assert.equal(openPeriod(next,'2026-11').expenses[0].status,'paid');
 });
+test('stopping a repeat records the action as well as removing Planned occurrences',()=>{
+  const b=book();
+  const previous=saveRepeatingEntry(b,rent(b),{frequency:'weekly'});
+  const library=changeLibrary(emptyLibrary(),{type:'book',name:'Home',project:previous});
+  const project=stopRepeating(previous,'rent');
+  assert.ok(project.expenses.length<previous.expenses.length);
+  const saved=activeBudget(changeLibrary(library,{type:'update',project}));
+  assert.ok(saved.activity.events.some(e=>e.verb==='removed'&&e.subject==='Rent'));
+  assert.ok(saved.activity.events.some(e=>e.subject===project.events.at(-1).text&&e.at===project.events.at(-1).at));
+});
+
 test('this entry only is default; future amount edits preserve earlier records and paid future occurrences',()=>{
   const b=book();let next=saveRepeatingEntry(b,rent(b),{frequency:'monthly'});
   next=openPeriod(next,'2027-01');next=advanceExpense(advanceExpense(next,next.expenses[0].id),next.expenses[0].id);

@@ -56,7 +56,7 @@ export function recordProjectActivity(previous, next, actor) {
   }
   const activity = previous.activity ?? { legacyCount: previous.events.length, events: [] };
   const logged = next.events.slice(previous.events.length);
-  if (!events.length) for (const event of logged) add({ category: "Project", subject: event.text, verb: "recorded" });
+  for (const event of logged) events.push({ ...makeActivity(actor, { category: "Project", subject: event.text, verb: "recorded" }), at: event.at });
   if (!events.length) return next;
   return { ...next, activity: { ...activity, events: [...activity.events, ...events] } };
 }

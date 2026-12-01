@@ -207,6 +207,19 @@ test("a matched statement payment appears in the existing bill's Entry history",
   const undone = project(undoStatement(restored, saved.id, req.id));
   assert.deepEqual(entryReceiptHistory(undone, undone.expenses[0]), [committedStep]);
 });
+test("a mixed statement import records the Paid link alongside the new entry", () => {
+  const first = applyStatement(setup(), request());
+  const existing = project(first).expenses[0];
+  const next = applyStatement(first, request([
+    row({ id: "link", sourceId: "f".repeat(64) + ":1", decision: "link", matchId: existing.id,
+      matchProjectId: "project", matchPeriod: "2026-11" }),
+    row({ id: "new", sourceId: "f".repeat(64) + ":2", description: "Water", amount: 34 }),
+  ], { id: "mixed" }));
+  const saved = project(next);
+  assert.ok(saved.activity.events.some(e => e.verb === "added" && e.subject === "Water"));
+  assert.ok(saved.activity.events.some(e => e.subject === "Statement import: 1 entries added, 0 marked Paid, 1 linked to Paid."));
+});
+
 test("cross-format likely matches require an explicit Paid link; duplicates never create another expense", () => {
   const first = applyStatement(setup(), request()),
     existing = project(first).expenses[0];
