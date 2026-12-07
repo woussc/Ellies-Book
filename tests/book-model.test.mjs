@@ -7,6 +7,11 @@ import {
   budgetCurrency,
   compactPeriodLabel,
   csvText,
+  insidePeriod,
+  localeCurrency,
+  moneyDigits,
+  monthAmount,
+  uniqueName,
   editCategory,
   editBudgetDetails,
   editExpense,
@@ -644,4 +649,44 @@ test('restored legacy calendar dates remain repairable without crashing date pre
     assert.equal(restored.expenses[0].date,date);
     assert.deepEqual(totals(restored),totals(b));
   }
+});
+
+test("a month amount stays between one cent and one billion", () => {
+  assert.equal(monthAmount("1200"), 1200);
+  assert.equal(monthAmount(0.01), 0.01);
+  assert.equal(monthAmount(1_000_000_000), 1_000_000_000);
+  assert.equal(monthAmount(0.004), null);
+  assert.equal(monthAmount(0), null);
+  assert.equal(monthAmount("99,999,999,999,999"), null);
+  assert.equal(monthAmount(1_000_000_000.01), null);
+});
+
+test("currency length ignores the currency letters", () => {
+  assert.equal(moneyDigits(2913.8), 8);
+  assert.ok(moneyDigits(2913.8) <= 11);
+  assert.ok(moneyDigits(1_000_000) > 11);
+  assert.equal(money(2913.8, "SGD").replace(/[^\d.,]/g, "").length, moneyDigits(2913.8));
+});
+
+test("locale currency follows the region, and names stay distinct", () => {
+  assert.equal(localeCurrency("en-SG"), "SGD");
+  assert.equal(localeCurrency("en-US"), "USD");
+  assert.equal(localeCurrency("de-DE"), "EUR");
+  assert.equal(localeCurrency("en-GB"), "GBP");
+  assert.equal(uniqueName("My book", []), "My book");
+  assert.equal(uniqueName("My book", ["My book"]), "My book 2");
+  assert.equal(uniqueName("December", ["December", "December 2"]), "December 3");
+});
+
+test("the day note only counts inside the period", () => {
+  const december = { startDate: "2026-12-01", endDate: "2026-12-31" };
+  assert.equal(insidePeriod(december, "2026-12-07"), true);
+  assert.equal(insidePeriod(december, "2026-11-30"), false);
+  assert.equal(insidePeriod({ startDate: "2027-01-01", endDate: "2027-01-31" }, "2026-12-07"), false);
+});
+
+test("exports name the book's currency", () => {
+  const euros = { ...blankBudget(), currency: "EUR", total: 50, budgetSet: true };
+  assert.match(csvText(euros), /Allocation EUR/);
+  assert.match(reportText(euros), /€50\.00|EUR\s*50\.00/);
 });

@@ -371,8 +371,8 @@ test('live exports use one fact per entry and join references to real parents',(
  const initial=sectionAmount(b,'budget','paid');b.expenses[0].status='paid';assert.equal(folioSnapshot(b).Entries[0].stage,'paid');assert.ok(sectionAmount(b,'budget','paid')>=initial);
  for(const bytes of [folioTables(s),folioWorkbook(s)])assert.equal(new DataView(bytes.buffer).getUint32(0,true),0x04034b50);
 });
-test('unbudgeted exports keep Approved and Room left unset',()=>{
- const b=exampleBudget();b.budgetSet=false;const s=folioSnapshot(b);assert.equal(s.Totals.find(t=>t.metric==='Approved').valueCents,'');assert.equal(s.Totals.find(t=>t.metric==='Room left').valueCents,'');
+test('unbudgeted exports keep Approved and Left to spend unset',()=>{
+ const b=exampleBudget();b.budgetSet=false;const s=folioSnapshot(b);assert.equal(s.Totals.find(t=>t.metric==='Approved').valueCents,'');assert.equal(s.Totals.find(t=>t.metric==='Left to spend').valueCents,'');
 });
 test('Markdown preserves project dates, ownership and relationship joins without copying source entries',()=>{
  const b=exampleBudget();b.period='2026-11';b.startDate='2026-11-01';b.endDate='2026-11-30';b.categories[0].owner='Ari';b.categories[0].glCode='6100';

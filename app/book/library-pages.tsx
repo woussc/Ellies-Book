@@ -1,13 +1,17 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CURRENCIES,
   budgetCurrency,
+  compactPeriodLabel,
   currencyLabel,
   firstRunProject,
+  localeCurrency,
   money,
+  monthAmount,
   totals,
+  uniqueName,
 } from "./model.mjs";
 import type { Budget } from "./model.mjs";
 import type { Library, LocalBook, MemberRole } from "./library-model.mjs";
@@ -18,6 +22,8 @@ export function BookSetup({
   book,
   actor,
   canLeave = false,
+  takenBookNames = [],
+  ready = true,
   onCreate,
   onCancel,
   onExample,
@@ -25,60 +31,88 @@ export function BookSetup({
   book?: LocalBook;
   actor: string;
   canLeave?: boolean;
+  takenBookNames?: string[];
+  ready?: boolean;
   onCreate: (bookName: string, project: Budget) => void;
   onCancel: () => void;
   onExample: () => void;
 }) {
   const profile = book?.projects[0].profile ?? "Household";
   const share = profile === "Team"
-    ? "People, tools, travel, and events already share it."
+    ? "People, tools, travel, events, and a little extra already share it."
     : profile === "Just me"
-      ? "Home, food, getting around, and life already share it."
-      : "Home, food, getting around, and a little extra already share it.";
+      ? "Home, food, getting around, life, and a little extra already share it."
+      : "Home, food, getting around, family, and a little extra already share it.";
   const [total, setTotal] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState(book ? budgetCurrency(book.projects[0]) : "USD");
+  const [currencyTouched, setCurrencyTouched] = useState(false);
   const [error, setError] = useState("");
+  const amountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const frame = requestAnimationFrame(() => amountRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
+  useEffect(() => {
+    if (book || currencyTouched) return;
+    const next = localeCurrency(navigator.language);
+    // The server render has no browser locale, so the first paint stays USD and this updates it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (next !== currency) setCurrency(next);
+  }, [book, currency, currencyTouched]);
   function next(event: FormEvent) {
     event.preventDefault();
-    const amount = Number(total);
-    if (!total.trim() || !Number.isFinite(amount) || amount <= 0) {
-      setError("Enter the amount you want for this month.");
+    const amount = monthAmount(total);
+    if (amount === null) {
+      setError("Enter an amount from 0.01 to 1,000,000,000.");
+      requestAnimationFrame(() => amountRef.current?.focus());
       return;
     }
     setError("");
-    const started = firstRunProject({ total: amount, currency, profile });
-    onCreate(book?.name ?? started.bookName, {
-      ...started.project,
-      ...newProjectActivity(actor, started.project.name),
-    });
+    try {
+      const started = firstRunProject({ total: amount, currency, profile });
+      const projectName = uniqueName(started.project.name, book?.projects.map((item) => item.name) ?? []);
+      onCreate(book?.name ?? uniqueName(started.bookName, takenBookNames), {
+        ...started.project,
+        name: projectName,
+        ...newProjectActivity(actor, projectName),
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Enter an amount from 0.01 to 1,000,000,000.");
+      requestAnimationFrame(() => amountRef.current?.focus());
+    }
   }
   return (
     <div className="library-page setup-page setup-single">
       <form className="setup-form" noValidate onSubmit={next}>
         <h1>How much is this month?</h1>
         <p>Fenu opens your board from this one number. {share} Change them whenever you like.</p>
-        <label className="setup-amount">
+        <label className="setup-amount" htmlFor="setup-amount">
           Monthly budget
           <input
+            id="setup-amount"
+            ref={amountRef}
             required
             inputMode="decimal"
             type="number"
             min="0.01"
             max="1000000000"
             step="0.01"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "setup-amount-error" : undefined}
             value={total}
-            onChange={(e) => setTotal(e.target.value)}
+            onChange={(e) => { setTotal(e.target.value); if (error) setError(""); }}
           />
         </label>
         <div className="setup-field">
           <label htmlFor="setup-currency">Currency</label>
-          <select id="setup-currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <select id="setup-currency" value={currency} onChange={(e) => { setCurrencyTouched(true); setCurrency(e.target.value); }}>
             {CURRENCIES.map((code) => (
               <option key={code} value={code}>{currencyLabel(code)}</option>
             ))}
           </select>
         </div>
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <p className="error" id="setup-amount-error" role="alert">{error}</p>}
         <div className="setup-actions">
           {canLeave && (
             <button type="button" className="secondary" onClick={onCancel}>Not now</button>
@@ -206,7 +240,7 @@ export function BooksPage({
                     {library.activeProjectId === project.id
                       ? "Current project · "
                       : ""}
-                    {project.period}
+                    {compactPeriodLabel(project)}
                   </small>
                 </div>
                 <dl>
@@ -219,7 +253,7 @@ export function BooksPage({
                     <dd>{money(t.spent + t.committed, budgetCurrency(project))}</dd>
                   </div>
                   <div>
-                    <dt>Left to commit</dt>
+                    <dt>Left to spend</dt>
                     <dd>{project.budgetSet===false?'Set budget first':money(t.left, budgetCurrency(project))}</dd>
                   </div>
                 </dl>

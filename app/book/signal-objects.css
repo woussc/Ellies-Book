@@ -35,6 +35,9 @@
 
 .folio-board .signal-overview {padding:16px 20px;border:1px solid transparent;border-radius:24px;color:var(--text);--folio-line:#34465c55;--signal-category-ink:var(--text)}
 .folio-board .category-grid-node {container-type:inline-size}
+.folio-board .category-grid-node.signal-overview {color:var(--signal-category-ink)}
+.folio-board .category-grid-node .signal-card-heading h2,
+.folio-board .category-grid-node .signal-meta {color:var(--signal-category-ink)}
 .folio-board .signal-category-home {background:var(--signal-home);--signal-category-ink:#202c3f;--folio-line:#34465c55}
 .folio-board .signal-category-everyday {background:var(--signal-everyday);--signal-category-ink:#17343f;--folio-line:#244f5866}
 .folio-board .signal-category-travel {background:var(--signal-travel);--signal-category-ink:#34382f;--folio-line:#4f514d66}
@@ -147,7 +150,7 @@
 .signal-planned-value {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 0}
 .signal-planned-value.signal-long-money>strong {font-size:22px}
 .signal-planned-value>strong {font-size:31px}
-.signal-planned-value>span {font-size:11px;color:#4f5b51}
+.signal-planned-value>span {font-size:11px;color:#3a463c}
 .signal-plan-split {display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:12px;margin:16px 0 0}
 .signal-plan-split>div {border-top:3px solid var(--signal-planned);padding-top:7px;min-width:0}
 .signal-plan-split dt {font-size:11px;color:#465448;overflow-wrap:anywhere}

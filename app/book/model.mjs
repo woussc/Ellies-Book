@@ -35,6 +35,33 @@ export function currencyLabel(code) {
 export function budgetCurrency(budget) {
   return CURRENCIES.includes(budget?.currency) ? budget.currency : "USD";
 }
+const EURO_REGIONS = new Set(["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"]);
+export function localeCurrency(language = "en-US") {
+  let region = "";
+  try { region = new Intl.Locale(String(language)).region || ""; } catch { region = ""; }
+  const mapped = { US: "USD", SG: "SGD", GB: "GBP", AU: "AUD", CA: "CAD", NZ: "NZD" }[region];
+  const code = mapped || (EURO_REGIONS.has(region) ? "EUR" : "USD");
+  return CURRENCIES.includes(code) ? code : "USD";
+}
+export function currencyMark(code = "USD") {
+  const safe = CURRENCIES.includes(code) ? code : "USD";
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: safe }).formatToParts(0).find((part) => part.type === "currency")?.value || safe;
+}
+export function monthAmount(value) {
+  const amount = round(value);
+  if (!Number.isFinite(amount) || amount < 0.01 || amount > 1e9) return null;
+  return amount;
+}
+export function moneyDigits(amount) {
+  return money(Math.abs(Number(amount) || 0)).replace(/[^\d.,]/g, "").length;
+}
+export function uniqueName(base, taken = []) {
+  const names = new Set(taken);
+  if (!names.has(base)) return base;
+  let n = 2;
+  while (names.has(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
+}
 export function monthPeriod(date = new Date()) {
   const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
   return { period: month, ...periodRange(month) };
@@ -60,6 +87,11 @@ export function daysRemaining(endDate, today = localDate()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate || "") || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
   const ms = Date.parse(endDate + "T00:00:00Z") - Date.parse(today + "T00:00:00Z");
   return Number.isFinite(ms) ? Math.round(ms / 86400000) + 1 : null;
+}
+export function insidePeriod(budget, today = localDate()) {
+  const start = budget?.startDate, end = budget?.endDate;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start || "") || !/^\d{4}-\d{2}-\d{2}$/.test(end || "") || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return false;
+  return today >= start && today <= end;
 }
 function monthSpan(period) {
   if (!period || period.startDate !== period.endDate) return null;
@@ -534,7 +566,7 @@ export function editExpense(budget, id, patch) {
   if (before.status !== after.status) {
     after.history = [...before.history.filter((s) => states.indexOf(s) < states.indexOf(after.status)), after.status];
   }
-  const value = (key, entry) => key === "amount" ? money(entry[key])
+  const value = (key, entry) => key === "amount" ? money(entry[key], budgetCurrency(budget))
     : key === "categoryId" ? budget.categories.find((c) => c.id === entry[key])?.name ?? entry[key]
     : entry[key];
   const next = {
@@ -559,7 +591,7 @@ export function removeExpense(budget, id) {
     ...(before.repeatId?{repeatRules:budget.repeatRules.map(r=>r.id===before.repeatId?{...r,skipped:[...new Set([...(r.skipped??[]),before.occurrenceDate])]}:r)}:{}),
     expenses: budget.expenses.filter((e) => e.id !== id),
     events: [...budget.events, {
-      text: `Removed ${before.description} · ${money(before.amount)} · ${before.status} · ${category} · ${before.date}. Kept in the audit trail, excluded from totals.`,
+      text: `Removed ${before.description} · ${money(before.amount, budgetCurrency(budget))} · ${before.status} · ${category} · ${before.date}. Kept in the audit trail, excluded from totals.`,
       at: new Date().toISOString(),
       before,
       after: null,
@@ -572,7 +604,7 @@ export function editBudgetDetails(budget, details) {
   const after = Object.fromEntries(Object.keys(labels).map((key) => [key, Object.hasOwn(details, key) ? details[key] : budget[key]]).filter(([,value])=>value!==undefined));
   const changed = Object.keys(labels).filter((key) => before[key] !== after[key]);
   if (budget.created && !changed.length) return budget;
-  const value = (key, data) => key === "total" ? money(data[key]) : data[key];
+  const value = (key, data) => key === "total" ? money(data[key], budgetCurrency(budget)) : data[key];
   const next = {
     ...budget,
     ...after,
@@ -611,19 +643,20 @@ export function editCategory(budget, id, patch) {
 }
 export function reportText(budget, plan) {
   const t = totals(budget);
+  const cash = (amount) => money(amount, budgetCurrency(budget));
   const origin=carryoverStatus(budget);
   const custom=reportCustomization(budget, plan);
   const customSection = custom.length ? "\n\n## Custom IDs and colors\n" + custom.map(({ label, code, color }) =>
     `- ${label}: ${[code && `Custom ID: ${code}`, color && `Color: ${color}`].filter(Boolean).join(" · ")}`).join("\n") : "";
-  const repeats=budget.expenses.filter(e=>e.repeatId).map(e=>{const r=repeatTiming(budget,e);return r?`- ${e.description}: ${money(e.amount)} · ${e.status} · ${e.date}. Repeats ${r.frequency}. Amount starts ${r.startDate}; next bill ${r.nextDate??'No further bills'}; ends ${r.endDate??'No end date'}.`:'';}).filter(Boolean);
-  return `# ${budget.name}\n${budget.period}${budget.startDate ? ` · ${budget.startDate} — ${budget.endDate}` : ''}\n\n${budget.budgetSet===false?'This period’s approved budget and allocations are not set.':`Our approved budget is ${money(budget.total)}. We've allocated ${money(t.plan)} by category.`}\n\nWe've paid ${money(t.spent)}, with ${money(t.committed)} still to pay. ${budget.budgetSet===false?'Set a budget before using Room left.':`That leaves ${money(t.left)} available after those commitments.`}\n\n## By category\n${budget.categories
+  const repeats=budget.expenses.filter(e=>e.repeatId).map(e=>{const r=repeatTiming(budget,e);return r?`- ${e.description}: ${cash(e.amount)} · ${e.status} · ${e.date}. Repeats ${r.frequency}. Amount starts ${r.startDate}; next bill ${r.nextDate??'No further bills'}; ends ${r.endDate??'No end date'}.`:'';}).filter(Boolean);
+  return `# ${budget.name}\n${budget.period}${budget.startDate ? ` · ${budget.startDate} — ${budget.endDate}` : ''}\n\n${budget.budgetSet===false?'This period’s approved budget and allocations are not set.':`Our approved budget is ${cash(budget.total)}. We've allocated ${cash(t.plan)} by category.`}\n\nWe've paid ${cash(t.spent)}, with ${cash(t.committed)} still to pay. ${budget.budgetSet===false?'Set a budget before seeing what’s left to spend.':`That leaves ${cash(t.left)} available after those commitments.`}\n\n## By category\n${budget.categories
     .map((c) => {
       const s = totals(budget, c.id);
-      return `- ${c.name}: ${budget.budgetSet===false?'not set':money(c.amount)} allocated, ${money(s.spent)} paid, ${money(s.committed)} still to pay, ${budget.budgetSet===false?'not set':money(s.left)} left.`;
+      return `- ${c.name}: ${budget.budgetSet===false?'not set':cash(c.amount)} allocated, ${cash(s.spent)} paid, ${cash(s.committed)} still to pay, ${budget.budgetSet===false?'not set':cash(s.left)} left.`;
     })
     .join(
       "\n",
-    )}${customSection}${origin?`\n\n## Budget carryover\nApproved Budget includes ${money(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.${origin.changed?' The previous month changed — review carryover; approved amounts stay unchanged.':''}`:''}${repeats.length?`\n\n## Repeating entries\n${repeats.join('\n')}`:''}\n\n## Entry notes\n${budget.expenses.filter(e=>e.notes).map(e=>`### ${e.description}\n${e.notes}`).join('\n\n') || 'No entry notes yet.'}\n\n## Notes\n${budget.notes || "No notes yet."}\n\nLeft = budget − paid − still to pay. Planned entries are ideas, not payments.\n`;
+    )}${customSection}${origin?`\n\n## Budget carryover\nApproved Budget includes ${cash(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.${origin.changed?' The previous month changed — review carryover; approved amounts stay unchanged.':''}`:''}${repeats.length?`\n\n## Repeating entries\n${repeats.join('\n')}`:''}\n\n## Entry notes\n${budget.expenses.filter(e=>e.notes).map(e=>`### ${e.description}\n${e.notes}`).join('\n\n') || 'No entry notes yet.'}\n\n## Notes\n${budget.notes || "No notes yet."}\n\nLeft = budget − paid − still to pay. Planned entries are ideas, not payments.\n`;
 }
 export function csvText(budget, plan) {
   const cell = (v) => {
@@ -634,10 +667,10 @@ export function csvText(budget, plan) {
   return [
     [
       "Category",
-      "Allocation USD",
-      "Paid USD",
-      "Open commitments USD",
-      "Available USD",
+      `Allocation ${budgetCurrency(budget)}`,
+      `Paid ${budgetCurrency(budget)}`,
+      `Open commitments ${budgetCurrency(budget)}`,
+      `Available ${budgetCurrency(budget)}`,
       "Owner / vendor",
       "Finance code",
       ...(plan === "Pro" ? ["Custom ID", "Color"] : []),

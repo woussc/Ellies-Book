@@ -404,12 +404,11 @@ async function checkStarterSetup(browser) {
     const page = await context.newPage();
     const click = (name) => page.getByRole("button", { name, exact: true }).click();
     await page.goto(BASE_URL);
-    await navigate(page, "Your books", "Books");
-    await click("Create my first book");
+    await page.getByRole("heading", { name: "How much is this month?", exact: true }).waitFor();
     await page.getByLabel("Monthly budget", { exact: true }).fill("1200");
     await page.getByLabel("Currency", { exact: true }).selectOption("USD");
     await click("Open my board");
-    await page.getByText("Your project is ready. Welcome to your board.", { exact: true }).waitFor();
+    await page.getByText("Your board is ready.", { exact: true }).waitFor();
     await page.getByRole("heading", { name: /Left to spend/ }).waitFor();
     await page.reload();
     const library = parseLibrary(await page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md")));

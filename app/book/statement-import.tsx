@@ -3,7 +3,7 @@ import {suggestStatementCategory} from './auto-sort-model.mjs';
 /* Source previews are temporary blob URLs, never remote image-optimizer inputs. */
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from "react";
-import { money } from "./model.mjs";
+import { budgetCurrency, currencyLabel, money } from "./model.mjs";
 import { periodId } from "./repeat-model.mjs";
 import {
   statementAccounts,
@@ -35,11 +35,13 @@ function PaidSummary({
   matched,
   linked,
   amount,
+  currency = "USD",
 }: {
   added: number;
   matched: number;
   linked: number;
   amount: number;
+  currency?: string;
 }) {
   return (
     <>
@@ -54,7 +56,7 @@ function PaidSummary({
       </p>
       <p>
         Newly recorded as Paid:{" "}
-        <span className="statement-money">{money(amount)}</span>
+        <span className="statement-money">{money(amount, currency)}</span>
       </p>
     </>
   );
@@ -168,6 +170,7 @@ export default function StatementImport({
   onClose: () => void;
 }) {
   const { budget, library } = book,
+    code = budgetCurrency(budget),
     accounts = statementAccounts(library, budget.id);
   const [step, setStep] = useState<
     "choose" | "images" | "reading" | "columns" | "rows" | "review" | "done"
@@ -187,7 +190,7 @@ export default function StatementImport({
     dateOrder: "DMY",
     decimal: ".",
     outSign: "negative",
-    currencyCode: "USD",
+    currencyCode: code,
     date: 0,
     description: 1,
     amount: 2,
@@ -480,7 +483,7 @@ export default function StatementImport({
         date: "",
         description: "",
         amount: 0,
-        currency: "USD",
+        currency: code,
         direction: "unknown",
         checked: false,
         categoryId: budget.categories[0]?.id ?? "",
@@ -543,7 +546,7 @@ export default function StatementImport({
           </h1>
           <p className="hint">
             {budget.profile} · {destination} / {budget.name} ·{" "}
-            {periodId(budget)} · USD
+            {periodId(budget)} · {code}
           </p>
         </div>
         <button className="secondary" disabled={busy} onClick={leave}>
@@ -679,7 +682,7 @@ export default function StatementImport({
             and open it in Books first. Read on this device only. No bank login,
             cloud reading, or saved passwords. Source pages are discarded when
             you leave. Only reviewed spending and its duplicate-check history
-            are saved. USD spending only; income, refunds and transfers stay
+            are saved. {code} spending only; income, refunds and transfers stay
             out.
           </p>
         </>
@@ -858,7 +861,7 @@ export default function StatementImport({
             </label>
             <label className="field">
               Currency
-              <input value="USD — US dollars" readOnly />
+              <input value={currencyLabel(code)} readOnly />
             </label>
           </div>
           {csv ? (
@@ -1033,7 +1036,7 @@ export default function StatementImport({
                       />
                     </label>
                     <label className="field">
-                      Payment amount (USD)
+                      Payment amount ({code})
                       <input
                         inputMode="decimal"
                         type="number"
@@ -1104,7 +1107,7 @@ export default function StatementImport({
                           <span>
                             <strong>{c.description}</strong>
                             <br />
-                            {money(c.amount)} · {c.status} · {c.date} ·{" "}
+                            {money(c.amount, code)} · {c.status} · {c.date} ·{" "}
                             {c.period}
                           </span>
                           <button
@@ -1238,7 +1241,7 @@ export default function StatementImport({
                     <h3>{r.description || "Unreadable payment"}</h3>
                     <p>
                       {r.date || "Check date"} ·{" "}
-                      <span className="statement-money">{money(r.amount)}</span>{" "}
+                      <span className="statement-money">{money(r.amount, code)}</span>{" "}
                       {r.currency}
                     </p>
                     <p className="hint">{v.reason}</p>
@@ -1288,6 +1291,7 @@ export default function StatementImport({
           <div className="paper statement-confirm">
             <h2>Bring these payments home</h2>
             <PaidSummary
+              currency={code}
               added={
                 rows.filter(
                   (r, i) => review[i].state === "ready" && r.decision === "new",
@@ -1345,6 +1349,7 @@ export default function StatementImport({
         <div className="paper statement-complete">
           <h2>Your payments are in place.</h2>
           <PaidSummary
+            currency={code}
             added={result.items.filter((i) => i.kind === "new").length}
             matched={result.items.filter((i) => i.kind === "match").length}
             linked={result.items.filter((i) => i.kind === "link").length}

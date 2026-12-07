@@ -1,4 +1,7 @@
 .app-shell .spend-grid.entries-list-only { grid-template-columns: minmax(0, 1fr); }
+.app-shell.first-run .product-topbar nav,
+.app-shell.first-run .mobile-nav,
+.app-shell.first-run .account-control { display: none; }
 .workspace.scope-button {
   width: 100%;
   text-align: left;
@@ -49,8 +52,10 @@
 .setup-single{max-width:34rem}
 .setup-single .setup-form h1{max-width:14ch;margin:0 0 12px;font-size:clamp(32px,6vw,44px);line-height:1.15;letter-spacing:-.03em}
 .setup-single .setup-form>p{font-size:16px;line-height:1.5;margin:0 0 24px;max-width:38ch}
+.setup-single .setup-amount{margin-bottom:8px}
 .setup-single .setup-amount input{font-size:var(--setup-amount-size);font-weight:650;font-variant-numeric:tabular-nums}
-.setup-single .setup-field{display:grid;gap:8px;margin-bottom:20px;font-size:14px;color:var(--text)}
+.setup-single .setup-field{display:grid;gap:8px;margin-bottom:8px;font-size:14px;color:var(--text)}
+.setup-single .setup-field>label{margin-bottom:0}
 .setup-single select{width:100%;min-height:48px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:400 16px/1.5 var(--font)}
 .setup-single select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .setup-single .setup-actions .primary{flex:1;min-height:48px}
@@ -109,10 +114,14 @@
   background: var(--soft);
   border-color: var(--accent);
 }
+.outline-button:active,
+.board-period-chip:active {
+  background: var(--line);
+}
 .outline-button[aria-pressed="true"],
 .size-option[aria-pressed="true"],
 .template-choices .selected {
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent);
   background: var(--green-soft);
 }

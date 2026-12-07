@@ -80,9 +80,15 @@ export function displayDate(date: string): string;
 export const CURRENCIES: readonly string[];
 export function currencyLabel(code: string): string;
 export function budgetCurrency(budget: { currency?: string } | null | undefined): string;
+export function localeCurrency(language?: string): string;
+export function currencyMark(code?: string): string;
+export function monthAmount(value: string | number): number | null;
+export function moneyDigits(amount: number): number;
+export function uniqueName(base: string, taken?: string[]): string;
 export function monthPeriod(date?: Date): { period: string; startDate: string; endDate: string };
 export function compactPeriodLabel(budget: { startDate?: string; endDate?: string; period?: string }, today?: Date): string;
 export function daysRemaining(endDate?: string, today?: string): number | null;
+export function insidePeriod(budget: { startDate?: string; endDate?: string } | null | undefined, today?: string): boolean;
 export function migrateBudgetDates<T>(budget: T): T;
 export function starterAllocations(total: number, profile?: Profile): { name: string; amount: number }[];
 export function firstRunProject(input?: {

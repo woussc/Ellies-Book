@@ -340,6 +340,14 @@ for(const engine of engines){
   assert.equal(response.status,200,'Local extraction asset is unavailable: '+url);
  }
  await p.goto(base);
+ await p.waitForFunction(()=>!document.querySelector('.app-shell')?.hasAttribute('inert'));
+ // First run hides the bottom nav until a book exists. The empty library
+ // screens are still Books and Activity; open Books once the shell can take
+ // a click, then the rest of the audit uses the visible path.
+ if(await p.getByRole('heading',{name:'How much is this month?',exact:true}).isVisible()){
+  await p.locator('.mobile-nav button').filter({hasText:/^Books$/}).evaluate(el=>el.click());
+  await p.getByRole('heading',{name:'Your books',exact:true}).waitFor();
+ }
  await nav('Books');await p.getByRole('heading',{name:'A place for your next chapter.',exact:true}).waitFor();
  for(const md of selectedModes){
   for(const w of selectedWidths){
@@ -647,11 +655,11 @@ for(const engine of engines){
   const leftTile=p.locator('.folio-tile[data-section="left"]');
   assert.equal(await leftTile.locator('.folio-tile-label').innerText(),'Over by');
   assert.equal(await leftTile.locator('.folio-tile-read>strong').innerText(),overage);
-  await click('Pull out Room left from Budget');
+  await click('Pull out Left to spend from Budget');
   const leftWindow=p.locator('.folio-window');
   assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
   assert.equal(await leftWindow.locator('.folio-window-total').innerText(),overage);
-  await click('Return Room left to Budget');
+  await click('Return Left to spend to Budget');
   await openProject('Clear Signal QA '+md);
   for(const w of selectedWidths.filter(w=>w<=430)){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Board');

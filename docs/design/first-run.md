@@ -4,9 +4,11 @@ Fenu opens a useful Board from one number: the monthly budget, plus a currency.
 
 ## The one step
 
-The start page asks “How much is this month?” The person enters the amount and picks a currency. Open my board creates the book.
+The start page asks “How much is this month?” The amount is focused. The person enters it and can change the currency. Open my board creates the book. Amounts outside 0.01 to 1,000,000,000 stay on this page, with the message on the amount field and focus back on that field.
 
-There is no book-name field, no profile picker, and no empty allocation grid on this path. The book is named “My book”. The project is named for the month, such as “December”. Both can be renamed later.
+The bottom nav, the plan badge, and the avatar are hidden on a first visit, so this is the only step. Entries does not offer a second start button.
+
+There is no book-name field, no profile picker, and no empty allocation grid on this path. The book is named “My book”. The project is named for the month, such as “December”. A second book or a second project in the same month gets a distinct name, such as “My book 2” or “December 2”. Both can be renamed later.
 
 A first visit has no way to cancel, because there is no book to return to. Adding a book or a project later shows “Not now”. From the first visit, Look at an example still opens the sample book.
 
@@ -16,7 +18,7 @@ The default starter is Household: Home & bills, Food & groceries, Getting around
 
 A new project inside an existing book keeps that book’s profile. Just me shares 45, 25, 10, 12, and 8. Team shares 35, 25, 15, 15, and 10. The same remainder rule applies. The start page says, in plain words, that those shares are already in place and can be changed later.
 
-Currency is stored on the new book. Supported codes are USD, EUR, GBP, CAD, AUD, SGD, and NZD. A missing currency still means US dollars, so older books stay valid. An unknown code is rejected.
+Currency is stored on the new book. A first book takes it from the browser locale when that region maps to a supported code, so en-SG starts on SGD. A new project in an existing book uses that book’s currency. Supported codes are USD, EUR, GBP, CAD, AUD, SGD, and NZD. A missing currency still means US dollars, so older books stay valid. An unknown code is rejected. Entries, activity, the add-entry form, budget details, statement import, and exports read the same code.
 
 ## The month
 

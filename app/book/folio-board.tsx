@@ -1,7 +1,8 @@
 "use client";
 
 import {useEffect,useRef,useState,type ReactNode,type PointerEvent,type SetStateAction} from 'react';
-import {budgetCurrency,compactPeriodLabel,daysRemaining,money,totals,type Budget,type Expense} from './model.mjs';
+import {budgetCurrency,compactPeriodLabel,daysRemaining,insidePeriod,money,totals,type Budget,type Expense} from './model.mjs';
+import {budgetMonth,previousBudgetPeriod} from './carryover-model.mjs';
 import {changeFolio,folioView,folioCategories,sections,sectionLabel,sectionEntries,sectionAmount,parentId,sourceId,categoryOverage,type FolioAction} from './folio-model.mjs';
 import type {Plan} from './library-model.mjs';
 import {displayDate} from './repeat-entry';
@@ -14,8 +15,8 @@ import {nativeMcpStatus,nativeSystemAvailable} from './native-system';
 function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'add'}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M6 18 18 6M6 6h12v12',back:'M19 12H5m6-6-6 6 6 6',arrange:'m4 17 12-12 4 4L8 21H4ZM14 7l4 4',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
-type Props={periodControls:ReactNode;tools:ReactNode;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onProfile:()=>void;onExpense:(entry:Expense)=>void;onAskAi:()=>void};
-export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onProfile,onAskAi,periodControls,tools}:Props){
+type Props={periodControls:ReactNode;tools:ReactNode;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSettings:()=>void;onStart:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onProfile:()=>void;onExpense:(entry:Expense)=>void;onAskAi:()=>void};
+export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSettings,onStart,onSpend,onBooks,onEntries,onProfile,onAskAi,periodControls,tools}:Props){
   const [editingLayout,setEditingLayout]=useState(false),[toolsOpen,setToolsOpen]=useState(false),[owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
   const [aiDockOpen,setAiDockOpen]=useState(false),[aiMessage,setAiMessage]=useState(''),[mcpState,setMcpState]=useState<'web'|'ready'|'running'>('web'),[mcpPort,setMcpPort]=useState(0);
@@ -90,7 +91,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   function overBudget(section:string){return section==='left'&&budget.budgetSet!==false&&t.left<0;}
   function cardLabel(section:string){return overBudget(section)?'Over by':sectionLabel(section);}
   function cardAmount(id:string,section:string){return overBudget(section)?-t.left:sectionAmount(budget,id,section);}
-  function overState(id:string){const over=categoryOverage(budget,id);return over>0?<SignalWarning amount={over}/>:null;}
+  function overState(id:string){const over=categoryOverage(budget,id);return over>0?<SignalWarning amount={over} currency={budgetCurrency(budget)}/>:null;}
   function focusWindow(id:string,section:string){const target=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===sourceId(id,section));target?.focus({preventScroll:true});target?.scrollIntoView({block:'center'});}
   function lift(id:string,section:string){setActive(a=>({...a,[id]:null}));if(view.windows.some(w=>w.sourceNodeId===sourceId(id,section))){focusWindow(id,section);return;}focusTarget.current=sourceId(id,section);save({type:'lift',owner:id,section});setOwner(id);}
   function showSection(id:string,section:string){if(view.windows.some(w=>w.sourceNodeId===sourceId(id,section))){setActive(a=>({...a,[id]:null}));focusWindow(id,section);}else setActive(a=>({...a,[id]:a[id]===section?null:section}));}
@@ -103,7 +104,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
     {all.length>4&&<div className="folio-pagination"><p>{offset+1}–{Math.min(offset+4,all.length)} of {all.length} entries</p><div><button className="outline-button" disabled={!offset} onClick={()=>setPage(p=>({...p,[id+section]:offset/4-1}))}>Previous 4</button><button className="outline-button" disabled={offset+4>=all.length} onClick={()=>setPage(p=>({...p,[id+section]:offset/4+1}))}>Next 4</button></div></div>}
     <button className="outline-button" onClick={()=>onSpend(id==='budget'?undefined:id)}>Add entry{ id==='budget'?'':` in ${parentName(id)}`}</button>
   </div>;}
-  function breakdown(id:string,section:string){return section==='left'?<div className="folio-breakdown"><p>Room left = Approved − Paid − open Committed.</p><dl>{[['Approved',budget.total],['Paid',t.spent],['Committed',t.committed]].map(([label,amount])=><div key={label}><dt>{label}</dt><dd className="money">{label==='Approved'&&budget.budgetSet===false?'Not set':showMoney(Number(amount))}</dd></div>)}</dl><p>Planned estimates do not reduce Room left. Forecast spend includes Planned.</p></div>:entryRows(id,section);}
+  function breakdown(id:string,section:string){return section==='left'?<div className="folio-breakdown"><p>Left to spend = Approved − Paid − open Committed.</p><dl>{[['Approved',budget.total],['Paid',t.spent],['Committed',t.committed]].map(([label,amount])=><div key={label}><dt>{label}</dt><dd className="money">{label==='Approved'&&budget.budgetSet===false?'Not set':showMoney(Number(amount))}</dd></div>)}</dl><p>Planned estimates do not reduce Left to spend. Forecast spend includes Planned.</p></div>:entryRows(id,section);}
   function fullSections(id:string){const order=sections(budget,id),full=(s:string)=>s==='entries'||s==='spending'&&categoryOverage(budget,id)>0||id==='budget'&&['left','paid'].includes(s);return order.filter((s,index)=>{const start=order.slice(0,index).map(full).lastIndexOf(true)+1,next=order.findIndex((s,i)=>i>index&&full(s)),end=next<0?order.length:next;return full(s)||(end-start)%2===1&&index===start;});}
   function tile(id:string,section:string,index:number){const amount=cardAmount(id,section),rows=sectionEntries(budget,id,section),expanded=active[id]===section,lifted=view.windows.some(w=>w.sourceNodeId===sourceId(id,section)),unbudgeted=section==='left'&&budget.budgetSet===false,order=sections(budget,id),fullWidth=(s:string)=>s==='entries'||s==='spending'&&categoryOverage(budget,id)>0||id==='budget'&&['left','paid'].includes(s),runStart=order.slice(0,index).map(fullWidth).lastIndexOf(true)+1,next=order.findIndex((s,i)=>i>index&&fullWidth(s)),end=next<0?order.length:next,full=fullWidth(section)||(end-runStart)%2===1&&index===runStart,allocation=id==='budget'?budget.total:categories.find(c=>c.id===id)?.amount??0,stageRatio=allocation>0&&['planned','committed','paid'].includes(section)?amount/allocation:0;
     return <article className={`folio-tile ${section==='left'||section==='spending'?'major':''} ${section==='entries'?'entries-tile':''} ${expanded?'active':''}`} data-section={section} style={{...tint(sourceId(id,section)),gridColumn:full?'1 / -1':'span 1'}} key={section}>
@@ -130,7 +131,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       </div>
       <div className="folio-stack-details">
       {selected&&<section className="folio-selected" data-source-id={sourceId(id,selected)+':breakdown'} tabIndex={-1} aria-label={`${cardLabel(selected)} breakdown`}><header><h3>{cardLabel(selected)} · breakdown</h3><button className="folio-icon outline-button" aria-label={`Hide ${cardLabel(selected)} breakdown`} onClick={()=>setActive(a=>({...a,[id]:null}))}><Glyph kind="close"/></button></header>{breakdown(id,selected)}</section>}
-      {id==='budget'?<aside className="folio-relationship" aria-label="How budget figures relate"><h3>How the figures relate</h3><dl className="folio-stages">{[['Planned','Estimate'],['Committed','Still unpaid'],['Paid','Money spent']].map(([stage,definition])=><div key={stage}><dt>{stage}</dt><dd>{definition}</dd></div>)}</dl><p>Room left = Approved − Paid − open Committed.</p><p>Planned does not reduce Room left. Paid replaces the matching commitment; it never counts twice.</p><button className="outline-button" onClick={()=>onDetail('budget')}>Budget details & settings</button></aside>:<button className="outline-button folio-allocation" onClick={()=>onDetail('category:'+id)}>Category details</button>}
+      {id==='budget'?<aside className="folio-relationship" aria-label="How budget figures relate"><h3>How the figures relate</h3><dl className="folio-stages">{[['Planned','Estimate'],['Committed','Still unpaid'],['Paid','Money spent']].map(([stage,definition])=><div key={stage}><dt>{stage}</dt><dd>{definition}</dd></div>)}</dl><p>Left to spend = Approved − Paid − open Committed.</p><p>Planned does not reduce Left to spend. Paid replaces the matching commitment; it never counts twice.</p><button className="outline-button" onClick={()=>onDetail('budget')}>Budget details & settings</button></aside>:<button className="outline-button folio-allocation" onClick={()=>onDetail('category:'+id)}>Category details</button>}
       </div>
     </section>
     {windows.length>0&&<div className="folio-lifted-grid"><FolioCanvas key={id+':lifted'} budget={budget} setBudget={setBudget} onOpen={()=>{}} onEntry={()=>{}} editing={arranging} stack={{owner:id+':lifted',ids:windows.map(w=>w.sourceNodeId),fullWidth:windows.map(w=>w.sourceNodeId),spans:Object.fromEntries(windows.map(w=>[w.sourceNodeId,w.webSpan*2])),sources:Object.fromEntries(windows.map(w=>[w.sourceNodeId,{owner:id,section:w.section,name:`${parentName(id)} · ${sectionLabel(w.section)}`} ])),render:(source,display)=>{const w=windows.find(w=>w.sourceNodeId===source)!;return <article className="folio-window" style={tint(source)} tabIndex={-1} data-source-id={w.sourceNodeId}>
@@ -151,9 +152,11 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
     try{await navigator.clipboard.writeText(prompt);setAiMessage('Prompt copied. Paste it into your connected AI app.');}
     catch{setAiMessage('Could not copy the prompt. Open the connector for the full AI copy.');}
   }
-  const periodLabel=compactPeriodLabel(budget),unset=budget.budgetSet===false,over=!unset&&t.left<0,days=daysRemaining(budget.endDate);
+  const periodLabel=compactPeriodLabel(budget),unset=budget.budgetSet===false,over=!unset&&t.left<0,inPeriod=insidePeriod(budget),days=inPeriod?daysRemaining(budget.endDate):null;
   const heroFigure=unset?'Not set yet':showMoney(Math.abs(t.left));
-  const heroNote=unset?`Set a budget for ${periodLabel || 'this month'} to see what's left.`:over?'This is past the budget, after what you have paid and bills you still owe.':days&&days>0&&periodLabel&&!periodLabel.includes('–')?`${days===1?'1 day':`${days} days`} left in ${periodLabel}. What you have paid, and bills you still owe, are already taken off.`:'What you have paid, and bills you still owe, are already taken off.';
+  const source=unset?previousBudgetPeriod(budget):null;
+  const startLabel=source?`Start from ${budgetMonth(source).replace(/ \d{4}$/,'')}`:'';
+  const heroNote=unset?`${periodLabel || 'This month'} is not set yet.`:over?'This is past the budget, after what you have paid and bills you still owe.':days&&days>0&&periodLabel&&!periodLabel.includes('–')?`${days===1?'1 day':`${days} days`} left in ${periodLabel}. What you have paid, and bills you still owe, are already taken off.`:'What you have paid, and bills you still owe, are already taken off.';
   return <div className="folio-board board-glance" ref={root}>
     <div className="folio-scope-bar"><nav className="folio-breadcrumb" aria-label="Project hierarchy"><button className="outline-button" aria-label="Books" title="Books" onClick={onBooks}><SignalIcon kind="books" size={20}/></button><span>{book.name.replace(/ \(restored\)$/,'')}</span></nav><div className="folio-scope-actions"><button className="outline-button folio-ai-trigger" aria-expanded={aiDockOpen} onClick={()=>setAiDockOpen(!aiDockOpen)}>Ask AI</button><button className="outline-button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>More</button></div></div>
     {toolsOpen&&<div className="folio-project-tools" role="group" aria-label="Project tools"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button><button className="outline-button" onClick={onProfile}>Open your profile</button>{tools}</div>}
@@ -161,9 +164,13 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       <section className={`board-hero${over?' is-over':''}`} aria-label={over?'Over by':'Left to spend'}>
         <h1 className="board-hero-title" tabIndex={-1}>
           <span className="board-hero-kicker">{over?<><SignalIcon kind="warning"/>Over by</>:'Left to spend'}</span>
-          <span className={unset?'board-hero-amount':'money board-hero-amount'}>{heroFigure}</span>
+          <span className={unset?'board-hero-amount':'money board-hero-amount'} style={{['--hero-chars' as string]:String(heroFigure.length)}}>{heroFigure}</span>
         </h1>
         <p className="board-hero-note">{heroNote}</p>
+        {unset&&<div className="board-hero-actions">
+          {source?<button type="button" className="primary" onClick={onStart}>{startLabel}</button>:<button type="button" className="primary" onClick={onSettings}>Set this month’s budget</button>}
+          {source&&<button type="button" className="outline-button" onClick={onSettings}>Start fresh</button>}
+        </div>}
       </section>
       <div className="folio-project-heading"><div><p className="board-project-name">{budget.name}</p><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · {budgetCurrency(budget)}</p></div><div className="folio-project-period">{periodControls}</div><div className="folio-project-actions"><button className="outline-button signal-edit" aria-pressed={editingLayout} onClick={()=>setEditingLayout(!editingLayout)}><Glyph kind="arrange"/><span className="folio-action-label">{editingLayout?'Finish editing layout':'Edit layout'}</span></button></div></div>
       <FolioCanvas editing={editingLayout} budget={budget} customization={custom} setBudget={setBudget} onOpen={open} onPlanned={openPlanned} onEntries={onEntries} onQuickAdd={onSpend} onEntry={id=>onDetail("entry:"+id)}/>
