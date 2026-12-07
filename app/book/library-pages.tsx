@@ -14,6 +14,8 @@ import type { Library, LocalBook, MemberRole } from "./library-model.mjs";
 import { MemberEditor, MemberRows, initials } from "./account-pages";
 import { newProjectActivity } from "./activity-model.mjs";
 
+type CategoryDraft = { name: string; amount: string };
+
 export function BookSetup({
   book,
   actor,
@@ -29,20 +31,24 @@ export function BookSetup({
 }) {
   const [step, setStep] = useState(book ? 1 : 0);
   const [name, setName] = useState("");
-  const profile = book?.projects[0].profile ?? "Household";
-  const [starter, setStarter] = useState<Profile>("Household");
+  const [profile, setProfile] = useState<Profile>(book?.projects[0].profile ?? "Household");
   const [projectName, setProjectName] = useState("");
   const [total, setTotal] = useState("");
   const [period, setPeriod] = useState(localDate().slice(0, 7));
   const [startDate, setStartDate] = useState(localDate());
   const [endDate, setEndDate] = useState(localDate());
-  const [categories, setCategories] = useState(
-    profiles[profile].map((name) => ({ name, amount: "" })),
-  );
+  const [categoryDrafts, setCategoryDrafts] = useState<Partial<Record<Profile, CategoryDraft[]>>>({});
+  const categories = categoryDrafts[profile] ?? profiles[profile].map((name) => ({ name, amount: "" }));
   const [error, setError] = useState("");
   const allocated = round(
     categories.reduce((sum, c) => sum + Number(c.amount || 0), 0),
   );
+  function setCategories(update: (draft: CategoryDraft[]) => CategoryDraft[]) {
+    setCategoryDrafts((drafts) => ({
+      ...drafts,
+      [profile]: update(drafts[profile] ?? categories),
+    }));
+  }
   function next(event: FormEvent) {
     event.preventDefault();
     setError("");
@@ -148,12 +154,8 @@ export function BookSetup({
                       key={choice}
                       type="button"
                       className="outline-button"
-                      aria-pressed={starter === choice}
-                      onClick={() => {
-                        if (starter === choice) return;
-                        setStarter(choice);
-                        setCategories(profiles[choice].map((name) => ({ name, amount: "" })));
-                      }}
+                      aria-pressed={profile === choice}
+                      onClick={() => setProfile(choice)}
                     >
                       {choice}
                     </button>

@@ -1,5 +1,11 @@
 # Context Checkpoint & Handoff State - Ellie's Book
 
+## Latest checkpoint — PR #43 starter QA follow-up
+
+- [Fact] On `devin/1796607729-starter-category-pick`, each starter now keeps its own draft category names and amounts. The chosen starter saves as the new project's profile so Just me and Team appear in the import header and Team shows its existing Owner/GL code details. No account-plan code changed.
+- [Fact] Lint and production build passed. Node tests: 250 passed. Opened all six updated Categories screenshots plus the Team import header and category detail in `/home/ubuntu/shots/`. Fresh Chromium checks verified switching away and back, saving, reloading and the unchanged Free plan.
+- [Unknown] Physical iPhone and Safari were not checked. Next: QA Bot recheck and PR review; do not merge.
+
 ## Latest checkpoint — starter category pick
 
 - [Fact] Branch `devin/1796607729-starter-category-pick` from `147380a`. Ticket: `.scratch/tickets/starter-category-pick.md`. Household, Just me and Team seed editable categories for a new book's first project only. The account plan and existing project setup do not change.

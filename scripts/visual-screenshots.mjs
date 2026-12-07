@@ -339,6 +339,61 @@ async function checkRestoreFeedback(page) {
   assert.equal(after.books.length, before.books.length + 1);
 }
 
+async function checkStarterSetup(browser, starter) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    const click = (name) => page.getByRole("button", { name, exact: true }).click();
+    const next = () => click("Continue →");
+    const openCategories = async () => { await next(); await next(); };
+    const backToBook = async () => { await click("Back"); await click("Back"); };
+    const category = page.getByLabel("Category 1", { exact: true });
+    const allocation = page.getByLabel("Allocation ($)", { exact: true }).first();
+    await page.goto(BASE_URL);
+    await navigate(page, "Your books", "Books");
+    await click("Create my first book");
+    await page.getByLabel("Book name", { exact: true }).fill("Starter regression");
+    await click(starter);
+    await next();
+    await page.getByLabel("Project budget ($)", { exact: true }).fill("1200");
+    await next();
+    await category.fill("Edited category");
+    await allocation.fill("19");
+    await backToBook();
+    await click("Household");
+    await openCategories();
+    assert.equal(await category.inputValue(), "Home & bills");
+    assert.equal(await allocation.inputValue(), "");
+    await backToBook();
+    await click(starter);
+    await openCategories();
+    assert.equal(await category.inputValue(), "Edited category");
+    assert.equal(await allocation.inputValue(), "19");
+    await click("Open my board");
+    await page.getByText("Your project is ready. Welcome to your board.", { exact: true }).waitFor();
+    await page.reload();
+    const library = parseLibrary(await page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md")));
+    assert.equal(library.profile.plan ?? "Free", "Free");
+    assert.equal(activeBudget(library).profile, starter);
+    assert.equal(activeBudget(library).categories[0].name, "Edited category");
+    assert.equal(activeBudget(library).categories[0].amount, 19);
+    if (starter === "Team") {
+      await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
+      await click("Category details");
+      const detail = page.getByRole("dialog");
+      await detail.getByText("Owner: Not assigned · GL code: Not assigned", { exact: true }).waitFor();
+      await detail.getByRole("button", { name: "Close", exact: true }).click();
+    }
+    await navigate(page, "Entries", "Entries");
+    await click("Add entry");
+    await click("Import statement");
+    await page.getByText(new RegExp(`^${starter} · Starter regression / General · `)).waitFor();
+    console.log(`Passed starter draft and saved profile regression for ${starter}`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   await mkdir(OUT_DIR, { recursive: true });
   await waitForServer(BASE_URL);
@@ -369,6 +424,7 @@ async function main() {
       console.log(`Passed keyboard, category-edit, note-mode and removed-category regressions at ${vp.width}px`);
       await context.close();
     }
+    for (const starter of ["Just me", "Team"]) await checkStarterSetup(browser, starter);
   } finally {
     await browser.close();
   }
