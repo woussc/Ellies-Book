@@ -1,4 +1,6 @@
-# Ellie's Book
+# Fenu
+
+Fenu (formerly Fennuma, and before that Ellie's Book). The repository is still named `Ellies-Book`, and saved-data keys such as `ellies-book:library:v1.md` keep their original names so existing books keep loading.
 
 A warm, touch-first budget book for your household, yourself or your team.
 

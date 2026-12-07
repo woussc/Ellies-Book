@@ -1,4 +1,4 @@
-# Run Ellie's Book on iOS
+# Run Fenu on iOS
 
 Use a Mac with Xcode 26 or newer, Node 22.13 or newer and pnpm 9.15.9.
 The project uses Swift Package Manager. CocoaPods is not needed.

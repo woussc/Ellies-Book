@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Fennuma — a little clarity for everyday money",
+  title: "Fenu — a little clarity for everyday money",
   description:
     "Plan your budget, log spending and share a clear check-in. A little more clarity for your household, yourself or your team.",
   icons: {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "Fennuma",
+    title: "Fenu",
     statusBarStyle: "default",
   },
 };

@@ -1,10 +1,10 @@
 # Ask AI with an on-device book
 
-[Fact] In **Share a report**, choose **Ask AI**. Review the copy, including private notes. Share it to an app you trust, copy it, or download `ellies-book-ai.md` when sharing is unavailable. Nothing is sent to an Ellie's Book server. The receiving AI app applies its own data policy.
+[Fact] In **Share a report**, choose **Ask AI**. Review the copy, including private notes. Share it to an app you trust, copy it, or download `fenu-ai.md` when sharing is unavailable. Nothing is sent to a Fenu server. The receiving AI app applies its own data policy.
 
 ## Claude Desktop local connector
 
-[Fact] Download a **book backup** from Ellie's Book. The connector reads `ellies-book.md`, not the shorter AI pack. It reads the saved file on each tool request. It cannot write a book. Update the backup when you want fresh data.
+[Fact] Download a **book backup** from Fenu. The connector reads `ellies-book.md`, not the shorter AI pack. It reads the saved file on each tool request. It cannot write a book. Update the backup when you want fresh data.
 
 Use Node 22.13 or later. Add this entry to Claude Desktop's `claude_desktop_config.json`, using absolute paths on your machine, then restart Claude Desktop:
 

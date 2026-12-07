@@ -10,7 +10,7 @@ function db() {
    const request = indexedDB.open('fennuma-receipts', 1);
    request.onupgradeneeded = () => request.result.createObjectStore('photos');
    request.onerror = () => { database = undefined; reject(new Error('Photo storage is unavailable. Keep this page open and try again.')); };
-   request.onblocked = () => { database = undefined; reject(new Error('Close other Fennuma tabs and try saving again.')); };
+   request.onblocked = () => { database = undefined; reject(new Error('Close other Fenu tabs and try saving again.')); };
    request.onsuccess = () => {const connection = request.result; connection.onversionchange = () => {connection.close(); database = undefined;}; resolve(connection);};
  });
  return database;

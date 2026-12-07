@@ -1,4 +1,4 @@
-"""Gated Telegram Bot Notifier for Ellie's Book (@Hydrateh_bot).
+"""Gated Telegram Bot Notifier for Fenu (@Hydrateh_bot).
 
 Strictly enforces SHUAI's notification policy:
 - ONLY push to Telegram for:
@@ -22,9 +22,9 @@ def send_telegram_notification(msg_type: str, title: str, body: str) -> None:
         sys.exit(1)
 
     badge = (
-        "🧭 *ELLIE'S BOOK — KEY DECISION REQUIRED*"
+        "🧭 *FENU — KEY DECISION REQUIRED*"
         if msg_type == "decision"
-        else "🚀 *ELLIE'S BOOK — MAJOR FEATURE UPDATE*"
+        else "🚀 *FENU — MAJOR FEATURE UPDATE*"
     )
     text = f"{badge}\n*{title}*\n\n{body}"
 
