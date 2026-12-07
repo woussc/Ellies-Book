@@ -339,8 +339,8 @@ async function checkRestoreFeedback(page) {
   assert.equal(after.books.length, before.books.length + 1);
 }
 
-async function checkNarrowCategoryResize(browser) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+async function checkNarrowCategoryResize(browser, width, { columns, initialSpan, folded }) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
   try {
     const page = await context.newPage();
     const click = (name) => page.getByRole("button", { name, exact: true }).click();
@@ -354,27 +354,33 @@ async function checkNarrowCategoryResize(browser) {
     await page.evaluate(() => document.fonts.ready);
 
     const card = page.locator(".category-grid-node").filter({ has: page.getByRole("heading", { name: "Tools & software", exact: true }) });
-    assert.equal(await card.getAttribute("data-folio-columns"), "3");
+    if (columns === 4) {
+      await click("Log a spend in Tools & software");
+      for (const key of "1234.56") await page.keyboard.press(key);
+      await page.keyboard.press("Enter");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+    }
+    assert.equal(await card.getAttribute("data-folio-columns"), String(initialSpan));
     await click("Edit layout");
     await card.locator(".signal-card-heading").click();
     const edge = card.locator(".folio-edge.e");
     await edge.scrollIntoViewIfNeeded();
-    const { x, y, width, height } = await edge.boundingBox();
-    const startX = x + width - 3, startY = y + height / 2;
-    const pitch = await card.evaluate((node) => (node.parentElement.clientWidth + 16) / 12);
+    const edgeBox = await edge.boundingBox();
+    const startX = edgeBox.x + edgeBox.width - 3, startY = edgeBox.y + edgeBox.height / 2;
+    const pitch = await card.evaluate((node, count) => (node.parentElement.clientWidth + 16) / count, columns);
     await page.mouse.move(startX, startY);
     await page.mouse.down();
-    await page.mouse.move(startX - 2 * pitch, startY, { steps: 12 });
+    await page.mouse.move(startX - (initialSpan - 1) * pitch, startY, { steps: 12 });
     await page.mouse.up();
     await click("Finish editing layout");
 
-    const result = await card.evaluate(async (node) => {
+    const result = await card.evaluate(async (node, expectFolded) => {
       const deadline = performance.now() + 2200;
-      let frames = 0, unfolded = 0, wrongSpan = 0, overflow = 0, overlap = 0;
+      let frames = 0, wrongMode = 0, wrongSpan = 0, overflow = 0, overlap = 0;
       do {
         await new Promise(requestAnimationFrame);
         frames++;
-        if (!node.classList.contains("folded")) unfolded++;
+        if (node.classList.contains("folded") !== expectFolded) wrongMode++;
         if (node.dataset.folioColumns !== "1") wrongSpan++;
         const card = node.getBoundingClientRect();
         const arrow = node.querySelector(".signal-card-details").getBoundingClientRect();
@@ -385,13 +391,26 @@ async function checkNarrowCategoryResize(browser) {
         if (lines.some((r) => Math.min(r.right, arrow.right) - Math.max(r.left, arrow.left) > 1 &&
           Math.min(r.bottom, arrow.bottom) - Math.max(r.top, arrow.top) > 1)) overlap++;
       } while (performance.now() < deadline);
-      return { frames, unfolded, wrongSpan, overflow, overlap };
-    });
+      return { frames, wrongMode, wrongSpan, overflow, overlap };
+    }, folded);
     const { frames, ...failures } = result;
     assert.ok(frames > 1, "Observe the resized card over multiple frames");
-    assert.deepEqual(failures, { unfolded: 0, wrongSpan: 0, overflow: 0, overlap: 0 });
-    await card.screenshot({ path: `${OUT_DIR}/desktop-1440-team-category-one-column.png` });
-    console.log(`Passed Team 3-to-1-column drag at 1440px: ${frames} frames, zero unfold, overflow or overlap`);
+    assert.deepEqual(failures, { wrongMode: 0, wrongSpan: 0, overflow: 0, overlap: 0 }, `${width}px one-column category geometry`);
+    if (!folded) {
+      const paid = card.locator(".signal-headline .money:visible");
+      assert.equal(await paid.innerText(), "$1,234.56");
+      assert.ok(await paid.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const lines = [...range.getClientRects()];
+        const card = node.closest(".category-grid-node").getBoundingClientRect();
+        return lines.length === 1 && lines[0].left >= card.left && lines[0].right <= card.right;
+      }), "Paid fits on one line inside the one-column card");
+    }
+    await page.locator(".quick-add-snackbar").waitFor({ state: "hidden" });
+    await card.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await card.screenshot({ path: `${OUT_DIR}/${width}-team-category-one-column.png` });
+    console.log(`Passed Team ${initialSpan}-to-1-column drag at ${width}px: ${frames} frames, stayed ${folded ? "folded" : "unfolded"}, zero overflow or overlap`);
   } finally {
     await context.close();
   }
@@ -458,7 +477,9 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
-    await checkNarrowCategoryResize(browser);
+    await checkNarrowCategoryResize(browser, 640, { columns: 4, initialSpan: 2, folded: false });
+    await checkNarrowCategoryResize(browser, 390, { columns: 4, initialSpan: 2, folded: true });
+    await checkNarrowCategoryResize(browser, 1440, { columns: 12, initialSpan: 3, folded: true });
     for (const vp of VIEWPORTS) {
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
