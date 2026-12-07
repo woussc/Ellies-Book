@@ -139,3 +139,14 @@ test("app modules do not call crypto.randomUUID() at module top level (Workerd s
     }
   }
 });
+
+test("pruned agent scratch and vendored skill directories do not creep back into the repo", () => {
+  for (const rel of [".scratch", ".agent", ".agents", ".taste-skill", "CLAUDE.md", "skills-lock.json"]) {
+    assert.equal(
+      fs.existsSync(path.join(ROOT, rel)),
+      false,
+      `${rel} was pruned by the ablation eval and should not be re-introduced`,
+    );
+  }
+});
+
