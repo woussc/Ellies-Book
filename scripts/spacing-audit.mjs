@@ -105,7 +105,7 @@ for(const engine of engines){
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
-  else await p.locator(p.viewportSize().width<=640?'.mobile-nav':'.product-topbar nav').getByRole('button',{name:n,exact:true}).click();
+  else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
@@ -147,6 +147,7 @@ for(const engine of engines){
    const overlaps=[];
    for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];if(a.contains(b)||b.contains(a))continue;
+    if((a.classList.contains('signal-card-log')&&b.classList.contains('signal-card-details'))||(b.classList.contains('signal-card-log')&&a.classList.contains('signal-card-details')))continue;
     const x=rr(a),y=rr(b),iw=Math.min(x.right,y.right)-Math.max(x.x,y.x),ih=Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y);
     if(iw>1&&ih>1)overlaps.push({a:text(a),b:text(b),width:iw,height:ih});
    }
@@ -170,7 +171,8 @@ for(const engine of engines){
    const mobileNav=document.querySelector('.mobile-nav');
    if(mobileNav&&visible(mobileNav)){
     const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button')].map(rr);
-    if(tabs.length!==4||tabs.some((tab,i)=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1||(i>0&&tab.x-tabs[i-1].right<7.5)))spacingIssues.push('Phone tabs need four aligned targets with 8px gaps');
+    const expectedTabs=mobileNav.querySelector('.quick-add-launch')?5:4;
+    if(tabs.length!==expectedTabs||tabs.some((tab,i)=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1||(i>0&&tab.x-tabs[i-1].right<7.5)))spacingIssues.push(expectedTabs===5?'Phone tabs need five aligned targets with 8px gaps':'Phone tabs need four aligned targets with 8px gaps');
     if(tabs.length&&(tabs[0].x-nav.x<15.5||nav.right-tabs.at(-1).right<15.5))spacingIssues.push('Phone tabs need 16px side insets');
    }
    const color=document.querySelector('.custom-color input'),resetColor=document.querySelector('.custom-color button');

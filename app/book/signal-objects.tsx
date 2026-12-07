@@ -1,4 +1,5 @@
 import { money, round, type Budget } from './model.mjs';
+import { quickAddMoney } from './quick-add-model.mjs';
 import { categoryOverage, folioCategories, sectionEntries, sourceId } from './folio-model.mjs';
 import { displayDate } from './repeat-entry';
 import { categoryKind, safeDisplay, signalData, signalDisplay, signalRing } from './signal-model.mjs';
@@ -24,19 +25,20 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onLogSpen
   const ring=project&&display==='ring'?signalRing(data,true):null;
   const paired=!project&&display==='values'&&['travel','together'].includes(categoryKind(name));
   const headline=<div className={`signal-headline${long?' signal-long-money':''}${project&&overage?' signal-headline-over':''}`}>
-    {project&&overage?<><span className="signal-warning"><SignalIcon kind="warning"/>{data.approved===0?'Unbudgeted':'Over by'}</span><strong className="money">{money(overage)}</strong><SpendDelta/></>:<>
+    {project&&overage?<><span className="signal-warning"><SignalIcon kind="warning"/>{data.approved===0?'Unbudgeted':'Over by'}</span><strong className="money">{quickAddMoney(Math.abs(data.left??overage))}</strong></>:<>
       <span className="signal-meta">{project?<><SignalIcon kind="left"/>Left to spend</>:<SignalStage stage="paid"/>}</span>
       <strong className="money">{project?data.left===null?'Unavailable':<AnimatedLeft value={data.left}/>:money(data.paid)}</strong>
-      {project&&data.left!==null&&<SpendDelta/>}
+      {project&&data.left!==null&&data.left>=0&&<SpendDelta/>}
     </>}
     {project&&data.left===null&&<p className="signal-balance-note">Set an approved budget to see Left.</p>}
   </div>;
   const countLabel=`${entries.length} ${entries.length===1?'entry':'entries'}`;
   return <>
     {onLogSpend&&!project?<div className="signal-card-heading-row">
-      <button type="button" className="signal-card-heading signal-card-log" onClick={onLogSpend} aria-label={`Log a spend in ${title}`}>
+      <button type="button" className="signal-card-heading signal-card-log" onClick={onLogSpend}>
         <h2><SignalIcon kind={categoryKind(name)} size={20}/><span>{title}</span></h2>
-        {!folded&&<span className="signal-display-name">{countLabel}</span>}
+        {!folded&&<> <span className="signal-display-name">{countLabel}</span></>}
+        <span className="sr-only">. Log a spend</span>
       </button>
       <button type="button" className="folio-grid-open signal-card-details" onClick={onOpen} aria-label={`Open ${title}`}>
         <SignalIcon kind="chevron" size={16}/>

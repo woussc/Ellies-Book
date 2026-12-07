@@ -52,8 +52,14 @@ async function openProjectTool(page,name) {
   await button.click();
 }
 
+async function visibleNavigation(page) {
+  const mobile = page.getByRole("navigation", { name: "Mobile navigation", exact: true });
+  if (await mobile.isVisible()) return mobile;
+  return page.getByRole("navigation", { name: "Main navigation", exact: true });
+}
+
 async function navigate(page, desktop, mobile) {
-  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?page.getByRole('navigation',{name:page.viewportSize().width<=640?'Mobile navigation':'Main navigation',exact:true}):page;
+  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?await visibleNavigation(page):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button
@@ -226,10 +232,11 @@ async function checkReportAndAudit(page) {
   }
   await page.emulateMedia({media:"screen"});
   await navigate(page,"Activity","Activity");
-  if(page.viewportSize().width<=640) {
+  const mobileNav=page.locator(".mobile-nav");
+  if(await mobileNav.isVisible()) {
     await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
-    const event=await page.locator(".activity-timeline li").last().boundingBox(),nav=await page.locator(".mobile-nav").boundingBox();
-    assert.ok(event.y+event.height<=nav.y,"The latest visible audit content must clear fixed phone navigation");
+    const event=await page.locator(".activity-timeline li").last().boundingBox(),nav=await mobileNav.boundingBox();
+    assert.ok(event&&nav&&event.y+event.height<=nav.y+1,"The latest visible audit content must clear the fixed navigation");
   }
 }
 

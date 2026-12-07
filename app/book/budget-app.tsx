@@ -196,6 +196,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null } | null>(null);
   const [spendPulse, setSpendPulse] = useState<SpendPulse>(null);
   const [spendUndo, setSpendUndo] = useState<{ id: string; left: number; budgetSet: boolean } | null>(null);
+  const launchQuietUntil = useRef(0);
   const boardScroll = useRef(0);
   const page = activePage ?? (budget.created ? "home" : "start");
   const navigationPage=page==='carryover'?'home':page==='statement'?'spend':page==='report'?'books':page;
@@ -274,11 +275,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     }
   },[page,toast]);
   useEffect(() => {
-    if (!spendUndo) return;
-    const id = setTimeout(() => setSpendUndo(null), 8000);
-    return () => clearTimeout(id);
-  }, [spendUndo]);
-  useEffect(() => {
     if (!spendPulse) return;
     const id = setTimeout(() => setSpendPulse(null), 4500);
     return () => clearTimeout(id);
@@ -346,6 +342,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }
   function openQuickAdd(categoryId?: string) {
     if (!budget.created) return;
+    if (!categoryId && performance.now() < launchQuietUntil.current) return;
     setQuickAdd((current) => ({ key: (current?.key ?? 0) + 1, categoryId: categoryId || null }));
   }
   function commitQuickAdd(input: QuickAddInput) {
@@ -358,6 +355,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     }
     const delta = leftToSpendDelta(budget, next);
     const saved = setBudget(next);
+    launchQuietUntil.current = performance.now() + 400;
     setQuickAdd(null);
     setSpendPulse({ delta, left: totals(next).left, token: Date.now() });
     setSpendUndo({ id, left: totals(next).left, budgetSet: next.budgetSet !== false });
@@ -1464,7 +1462,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           onPlan={() => { setQuickAdd(null); go("plan"); }}
         />
       )}
-      {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} />}
+      <div className="quick-add-announce" aria-live="polite" aria-atomic="true">
+        {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
+      </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
       {page !== "start" && notification}
     </div>
