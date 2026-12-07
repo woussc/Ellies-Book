@@ -9,6 +9,7 @@ import {displayDate} from './repeat-entry';
 import './folio-board.css';
 import FolioCanvas, {cardTint} from './folio-canvas';
 import {SignalChart,SignalIcon,SignalStage,SignalWarning} from './signal-display';
+import {AnimatedLeft,SpendDelta} from './quick-add-feedback';
 import {categoryKind} from './signal-model.mjs';
 import {nativeMcpStatus,nativeSystemAvailable} from './native-system';
 
@@ -24,7 +25,8 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   const gesture=useRef<{x:number;y:number;owner:string;section:string;cancelled?:boolean;moved?:boolean}|null>(null),ignoreClick=useRef(false);
   const root=useRef<HTMLDivElement>(null),focusTarget=useRef<string|null>(null),returnToPlanned=useRef(false);
   const view=folioView(budget),categories=folioCategories(budget),t=totals(budget);
-  const showMoney = (amount: number) => money(amount, budgetCurrency(budget));
+  const code = budgetCurrency(budget);
+  const showMoney = (amount: number) => money(amount, code);
   const custom = plan === 'Pro' ? budget.customization : undefined;
   const tint = (id:string) => cardTint(custom?.[id]?.color);
   useEffect(()=>{function cancel(e:KeyboardEvent){if(e.key==='Escape'&&gesture.current){gesture.current.cancelled=true;ignoreClick.current=true;setGhost(null);}}document.addEventListener('keydown',cancel);return()=>document.removeEventListener('keydown',cancel);},[]);
@@ -164,7 +166,10 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       <section className={`board-hero${over?' is-over':''}`} aria-label={over?'Over by':'Left to spend'}>
         <h1 className="board-hero-title" tabIndex={-1}>
           <span className="board-hero-kicker">{over?<><SignalIcon kind="warning"/>Over by</>:'Left to spend'}</span>
-          <span className={unset?'board-hero-amount':'money board-hero-amount'} style={{['--hero-chars' as string]:String(heroFigure.length)}}>{heroFigure}</span>
+          <span className="board-hero-figure">
+            <span className={unset?'board-hero-amount':'money board-hero-amount'} style={{['--hero-chars' as string]:String(heroFigure.length)}}>{unset||over?heroFigure:<AnimatedLeft value={t.left} currency={code}/>}</span>
+            {!unset&&!over&&<SpendDelta currency={code}/>}
+          </span>
         </h1>
         <p className="board-hero-note">{heroNote}</p>
         {unset&&<div className="board-hero-actions">

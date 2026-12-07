@@ -1548,7 +1548,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
         />
       )}
       <div className="quick-add-announce" aria-live="polite" aria-atomic="true">
-        {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
+        {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} currency={code} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
       </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
       {page !== "start" && notification}
