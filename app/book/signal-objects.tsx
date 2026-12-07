@@ -76,7 +76,7 @@ function SignalQuickLook({title,value,valueLabel,entries,folded,onOpen,onEntry}:
 
 type CardProps={budget:Budget;id:string;name?:string;profile:string;width:number;height:number;baseHeight:number;folded:boolean;onOpen:()=>void;onLogSpend?:()=>void;onEntry:(id:string)=>void;onEntries?:()=>void};
 
-export function SignalCard({budget,id,name,profile,width,height,baseHeight,folded,onOpen,onLogSpend,onEntry,onEntries}:CardProps) {
+export function SignalCard({budget,id,name,profile,width,height,baseHeight,folded,onOpen,onLogSpend,onEntry}:CardProps) {
   const project=id==='budget',data=signalData(budget,id),title=project?'Budget':name??'Category';
   const code=budgetCurrency(budget),long=longSignalMoney(data, code),choice=signalDisplay(budget,profile,id);
   const display=valuesOnly(id,width,long)?'values':safeDisplay(budget,id,choice);
@@ -134,7 +134,6 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
           {data.committed>0&&<div className="signal-paired-committed"><SignalStage stage="committed"/><strong className="money">{money(data.committed, code)}</strong></div>}
         </div>:display==='values'&&width>=215&&entries.length>0?<div className="folio-grid-previews signal-previews">{entries.slice(0,previewLimit).map((e,index)=><button className="folio-preview" key={e.id} {...(index>=widthPreviewLimit?{'data-density-optional':'true'}:{})} onClick={()=>onEntry(e.id)}><span>{e.description}</span><strong className="money">{money(e.amount, code)}</strong><small><SignalStage stage={e.status}/> · {displayDate(e.date)}{e.notes?' · Note':''}</small></button>)}</div>:<SignalFigures data={{...data,paid:0}} project={false} currency={code}/>}
         {!paired&&display!=='values'&&entries.length>0&&densityRowCount>0&&<div className="folio-grid-previews signal-previews signal-density-previews" data-density-optional="true">{entries.slice(0,densityRowCount).map(e=><button className="folio-preview" key={e.id} onClick={()=>onEntry(e.id)}><span>{e.description}</span><strong className="money">{money(e.amount, code)}</strong><small><SignalStage stage={e.status}/> · {displayDate(e.date)}{e.notes?' · Note':''}</small></button>)}</div>}
-        {entries.length===0&&onEntries&&!bare&&<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Entries</button>}
       </>}
     </>}
   </>;
