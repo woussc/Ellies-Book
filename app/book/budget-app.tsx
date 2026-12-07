@@ -760,7 +760,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
             </>
           ) : (
             <>
-              {page === "start" && <BookSetup key={setupBookId || "new-book"} book={library.books.find(book => book.id === setupBookId)} actor={library.profile.name} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
+              {page === "start" && <BookSetup key={setupBookId || "new-book"} book={library.books.find(book => book.id === setupBookId)} canLeave={Boolean(setupBookId) || library.books.length > 0} actor={library.profile.name} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
                 const saved = libraryAction(setupBookId ? {type:"project",bookId:setupBookId,project} : {type:"book",name,project});
                 setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
                 setCategoryManual(false);setLearnPayee(null);
@@ -1351,6 +1351,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onPlan={() => go("plan")}
                     onSettings={() => go("settings")}
                     onCarryover={() => go('carryover')}
+                    onProfile={() => go("profile")}
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onAskAi={() => setAiPack(buildAiReadyPack(budget))}

@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type SetStateAction,type ReactNode,type CSSProperties} from 'react';
-import {money,type Budget} from './model.mjs';
+import {budgetCurrency,money,type Budget} from './model.mjs';
 import {folioView,folioCategories,sectionAmount,parentId} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
 import {savedFolioRects,hydrateFolioRects,fitFolioRects,cascadeFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
@@ -185,7 +185,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const displaySource=source&&Object.keys(stack?.sources??{}).find(id=>stack?.sources?.[id]===source);
  const displayName=stack?source?.name:(selected==='budget'?'Budget':cards.find(c=>c.id===selected)?.name);
  const selectedRect=!stack&&visible.find(r=>r.id===selected);
- const plannedOnly=!stack&&selected===plannedCardId,widthLimited=!!(selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected))));
+ const plannedOnly=!stack&&selected===plannedCardId,widthLimited=!!(selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected),budgetCurrency(budget))));
  const chosenDisplay=signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
  const display=plannedOnly||widthLimited?'values':safeDisplay(budget,displayOwner,chosenDisplay,source?.section);
  const displayChoices=plannedOnly?(['values'] as const):signalOptions(displayOwner,source?.section);

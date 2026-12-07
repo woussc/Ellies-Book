@@ -504,29 +504,17 @@ for(const engine of engines){
    await nav('Books');await snap('books',md,w,{shot:shots});
    await p.locator('.library-book').filter({has:p.getByRole('button',{name:'Open '+md+' November project',exact:true})}).getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});
    assert.equal(await p.getByRole('group',{name:'Starter categories',exact:true}).count(),0);
-   await click('Cancel');
+   await p.getByLabel('Monthly budget',{exact:true}).waitFor();
+   await click('Not now');
    if(w===390||w===1440){
     await nav('Profile');await click('Save profile');
     await p.getByText('Local profile saved.',{exact:true}).waitFor();
    }
    await nav('Books');await click('+ New book');
-   await p.getByRole('textbox',{name:'Book name',exact:true}).fill('Spacing review book');
-   const starterPick=p.getByRole('group',{name:'Starter categories',exact:true});
-   assert.equal(await starterPick.getByRole('button',{pressed:true}).textContent(),'Household');
-   await starterPick.getByRole('button',{name:md,exact:true}).click();
-   assert.equal(await starterPick.getByRole('button',{pressed:true}).textContent(),md);
-   if(w===390||w===1440)await p.locator('.setup-toast').getByText('Local profile saved.',{exact:true}).waitFor();
+   await p.getByLabel('Monthly budget',{exact:true}).fill('1200');
+   await p.getByLabel('Currency',{exact:true}).selectOption('USD');
    await snap('setup-book',md,w,{shot:shots});
-   const nextSetup=p.getByRole('button',{name:/^Continue/});
-   if(w===390)await nextSetup.tap();
-   else await nextSetup.click();
-   await snap('setup-project',md,w,{shot:shots});
-   if(await p.locator('.setup-toast').count())await click('Dismiss notification');
-   await p.getByRole('textbox',{name:'Project name',exact:true}).fill('Spacing review project');await p.getByRole('spinbutton',{name:'Project budget ($)',exact:true}).fill('1200');
-   await p.getByRole('button',{name:/^Continue/}).click();await snap('setup-categories',md,w,{shot:shots});
-   const categoryNames=p.getByRole('textbox',{name:/^Category \d+$/});
-   assert.deepEqual(await categoryNames.evaluateAll(inputs=>inputs.map(input=>input.value)),m.profiles[md]);
-   await click('Back');await click('Back');await click('Cancel');
+   await click('Not now');
    await nav('Activity');await snap('activity',md,w,{shot:shots});
    const activityScope=p.getByLabel('Activity book and project');
    const general1=p.getByText('Local owner recorded General project 1 activity',{exact:true});

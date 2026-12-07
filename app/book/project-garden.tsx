@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect, useRef, useState, type SetStateAction, type ReactNode} from "react";
-import {money, totals, type Budget, type Expense} from "./model.mjs";
+import {budgetCurrency, money, totals, type Budget, type Expense} from "./model.mjs";
 import {resolveNoteLink} from "./board-model.mjs";
 import {gardenView} from "./garden-model.mjs";
 import FolioBoard from './folio-board';
@@ -29,32 +29,34 @@ export function Stage({value}:{value:string}) {
 export function BudgetStatus({budget}:{budget:Budget}) {
   const t=gardenView(budget).summary;
   const origin=carryoverStatus(budget);
-  const large=[budget.total,t.planned,t.spent,t.committed,t.left].some(v=>money(v).length>11);
+  const code=budgetCurrency(budget);
+  const large=[budget.total,t.planned,t.spent,t.committed,t.left].some(v=>money(v, code).length>11);
   return <>
     <h2><NodeGlyph kind="budget"/>Budget status</h2>
-    <p className="garden-period">{budget.startDate && budget.endDate ? `${displayDate(budget.startDate)} — ${displayDate(budget.endDate)}` : `${budget.period} · Dates need confirmation`}<span>USD</span></p>
-    <div className="garden-approved"><span>Approved Budget</span><strong className={budget.budgetSet===false?'':'money'}>{budget.budgetSet===false?'Not set yet':money(budget.total)}</strong></div>
+    <p className="garden-period">{budget.startDate && budget.endDate ? `${displayDate(budget.startDate)} — ${displayDate(budget.endDate)}` : `${budget.period} · Dates need confirmation`}<span>{code}</span></p>
+    <div className="garden-approved"><span>Approved Budget</span><strong className={budget.budgetSet===false?'':'money'}>{budget.budgetSet===false?'Not set yet':money(budget.total, code)}</strong></div>
     <dl className={`garden-metrics${large?' has-large-money':''}`}>
-      <div><dt><Stage value="planned"/></dt><dd className="money">{money(t.planned)}</dd></div>
-      <div><dt><Stage value="paid"/></dt><dd className="money">{money(t.spent)}</dd></div>
-      <div><dt><Stage value="committed"/></dt><dd className="money">{money(t.committed)}</dd></div>
-      <div className={budget.budgetSet!==false&&t.left<0?'negative':''}><dt><NodeGlyph kind={budget.budgetSet!==false&&t.left<0?'alert':'budget'}/>{budget.budgetSet!==false&&t.left<0?'Over by':'Room left'}</dt><dd className={budget.budgetSet===false?'':'money'}>{budget.budgetSet===false?'Set budget first':money(Math.abs(t.left))}</dd></div>
+      <div><dt><Stage value="planned"/></dt><dd className="money">{money(t.planned, code)}</dd></div>
+      <div><dt><Stage value="paid"/></dt><dd className="money">{money(t.spent, code)}</dd></div>
+      <div><dt><Stage value="committed"/></dt><dd className="money">{money(t.committed, code)}</dd></div>
+      <div className={budget.budgetSet!==false&&t.left<0?'negative':''}><dt><NodeGlyph kind={budget.budgetSet!==false&&t.left<0?'alert':'budget'}/>{budget.budgetSet!==false&&t.left<0?'Over by':'Room left'}</dt><dd className={budget.budgetSet===false?'':'money'}>{budget.budgetSet===false?'Set budget first':money(Math.abs(t.left), code)}</dd></div>
     </dl>
-    {origin&&<p className="carryover-origin">Includes {origin.amount<0?'−':'+'}{money(Math.abs(origin.amount))} carryover from {budgetMonth(origin.source)}.{origin.changed&&<><br/>{budgetMonth(origin.source)} changed — review carryover. Approved amounts stay unchanged.</>}</p>}
+    {origin&&<p className="carryover-origin">Includes {origin.amount<0?'−':'+'}{money(Math.abs(origin.amount), code)} carryover from {budgetMonth(origin.source)}.{origin.changed&&<><br/>{budgetMonth(origin.source)} changed — review carryover. Approved amounts stay unchanged.</>}</p>}
   </>;
 }
 type Props = {
   periodControls: ReactNode;
   budget: Budget; book: {id:string;name:string}; onBooks:()=>void; onEntries:()=>void; storageError: boolean;
   setBudget: (next: SetStateAction<Budget>)=>boolean;
-  onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
+  onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void; onProfile:()=>void;
   onExpense:(entry:Expense)=>void; onAskAi:()=>void; plan:import('./library-model.mjs').Plan;
 };
-export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,onPlan,onSettings,onSpend,onExpense,onAskAi,plan,storageError,onCarryover,periodControls}:Props) {
+export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,onPlan,onSettings,onSpend,onExpense,onAskAi,plan,storageError,onCarryover,onProfile,periodControls}:Props) {
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
+  const cash = (amount: number) => money(amount, budgetCurrency(budget));
   return <div className="project-garden">
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onAskAi={onAskAi} periodControls={periodControls} tools={<>
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onProfile={onProfile} onDetail={setDetail} onAskAi={onAskAi} periodControls={periodControls} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
     </>}/>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
@@ -66,13 +68,13 @@ export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,o
     {detail && <GardenDialog key={detail} className={detail.startsWith('entry:')?'receipt-entry-dialog':''} actions={detail.startsWith('entry:')?<button className="outline-button receipt-desktop-edit" onClick={()=>{const entry=budget.expenses.find(e=>e.id===detail.slice(6));if(entry){setDetail(null);onExpense(entry);}}}>Edit entry</button>:undefined} title={detail==='project'?budget.name:detail==='budget'?'Budget details':detail.startsWith('entry:')?budget.expenses.find(e=>e.id===detail.slice(6))?.description??'Entry':budget.categories.find(c=>c.id===detail.slice(9))?.name??'Category'} onClose={()=>setDetail(null)}>
       {detail.startsWith('entry:')?(()=>{
         const e=budget.expenses.find(x=>x.id===detail.slice(6));if(!e)return <p>This entry is no longer available.</p>;
-        return <>{e.payee&&<p>{e.payee}</p>}<div className="receipt-entry-summary"><p className="garden-detail-money money">{money(e.amount)}</p><Stage value={e.status}/></div><p className="receipt-entry-category">{budget.categories.find(c=>c.id===e.categoryId)?.name} · <time dateTime={e.date}>{displayDate(e.date)}</time></p><RepeatTiming budget={budget} entry={e}/><ReceiptEntryDetail budget={budget} entry={e} onEdit={()=>{setDetail(null);onExpense(e);}}>{e.notes?<div className="eb-md garden-note">{renderMarkdownDocument(e.notes, {onWikilink:(target)=>{
+        return <>{e.payee&&<p>{e.payee}</p>}<div className="receipt-entry-summary"><p className="garden-detail-money money">{cash(e.amount)}</p><Stage value={e.status}/></div><p className="receipt-entry-category">{budget.categories.find(c=>c.id===e.categoryId)?.name} · <time dateTime={e.date}>{displayDate(e.date)}</time></p><RepeatTiming budget={budget} entry={e}/><ReceiptEntryDetail budget={budget} entry={e} onEdit={()=>{setDetail(null);onExpense(e);}}>{e.notes?<div className="eb-md garden-note">{renderMarkdownDocument(e.notes, {onWikilink:(target)=>{
           const record=resolveNoteLink(budget,target);if(record)setDetail((budget.categories.some(c=>c.id===record.id)?'category:':'entry:')+record.id);else setMessage(`No record named “${target}” in this project.`);
         },onTag:(tag)=>setMessage(`Tag: #${tag}. This note stays attached to its entry.`)})}</div>:<p>No note attached. Add one in Edit entry.</p>}</ReceiptEntryDetail>{message&&<p role="status">{message}</p>}</>;
       })():detail.startsWith('category:')?(()=>{
         const c=budget.categories.find(x=>x.id===detail.slice(9));if(!c)return null;const t=totals(budget,c.id);
-        return <><dl className="garden-detail-metrics"><div><dt>Allocation</dt><dd className="money">{money(c.amount)}</dd></div><div><dt>Paid</dt><dd className="money">{money(t.spent)}</dd></div><div><dt>Committed</dt><dd className="money">{money(t.committed)}</dd></div><div><dt>{t.left<0?'Over by':'Room left'}</dt><dd className={'money'+(t.left<0?' negative':'')}>{money(Math.abs(t.left))}</dd></div></dl>{budget.profile==='Team' && <p>Owner: {c.owner||'Not assigned'} · GL code: {c.glCode||'Not assigned'}</p>}<div className="garden-detail-actions"><button className="outline-button" onClick={()=>{setDetail(null);onPlan();}}>Edit allocation</button></div></>;
-      })():<><BudgetStatus budget={budget}/><p>Planned is uncommitted spending estimates. It is not the approved limit or category allocation.</p><p>Forecast Spend <span className="money">{money(view.summary.forecast)}</span> · Projected Headroom <span className="money">{money(budget.total-view.summary.forecast)}</span></p><div className="garden-toolbar"><button className="primary" onClick={()=>{setDetail(null);onSettings();}}>Budget settings</button><button className="outline-button" onClick={()=>{setDetail(null);onPlan();}}>Category allocations</button>{previousBudgetPeriod(budget)&&<button className="outline-button" onClick={()=>{setDetail(null);onCarryover();}}>{budget.budgetSet===false?'Start from previous month':'Review carryover'}</button>}</div>{!!budget.budgetOrigins?.length&&<details className="carryover-history"><summary>Budget approval history</summary><ol>{budget.budgetOrigins.map(a=><li key={a.id}>{displayDate(a.at.slice(0,10))}: base <span className="money">{money(a.baseTotal)}</span> + carryover <span className="money">{money(a.total-a.baseTotal)}</span> = <span className="money">{money(a.total)}</span>. Source: {budgetMonth(a.source)}. Earlier approval kept unchanged.</li>)}</ol></details>}</>}
+        return <><dl className="garden-detail-metrics"><div><dt>Allocation</dt><dd className="money">{cash(c.amount)}</dd></div><div><dt>Paid</dt><dd className="money">{cash(t.spent)}</dd></div><div><dt>Committed</dt><dd className="money">{cash(t.committed)}</dd></div><div><dt>{t.left<0?'Over by':'Room left'}</dt><dd className={'money'+(t.left<0?' negative':'')}>{cash(Math.abs(t.left))}</dd></div></dl>{budget.profile==='Team' && <p>Owner: {c.owner||'Not assigned'} · GL code: {c.glCode||'Not assigned'}</p>}<div className="garden-detail-actions"><button className="outline-button" onClick={()=>{setDetail(null);onPlan();}}>Edit allocation</button></div></>;
+      })():<><BudgetStatus budget={budget}/><p>Planned is uncommitted spending estimates. It is not the approved limit or category allocation.</p><p>Forecast Spend <span className="money">{cash(view.summary.forecast)}</span> · Projected Headroom <span className="money">{cash(budget.total-view.summary.forecast)}</span></p><div className="garden-toolbar"><button className="primary" onClick={()=>{setDetail(null);onSettings();}}>Budget settings</button><button className="outline-button" onClick={()=>{setDetail(null);onPlan();}}>Category allocations</button>{previousBudgetPeriod(budget)&&<button className="outline-button" onClick={()=>{setDetail(null);onCarryover();}}>{budget.budgetSet===false?'Start from previous month':'Review carryover'}</button>}</div>{!!budget.budgetOrigins?.length&&<details className="carryover-history"><summary>Budget approval history</summary><ol>{budget.budgetOrigins.map(a=><li key={a.id}>{displayDate(a.at.slice(0,10))}: base <span className="money">{cash(a.baseTotal)}</span> + carryover <span className="money">{cash(a.total-a.baseTotal)}</span> = <span className="money">{cash(a.total)}</span>. Source: {budgetMonth(a.source)}. Earlier approval kept unchanged.</li>)}</ol></details>}</>}
     </GardenDialog>}
   </div>;
 }

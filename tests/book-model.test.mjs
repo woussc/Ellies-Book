@@ -4,19 +4,29 @@ import { spawnSync } from "node:child_process";
 import {
   advanceExpense,
   blankBudget,
+  budgetCurrency,
+  compactPeriodLabel,
   csvText,
   editCategory,
   editBudgetDetails,
   editExpense,
   exampleBudget,
+  firstRunProject,
   legacyBackup,
+  migrateBudgetDates,
+  money,
+  monthPeriod,
   parseBook,
   persistBudget,
   readStoredBudget,
   reportText,
+  profiles,
   removeExpense,
+  round,
   serializeBook,
+  starterAllocations,
   totals,
+  validateBudget,
 } from "../app/book/model.mjs";
 
 test("report headings omit legacy presets and retain the period dates", () => {
@@ -514,6 +524,115 @@ test("board view metadata is validated without changing the Markdown or money co
     assert.throws(() => serializeBook({ ...b, board }), /board/i);
   }
 });
+test("a month budget opens on the real month and a full month reads as its name", () => {
+  const today = new Date(2026, 11, 7);
+  assert.deepEqual(monthPeriod(today), {
+    period: "2026-12",
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+  });
+  assert.equal(compactPeriodLabel(monthPeriod(today), today), "December");
+  assert.equal(compactPeriodLabel(monthPeriod(today), new Date(2027, 0, 2)), "December 2026");
+  assert.equal(
+    compactPeriodLabel({ period: "2026-12", startDate: "2026-12-07", endDate: "2026-12-20" }, today),
+    "Dec 7, 2026 – Dec 20, 2026",
+  );
+});
+
+test("a saved one-day month expands to that month and leaves every other book alone", () => {
+  const book = {
+    id: "keep-me",
+    period: "2026-12",
+    startDate: "2026-12-07",
+    endDate: "2026-12-07",
+    notes: "Sunday note",
+    categories: [{ id: "category-0", name: "Home & bills", amount: 40 }],
+    expenses: [{ id: "rent", amount: 10 }],
+  };
+  const migrated = migrateBudgetDates(book);
+  assert.equal(migrated.startDate, "2026-12-01");
+  assert.equal(migrated.endDate, "2026-12-31");
+  assert.equal(migrated.id, "keep-me");
+  assert.equal(migrated.notes, "Sunday note");
+  assert.deepEqual(migrated.categories, book.categories);
+  assert.deepEqual(migrated.expenses, book.expenses);
+  assert.equal(book.startDate, "2026-12-07");
+  assert.equal(migrateBudgetDates(migrated), migrated);
+
+  const partial = { period: "2026-12", startDate: "2026-12-02", endDate: "2026-12-20" };
+  assert.equal(migrateBudgetDates(partial), partial);
+  const undated = { period: "December 2026", name: "Old book" };
+  assert.equal(migrateBudgetDates(undated), undated);
+
+  const overlap = {
+    period: "2026-12",
+    startDate: "2026-12-07",
+    endDate: "2026-12-07",
+    periods: [{ period: "2026-12", startDate: "2026-12-01", endDate: "2026-12-15" }],
+  };
+  assert.equal(migrateBudgetDates(overlap), overlap);
+
+  const nested = migrateBudgetDates({
+    period: "2026-11",
+    startDate: "2026-11-01",
+    endDate: "2026-11-30",
+    periods: [{ id: "later", period: "2026-12", startDate: "2026-12-07", endDate: "2026-12-07", notes: "kept" }],
+  });
+  assert.equal(nested.periods[0].startDate, "2026-12-01");
+  assert.equal(nested.periods[0].endDate, "2026-12-31");
+  assert.equal(nested.periods[0].notes, "kept");
+  assert.equal(nested.startDate, "2026-11-01");
+});
+
+test("starter shares use the whole monthly number and first run stores a full month", () => {
+  const today = new Date(2026, 11, 7);
+  for (const profile of ["Household", "Just me", "Team"]) {
+    for (const total of [0.01, 99.99, 1200, 3000]) {
+      const rows = starterAllocations(total, profile);
+      assert.deepEqual(rows.map((row) => row.name), profiles[profile]);
+      assert.equal(round(rows.reduce((sum, row) => sum + row.amount, 0)), round(total));
+    }
+  }
+  const started = firstRunProject({ total: 1200, currency: "EUR", profile: "Household", date: today });
+  assert.equal(started.bookName, "My book");
+  assert.equal(started.project.name, "December");
+  assert.equal(started.project.currency, "EUR");
+  assert.equal(started.project.period, "2026-12");
+  assert.equal(started.project.startDate, "2026-12-01");
+  assert.equal(started.project.endDate, "2026-12-31");
+  assert.equal(started.project.created, true);
+  assert.deepEqual(started.project.categories.map((category) => category.name), profiles.Household);
+  assert.equal(started.project.categories.reduce((sum, category) => sum + category.amount, 0), 1200);
+  const team = firstRunProject({ total: 100, currency: "nope", profile: "Team", name: "  Away day  ", date: today });
+  assert.equal(team.project.name, "Away day");
+  assert.equal(team.project.currency, "USD");
+  assert.deepEqual(team.project.categories.map((category) => category.name), profiles.Team);
+});
+
+test("opening a saved one-day month migrates it, and currency stays optional", () => {
+  const saved = exampleBudget();
+  saved.period = "2026-11";
+  saved.startDate = "2026-11-07";
+  saved.endDate = "2026-11-07";
+  const restored = parseBook(serializeBook(saved));
+  assert.equal(restored.startDate, "2026-11-01");
+  assert.equal(restored.endDate, "2026-11-30");
+  assert.equal(restored.notes, saved.notes);
+  assert.equal(restored.expenses[0].id, saved.expenses[0].id);
+  assert.equal(restored.categories[0].name, saved.categories[0].name);
+  assert.equal(restored.currency, undefined);
+  assert.equal(budgetCurrency(restored), "USD");
+  validateBudget(restored);
+  const euros = { ...restored, currency: "EUR" };
+  validateBudget(euros);
+  assert.equal(budgetCurrency(euros), "EUR");
+  assert.equal(money(1200), "$1,200.00");
+  assert.match(money(1200, "EUR"), /1,200\.00/);
+  assert.throws(() => validateBudget({ ...restored, currency: "XYZ" }), /Choose a supported currency/);
+  const original = exampleBudget();
+  assert.deepEqual(parseBook(serializeBook(original)), original);
+});
+
 test('restored legacy calendar dates remain repairable without crashing date presentation',async()=>{
   const {displayDate}=await import('../app/book/model.mjs');
   assert.equal(displayDate('2026-11-22'),'Nov 22, 2026');

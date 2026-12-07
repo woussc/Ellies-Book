@@ -95,9 +95,7 @@ async function checkSkipLink(page) {
 // Exercise the public editing/activity seam in each reviewed viewport. Typing
 // the final amount must not turn its intermediate digits into audit events.
 async function checkCategoryEdit(page) {
-  await page.getByRole("textbox", {name: "Book name", exact: true}).fill("Example book");
-  await page.getByRole("button", {name: /^Continue/}).click();
-  await page.getByRole("button", { name: /Explore an example/ }).click();
+  await page.getByRole("button", { name: /Look at an example/ }).click();
   await navigate(page, "Activity", "Activity");
   await page.getByText("No changes recorded yet.", { exact: true }).waitFor();
   await openAllocations(page);
@@ -288,7 +286,7 @@ async function checkBoardLayout(page, viewport) {
   const before = await stored();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await page.locator('.garden-links').count(),0,'Board is line-free');
-  await page.getByRole('button',{name:'Edit layout',exact:true}).click();
+  await openProjectTool(page,'Edit layout');
   assert.equal(await page.getByRole('button',{name:/^(Move left|Wider|Earlier|Later)$/}).count(),0);
   const budgetCard=page.locator('.folio-grid-node').filter({has:page.locator('[data-folio-content="budget"]')});
   const originalBox=await budgetCard.boundingBox();
@@ -309,7 +307,7 @@ async function checkBoardLayout(page, viewport) {
   // Fold a real populated category, then drag through the preview's unfolding
   // threshold. Release must keep the requested authored width, not snap back.
   const initial=await stored(),category=initial.categories[0],rect=()=>stored().then(b=>b.board.folio.layouts[profile].find(r=>r.id===category.id));
-  await page.getByRole('button',{name:'Edit layout',exact:true}).click();
+  await openProjectTool(page,'Edit layout');
   const card=page.locator('.folio-grid-node').filter({has:page.locator(`[data-folio-content="${category.id}"]`)});
   await card.scrollIntoViewIfNeeded();await card.locator('.folio-grid-open').click();
   const unfoldedWidth=(await rect()).w;
@@ -356,7 +354,7 @@ async function checkBoardLayout(page, viewport) {
   await navigate(page,'Your board','Board');
 
   const beforeDisplay = folioSnapshot(await stored());
-  await page.getByRole('button',{name:'Edit layout',exact:true}).click();
+  await openProjectTool(page,'Edit layout');
   await budgetCard.locator('.folio-grid-open').click();
   const display=page.getByRole('combobox',{name:'Display for Budget',exact:true});
   await display.selectOption('values');
@@ -400,56 +398,34 @@ async function checkRestoreFeedback(page) {
   assert.equal(after.books.length, before.books.length + 1);
 }
 
-async function checkStarterSetup(browser, starter) {
+async function checkStarterSetup(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     const page = await context.newPage();
     const click = (name) => page.getByRole("button", { name, exact: true }).click();
-    const next = () => click("Continue →");
-    const openCategories = async () => { await next(); await next(); };
-    const backToBook = async () => { await click("Back"); await click("Back"); };
-    const category = page.getByLabel("Category 1", { exact: true });
-    const allocation = page.getByLabel("Allocation ($)", { exact: true }).first();
     await page.goto(BASE_URL);
     await navigate(page, "Your books", "Books");
     await click("Create my first book");
-    await page.getByLabel("Book name", { exact: true }).fill("Starter regression");
-    await click(starter);
-    await next();
-    await page.getByLabel("Project budget ($)", { exact: true }).fill("1200");
-    await next();
-    await category.fill("Edited category");
-    await allocation.fill("19");
-    await backToBook();
-    await click("Household");
-    await openCategories();
-    assert.equal(await category.inputValue(), "Home & bills");
-    assert.equal(await allocation.inputValue(), "");
-    await backToBook();
-    await click(starter);
-    await openCategories();
-    assert.equal(await category.inputValue(), "Edited category");
-    assert.equal(await allocation.inputValue(), "19");
+    await page.getByLabel("Monthly budget", { exact: true }).fill("1200");
+    await page.getByLabel("Currency", { exact: true }).selectOption("USD");
     await click("Open my board");
     await page.getByText("Your project is ready. Welcome to your board.", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: /Left to spend/ }).waitFor();
     await page.reload();
     const library = parseLibrary(await page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md")));
+    const project = activeBudget(library);
     assert.equal(library.profile.plan ?? "Free", "Free");
-    assert.equal(activeBudget(library).profile, starter);
-    assert.equal(activeBudget(library).categories[0].name, "Edited category");
-    assert.equal(activeBudget(library).categories[0].amount, 19);
-    if (starter === "Team") {
-      await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
-      await click("Category details");
-      const detail = page.getByRole("dialog");
-      await detail.getByText("Owner: Not assigned · GL code: Not assigned", { exact: true }).waitFor();
-      await detail.getByRole("button", { name: "Close", exact: true }).click();
-    }
+    assert.equal(project.profile, "Household");
+    assert.equal(project.currency, "USD");
+    assert.equal(project.startDate.slice(8), "01");
+    assert.notEqual(project.startDate, project.endDate);
+    assert.equal(project.categories[0].name, "Home & bills");
+    assert.equal(project.categories.reduce((sum, category) => sum + category.amount, 0), 1200);
     await navigate(page, "Entries", "Entries");
     await click("Add entry");
     await click("Import statement");
-    await page.getByText(new RegExp(`^${starter} · Starter regression / General · `)).waitFor();
-    console.log(`Passed starter draft and saved profile regression for ${starter}`);
+    await page.getByText(new RegExp(`^Household · My book / ${project.name} · `)).waitFor();
+    console.log("Passed one-step first run with a full month and starter allocations");
   } finally {
     await context.close();
   }
@@ -486,7 +462,7 @@ async function main() {
       console.log(`Passed keyboard, category-edit, note-mode and removed-category regressions at ${vp.width}px`);
       await context.close();
     }
-    for (const starter of ["Just me", "Team"]) await checkStarterSetup(browser, starter);
+    await checkStarterSetup(browser);
   } finally {
     await browser.close();
   }

@@ -16,6 +16,11 @@
   --primary-action: #f47932;
   --primary-action-fg: #2c170d;
   --radius: 16px;
+  --board-hero-amount: clamp(40px, 12vw, 68px);
+  --board-hero-gap: 8px;
+  --board-bar-min: 44px;
+  --board-kicker-size: 14px;
+  --setup-amount-size: clamp(28px, 6vw, 40px);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   --serif: var(--font);
   --soft: #e7ece2;
