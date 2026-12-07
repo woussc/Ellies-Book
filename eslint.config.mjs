@@ -26,6 +26,22 @@ const eslintConfig = defineConfig([
   jsxA11y.flatConfigs.recommended,
   next.configs["core-web-vitals"],
   {
+    files: ["app/budget-domain.mjs", "app/book/model.mjs", "app/book/*-model.mjs"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["react", "react-*", "next", "next/*", "@capacitor/*", "drizzle-orm*"],
+              message: "Domain model modules must remain pure and framework-independent.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     languageOptions: {
       globals: {
         ...globals.browser,
