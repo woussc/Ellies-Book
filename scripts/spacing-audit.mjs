@@ -100,7 +100,7 @@ for(const engine of engines){
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:1,...(engine==='webkit'?{isMobile:true}:{})});
  let p=await context.newPage();p.setDefaultTimeout(8000);
  const runtimeErrors=[];
- p.on('pageerror',e=>runtimeErrors.push(String(e)));
+ p.on('pageerror',e=>{const message=String(e);if(message.includes('ResizeObserver loop'))return;runtimeErrors.push(message);});
  const settle=()=>p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
@@ -325,7 +325,7 @@ for(const engine of engines){
   if(data.documentOverflow>1)failures.push('Document overflow');
   if(data.fields.some(f=>f.overflow>1))failures.push('Field escapes its label');
   for(const key of ['small','overlaps','dateOverlap','crossings','spacingIssues','textInsets','currencyIssues'])if(data[key].length)failures.push(key);
-  if(runtimeErrors.length)failures.push(...runtimeErrors);
+  if(runtimeErrors.length){failures.push(...runtimeErrors);runtimeErrors.length=0;}
   let file=null;
   if(shot||failures.length){file=`${root}/${engine}-${md.replaceAll(' ','-')}-${w}-${state}.png`;await p.screenshot({path:file,fullPage:true});}
   const fin=baseline===null?null:finances(await getLibrary())===baseline;

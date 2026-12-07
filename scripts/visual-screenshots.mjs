@@ -82,6 +82,14 @@ async function checkSkipLink(page) {
   const before = await layout();
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).position), "fixed");
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).clipPath), "inset(50%)");
+  // First run focuses the amount, and blurring it leaves the tab start there.
+  // Focusing the document resets that start so Tab still opens the skip link.
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.tabIndex = -1;
+    root.focus();
+    root.removeAttribute("tabindex");
+  });
   await page.keyboard.press("Tab");
   assert.equal(await skip.evaluate((element) => element.matches(":focus-visible")), true);
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).clipPath), "none");
@@ -405,6 +413,8 @@ async function checkStarterSetup(browser) {
     const click = (name) => page.getByRole("button", { name, exact: true }).click();
     await page.goto(BASE_URL);
     await page.getByRole("heading", { name: "How much is this month?", exact: true }).waitFor();
+    // The heading is in the server HTML. Wait until the amount is focused, which happens after hydration.
+    await page.waitForFunction(() => document.activeElement?.id === "setup-amount");
     await page.getByLabel("Monthly budget", { exact: true }).fill("1200");
     await page.getByLabel("Currency", { exact: true }).selectOption("USD");
     await click("Open my board");
