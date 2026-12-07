@@ -31,10 +31,12 @@ export const profileCopy = {
   loadingBody: "Your profile will finish opening in a moment.",
 };
 
-export function friendlyStorageError(raw = "") {
-  const text = String(raw);
-  if (/could not open|not been overwritten|protected/i.test(text)) {
-    return "This browser couldn’t open your saved book, and nothing was overwritten. Download the saved copy, then restore it when you’re ready.";
-  }
-  return "This browser couldn’t store that change. It’s still on this page. Download a backup before you leave.";
+const storageCopy = {
+  open: "This browser couldn’t open your saved book, and nothing was overwritten. Download the saved copy, then restore it when you’re ready.",
+  protected: "This browser couldn’t open your saved book, and nothing was overwritten. Download the saved copy, then restore it when you’re ready.",
+  write: "This browser couldn’t store that change. It’s still on this page. Download a backup before you leave.",
+};
+
+export function friendlyStorageError(kind = "") {
+  return storageCopy[kind] ?? storageCopy.write;
 }

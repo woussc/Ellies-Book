@@ -7,6 +7,6 @@ export function entryFieldErrors(
     repeatFrequency?: string;
     repeatEndDate?: string;
   },
-  options?: { hasCategory?: boolean },
+  options?: { hasCategory?: boolean; repeatEndVisible?: boolean },
 ): Record<string, string>;
 export function firstInvalidEntryField(errors?: Record<string, string>): string | null;

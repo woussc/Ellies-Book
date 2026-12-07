@@ -552,6 +552,42 @@ test("board view metadata is validated without changing the Markdown or money co
     assert.throws(() => serializeBook({ ...b, board }), /board/i);
   }
 });
+test("rapid consecutive entry adds all persist", () => {
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", `
+    import assert from 'node:assert/strict';
+    import { createElement } from 'react';
+    import { renderToStaticMarkup } from 'react-dom/server';
+    import { useBook, readBookSnapshot } from './app/book/use-book.ts';
+    import { blankBudget } from './app/book/model.mjs';
+    import { saveRepeatingEntry } from './app/book/repeat-model.mjs';
+    import { activeBudget, parseLibrary, LIBRARY_KEY } from './app/book/library-model.mjs';
+    const map = new Map();
+    globalThis.localStorage = { getItem: key => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) };
+    let book;
+    renderToStaticMarkup(createElement(function Probe() { book = useBook(); return null; }));
+    const project = { ...blankBudget('Household'), name: 'Rapid', created: true, total: 2000, period: '2026-12', startDate: '2026-12-01', endDate: '2026-12-31' };
+    assert.equal(book.setBudget(project), true);
+    const ids = [];
+    for (let i = 0; i < 10; i++) {
+      const id = 'rapid-' + i;
+      ids.push(id);
+      const day = String((i % 9) + 1).padStart(2, '0');
+      const entry = { id, categoryId: project.categories[0].id, description: 'Add ' + i, amount: 1 + i, status: 'paid', history: ['paid'], date: '2026-12-' + day };
+      assert.equal(book.setBudget(budget => saveRepeatingEntry(budget, entry, { frequency: 'none', endDate: '', scope: 'this' })), true);
+    }
+    const saved = activeBudget(parseLibrary(map.get(LIBRARY_KEY)));
+    assert.deepEqual(saved.expenses.map(entry => entry.id), ids);
+    assert.deepEqual(readBookSnapshot().budget.expenses.map(entry => entry.id), ids);
+    const fail = { ...globalThis.localStorage, setItem() { throw new Error('QuotaExceededError'); } };
+    globalThis.localStorage = fail;
+    assert.equal(book.setBudget(budget => saveRepeatingEntry(budget, { id: 'rapid-full', categoryId: project.categories[0].id, description: 'Add full', amount: 2, status: 'paid', history: ['paid'], date: '2026-12-10' }, { frequency: 'none' })), false);
+    assert.equal(readBookSnapshot().errorKind, 'write');
+    assert.equal(readBookSnapshot().budget.expenses.some(entry => entry.id === 'rapid-full'), true);
+    assert.equal(activeBudget(parseLibrary(map.get(LIBRARY_KEY))).expenses.some(entry => entry.id === 'rapid-full'), false);
+  `], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test('restored legacy calendar dates remain repairable without crashing date presentation',async()=>{
   const {displayDate}=await import('../app/book/model.mjs');
   assert.equal(displayDate('2026-11-22'),'Nov 22, 2026');

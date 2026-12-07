@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { entryFieldErrors, firstInvalidEntryField } from "../app/book/entry-form.mjs";
+import { pushRemoval, tickMessages, UNDO_STACK_LIMIT, UNDO_WINDOW_MS } from "../app/book/message-stack.mjs";
 import {
   activityCopy,
   booksCopy,
@@ -33,14 +34,40 @@ test("entry validation uses warm inline copy and focuses the first invalid field
   assert.match(entryFieldErrors({ ...valid, description: "x".repeat(101) }).description, /100 characters/);
   assert.match(entryFieldErrors({ ...valid, amount: 0 }).amount, /\$0\.01/);
   assert.match(entryFieldErrors({ ...valid, amount: 1_000_000_001 }).amount, /\$0\.01/);
+  assert.equal(entryFieldErrors({ ...valid, amount: "12-" }).amount, "That doesn’t look like an amount.");
+  assert.equal(entryFieldErrors({ ...valid, amount: "12.345" }).amount, "Use at most two decimal places.");
+  assert.equal(entryFieldErrors({ ...valid, amount: 12.345 }).amount, "Use at most two decimal places.");
+  assert.equal(entryFieldErrors({ ...valid, amount: "12.35" }).amount, undefined);
   assert.equal(entryFieldErrors({ ...valid, categoryId: "" }, { hasCategory: false }).categoryId, "Add a category in your plan before logging this.");
 
   const repeating = { ...valid, repeatFrequency: "monthly", repeatEndDate: undefined };
   assert.equal(entryFieldErrors(repeating).repeatEnd, "Choose the last day this repeat should run.");
   assert.match(entryFieldErrors({ ...repeating, repeatEndDate: "2026-11-01" }).repeatEnd, /on or after/);
   assert.equal(entryFieldErrors({ ...valid, repeatFrequency: "monthly", repeatEndDate: "" }).repeatEnd, undefined);
+  const pastEnd = { ...valid, date: "2026-12-20", repeatFrequency: "monthly", repeatEndDate: "2026-12-01" };
+  assert.match(entryFieldErrors(pastEnd).repeatEnd, /on or after/);
+  assert.equal(entryFieldErrors(pastEnd, { repeatEndVisible: false }).repeatEnd, undefined);
   assert.equal(firstInvalidEntryField(entryFieldErrors(repeating)), "repeatEnd");
+  assert.equal(firstInvalidEntryField(entryFieldErrors(pastEnd, { repeatEndVisible: false })), null);
   assert.equal(firstInvalidEntryField({}), null);
+});
+
+test("a short undo stack says when an earlier removal expired", () => {
+  assert.equal(UNDO_WINDOW_MS, 10_000);
+  let stack = { undos: [], notes: [] };
+  for (let i = 1; i <= UNDO_STACK_LIMIT; i += 1) {
+    stack = pushRemoval(stack, { id: `u${i}`, label: `Entry ${i}`, remaining: UNDO_WINDOW_MS });
+  }
+  assert.deepEqual(stack.undos.map((item) => item.label), ["Entry 1", "Entry 2", "Entry 3"]);
+  assert.equal(stack.notes.length, 0);
+  stack = pushRemoval(stack, { id: "u4", label: "Entry 4", remaining: UNDO_WINDOW_MS });
+  assert.deepEqual(stack.undos.map((item) => item.label), ["Entry 2", "Entry 3", "Entry 4"]);
+  assert.equal(stack.notes.at(-1).text, "Entry 1’s Undo expired.");
+  const later = tickMessages(stack, UNDO_WINDOW_MS);
+  assert.equal(later.undos.length, 0);
+  assert.equal(later.notes.length, 0);
+  const paused = tickMessages(stack, 0);
+  assert.equal(paused.undos.length, UNDO_STACK_LIMIT);
 });
 
 test("empty and storage states stay friendly and keep the opening line", () => {
@@ -58,12 +85,13 @@ test("empty and storage states stay friendly and keep the opening line", () => {
     assert.doesNotMatch(`${copy.loadingBody} ${copy.emptyBody ?? ""} ${copy.filteredBody ?? ""}`, /localStorage/i);
   }
 
-  const open = friendlyStorageError("This browser could not open your saved book. It has not been overwritten.");
-  const locked = friendlyStorageError("The saved library is protected. Download the saved copy before restoring books.");
-  const write = friendlyStorageError("Changes are on this page only. Device storage is full or unavailable.");
+  const open = friendlyStorageError("open");
+  const locked = friendlyStorageError("protected");
+  const write = friendlyStorageError("write");
   assert.match(open, /nothing was overwritten/i);
   assert.match(locked, /nothing was overwritten/i);
   assert.match(write, /still on this page/i);
+  assert.equal(friendlyStorageError("This browser could not open your saved book."), write);
   assert.doesNotMatch(write, /localStorage/i);
 });
 
@@ -78,7 +106,16 @@ test("the entry screen wires inline errors and a real undo snackbar", () => {
   assert.doesNotMatch(form, /\brequired\b/);
   assert.match(repeat, /data-field="repeatEnd"/);
   assert.doesNotMatch(repeat, /\brequired\b/);
-  assert.match(source, /className="undo-snackbar"/);
+  assert.doesNotMatch(repeat, /role="alert"/);
+  assert.match(form, /id="entry-form-alert"/);
+  assert.doesNotMatch(form, /field-error"[^>]*role="alert"/);
+  assert.match(source, /repeatEndVisible/);
+  assert.match(source, /Show all/);
+  assert.match(source, /<BottomMessages/);
+  assert.match(source, /data-entry-id/);
+  assert.match(source, /UNDO_WINDOW_MS/);
   assert.match(source, /restoreRemovedExpense/);
   assert.match(source, /className="entry-danger-zone"/);
+  assert.doesNotMatch(source, /undo-snackbar/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, "project-garden.tsx"), "utf8"), /Changes are not saved/);
 });

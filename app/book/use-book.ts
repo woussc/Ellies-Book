@@ -24,12 +24,14 @@ import {saveStatement} from './statement-storage.mjs';
 import {saveAutoSortRules} from './auto-sort-storage.mjs';
 import {commitReceiptLibrary} from './receipt-transaction.mjs';
 import type {LocalReceipt} from './receipt-files.mjs';
+import type { StorageErrorKind } from "./page-states.mjs";
 
 type Snapshot = {
   library: Library;
   budget: Budget;
   status: "loading" | "saved" | "error";
   error: string;
+  errorKind: StorageErrorKind;
   legacy: string;
   recovery: string;
   blocked: boolean;
@@ -44,6 +46,7 @@ const serverSnapshot: Snapshot = {
   budget: initialProject(),
   status: "loading",
   error: "",
+  errorKind: "",
   legacy: "",
   recovery: "",
   blocked: false,
@@ -61,6 +64,7 @@ function getSnapshot(): Snapshot {
       budget: activeBudget(library) ?? initialProject(),
       status: "saved",
       error: "",
+      errorKind: "",
       legacy: legacyBackup(localStorage),
       recovery: "",
       blocked: false,
@@ -88,6 +92,7 @@ function getSnapshot(): Snapshot {
       ...serverSnapshot,
       status: "error",
       blocked: true,
+      errorKind: "open",
       recovery,
       error:
         "This browser could not open your saved book. It has not been overwritten. Download the saved copy before restoring a book.",
@@ -117,6 +122,8 @@ function saveLibrary(library: Library, recover = false) {
   if (prev.blocked && !recover) {
     current = {
       ...prev,
+      status: "error",
+      errorKind: "protected",
       error:
         "The saved library is protected. Download the saved copy before restoring books.",
     };
@@ -138,6 +145,7 @@ function saveLibrary(library: Library, recover = false) {
       budget,
       status: "saved",
       error: "",
+      errorKind: "",
       blocked: false,
       recovery: "",
     };
@@ -146,6 +154,7 @@ function saveLibrary(library: Library, recover = false) {
       ...prev,
       ...(!prev.blocked ? { library, budget } : {}),
       status: "error",
+      errorKind: prev.blocked ? "protected" : "write",
       error:
         error instanceof Error && prev.blocked
           ? error.message
@@ -200,7 +209,7 @@ async function saveAutoSort(change: (budget: Budget) => Budget) {
     if(previous.budget.id!==projectId)throw new Error('The open project changed. Reopen it before changing rules.');
     if(previous.blocked||previous.status==='error')throw new Error('Save or download your book before changing rules. Your entry is still here.');
     const next=saveAutoSortRules(localStorage,projectId,change);
-    current={...previous,library:next,budget:activeBudget(next)!,status:'saved',error:''};
+    current={...previous,library:next,budget:activeBudget(next)!,status:'saved',error:'',errorKind:''};
     emit();
   });
 }
@@ -213,7 +222,7 @@ async function statementTransaction(change:(library:Library)=>Library) {
     const previous=getSnapshot();
     if(previous.blocked||previous.status==='error')throw new Error('Save or download your book before importing. Nothing changed.');
     const next=saveStatement(localStorage,change);
-    current={...previous,library:next,budget:activeBudget(next)??initialProject(),status:'saved',error:''};emit();return next;
+    current={...previous,library:next,budget:activeBudget(next)??initialProject(),status:'saved',error:'',errorKind:''};emit();return next;
   });
 }
 
@@ -228,9 +237,13 @@ async function receiptTransaction(assets: LocalReceipt[], change: (library: Libr
   const {writeReceipts} = await import('./receipt-storage');
   const next = await commitReceiptLibrary(localStorage, writeReceipts, assets, library => {assertWritable(); return change(library);},
     async work => await navigator.locks.request('ellies-book:statement-import', work), previous.blocked && restore ? previous.library : undefined);
-  current = {...previous, library: next, budget: activeBudget(next) ?? initialProject(), status: 'saved', error: '', blocked: false, recovery: ''};
+  current = {...previous, library: next, budget: activeBudget(next) ?? initialProject(), status: 'saved', error: '', errorKind: '', blocked: false, recovery: ''};
   emit();
   return true;
+}
+
+export function readBookSnapshot(): Snapshot {
+  return getSnapshot();
 }
 
 export function useBook() {

@@ -2979,7 +2979,8 @@ body::before {
   .error,
   .app-footer,
   .sample-banner,
-  .toast {
+  .toast,
+  .bottom-messages {
     display: none !important;
   }
   .main-column {
