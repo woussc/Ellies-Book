@@ -295,7 +295,10 @@ for(const engine of engines){
      range.selectNodeContents(title);
      const box=rr(title),lines=[...range.getClientRects()].filter(r=>r.width>0);
      if(lines.some(r=>r.left<box.x-1||r.right>box.right+1||r.top<box.y-1||r.bottom>box.bottom+1))textInsets.push('Category title overflows: '+text(title));
-     if(compact&&lines.length>1){
+     const open=node.querySelector('.signal-card-details,.signal-heading-tail>svg');
+     const arrow=rr(open);
+     if(lines.some(r=>Math.min(r.right,arrow.right)-Math.max(r.left,arrow.x)>1&&Math.min(r.bottom,arrow.bottom)-Math.max(r.top,arrow.y)>1))textInsets.push('Category title overlaps open control: '+text(title));
+     if(compact&&lines.length>1&&getComputedStyle(title.parentElement).flexDirection==='row'){
       const h2=title.parentElement,icon=h2.querySelector('svg'),probe=title.cloneNode(true);
       probe.style.cssText='position:fixed;visibility:hidden;width:max-content;white-space:nowrap;';
       h2.append(probe);

@@ -31,29 +31,31 @@
 }
 
 .folio-board .signal-card-heading-row {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap-min);
+  align-items: start;
+  flex: none;
   margin-inline: -12px;
   width: calc(100% + 24px);
 }
-.folio-board .signal-card-log {
+.folio-board .category-grid-node .signal-card-heading-row .signal-card-log {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
   width: 100%;
+  min-width: 0;
+  margin: 0;
   min-height: var(--tap-min);
-  padding: 4px 52px 4px 12px;
+  padding: 4px 12px;
   background: transparent;
   color: inherit;
   text-align: left;
   border-radius: 8px;
 }
 .folio-board .signal-card-details.folio-grid-open {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 2;
   display: inline-flex;
   flex-direction: row;
   align-items: center;
@@ -68,6 +70,22 @@
   border-radius: 8px;
   background: transparent;
   color: inherit;
+}
+@media (max-width: 640px) {
+  .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row {
+    margin-inline: -8px -16px;
+  }
+  .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row .signal-card-log {
+    padding-inline: 8px;
+  }
+}
+@container (max-width: 120px) {
+  .folio-board .signal-card-heading-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .folio-board .signal-card-details.folio-grid-open {
+    justify-self: end;
+  }
 }
 .folio-board .signal-card-log:active,
 .folio-board .signal-card-details:active {
