@@ -1,6 +1,6 @@
 # CLAUDE.md — Fenu
 
-Fenu is the product in this repository (`woussc/Ellies-Book`). The interface still says Fennuma until the rename lands. Do not rename those existing strings in passing.
+Fenu is the product in this repository (`woussc/Ellies-Book`). The interface says Fenu. Do not rename the repository, URLs, storage keys (`ellies-book:*`), schema strings, or `.fennuma` import support.
 
 ## Operating rules
 

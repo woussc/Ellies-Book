@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted for the v1 client. The shipped interface label is still Fennuma until a separate rename.
+Accepted for the v1 client. The shipped interface label is Fenu.
 
 ## Decision
 

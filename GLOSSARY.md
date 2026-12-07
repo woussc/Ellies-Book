@@ -1,6 +1,6 @@
 # GLOSSARY — Fenu
 
-Short names for the budget book. The interface still says Fennuma until the rename lands.
+Short names for the budget book. The interface says Fenu.
 
 | Word | Meaning |
 | :--- | :--- |
