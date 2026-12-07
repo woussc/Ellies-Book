@@ -64,7 +64,8 @@
   margin-inline: -12px;
   width: calc(100% + 24px);
 }
-.folio-board .signal-card-log {
+.folio-board .signal-card-log,
+.folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading.signal-card-log {
   display: flex;
   flex-direction: row;
   align-items: center;
