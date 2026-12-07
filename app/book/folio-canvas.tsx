@@ -3,13 +3,13 @@ import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type SetS
 import {money,type Budget} from './model.mjs';
 import {folioView,folioCategories,sectionAmount,parentId} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {savedFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
+import {FOLIO_MEDIA_QUERIES,folioViewport,savedFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
 import {useFolioDrag} from './use-folio-drag';
 import {categoryKind,displayLabels,plannedCardId,signalData,signalDisplay,signalOptions,signalRects,usableCardColor,type Display} from './signal-model.mjs';
 import {SignalCard,SignalPlanned,longSignalMoney,valuesOnly} from './signal-objects';
 
-const subscribe=(fn:()=>void)=>{const media=['(max-width:640px)','(max-width:1099px)'].map(q=>matchMedia(q));media.forEach(m=>m.addEventListener('change',fn));return()=>media.forEach(m=>m.removeEventListener('change',fn));};
-const viewport=()=>innerWidth<=640?'phone':innerWidth<1100?'tablet':'web';
+const subscribe=(fn:()=>void)=>{const media=FOLIO_MEDIA_QUERIES.map(q=>matchMedia(q));media.forEach(m=>m.addEventListener('change',fn));return()=>media.forEach(m=>m.removeEventListener('change',fn));};
+const viewport=()=>folioViewport();
 // Measure unwrapped text with the browser's real font and tracking. Fixed,
 // hidden sibling probes inherit the same selectors without changing flow.
 function intrinsicMoneyWidth(content:HTMLElement){

@@ -4,7 +4,8 @@ import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mj
 import {boardLayout} from '../app/book/board-model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {mergeFolioPlacement,restoreFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+import {readFileSync} from 'node:fs';
+import {FOLIO_MEDIA_QUERIES,folioViewport,mergeFolioPlacement,restoreFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
 import {comparisonRows,paidHistory,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,signalRing,signalSegments,usableCardColor,plannedCardId} from '../app/book/signal-model.mjs';
 import {savedFolioRects} from '../app/book/folio-layout.mjs';
 
@@ -450,4 +451,28 @@ test('fixed-seed content-space edits preserve intent, peer facts, and determinis
   for(const r of next)if(r.id!==id)for(const key of ['x','w','h'])assert.equal(r[key],at(authored,r.id)[key]);
  }
  assert.ok(edits>30000);
+});
+
+test('board viewport snapshot reads matchMedia queries instead of innerWidth so mobile overflow cannot oscillate',()=>{
+ assert.deepEqual(FOLIO_MEDIA_QUERIES,['(max-width:640px)','(max-width:1099px)']);
+ const matchFor=width=>q=>({matches:q==='(max-width:640px)'?width<=640:q==='(max-width:1099px)'?width<=1099:false});
+ assert.equal(folioViewport(matchFor(390)),'phone');
+ assert.equal(folioViewport(matchFor(640)),'phone');
+ assert.equal(folioViewport(matchFor(641)),'tablet');
+ assert.equal(folioViewport(matchFor(1099)),'tablet');
+ assert.equal(folioViewport(matchFor(1100)),'web');
+ // Even if mobile layout overflow expands globalThis.innerWidth past 640px,
+ // folioViewport stays consistent with the subscribed media queries.
+ const prevInnerWidth=Object.getOwnPropertyDescriptor(globalThis,'innerWidth');
+ Object.defineProperty(globalThis,'innerWidth',{value:723,configurable:true,writable:true});
+ try{
+  assert.equal(folioViewport(matchFor(400)),'phone');
+ }finally{
+  if(prevInnerWidth)Object.defineProperty(globalThis,'innerWidth',prevInnerWidth);
+  else delete globalThis.innerWidth;
+ }
+ const source=readFileSync(new URL('../app/book/folio-canvas.tsx',import.meta.url),'utf8');
+ assert.match(source,/FOLIO_MEDIA_QUERIES/);
+ assert.match(source,/folioViewport\(\)/);
+ assert.doesNotMatch(source,/\binnerWidth\b/,'FolioCanvas must not read innerWidth inside useSyncExternalStore');
 });
