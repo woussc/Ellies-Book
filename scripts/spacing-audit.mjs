@@ -145,10 +145,28 @@ for(const engine of engines){
    const controls=[...document.querySelectorAll('main button,main summary,dialog button,.ai-sheet button')].filter(visible);
    const small=controls.filter(e=>{let r=rr(e);return r.w<43.5||r.h<43.5;}).map(e=>({name:text(e),rect:rr(e)}));
    const overlaps=[];
+   // A small control layered over a larger one (a card heading's Open chevron) is fine when it wins every tap in
+   // the shared area and the lower control's words and icons stay at least 4px clear of the upper control's glyphs.
+   const content=e=>[...e.querySelectorAll('svg'),...[...e.querySelectorAll('*'),e].flatMap(n=>[...n.childNodes].filter(t=>t.nodeType===3&&t.textContent.trim()))].flatMap(n=>{
+    if(n.nodeType!==3)return visible(n)?[n.getBoundingClientRect()]:[];
+    const range=document.createRange();range.selectNodeContents(n);return [...range.getClientRects()].filter(r=>r.width>0);
+   });
+   const stackedClear=(a,b)=>{
+    const sx=scrollX,sy=scrollY,scroller=a.closest('dialog,.ai-sheet'),st=scroller?.scrollTop;
+    a.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+    const x=rr(a),y=rr(b),l=Math.max(x.x,y.x),r=Math.min(x.right,y.right),t=Math.max(x.y,y.y),btm=Math.min(x.bottom,y.bottom);
+    const points=[[l+3,t+3],[r-3,t+3],[l+3,btm-3],[r-3,btm-3],[(l+r)/2,(t+btm)/2]];
+    const hits=points.map(([px,py])=>document.elementFromPoint(px,py));
+    const top=hits.every(h=>h&&b.contains(h))?b:hits.every(h=>h&&a.contains(h))?a:null;
+    const under=top===a?b:a,glyphs=top?content(top):[];
+    const clear=!!top&&content(under).every(c=>glyphs.every(g=>c.right+4<=g.left||g.right+4<=c.left||c.bottom+4<=g.top||g.bottom+4<=c.top));
+    if(scroller)scroller.scrollTop=st;scrollTo({left:sx,top:sy,behavior:'instant'});
+    return clear;
+   };
    for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];if(a.contains(b)||b.contains(a))continue;
     const x=rr(a),y=rr(b),iw=Math.min(x.right,y.right)-Math.max(x.x,y.x),ih=Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y);
-    if(iw>1&&ih>1)overlaps.push({a:text(a),b:text(b),width:iw,height:ih});
+    if(iw>1&&ih>1&&!stackedClear(a,b))overlaps.push({a:text(a),b:text(b),width:iw,height:ih});
    }
    const dates=fields.filter(e=>e.type==='date');
    const dateOverlap=[];
@@ -169,9 +187,13 @@ for(const engine of engines){
    const spacingIssues=[];
    const mobileNav=document.querySelector('.mobile-nav');
    if(mobileNav&&visible(mobileNav)){
-    const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button')].map(rr);
+    const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button:not(.quick-add-launch)')].map(rr),launch=mobileNav.querySelector('.quick-add-launch');
     if(tabs.length!==4||tabs.some((tab,i)=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1||(i>0&&tab.x-tabs[i-1].right<7.5)))spacingIssues.push('Phone tabs need four aligned targets with 8px gaps');
     if(tabs.length&&(tabs[0].x-nav.x<15.5||nav.right-tabs.at(-1).right<15.5))spacingIssues.push('Phone tabs need 16px side insets');
+    if(launch&&tabs.length===4){
+     const add=rr(launch),mid=(add.x+add.right)/2,tabMid=(add.y+add.bottom)/2-(tabs[0].y+tabs[0].bottom)/2;
+     if(add.w<43.5||add.h<43.5||Math.abs(mid-(tabs[1].right+tabs[2].x)/2)>1||Math.abs(tabMid)>1||add.x-tabs[1].right<7.5||tabs[2].x-add.right<7.5)spacingIssues.push('Phone add control needs a centred 44px target between the tabs');
+    }
    }
    const color=document.querySelector('.custom-color input'),resetColor=document.querySelector('.custom-color button');
    if(color&&resetColor&&visible(color)&&visible(resetColor)){
@@ -366,9 +388,12 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
-    const s=getComputedStyle(el);return parseFloat(s.borderTopWidth)>=1&&s.borderTopColor!=='transparent'&&s.borderTopColor!=='rgba(0, 0, 0, 0)';
-   })),'Navigation has visible outlines before hover or focus');
+   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .product-topbar .quick-add-launch, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
+    const clear=c=>c==='transparent'||c==='rgba(0, 0, 0, 0)',s=getComputedStyle(el);
+    if(parseFloat(s.borderTopWidth)>=1&&!clear(s.borderTopColor))return true;
+    let bar=el.parentElement;while(bar&&clear(getComputedStyle(bar).backgroundColor))bar=bar.parentElement;
+    return !clear(s.backgroundColor)&&s.backgroundColor!==(bar?getComputedStyle(bar).backgroundColor:'rgb(255, 255, 255)');
+   })),'Navigation has visible outlines or a filled shape before hover or focus');
    if(w===768){
     const previous=lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'];
     await click('Edit layout');

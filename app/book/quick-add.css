@@ -28,6 +28,20 @@
 
 @media (max-width: 640px) {
   .app-shell.project-app-shell .mobile-nav.has-quick-add { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row {
+    margin-inline: -8px;
+    width: calc(100% + 16px);
+  }
+  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row .signal-card-log {
+    margin-inline: 0;
+    padding-inline: 8px 26px;
+    width: 100%;
+  }
+  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row .signal-card-details { right: -8px; }
+}
+
+@media (max-width: 359px) {
+  .app-shell .mobile-nav .quick-add-launch { width: 48px; height: 48px; min-width: 48px; }
 }
 
 .folio-board .signal-card-heading-row {
