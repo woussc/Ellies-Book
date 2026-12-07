@@ -6,7 +6,7 @@ A warm, touch-first budget book for your household, yourself or your team.
 
 1. **Start my budget** — choose Household / Just me / Team, a name, total and period. The example is a separate, removable book.
 2. **Plan by category** — one amount per category; owner/vendor and finance code stay under Advanced.
-3. **Log spending** — one form for planned, committed and paid entries.
+3. **Log spending** — Fenu’s till-first quick-add sheet for paid spends, and one form for planned, committed and paid entries. See [Quick add](docs/design/quick-add.md).
 4. **See where I stand** — category totals, a phone-readable money-flow graph, Markdown notes and activity.
 5. **Share a report** — plain-language sharing, print/PDF and Markdown; CSV stays under **Export for finance**.
 
