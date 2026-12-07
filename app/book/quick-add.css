@@ -8,7 +8,7 @@
   min-width: 56px;
   min-height: var(--tap-min);
   padding: 0;
-  border: 0;
+  border: 1px solid var(--primary-action);
   border-radius: 999px;
   background: var(--primary-action);
   color: var(--primary-action-fg);
@@ -41,13 +41,34 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: 100%;
+  width: calc(100% - var(--tap-min));
   min-height: var(--tap-min);
-  padding: 4px 52px 4px 12px;
+  margin-inline: 0;
+  padding: 4px 12px;
   background: transparent;
   color: inherit;
   text-align: left;
   border-radius: 8px;
+}
+.folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"], [data-folio-columns="2"]) .signal-card-heading.signal-card-log {
+  width: calc(100% - var(--tap-min));
+  margin-inline: 0;
+  padding-inline: 12px;
+}
+@media (max-width: 640px) {
+  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"], [data-folio-columns="2"]) .signal-card-heading.signal-card-log {
+    padding-inline: 12px 8px;
+  }
+  /* The open control keeps its own 44px box, so a half-width phone title uses the 10px size the board measures words at. */
+  .folio-board .category-grid-node:is([data-folio-columns="1"], [data-folio-columns="2"]) .signal-card-heading.signal-card-log h2 {
+    gap: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .folio-board .category-grid-node:is([data-folio-columns="1"], [data-folio-columns="2"]) .signal-card-heading.signal-card-log h2 > svg {
+    width: 12px;
+    height: 12px;
+  }
 }
 .folio-board .signal-card-details.folio-grid-open {
   position: absolute;
