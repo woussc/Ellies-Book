@@ -23,7 +23,7 @@ import {
   round,
   totals,
 } from "./model.mjs";
-import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
+import QuickAddSheet, { type QuickAddInput } from "./quick-add-sheet";
 import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
 import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
 import "./quick-add.css";
@@ -252,6 +252,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const [removal, setRemoval] = useState<{ undos: UndoItem[]; notes: TimedMessage[] }>({ undos: [], notes: [] });
   const [messagesHeld, setMessagesHeld] = useState(false);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const slotStamp = useRef({ spend: 0, removal: 0, toast: 0 });
+  const spendRemaining = useRef(8000);
   const messageStamp = useRef(0);
   const messageBank = useRef(0);
   const toastRemaining = useRef(4500);
@@ -323,6 +325,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const notify = (text: string, kind: ToastKind = "success") => {
     toastTicket.current += 1;
     toastRemaining.current = 4500;
+    slotStamp.current.toast = Date.now();
     setToast({ text, kind });
   };
   function announceSaved(saved: boolean, success: string, unsaved: string) {
@@ -348,11 +351,20 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       entryNotice.current?.scrollIntoView({block:'center'});
     }
   },[page,toast]);
+  const spendShown = spendUndo !== null && slotStamp.current.spend >= slotStamp.current.removal && slotStamp.current.spend >= slotStamp.current.toast;
   useEffect(() => {
-    if (!spendUndo) return;
-    const id = setTimeout(() => setSpendUndo(null), 8000);
-    return () => clearTimeout(id);
-  }, [spendUndo]);
+    if (!spendUndo || messagesHeld) return;
+    const started = performance.now();
+    const id = window.setTimeout(() => {
+      const inside = spendShown && (messagesRef.current?.contains(document.activeElement) ?? false);
+      setSpendUndo(null);
+      if (inside) (entriesHeading.current ?? titleRef.current)?.focus({ preventScroll: true });
+    }, spendRemaining.current);
+    return () => {
+      spendRemaining.current = Math.max(0, spendRemaining.current - (performance.now() - started));
+      window.clearTimeout(id);
+    };
+  }, [spendUndo, messagesHeld, spendShown]);
   useEffect(() => {
     if (!spendPulse) return;
     const id = setTimeout(() => setSpendPulse(null), 4500);
@@ -439,6 +451,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     const saved = setBudget(next);
     setQuickAdd(null);
     setSpendPulse({ delta, left: totals(next).left, token: Date.now() });
+    slotStamp.current.spend = Date.now();
+    spendRemaining.current = 8000;
     setSpendUndo({ id, left: totals(next).left, budgetSet: next.budgetSet !== false });
     if (!saved) notify("Saved on this page only. Download a book backup before leaving.", "error");
     return null;
@@ -473,6 +487,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       expense,
       index,
     };
+    slotStamp.current.removal = Date.now();
     setRemoval((current) => pushRemoval(elapsed ? tickMessages(current, elapsed) : current, item));
   }
   function dismissRemoval(id: string) {
@@ -710,31 +725,59 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     setToast(null);
   }
   const bottomMessages: BottomMessage[] = [];
+  const slot = slotStamp.current;
+  const candidates: { at: number; rank: number; message: BottomMessage }[] = [];
   if (toast && page !== "spend" && page !== "start") {
-    bottomMessages.push({
-      id: "app-toast",
-      text: toast.text,
-      tone: toast.kind,
-      icon: toast.kind === "info" ? <Icon name="info" size={18} /> : <SignalIcon kind={toast.kind === "success" ? "confirmed" : "error"} size={18} />,
-      dismissLabel: "Dismiss notification",
-      onDismiss: dismissToast,
+    candidates.push({
+      at: slot.toast,
+      rank: 0,
+      message: {
+        id: "app-toast",
+        text: toast.text,
+        tone: toast.kind,
+        icon: toast.kind === "info" ? <Icon name="info" size={18} /> : <SignalIcon kind={toast.kind === "success" ? "confirmed" : "error"} size={18} />,
+        dismissLabel: "Dismiss notification",
+        onDismiss: dismissToast,
+      },
     });
   }
-  for (const note of removal.notes) {
-    bottomMessages.push({
-      id: note.id,
-      text: note.text ?? "",
-      onDismiss: () => dismissRemoval(note.id),
+  const note = removal.notes.at(-1);
+  if (note) {
+    candidates.push({
+      at: slot.removal,
+      rank: 1,
+      message: { id: note.id, text: note.text ?? "", onDismiss: () => dismissRemoval(note.id) },
     });
   }
-  for (const item of removal.undos) {
-    bottomMessages.push({
-      id: item.id,
-      text: `${item.expense.description} is out of the book. Totals are up to date.`,
-      action: { label: "Undo", onClick: () => undoRemove(item.id) },
-      onDismiss: () => dismissRemoval(item.id),
+  const undo = removal.undos.at(-1);
+  if (undo) {
+    candidates.push({
+      at: slot.removal,
+      rank: 2,
+      message: {
+        id: undo.id,
+        text: `${undo.expense.description} is out of the book. Totals are up to date.`,
+        action: { label: "Undo", onClick: () => undoRemove(undo.id) },
+        onDismiss: () => dismissRemoval(undo.id),
+      },
     });
   }
+  if (spendUndo) {
+    const over = spendUndo.budgetSet && spendUndo.left < 0;
+    candidates.push({
+      at: slot.spend,
+      rank: 3,
+      message: {
+        id: `spend-${spendUndo.id}`,
+        text: !spendUndo.budgetSet ? "Saved as paid" : `${over ? "Over by" : "Left to spend"} ${money(Math.abs(spendUndo.left))}`,
+        tone: "success",
+        icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>,
+        action: { label: "Undo", onClick: undoSpend },
+      },
+    });
+  }
+  candidates.sort((a, b) => b.at - a.at || b.rank - a.rank);
+  if (candidates[0]) bottomMessages.push(candidates[0].message);
   function saveAccount(action: LibraryAction, success: string) {
     try {
       if (!libraryAction(action)) return readBookSnapshot().errorKind ? "" : "Could not save this change to this device.";
@@ -1653,7 +1696,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           onPlan={() => { setQuickAdd(null); go("plan"); }}
         />
       )}
-      {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} />}
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
     </div>
     </SpendPulseProvider>

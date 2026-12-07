@@ -14,10 +14,9 @@ export type BottomMessage = {
 };
 
 /**
- * One bottom slot for transient messages. Undo, a saved confirmation, and a
- * status toast stack here so none of them covers another. Holding the slot
- * (pointer, touch, or focus) is reported so callers can pause their timers.
- * Another flow can reuse this for a saved message with its own Undo action.
+ * One bottom slot. The region stays mounted so a later message is announced
+ * once, and only the newest message is shown. Holding the slot (pointer,
+ * touch, or focus) is reported so callers can pause their timers.
  */
 export function BottomMessages({
   messages,
@@ -41,11 +40,15 @@ export function BottomMessages({
     onHoldChange?.(false);
   }, [messages.length, onHoldChange]);
 
-  if (!messages.length) return null;
+  const message = messages.at(-1);
+  const tone = message?.tone ?? "neutral";
+  const toast = tone === "success" || tone === "error" || tone === "info";
   return (
     <div
       className="bottom-messages"
       ref={rootRef}
+      aria-live="polite"
+      aria-atomic="true"
       onPointerEnter={() => { hold.current.hover = true; publish(); }}
       onPointerLeave={() => { hold.current.hover = false; hold.current.touch = false; publish(); }}
       onPointerDown={() => { hold.current.touch = true; publish(); }}
@@ -60,15 +63,11 @@ export function BottomMessages({
         }
       }}
     >
-      {messages.map((message) => {
-        const tone = message.tone ?? "neutral";
-        const toast = tone === "success" || tone === "error" || tone === "info";
-        return (
+      {message && (
           <div
             key={message.id}
             data-message-id={message.id}
             className={`bottom-message bottom-message-${tone}${toast ? ` toast toast-${tone}` : ""}`}
-            role="status"
           >
             {message.icon}
             <p>{message.text}</p>
@@ -81,8 +80,7 @@ export function BottomMessages({
               </button>
             )}
           </div>
-        );
-      })}
+      )}
     </div>
   );
 }

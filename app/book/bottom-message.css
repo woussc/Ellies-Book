@@ -3,8 +3,6 @@
   z-index: 80;
   left: 16px;
   right: 16px;
-  width: min(560px, calc(100% - 32px));
-  margin-inline: auto;
   bottom: calc(var(--snackbar-offset) + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
@@ -49,6 +47,14 @@
   z-index: auto;
   animation: none;
 }
-@media (max-width: 640px) {
+@media (min-width: 641px) {
+  .bottom-messages {
+    left: 50%;
+    right: auto;
+    width: min(420px, calc(100% - 32px));
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 1024px) {
   .bottom-messages { bottom: calc(var(--snackbar-offset-nav) + env(safe-area-inset-bottom)); }
 }

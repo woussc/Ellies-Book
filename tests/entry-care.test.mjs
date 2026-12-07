@@ -112,6 +112,15 @@ test("the entry screen wires inline errors and a real undo snackbar", () => {
   assert.match(source, /repeatEndVisible/);
   assert.match(source, /Show all/);
   assert.match(source, /<BottomMessages/);
+  assert.doesNotMatch(source, /QuickAddSnackbar/);
+  const slot = fs.readFileSync(path.join(root, "bottom-message.tsx"), "utf8");
+  const slotCss = fs.readFileSync(path.join(root, "bottom-message.css"), "utf8");
+  assert.match(slot, /aria-live="polite"/);
+  assert.match(slot, /messages\.at\(-1\)/);
+  assert.match(slotCss, /min\(420px, calc\(100% - 32px\)\)/);
+  const chips = fs.readFileSync(path.join(root, "quick-add.css"), "utf8");
+  assert.match(chips, /linear-gradient\(to right, transparent, var\(--surface\)\)/);
+  assert.doesNotMatch(chips, /\.quick-add-chips-wrap::after \{[^}]*background: var\(--surface\)/);
   assert.match(source, /data-entry-id/);
   assert.match(source, /UNDO_WINDOW_MS/);
   assert.match(source, /restoreRemovedExpense/);
