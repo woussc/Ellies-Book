@@ -228,6 +228,9 @@
   background: var(--surface);
   cursor: pointer;
 }
+.template-choices + .hint {
+  margin-top: 8px;
+}
 .toast.setup-toast {
   position: static;
   transform: none;
@@ -248,6 +251,9 @@
   display: grid;
   gap: 14px;
   margin-bottom: 20px;
+}
+.setup-form > .hint {
+  margin-bottom: 8px;
 }
 .setup-category {
   display: grid;

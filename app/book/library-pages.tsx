@@ -9,7 +9,7 @@ import {
   round,
   totals,
 } from "./model.mjs";
-import type { Budget } from "./model.mjs";
+import type { Budget, Profile } from "./model.mjs";
 import type { Library, LocalBook, MemberRole } from "./library-model.mjs";
 import { MemberEditor, MemberRows, initials } from "./account-pages";
 import { newProjectActivity } from "./activity-model.mjs";
@@ -30,6 +30,7 @@ export function BookSetup({
   const [step, setStep] = useState(book ? 1 : 0);
   const [name, setName] = useState("");
   const profile = book?.projects[0].profile ?? "Household";
+  const [starter, setStarter] = useState<Profile>("Household");
   const [projectName, setProjectName] = useState("");
   const [total, setTotal] = useState("");
   const [period, setPeriod] = useState(localDate().slice(0, 7));
@@ -139,6 +140,27 @@ export function BookSetup({
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
+              <fieldset>
+                <legend>Starter categories</legend>
+                <div className="template-choices">
+                  {(["Household", "Just me", "Team"] as const).map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      className="outline-button"
+                      aria-pressed={starter === choice}
+                      onClick={() => {
+                        if (starter === choice) return;
+                        setStarter(choice);
+                        setCategories(profiles[choice].map((name) => ({ name, amount: "" })));
+                      }}
+                    >
+                      {choice}
+                    </button>
+                  ))}
+                </div>
+                <p className="hint">This sets the first categories. You can edit them in the Categories step.</p>
+              </fieldset>
             </>
           )}
           {step === 1 && (
