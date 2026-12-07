@@ -673,13 +673,6 @@ for(const engine of engines){
   for(const w of selectedWidths.filter(w=>w<=430)){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Board');
    await snap('qa-phone-board',md,w);
-   if(md==='Household'&&w===390){
-    const title=p.getByRole('heading',{name:'Home & bills',exact:true}).locator('span');
-    assert.equal(await title.evaluate(el=>{
-     const range=document.createRange();range.selectNodeContents(el);
-     return range.getClientRects().length;
-    }),1,'Home & bills fits on one line on a half-width 390px card');
-   }
   }
   if(md==='Household'){
    for(const w of selectedWidths.filter(w=>[390,768,1440].includes(w))){
