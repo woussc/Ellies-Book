@@ -28,6 +28,10 @@
 
 @media (max-width: 640px) {
   .app-shell.project-app-shell .mobile-nav.has-quick-add { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .app-shell .mobile-nav .quick-add-launch {
+    width: min(56px, 100%);
+    min-width: var(--tap-min);
+  }
 }
 
 .folio-board .signal-card-heading-row {
