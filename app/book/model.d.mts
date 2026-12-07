@@ -90,6 +90,7 @@ export function editExpense(
   patch: Partial<Pick<Expense, "description" | "payee" | "amount" | "categoryId" | "status" | "date" | "notes">>,
 ): Budget;
 export function removeExpense(budget: Budget, id: string): Budget;
+export function restoreRemovedExpense(budget: Budget, expense: Expense, index?: number): Budget;
 export function editBudgetDetails(
   budget: Budget,
   details: Pick<Budget, "name" | "total" | "profile" | "period" | "startDate" | "endDate">,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { money, type Budget } from "./model.mjs";
+import type { Budget } from "./model.mjs";
 import {
   keypadAmount,
   keypadDisplay,
@@ -189,20 +189,22 @@ export default function QuickAddSheet({
                 onChange={(event) => setLabel(event.target.value)}
               />
             </label>
-            <div className="quick-add-chips" role="group" aria-label="Category">
-              {selection.chips.map((chip) => (
-                <button
-                  type="button"
-                  key={chip.id}
-                  className="quick-add-chip"
-                  data-category={chip.id}
-                  aria-pressed={chip.id === category?.id}
-                  onClick={() => setCategoryId(chip.id)}
-                  onKeyDown={onChipKey}
-                >
-                  {chip.name}
-                </button>
-              ))}
+            <div className="quick-add-chips-wrap">
+              <div className="quick-add-chips" role="group" aria-label="Category">
+                {selection.chips.map((chip) => (
+                  <button
+                    type="button"
+                    key={chip.id}
+                    className="quick-add-chip"
+                    data-category={chip.id}
+                    aria-pressed={chip.id === category?.id}
+                    onClick={() => setCategoryId(chip.id)}
+                    onKeyDown={onChipKey}
+                  >
+                    {chip.name}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="quick-add-keys" role="group" aria-label="Amount keypad">
               {KEYS.map((key) => (
@@ -219,23 +221,5 @@ export default function QuickAddSheet({
         )}
       </div>
     </dialog>
-  );
-}
-
-export function QuickAddSnackbar({
-  left,
-  budgetSet,
-  onUndo,
-}: {
-  left: number;
-  budgetSet: boolean;
-  onUndo: () => void;
-}) {
-  return (
-    <div className="quick-add-snackbar" role="status">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
-      <p>{budgetSet ? <>Left to spend <strong className="money">{money(left)}</strong></> : "Saved as paid"}</p>
-      <button type="button" className="quick-add-undo" onClick={onUndo}>Undo</button>
-    </div>
   );
 }

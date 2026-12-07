@@ -8,6 +8,8 @@
 .repeat-editor {min-width:0;border:0;border-top:1px solid var(--border);padding:20px 0 0;margin:0 0 24px;}
 .repeat-editor legend {font-size:16px;font-weight:700;padding:0 12px 0 0;}
 .repeat-editor .field {margin:12px 0 16px;}
+.repeat-editor .field > label {display:flex;flex-direction:column;gap:8px;}
+.repeat-editor .repeat-end-date input {width:100%;}
 .repeat-editor .form-pair {margin:0;}
 .repeat-editor .repeat-pair>.field {min-width:0;}
 /* WebKit otherwise lets long native option text widen a 320px Entries page. */

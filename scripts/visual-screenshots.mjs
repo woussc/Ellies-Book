@@ -149,7 +149,7 @@ async function openAllocations(page) {
 async function checkNoteModes(page) {
   const note = "# Home repairs\nKeep this edit. [[Home & bills]]";
   await navigate(page, "Entries", "Entries");
-  await page.getByRole("button", {name: /^Edit November rent,/}).click();
+  await page.getByRole("button", {name: /^November rent /}).click();
   // The entry editor hands focus to its first input on the next animation
   // frame. Let that finish before filling a different field.
   await page.waitForFunction(() => document.activeElement === document.querySelector('.spending-form input'));
@@ -174,7 +174,7 @@ async function checkNoteModes(page) {
   await detail.getByRole("heading", {name:"Home & bills",exact:true}).waitFor({state:"visible"});
   await detail.getByRole("button", {name:"Close",exact:true}).click();
   await navigate(page, "Entries", "Entries");
-  await page.getByRole("button", {name:/^Edit November rent,/}).click();
+  await page.getByRole("button", {name: /^November rent /}).click();
   assert.equal(await editor.inputValue(),note);
   await page.locator(".spending-form").getByRole("button", {name:"Cancel",exact:true}).click();
   await navigate(page, "Your board", "Board");
@@ -333,7 +333,9 @@ async function checkRestoreFeedback(page) {
   await page.getByText("Backup added as new books. Your other projects are unchanged. Markdown does not include photo files.", {exact: true}).waitFor();
   const after = parseLibrary(await page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md")));
   const restored = after.books.find(book => book.projects.some(project => project.name === "Restored project"));
-  await page.getByRole("button", {name: `Select book: ${restored.name}`, exact: true}).click();
+  await page.locator(".book-list-item").filter({
+    has: page.locator("strong", {hasText: new RegExp(`^${restored.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)}),
+  }).click();
   assert.equal(await page.getByRole("button", {name: "Open Restored project", exact: true}).count(), 1);
   assert.deepEqual(after.example, before.example);
   assert.equal(after.books.length, before.books.length + 1);

@@ -180,11 +180,26 @@
   color: var(--text);
 }
 .quick-add-optional { font-weight: 500; color: var(--muted); }
+.quick-add-chips-wrap { position: relative; }
 .quick-add-chips {
   display: flex;
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 2px;
+  scrollbar-width: none;
+}
+@media (max-width: 640px) {
+  .quick-add-chips { padding-right: 12px; }
+  .quick-add-chips-wrap::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 2px;
+    width: 28px;
+    background: linear-gradient(to right, transparent, var(--surface));
+    pointer-events: none;
+  }
 }
 .quick-add-chip {
   flex: 0 0 auto;
@@ -237,42 +252,12 @@
 .quick-add-chip:focus-visible,
 .quick-add-save:focus-visible,
 .quick-add-close:focus-visible,
-.quick-add-undo:focus-visible,
 .quick-add-for input:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .quick-add-error { margin: 0; color: var(--danger); }
 .quick-add-empty { display: grid; gap: 12px; }
-
-.quick-add-snackbar {
-  position: fixed;
-  z-index: 70;
-  left: 16px;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--tap-min);
-  padding: 8px 8px 8px 16px;
-  border-radius: var(--radius);
-  background: var(--signal-confirmed);
-  color: var(--surface);
-}
-.quick-add-snackbar p { margin: 0; flex: 1; font-size: 15px; font-weight: 650; }
-.quick-add-snackbar .money { font-variant-numeric: tabular-nums; }
-.quick-add-undo {
-  min-height: var(--tap-min);
-  min-width: var(--tap-min);
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 700;
-}
-.quick-add-undo:active { background: var(--soft); }
 
 @media (max-width: 1024px) {
   .quick-add-dialog {
@@ -288,10 +273,6 @@
   .quick-add-sheet { max-height: 100dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
 
-@media (max-width: 640px) {
-  .quick-add-snackbar { bottom: calc(88px + env(safe-area-inset-bottom)); }
-}
-
 @media print {
-  .quick-add-snackbar, .quick-add-dialog { display: none !important; }
+  .quick-add-dialog { display: none !important; }
 }

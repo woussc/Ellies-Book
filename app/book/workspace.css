@@ -102,7 +102,7 @@
 .outline-button[aria-pressed="true"],
 .size-option[aria-pressed="true"],
 .template-choices .selected {
-  color: var(--accent);
+  color: var(--outline-pressed-fg);
   border-color: var(--accent);
   background: var(--green-soft);
 }

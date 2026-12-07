@@ -90,6 +90,8 @@ test("Fenu Clear Signal tokens and visual guardrails hold across app CSS", () =>
     "--signal-committed",
     "--signal-paid",
     "--signal-left",
+    "--signal-warning-fg",
+    "--outline-pressed-fg",
   ];
   for (const token of requiredTokens) {
     assert.ok(globals.includes(`${token}:`), `app/globals.css must define Clear Signal token ${token}`);
@@ -103,11 +105,15 @@ test("Fenu Clear Signal tokens and visual guardrails hold across app CSS", () =>
     { name: "legacy DM Sans / Lora font", re: /\b(?:DM Sans|Lora)\b/i },
   ];
 
+  const chipFade = /\.quick-add-chips-wrap::after\s*\{[^}]*linear-gradient\(to right, transparent, var\(--surface\)\)[^}]*\}/;
   for (const file of cssFiles) {
     const css = fs.readFileSync(file, "utf8");
     const rel = path.relative(ROOT, file);
+    // The phone category chips keep one short edge fade so the last chip can scroll out of view.
+    const checked = rel === "app/book/quick-add.css" ? css.replace(chipFade, "") : css;
+    if (rel === "app/book/quick-add.css") assert.match(css, chipFade);
     for (const { name, re } of bannedPatterns) {
-      assert.doesNotMatch(css, re, `${rel} violates visual guardrail: no ${name}`);
+      assert.doesNotMatch(checked, re, `${rel} violates visual guardrail: no ${name}`);
     }
   }
 });
@@ -140,8 +146,15 @@ test("app modules do not call crypto.randomUUID() at module top level (Workerd s
   }
 });
 
+test("operating docs name the product Fenu", () => {
+  for (const rel of ["CLAUDE.md", "GLOSSARY.md", "docs/adr/0009-look-a-five-flow-app.md"]) {
+    const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.match(text, /\bFenu\b/, `${rel} should name the product Fenu`);
+  }
+});
+
 test("pruned agent scratch and vendored skill directories do not creep back into the repo", () => {
-  for (const rel of [".scratch", ".agent", ".agents", ".taste-skill", "CLAUDE.md", "skills-lock.json"]) {
+  for (const rel of [".scratch", ".agent", ".agents", ".taste-skill", "skills-lock.json"]) {
     assert.equal(
       fs.existsSync(path.join(ROOT, rel)),
       false,

@@ -450,6 +450,31 @@ export function removeExpense(budget, id) {
     }],
   };
 }
+// Undo puts the same entry back, including its place in the list and any
+// repeat date that removal had marked skipped. A second call is a no-op.
+export function restoreRemovedExpense(budget, expense, index = budget.expenses.length) {
+  if (!expense || typeof expense !== "object" || budget.expenses.some((entry) => entry.id === expense.id)) return budget;
+  const expenses = budget.expenses.slice();
+  const at = Number.isInteger(index) ? Math.max(0, Math.min(index, expenses.length)) : expenses.length;
+  expenses.splice(at, 0, expense);
+  let repeatRules = budget.repeatRules;
+  if (expense.repeatId && typeof expense.occurrenceDate === "string" && Array.isArray(repeatRules)) {
+    repeatRules = repeatRules.map((rule) => rule.id === expense.repeatId
+      ? { ...rule, skipped: (rule.skipped ?? []).filter((date) => date !== expense.occurrenceDate) }
+      : rule);
+  }
+  return validateBudget({
+    ...budget,
+    expenses,
+    ...(repeatRules ? { repeatRules } : {}),
+    events: [...budget.events, {
+      text: `Restored ${expense.description} · ${money(expense.amount)} · ${expense.status}. It counts in totals again.`,
+      at: new Date().toISOString(),
+      before: null,
+      after: expense,
+    }],
+  });
+}
 export function editBudgetDetails(budget, details) {
   const labels = { name: "Name", total: "Budget total", profile: "Profile", period: "Period", startDate: "Start date", endDate: "End date" };
   const before = Object.fromEntries(Object.keys(labels).filter(key=>budget[key]!==undefined).map((key) => [key, budget[key]]));

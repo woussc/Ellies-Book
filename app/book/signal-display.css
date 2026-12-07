@@ -4,7 +4,7 @@
 .signal-committed {--signal-series:var(--signal-committed);color:var(--signal-series)}
 .signal-paid {--signal-series:var(--signal-paid);color:var(--signal-series)}
 .signal-left {--signal-series:var(--signal-left);color:var(--signal-series)}
-.signal-warning {color:var(--danger);font-weight:650;font-size:13px;flex-wrap:wrap}
+.signal-warning {color:var(--signal-warning-fg);font-weight:650;font-size:13px;flex-wrap:wrap}
 .entries-notice-success>svg {color:var(--signal-confirmed)}
 .entries-notice-error>svg {color:var(--danger)}
 

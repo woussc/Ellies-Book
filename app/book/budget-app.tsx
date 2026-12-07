@@ -19,14 +19,15 @@ import {
   money,
   reportText,
   removeExpense,
+  restoreRemovedExpense,
   round,
   totals,
 } from "./model.mjs";
-import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
+import QuickAddSheet, { type QuickAddInput } from "./quick-add-sheet";
 import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
 import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
 import "./quick-add.css";
-import { useBook } from "./use-book";
+import { readBookSnapshot, useBook } from "./use-book";
 import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
 import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
@@ -55,8 +56,14 @@ import "./workspace.css";
 import "./signal-objects.css";
 import { renderMarkdownDocument } from "../markdown-render";
 import type { Budget, Category, Expense } from "./model.mjs";
+import { entryFieldErrors, firstInvalidEntryField } from "./entry-form.mjs";
+import { entryCopy, friendlyStorageError } from "./page-states.mjs";
+import { pushRemoval, tickMessages, UNDO_WINDOW_MS, type TimedMessage } from "./message-stack.mjs";
+import { BottomMessages, type BottomMessage } from "./bottom-message";
+import "./wide-layout.css";
 type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement";
 type ToastKind = "success" | "error" | "info";
+type UndoItem = TimedMessage & { expense: Expense; index: number };
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
   { id: "home", label: "Your board", short: "Board", icon: "flow" },
   { id: "spend", label: "Entries", short: "Entries", icon: "plan" },
@@ -186,7 +193,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   toast: {text: string; kind: ToastKind} | null;
   setToast: (toast: {text: string; kind: ToastKind} | null) => void;
 }) {
-  const { budget, library, libraryAction, restoreBooks, setBudget: saveBudget, removeExample, status, error, legacy, recovery } = book;
+  const { budget, library, libraryAction, restoreBooks, setBudget: saveBudget, removeExample, status, legacy, recovery } = book;
   function setBudget(next: SetStateAction<Budget>) {
     return saveBudget(next, budget.id,periodId(budget));
   }
@@ -240,6 +247,17 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   const [entryFilter, setEntryFilter] = useState("all");
   const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formAlert, setFormAlert] = useState("");
+  const [removal, setRemoval] = useState<{ undos: UndoItem[]; notes: TimedMessage[] }>({ undos: [], notes: [] });
+  const [messagesHeld, setMessagesHeld] = useState(false);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const slotStamp = useRef({ spend: 0, removal: 0, toast: 0 });
+  const spendRemaining = useRef(8000);
+  const messageStamp = useRef(0);
+  const messageBank = useRef(0);
+  const toastRemaining = useRef(4500);
+  const toastTicket = useRef(0);
   const [repeatDraft,setRepeatDraft]=useState<RepeatOptions>({frequency:'none',endDate:'',scope:'this'});
   const [confirmStop,setConfirmStop]=useState(false);
   const newRepeatDraft=useRef(repeatDraft);
@@ -255,29 +273,98 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const removalHeading = useRef<HTMLHeadingElement>(null);
   const removeTrigger = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const visibleEntries = [...budget.expenses].reverse().filter((e) => entryFilter === "all" || e.status === entryFilter);
   const t = totals(budget);
+  function clearField(name: string) {
+    setFormAlert("");
+    setFieldErrors((current) => {
+      if (!current[name]) return current;
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+  }
+  function bankMessageTime() {
+    if (!messageStamp.current) return;
+    messageBank.current += Date.now() - messageStamp.current;
+    messageStamp.current = 0;
+  }
+  function placeFocus(target: HTMLElement | null) {
+    target?.focus({ preventScroll: true });
+  }
+  function focusAfterMessage() {
+    placeFocus(entriesHeading.current ?? titleRef.current);
+  }
+  useEffect(() => {
+    if (messagesHeld) return;
+    if (messageBank.current > 0) {
+      const elapsed = messageBank.current;
+      messageBank.current = 0;
+      setRemoval((current) => tickMessages(current, elapsed));
+      return;
+    }
+    const pending = [...removal.undos, ...removal.notes];
+    if (!pending.length) return;
+    const wait = Math.min(...pending.map((item) => item.remaining));
+    messageStamp.current = Date.now();
+    const id = window.setTimeout(() => {
+      const elapsed = Date.now() - messageStamp.current;
+      messageStamp.current = 0;
+      const inside = messagesRef.current?.contains(document.activeElement) ?? false;
+      setRemoval((current) => tickMessages(current, elapsed));
+      if (inside) (entriesHeading.current ?? titleRef.current)?.focus({ preventScroll: true });
+    }, wait);
+    return () => {
+      window.clearTimeout(id);
+      bankMessageTime();
+    };
+  }, [messagesHeld, removal]);
   const origin=carryoverStatus(budget),sourcePeriod=previousBudgetPeriod(budget);
   const allocated = budget.categories.reduce((s, c) => s + c.amount, 0);
   const unassigned = round(budget.total - allocated);
-  const notify = (text: string, kind: ToastKind = "success") =>
+  const notify = (text: string, kind: ToastKind = "success") => {
+    toastTicket.current += 1;
+    toastRemaining.current = 4500;
+    slotStamp.current.toast = Date.now();
     setToast({ text, kind });
+  };
+  function announceSaved(saved: boolean, success: string, unsaved: string) {
+    if (saved) notify(success);
+    else if (!readBookSnapshot().errorKind) notify(unsaved, "error");
+  }
   useEffect(() => {
-    if (!toast) return;
-    if (toast.kind === "error") return;
-    const id = setTimeout(() => setToast(null), 4500);
-    return () => clearTimeout(id);
-  }, [toast, setToast]);
+    if (!toast || toast.kind === "error") return;
+    const ticket = toastTicket.current;
+    const stacked = page !== "spend" && page !== "start";
+    if (messagesHeld && stacked) return;
+    const delay = stacked ? toastRemaining.current : 4500;
+    const started = Date.now();
+    const id = setTimeout(() => setToast(null), delay);
+    return () => {
+      clearTimeout(id);
+      if (stacked && ticket === toastTicket.current) toastRemaining.current = Math.max(0, delay - (Date.now() - started));
+    };
+  }, [toast, setToast, messagesHeld, page]);
   useEffect(()=>{
     if(page==='spend'&&toast?.kind==='error'){
       entryNotice.current?.focus({preventScroll:true});
       entryNotice.current?.scrollIntoView({block:'center'});
     }
   },[page,toast]);
+  const spendShown = spendUndo !== null && slotStamp.current.spend >= slotStamp.current.removal && slotStamp.current.spend >= slotStamp.current.toast;
   useEffect(() => {
-    if (!spendUndo) return;
-    const id = setTimeout(() => setSpendUndo(null), 8000);
-    return () => clearTimeout(id);
-  }, [spendUndo]);
+    if (!spendUndo || messagesHeld) return;
+    const started = performance.now();
+    const id = window.setTimeout(() => {
+      const inside = spendShown && (messagesRef.current?.contains(document.activeElement) ?? false);
+      setSpendUndo(null);
+      if (inside) (entriesHeading.current ?? titleRef.current)?.focus({ preventScroll: true });
+    }, spendRemaining.current);
+    return () => {
+      spendRemaining.current = Math.max(0, spendRemaining.current - (performance.now() - started));
+      window.clearTimeout(id);
+    };
+  }, [spendUndo, messagesHeld, spendShown]);
   useEffect(() => {
     if (!spendPulse) return;
     const id = setTimeout(() => setSpendPulse(null), 4500);
@@ -321,6 +408,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     setEditingId(expense.id);
     setConfirmRemoval(false);
     setConfirmStop(false);
+    setFieldErrors({});
+    setFormAlert("");
     const rule=budget.repeatRules?.find(r=>r.id===expense.repeatId);
     setRepeatDraft({frequency:rule?.frequency??'none',endDate:repeatTiming(budget,expense)?.endDate??'',scope:'this'});
     setDraft({ ...expense, payee:expense.payee??'', amount: String(expense.amount), notes: expense.notes ?? "" });
@@ -334,6 +423,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     setEditingId(null);
     setConfirmRemoval(false);
     setConfirmStop(false);
+    setFieldErrors({});
+    setFormAlert("");
     setRepeatDraft(newRepeatDraft.current);
     setDraft(newEntryDraft.current);
     setCategoryManual(newCategoryManual.current);
@@ -360,6 +451,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     const saved = setBudget(next);
     setQuickAdd(null);
     setSpendPulse({ delta, left: totals(next).left, token: Date.now() });
+    slotStamp.current.spend = Date.now();
+    spendRemaining.current = 8000;
     setSpendUndo({ id, left: totals(next).left, budgetSet: next.budgetSet !== false });
     if (!saved) notify("Saved on this page only. Download a book backup before leaving.", "error");
     return null;
@@ -375,17 +468,70 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
     if (editingId) closeExpense(false);
     setLearnPayee(null);
+    setFieldErrors({});
+    setFormAlert("");
     setAddingEntry(true);
     requestAnimationFrame(() => {
       spendingForm.current?.scrollIntoView({ block: "start" });
       spendingForm.current?.querySelector("input")?.focus({ preventScroll: true });
     });
   }
+  function pushUndo(expense: Expense, index: number) {
+    bankMessageTime();
+    const elapsed = messageBank.current;
+    messageBank.current = 0;
+    const item: UndoItem = {
+      id: crypto.randomUUID(),
+      label: expense.description,
+      remaining: UNDO_WINDOW_MS,
+      expense,
+      index,
+    };
+    slotStamp.current.removal = Date.now();
+    setRemoval((current) => pushRemoval(elapsed ? tickMessages(current, elapsed) : current, item));
+  }
+  function dismissRemoval(id: string) {
+    const inside = messagesRef.current?.contains(document.activeElement) ?? false;
+    if (inside) focusAfterMessage();
+    setRemoval((current) => ({
+      undos: current.undos.filter((item) => item.id !== id),
+      notes: current.notes.filter((item) => item.id !== id),
+    }));
+  }
   function deleteExpense() {
     if (!editingId) return;
-    const saved = setBudget((b) => removeExpense(b, editingId));
-    closeExpense();
-    notify(saved ? "Entry removed. Your totals are up to date; its history stays in the audit trail." : "Entry removed on this page only. Download a book backup before leaving.");
+    if (book.blocked) return;
+    const index = budget.expenses.findIndex((entry) => entry.id === editingId);
+    const expense = budget.expenses[index];
+    if (!expense) return;
+    const snapshot = structuredClone(expense);
+    setBudget((b) => removeExpense(b, editingId));
+    placeFocus(entriesHeading.current);
+    closeExpense(false);
+    pushUndo(snapshot, Math.max(0, index));
+  }
+  function undoRemove(id: string) {
+    const item = removal.undos.find((entry) => entry.id === id);
+    if (!item) return;
+    try {
+      setBudget((b) => restoreRemovedExpense(b, item.expense, item.index));
+      setRemoval((current) => ({
+        undos: current.undos.filter((entry) => entry.id !== id),
+        notes: [...current.notes, {
+          id: `${id}:back`,
+          text: `${item.expense.description} is back in the book.`,
+          remaining: 4000,
+        }].slice(-2),
+      }));
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const button = document.querySelector<HTMLButtonElement>(`[data-entry-id="${CSS.escape(item.expense.id)}"]`);
+          placeFocus(button ?? entriesHeading.current ?? titleRef.current);
+        });
+      });
+    } catch (error) {
+      if (!readBookSnapshot().errorKind) notify(error instanceof Error ? error.message : "Couldn’t bring that entry back.", "error");
+    }
   }
   function updateCategory(id: string, patch: Partial<Category>) {
     setBudget((b) => editCategory(b, id, patch));
@@ -394,12 +540,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     details: Pick<Budget, "name" | "total" | "profile" | "period" | "startDate" | "endDate">,
   ) {
     const saved = setBudget(editBudgetDetails(budget, details));
-    notify(
-      saved
-        ? "Budget details saved. Your board is ready."
-        : "Budget details are not saved. Download a book backup before leaving.",
-      saved ? "success" : "error",
-    );
+    announceSaved(Boolean(saved), "Budget details saved. Your board is ready.", "Budget details are not saved. Download a book backup before leaving.");
     go("home");
   }
   async function restore(file: File | undefined) {
@@ -413,11 +554,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       const archive = full ? await parseReceiptBackup(text) : null;
       const saved = archive ? await book.restoreReceiptBooks(archive.markdown, archive.assets) : restoreBooks(text);
       go("books");
-      notify(
-        saved
-          ? `Backup added as new books. Your other projects are unchanged.${!full ? ' Markdown does not include photo files.' : ''}`
-          : "Backup is not saved. Keep this page open and download all books.",
-        saved ? "success" : "error",
+      announceSaved(
+        Boolean(saved),
+        `Backup added as new books. Your other projects are unchanged.${!full ? ' Markdown does not include photo files.' : ''}`,
+        "Backup is not saved. Keep this page open and download all books.",
       );
     } catch (error) {
       notify(
@@ -454,11 +594,30 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     setDraft({payee:"",description: "", amount: "", categoryId: "", status: "paid", date: localDate(), notes: ""});
     setCategoryManual(false);setLearnPayee(null);
     go(nextPage);
-    if (!saved) notify("Project is open on this page only. Download all books before leaving.", "error");
+    if (!saved && !readBookSnapshot().errorKind) notify("Project is open on this page only. Download all books before leaving.", "error");
   }
   async function addExpense(e: FormEvent) {
     e.preventDefault();
     if (savingReceipt || photoBusy) return;
+    const repeatEndVisible = !(editingRule && repeatDraft.scope !== "future");
+    const errors = entryFieldErrors({
+      description: draft.description,
+      amount: draft.amount,
+      categoryId: draftCategory,
+      date: draft.date,
+      repeatFrequency: repeatDraft.frequency,
+      repeatEndDate: repeatDraft.endDate,
+    }, { hasCategory: budget.categories.length > 0, repeatEndVisible });
+    setFieldErrors(errors);
+    const firstInvalid = firstInvalidEntryField(errors);
+    if (firstInvalid) {
+      const summary = ["description", "amount", "categoryId", "date", "repeatEnd"]
+        .map((key) => errors[key]).filter(Boolean).join(" ");
+      setFormAlert((current) => current.endsWith("\u2060") ? summary : `${summary}\u2060`);
+      spendingForm.current?.querySelector<HTMLElement>(`[data-field="${firstInvalid}"]`)?.focus();
+      return;
+    }
+    setFormAlert("");
     setReceiptSaveError('');
     const amount = round(draft.amount);
     if (!(amount > 0)) return;
@@ -502,11 +661,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     if(editingId)closeExpense();
     else {setDraft({...draft,payee:'',description:'',amount:'',notes:'',categoryId:''});setRepeatDraft({frequency:'none',endDate:'',scope:'this'});setReceiptDraft(emptyReceiptDraft());}
     setCategoryManual(editingId?newCategoryManual.current:false);
-    notify(
-      saved
-        ? `${expense.description} saved as ${expense.status}.${repeatDraft.frequency!=='none'?' Future repeats start Planned.':''}`
-        : `${expense.description} added on this page only. Download a book backup before leaving.`,
-      saved ? "success" : "error",
+    announceSaved(
+      Boolean(saved),
+      `${expense.description} saved as ${expense.status}.${repeatDraft.frequency!=='none'?' Future repeats start Planned.':''}`,
+      `${expense.description} added on this page only. Download a book backup before leaving.`,
     );
   }
   async function share() {
@@ -531,7 +689,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }
   const periodControls = (budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
       if((editingId||draft.description.trim()||draft.amount||draft.notes.trim()||receiptDraft.ids.length||receiptDraft.assets.length||photoBusy||savingReceipt)&&!window.confirm('Switch periods and discard these unsaved edits?'))return false;
-      try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
+      try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved&&!readBookSnapshot().errorKind)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
       catch(error){notify(error instanceof Error?error.message:'Could not open this period.','error');return false;}
     }}/>);
   const header = (title: string, subtitle: string, action?: ReactNode) => (
@@ -549,9 +707,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const currentBook = library.books.find(book => book.projects.some(project => project.id === budget.id));
   const plan = library.profile.plan ?? "Free";
   const reportCustom = page === "report" ? reportCustomization(budget, plan) : [];
-  const notification = toast && page !== "spend" && (
+  const setupNotice = toast && page === "start" && (
     <div
-      className={`toast toast-${toast.kind}${page === "start" ? " setup-toast" : ""}`}
+      className={`toast toast-${toast.kind} setup-toast`}
       role={toast.kind === "error" ? "alert" : "status"}
     >
       {toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}
@@ -561,9 +719,68 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       </button>
     </div>
   );
+  function dismissToast() {
+    const inside = messagesRef.current?.contains(document.activeElement) ?? false;
+    if (inside) focusAfterMessage();
+    setToast(null);
+  }
+  const bottomMessages: BottomMessage[] = [];
+  const slot = slotStamp.current;
+  const candidates: { at: number; rank: number; message: BottomMessage }[] = [];
+  if (toast && page !== "spend" && page !== "start") {
+    candidates.push({
+      at: slot.toast,
+      rank: 0,
+      message: {
+        id: "app-toast",
+        text: toast.text,
+        tone: toast.kind,
+        icon: toast.kind === "info" ? <Icon name="info" size={18} /> : <SignalIcon kind={toast.kind === "success" ? "confirmed" : "error"} size={18} />,
+        dismissLabel: "Dismiss notification",
+        onDismiss: dismissToast,
+      },
+    });
+  }
+  const note = removal.notes.at(-1);
+  if (note) {
+    candidates.push({
+      at: slot.removal,
+      rank: 1,
+      message: { id: note.id, text: note.text ?? "", onDismiss: () => dismissRemoval(note.id) },
+    });
+  }
+  const undo = removal.undos.at(-1);
+  if (undo) {
+    candidates.push({
+      at: slot.removal,
+      rank: 2,
+      message: {
+        id: undo.id,
+        text: `${undo.expense.description} is out of the book. Totals are up to date.`,
+        action: { label: "Undo", onClick: () => undoRemove(undo.id) },
+        onDismiss: () => dismissRemoval(undo.id),
+      },
+    });
+  }
+  if (spendUndo) {
+    const over = spendUndo.budgetSet && spendUndo.left < 0;
+    candidates.push({
+      at: slot.spend,
+      rank: 3,
+      message: {
+        id: `spend-${spendUndo.id}`,
+        text: !spendUndo.budgetSet ? "Saved as paid" : `${over ? "Over by" : "Left to spend"} ${money(Math.abs(spendUndo.left))}`,
+        tone: "success",
+        icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>,
+        action: { label: "Undo", onClick: undoSpend },
+      },
+    });
+  }
+  candidates.sort((a, b) => b.at - a.at || b.rank - a.rank);
+  if (candidates[0]) bottomMessages.push(candidates[0].message);
   function saveAccount(action: LibraryAction, success: string) {
     try {
-      if (!libraryAction(action)) return "Could not save this change to this device.";
+      if (!libraryAction(action)) return readBookSnapshot().errorKind ? "" : "Could not save this change to this device.";
       notify(success);
       return "";
     } catch (error) {
@@ -652,9 +869,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               </button>
             </div>
           )}
-          {storageError && (
-            <div className="error" role="alert">
-              <p>{error}</p>
+          {(storageError || backupError) && (
+            <div className="error page-alert" role="alert">
+              {storageError && <p>{friendlyStorageError(book.errorKind)}</p>}
+              {backupError && <p>{backupError}</p>}
               <button className="text-button" onClick={backup}>
                 Download current book
               </button>
@@ -676,7 +894,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
             </div>
           )}
           {legacy && ["start", "books", "profile"].includes(page) && <div className="legacy-notice"><p>Your earlier Function Budget Studio data stays unchanged on this device.</p><button className="secondary" onClick={() => download(legacy,"fenu-legacy-copy.json","application/json")}>Download earlier data</button></div>}
-          {page === "start" && notification}
+          {page === "start" && setupNotice}
           {needsBudget ? (
             <>
               {header(
@@ -694,21 +912,20 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                 setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
                 setCategoryManual(false);setLearnPayee(null);
                 go("home");
-                notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
+                announceSaved(Boolean(saved), "Your project is ready. Welcome to your board.", "Project created on this page only. Download all books before leaving.");
               }} />}
-              {page === "books" && <BooksPage library={library} currentBookId={membersBookId} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject}
+              {page === "books" && <BooksPage loading={status === "loading"} library={library} currentBookId={membersBookId} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject}
                 onRestore={restore} onBackup={backupAll} onMarkdown={markdownBackupAll} backupBusy={backupBusy}
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
-              {page === "activity" && <ActivityPage library={library} currentBook={currentBook} />}
-              {page === "profile" && <ProfilePage library={library} currentBook={currentBook}
+              {page === "activity" && <ActivityPage loading={status === "loading"} library={library} currentBook={currentBook} />}
+              {page === "profile" && <ProfilePage loading={status === "loading"} library={library} currentBook={currentBook}
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
                 onPlan={plan => showAccountResult(saveAccount({ type: "plan", plan }, `${plan} plan selected.`))}
                 onCustomize={(projectId, values) => saveAccount({ type: "customize", projectId, values }, "Codes and colors saved.")}
                 onMembers={bookId => go("books", bookId)} />}
-              {backupError && <p role="alert" className="error receipt-save-error">{backupError}</p>}
               {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${budgetMonth(budget)} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
-                try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Your board is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
+                try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');announceSaved(Boolean(saved),'Budget approved. Your board is ready.','Approved on this page only. Download all books before leaving.');return null;}
                 catch(error){return error instanceof Error?error.message:'Could not approve this budget.';}
               }}/></>}
               {page === "settings" && (
@@ -935,12 +1152,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         className="primary"
                         onClick={() => {
                           const saved = change(budget, "Confirmed category plan");
-                          notify(
-                            saved
-                              ? "Your category plan is saved."
-                              : "Your plan is not saved. Download a book backup before leaving.",
-                            saved ? "success" : "error",
-                          );
+                          announceSaved(Boolean(saved), "Your category plan is saved.", "Your plan is not saved. Download a book backup before leaving.");
                           go("home");
                         }}
                       >
@@ -992,7 +1204,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               )}
               {page === 'statement' && <StatementImport key={budget.id+periodId(budget)} book={book} onClose={()=>go('spend')}/>}
               {page === "spend" && (
-                <>
+                <div className="entries-workspace">
                   {header(
                     "Entries",
                     `${budget.name} · Add, correct or change the stage of one entry.`,
@@ -1001,7 +1213,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                   <StatementImportHistory book={book}/>
                   <AutoSort budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={<><button className="primary" onClick={openNewEntry}>Add entry</button><button className="secondary auto-sort-import" onClick={()=>go('statement')} disabled={storageError}>Import statement</button></>}>{offerContent=>(
                   <div className={`content-grid spend-grid${addingEntry || editingId || offerContent ? "" : " entries-list-only"}`}>
-                    {offerContent || (addingEntry || editingId) && <form ref={spendingForm} className="paper spending-form" onSubmit={addExpense}>
+                    {offerContent || (addingEntry || editingId) && <form ref={spendingForm} className="paper spending-form" noValidate onSubmit={addExpense}>
+                      <p id="entry-form-alert" className="sr-only" role="alert">{formAlert}</p>
                       <fieldset className="entry-edit-fields" disabled={savingReceipt}>
                       <div className="spending-form-heading">
                         <h2>{editingId ? "Edit entry" : "Add entry"}</h2>
@@ -1012,49 +1225,60 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </div>
                       {editingId && <p className="hint editing-hint">Correct this entry below. Your totals update when you save.</p>}
                       <label className="field">Payee (optional)<input maxLength={100} placeholder="e.g. Netflix" value={draft.payee} onChange={e=>setDraft({...draft,payee:e.target.value})}/></label>
-                      <label className="field">
-                        What’s it for?
+                      <div className="field">
+                        <label htmlFor="entry-description">What’s it for?</label>
                         <input
-                          required
+                          id="entry-description"
+                          data-field="description"
                           maxLength={100}
                           placeholder="e.g. Weekly grocery shop"
+                          aria-invalid={fieldErrors.description ? true : undefined}
+                          aria-describedby="entry-description-error"
                           value={draft.description}
-                          onChange={(e) =>
-                            setDraft({ ...draft, description: e.target.value })
-                          }
+                          onChange={(e) => {
+                            setDraft({ ...draft, description: e.target.value });
+                            clearField("description");
+                          }}
                         />
-                      </label>
+                        <span id="entry-description-error" className="field-error">{fieldErrors.description ?? ""}</span>
+                      </div>
                       <div className="form-pair">
-                        <label className="field">
-                          Amount
+                        <div className="field">
+                          <label htmlFor="entry-amount">Amount</label>
                           <span className="input-wrap">
-                            <span>$</span>
+                            <span aria-hidden="true">$</span>
                             <input
+                              id="entry-amount"
+                              data-field="amount"
                               aria-label="Spending amount"
-                              type="number"
-                              min="0.01"
-                              max="1000000000"
-                              step="0.01"
+                              type="text"
                               inputMode="decimal"
-                              required
+                              autoComplete="off"
                               placeholder="0.00"
+                              aria-invalid={fieldErrors.amount ? true : undefined}
+                              aria-describedby="entry-amount-error"
                               value={draft.amount}
-                              onChange={(e) =>
-                                setDraft({ ...draft, amount: e.target.value })
-                              }
+                              onChange={(e) => {
+                                setDraft({ ...draft, amount: e.target.value });
+                                clearField("amount");
+                              }}
                             />
                             <small>USD</small>
                           </span>
-                        </label>
-                        <label className="field">
-                          Category
+                          <span id="entry-amount-error" className="field-error">{fieldErrors.amount ?? ""}</span>
+                        </div>
+                        <div className="field">
+                          <label htmlFor="entry-category">Category</label>
                           <select
-                            required
+                            id="entry-category"
+                            data-field="categoryId"
+                            aria-invalid={fieldErrors.categoryId ? true : undefined}
+                            aria-describedby="entry-category-error"
                             value={
                               draftCategory
                             }
                             onChange={(e) =>
-                              {setDraft({ ...draft, categoryId: e.target.value });setCategoryManual(true);}
+                              {setDraft({ ...draft, categoryId: e.target.value });setCategoryManual(true);clearField("categoryId");}
                             }
                           >
                             {budget.categories.map((c) => (
@@ -1063,7 +1287,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                               </option>
                             ))}
                           </select>
-                        </label>
+                          <span id="entry-category-error" className="field-error">{fieldErrors.categoryId ?? ""}</span>
+                        </div>
                       </div>
                       {suggestion&&<p className="auto-sort-suggestion" role="status">Suggested by your {suggestion.payee} rule. You can choose another category for this entry.</p>}
                       <fieldset className="status-field">
@@ -1112,31 +1337,36 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                           </label>
                         ))}
                       </fieldset>
-                      <label className="field date-field">
-                        Date
+                      <div className="field date-field">
+                        <label htmlFor="entry-date">Date</label>
                         <input
+                          id="entry-date"
+                          data-field="date"
                           type="date"
-                          required
+                          aria-invalid={fieldErrors.date ? true : undefined}
+                          aria-describedby="entry-date-error"
                           value={draft.date}
-                          onChange={(e) =>
-                            setDraft({ ...draft, date: e.target.value })
-                          }
+                          onChange={(e) => {
+                            setDraft({ ...draft, date: e.target.value });
+                            clearField("date");
+                          }}
                         />
-                      </label>
+                        <span id="entry-date-error" className="field-error">{fieldErrors.date ?? ""}</span>
+                      </div>
                       <label className="field">Entry note (Markdown)
                         <textarea maxLength={50000} rows={5} value={draft.notes} onChange={e=>setDraft({...draft, notes:e.target.value})} placeholder="Details, receipt reference or [[related entry]]" />
                       </label>
                       <ReceiptEditor key={editingId ?? 'new'} budget={budget} entryId={editingId ?? undefined} value={receiptDraft} onChange={value => {setReceiptDraft(value);setReceiptSaveError('');}} onBusy={setPhotoBusy}/>
-                      <RepeatEditor value={repeatDraft} onChange={setRepeatDraft} date={draft.date} rule={editingRule}/>
+                      <RepeatEditor value={repeatDraft} onChange={(next) => { setRepeatDraft(next); clearField("repeatEnd"); }} date={draft.date} rule={editingRule} endError={fieldErrors.repeatEnd}/>
                       {editingRule&&<>
                         <div className="repeat-actions">
                           {editingExpense?.status==='planned'&&<button type="button" className="outline-button" onClick={()=>{
-                            try {const saved=setBudget(b=>skipOccurrence(b,editingId!));closeExpense();notify(saved?'Occurrence skipped. Other repeats stay scheduled.':'Skipped on this page only. Download all books before leaving.',saved?'success':'error');}catch(error){notify(error instanceof Error?error.message:'Could not skip this occurrence.','error');}
+                            try {const saved=setBudget(b=>skipOccurrence(b,editingId!));closeExpense();announceSaved(Boolean(saved),'Occurrence skipped. Other repeats stay scheduled.','Skipped on this page only. Download all books before leaving.');}catch(error){notify(error instanceof Error?error.message:'Could not skip this occurrence.','error');}
                           }}>Skip this occurrence</button>}
                           <button ref={stopTrigger} type="button" className="outline-button" onClick={()=>{setConfirmStop(true);requestAnimationFrame(()=>stopHeading.current?.focus());}}>Stop repeating</button>
                         </div>
                         {confirmStop&&<section className="repeat-stop-confirmation" aria-labelledby="stop-repeat-title"><h3 id="stop-repeat-title" tabIndex={-1} ref={stopHeading}>Stop after this occurrence?</h3><p>Later Planned repeats will be removed. This entry, past history and any Committed or Paid entries stay unchanged. Unsaved edits above will not be applied.</p><div className="repeat-actions"><button type="button" className="outline-button" onClick={()=>{setConfirmStop(false);requestAnimationFrame(()=>stopTrigger.current?.focus());}}>Keep repeating</button><button type="button" className="outline-button danger-button" onClick={()=>{
-                          try {const saved=setBudget(b=>stopRepeating(b,editingId!));closeExpense();notify(saved?'Repeat stopped. Previous entries and history kept.':'Stopped on this page only. Download all books before leaving.',saved?'success':'error');}catch(error){notify(error instanceof Error?error.message:'Could not stop this repeat.','error');}
+                          try {const saved=setBudget(b=>stopRepeating(b,editingId!));closeExpense();announceSaved(Boolean(saved),'Repeat stopped. Previous entries and history kept.','Stopped on this page only. Download all books before leaving.');}catch(error){notify(error instanceof Error?error.message:'Could not stop this repeat.','error');}
                         }}>Yes, stop repeating</button></div></section>}
                       </>}
                       {!budget.categories.length && (
@@ -1152,53 +1382,60 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         {savingReceipt ? 'Saving entry and photos…' : editingId ? "Save changes" : "Save entry"} <Icon name="check" size={19} />
                       </button>
                       {receiptSaveError && <p className="error receipt-save-error" role="alert">{receiptSaveError}</p>}
-                      {editingId && (
-                        confirmRemoval ? (
-                          <section className="remove-entry-confirmation" aria-labelledby="remove-entry-heading">
-                            <h3 id="remove-entry-heading" ref={removalHeading} tabIndex={-1}>Remove “{budget.expenses.find((e) => e.id === editingId)?.description}”?</h3>
-                            <p>It will no longer count in your totals or report. The original entry stays in your audit trail.</p>
-                            <div className="remove-entry-actions">
-                              <button type="button" className="secondary" onClick={() => {
-                                setConfirmRemoval(false);
-                                requestAnimationFrame(() => removeTrigger.current?.focus());
-                              }}>Keep entry</button>
-                              <button type="button" className="secondary danger-button" onClick={deleteExpense}>Yes, remove entry</button>
-                            </div>
-                          </section>
-                        ) : (
-                          <button ref={removeTrigger} type="button" className="text-button remove-entry" onClick={() => {
-                            setConfirmRemoval(true);
-                            requestAnimationFrame(() => removalHeading.current?.focus());
-                          }}>Remove entry</button>
-                        )
-                      )}
                       </fieldset>
+                      {editingId && (
+                        <section className="entry-danger-zone" aria-label="Remove this entry">
+                          <p>Taking an entry out is separate from saving. You can bring it back for about ten seconds.</p>
+                          {confirmRemoval ? (
+                            <div className="remove-entry-confirmation" role="group" aria-labelledby="remove-entry-heading">
+                              <h3 id="remove-entry-heading" ref={removalHeading} tabIndex={-1}>Remove “{budget.expenses.find((e) => e.id === editingId)?.description}”?</h3>
+                              <p>It will no longer count in your totals or report. The original entry stays in your audit trail.</p>
+                              <div className="remove-entry-actions">
+                                <button type="button" className="secondary" onClick={() => {
+                                  setConfirmRemoval(false);
+                                  requestAnimationFrame(() => removeTrigger.current?.focus());
+                                }}>Keep entry</button>
+                                <button type="button" className="secondary danger-button" disabled={savingReceipt} onClick={deleteExpense}>Yes, remove entry</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button ref={removeTrigger} type="button" className="text-button remove-entry" disabled={savingReceipt} onClick={() => {
+                              setConfirmRemoval(true);
+                              requestAnimationFrame(() => removalHeading.current?.focus());
+                            }}>Remove entry</button>
+                          )}
+                        </section>
+                      )}
                     </form>}
                     <section className="recent-spending">
                       <div className="entry-filters" role="group" aria-label="Filter entries">{["all","planned","committed","paid"].map(s=><button key={s} className="outline-button" aria-pressed={entryFilter===s} onClick={()=>setEntryFilter(s)}>{s[0].toUpperCase()+s.slice(1)}</button>)}</div>
                       <div className="section-heading">
                         <h2 ref={entriesHeading} tabIndex={-1}>In your book</h2>
                         <span>
-                          {budget.expenses.length}{" "}
-                          {budget.expenses.length === 1 ? "entry" : "entries"}
+                          {entryFilter === "all"
+                            ? `${budget.expenses.length} ${budget.expenses.length === 1 ? "entry" : "entries"}`
+                            : `${visibleEntries.length} ${entryFilter}`}
                         </span>
                       </div>
                       {!budget.expenses.length ? (
                         <div className="empty-state">
                           <Icon name="book" size={40} />
-                          <h3>Your first entry starts here.</h3>
-                          <p>
-                            Big purchases, small coffees, future plans. They all
-                            belong.
-                          </p>
+                          <h3>{entryCopy.emptyTitle}</h3>
+                          <p>{entryCopy.emptyBody}</p>
+                        </div>
+                      ) : !visibleEntries.length ? (
+                        <div className="empty-state" role="status">
+                          <h3>{entryCopy.filteredTitle}</h3>
+                          <p>{entryCopy.filteredBody}</p>
+                          <button type="button" className="outline-button" onClick={() => setEntryFilter("all")}>Show all</button>
                         </div>
                       ) : (
-                        [...budget.expenses].reverse().filter(e=>entryFilter==="all" || e.status===entryFilter).map((e) => (
+                        visibleEntries.map((e) => (
                           <article className="expense-row" key={e.id}>
                             <button
                               type="button"
                               className={`expense-edit${editingId === e.id ? " is-editing" : ""}`}
-                              aria-label={`Edit ${e.description}, ${money(e.amount)}, ${e.status}`}
+                              data-entry-id={e.id}
                               aria-pressed={editingId === e.id}
                               onClick={(event) => openExpense(e, event.currentTarget)}
                             >
@@ -1230,12 +1467,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                                     advanceExpense(budget, e.id),
                                     `${e.description} marked ${e.status === "planned" ? "committed" : "paid"}`,
                                   );
-                                  notify(
-                                    saved
-                                      ? "Updated. Your totals now reflect the new status."
-                                      : "Updated on this page only. Download a book backup before leaving.",
-                                    saved ? "success" : "error",
-                                  );
+                                  announceSaved(Boolean(saved), "Updated. Your totals now reflect the new status.", "Updated on this page only. Download a book backup before leaving.");
                                 }}
                               >
                                 {e.status === "planned"
@@ -1253,7 +1485,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </p>
                     </section>
                   </div>)}</AutoSort>
-                </>
+                </div>
               )}
               {budget.created && (
                 <section hidden={page !== "home"}>
@@ -1266,7 +1498,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     key={`${budget.id}:${periodId(budget)}`}
                     budget={budget}
                     setBudget={setBudget}
-                    storageError={storageError}
                     onPlan={() => go("plan")}
                     onSettings={() => go("settings")}
                     onCarryover={() => go('carryover')}
@@ -1449,6 +1680,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           )}
         </main>
       </div>
+      <BottomMessages messages={bottomMessages} onHoldChange={setMessagesHeld} rootRef={messagesRef} />
       <nav className={`mobile-nav${budget.created ? " has-quick-add" : ""}`} aria-label="Mobile navigation">
         {pages.slice(0, 2).map(phoneNav)}
         {launchSpend()}
@@ -1464,9 +1696,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           onPlan={() => { setQuickAdd(null); go("plan"); }}
         />
       )}
-      {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} />}
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
-      {page !== "start" && notification}
     </div>
     </SpendPulseProvider>
   );

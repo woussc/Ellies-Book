@@ -16,7 +16,7 @@ export function RepeatTiming({budget,entry}:{budget:Budget;entry:Expense}) {
     </span>
   </span>;
 }
-export function RepeatEditor({value,onChange,date,rule}:{value:RepeatOptions;onChange:(next:RepeatOptions)=>void;date:string;rule?:RepeatRule}) {
+export function RepeatEditor({value,onChange,date,rule,endError}:{value:RepeatOptions;onChange:(next:RepeatOptions)=>void;date:string;rule?:RepeatRule;endError?:string}) {
   const locked=!!rule&&value.scope!=='future';
   let nextDate:string|undefined;
   if(value.frequency!=='none'&&date) {
@@ -30,7 +30,7 @@ export function RepeatEditor({value,onChange,date,rule}:{value:RepeatOptions;onC
         {!rule&&<option value="none">Does not repeat</option>}<option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option>
       </select></label>
       {value.frequency!=='none'&&<label className="field">End repeat<select aria-label="End repeat" value={value.endDate===undefined?'date':value.endDate?'date':'never'} onChange={e=>onChange({...value,endDate:e.target.value==='never'?'':undefined})}><option value="never">No end date</option><option value="date">On a date</option></select></label>}</div>
-      {value.frequency!=='none'&&value.endDate!==''&&<label className="field repeat-end-date">Last bill date<input required type="date" min={date} value={value.endDate??''} onChange={e=>onChange({...value,endDate:e.target.value})}/></label>}
+      {value.frequency!=='none'&&value.endDate!==''&&<div className="field repeat-end-date"><label htmlFor="entry-repeat-end">Last bill date</label><input id="entry-repeat-end" data-field="repeatEnd" type="date" min={date} aria-invalid={endError?true:undefined} aria-describedby="entry-repeat-error" value={value.endDate??''} onChange={e=>onChange({...value,endDate:e.target.value})}/><span id="entry-repeat-error" className="field-error">{endError??""}</span></div>}
       {value.frequency!=='none'&&<div className="repeat-preview"><strong>{nextDate?`Next: ${displayDate(nextDate)} · Planned`:'No further bills after this entry.'}</strong><p>The amount starts on this entry’s date. Future repeats start as Planned, not Paid. Each period has its own budget to confirm. Receipt notes stay with this entry.</p></div>}
     </>}
   </fieldset>;

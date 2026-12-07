@@ -114,7 +114,7 @@ for(const engine of engines){
  const openProject=async name=>{
   await nav('Books');
   const book=(await getLibrary()).books.find(b=>b.projects.some(project=>project.name===name));
-  await click('Select book: '+book.name);
+  await p.locator('.book-list-item').filter({has:p.locator('strong',{hasText:new RegExp('^'+book.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$')})}).click();
   await click('Open '+name);
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
  };
@@ -349,10 +349,9 @@ for(const engine of engines){
  await nav('Books');
  await p.getByLabel('Restore / add books',{exact:true}).setInputFiles(root+'/fixtures.fennuma');
  await p.getByText('Backup added as new books. Your other projects are unchanged.',{exact:true}).waitFor();
- await p.getByRole('button',{name:'Select book: Long currency Household book (restored)',exact:true})
-  .getByText('1 member · 1 project',{exact:true}).waitFor();
- await p.getByRole('button',{name:'Select book: Household book (restored)',exact:true})
-  .getByText('2 members · 4 projects',{exact:true}).waitFor();
+ const bookItem=name=>p.locator('.book-list-item').filter({has:p.locator('strong',{hasText:new RegExp('^'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$')})});
+ await bookItem('Long currency Household book (restored)').getByText('1 member · 1 project',{exact:true}).waitFor();
+ await bookItem('Household book (restored)').getByText('2 members · 4 projects',{exact:true}).waitFor();
  await openProject(selectedModes[0]+' November project');
  if(await p.getByRole('button',{name:'Dismiss notification',exact:true}).count())await click('Dismiss notification');
  baseline=finances(await getLibrary());
