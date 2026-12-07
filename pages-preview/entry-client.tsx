@@ -5,7 +5,7 @@ import BudgetApp from "../app/book/budget-app";
 import "../app/globals.css";
 
 const container = document.getElementById("root");
-if (!container) throw new Error("Ellie’s Book: missing root container");
+if (!container) throw new Error("Fenu: missing root container");
 createRoot(container).render(
   <StrictMode>
     <BudgetApp />

@@ -424,7 +424,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       );
     }
   }
-  const markdownBackupAll = () => download(serializeLibrary(library), 'ellies-book-library.md');
+  const markdownBackupAll = () => download(serializeLibrary(library), 'fenu-library.md');
   async function fullBackup(all = false, project = budget, scope?: LocalBook) {
     if (backupBusy) return;
     setBackupBusy(true);setBackupError('');
@@ -436,7 +436,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           projects: [{ ...project, sample: false, ...(project.sample ? { id: "example-backup" } : {}) }] }],
       };
       const content = await createReceiptBackup(selected, readReceipt);
-      await download(content, all ? 'fennuma-all-books.fennuma' : 'fennuma-project.fennuma', 'application/json');
+      await download(content, all ? 'fenu-all-books.fenu' : 'fenu-project.fenu', 'application/json');
     } catch (error) {setBackupError(error instanceof Error ? error.message : 'Could not prepare this backup. Try again.');}
     finally {setBackupBusy(false);}
   }
@@ -574,12 +574,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   async function exportProject(project: Budget, scope: Pick<LocalBook, "id" | "name">, format: "md" | "zip" | "xlsx") {
     const snapshot = folioSnapshot(project, scope, plan);
     if (format === "md") {
-      if (await download(folioMarkdown(snapshot), `Fennuma-${project.id}.md`)) notify("Export ready.");
+      if (await download(folioMarkdown(snapshot), `Fenu-${project.id}.md`)) notify("Export ready.");
       return;
     }
     try {
       await saveFile(format === "zip" ? folioTables(snapshot) : folioWorkbook(snapshot),
-        `Fennuma-${project.id}.${format}`, format === "zip" ? "application/zip" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        `Fenu-${project.id}.${format}`, format === "zip" ? "application/zip" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       notify("Export ready.");
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
@@ -608,7 +608,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           onClick={() => go(budget.created ? "home" : "start")}
         >
           <BrandMark size={28} />
-          <span>fennuma</span>
+          <span>fenu</span>
         </button>
         <nav aria-label="Main navigation">
           {pages.slice(0, 2).map(desktopNav)}
@@ -663,7 +663,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                   onClick={() =>
                     download(
                       recovery,
-                      "ellies-book-saved-copy.json",
+                      "fenu-saved-copy.json",
                       "application/json",
                     )
                   }
@@ -673,7 +673,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               )}
             </div>
           )}
-          {legacy && ["start", "books", "profile"].includes(page) && <div className="legacy-notice"><p>Your earlier Function Budget Studio data stays unchanged on this device.</p><button className="secondary" onClick={() => download(legacy,"ellies-book-legacy-copy.json","application/json")}>Download earlier data</button></div>}
+          {legacy && ["start", "books", "profile"].includes(page) && <div className="legacy-notice"><p>Your earlier Function Budget Studio data stays unchanged on this device.</p><button className="secondary" onClick={() => download(legacy,"fenu-legacy-copy.json","application/json")}>Download earlier data</button></div>}
           {page === "start" && notification}
           {needsBudget ? (
             <>
@@ -727,7 +727,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         onClick={() =>
                           download(
                             legacy,
-                            "ellies-book-earlier-data.json",
+                            "fenu-earlier-data.json",
                             "application/json",
                           )
                         }
@@ -1287,7 +1287,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     <article className="paper report-paper">
                       <div className="report-brand">
                         <BrandMark size={24} />
-                        fennuma<span>Budget check-in</span>
+                        fenu<span>Budget check-in</span>
                       </div>
                       <h2>{budget.name}</h2>
                       <p className="report-period">
@@ -1367,7 +1367,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <footer>
                         Left = budget − paid − still to pay.
                         <br />
-                        Prepared with Fennuma · Saved locally, shared by
+                        Prepared with Fenu · Saved locally, shared by
                         you.
                       </footer>
                     </article>

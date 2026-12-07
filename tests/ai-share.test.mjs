@@ -17,7 +17,7 @@ test("share prefers native, supports Web Share files, and falls back honestly", 
     setNavigator({ canShare: () => true, share: async (data) => { shared = data; } });
     assert.equal((await shareAiPack(pack)).method, "share");
     assert.equal(shared.text, pack);
-    assert.equal(shared.files[0].name, "ellies-book-ai.md");
+    assert.equal(shared.files[0].name, "fenu-ai.md");
     assert.equal(await shared.files[0].text(), pack);
     setNavigator({ canShare: () => false, share: async (data) => { shared = data; } });
     await shareAiPack(pack);
