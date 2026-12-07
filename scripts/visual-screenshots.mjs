@@ -339,6 +339,55 @@ async function checkRestoreFeedback(page) {
   assert.equal(after.books.length, before.books.length + 1);
 }
 
+async function checkQuickAdd(browser) {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(BASE_URL);
+    await page.getByRole("textbox", { name: "Book name", exact: true }).fill("Example book");
+    await page.getByRole("button", { name: /^Continue/ }).click();
+    await page.getByRole("button", { name: /Explore an example/ }).click();
+    const launch = page.getByRole("button", { name: "Add a spend", exact: true });
+    const sheet = page.getByRole("dialog", { name: "Add a spend", exact: true });
+    const close = sheet.getByRole("button", { name: "Close add a spend", exact: true });
+    const save = sheet.getByRole("button", { name: /^Save \$7\.00 to / });
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const expenses = async () => activeBudget(parseLibrary(await page.evaluate(() =>
+      localStorage.getItem("ellies-book:library:v1.md")))).expenses;
+    await launch.waitFor();
+    const before = await expenses();
+    const enterAmount = async () => {
+      await launch.click();
+      await sheet.getByRole("button", { name: "7", exact: true }).waitFor();
+      await page.keyboard.type("7");
+      await save.waitFor();
+      assert.equal(await save.getAttribute("aria-disabled"), "false");
+    };
+    for (const [method, dismiss] of [
+      ["Close + Enter", () => close.press("Enter")],
+      ["Close + Space", () => close.press("Space")],
+      ["Close click", () => close.click()],
+      ["Escape", () => page.keyboard.press("Escape")],
+    ]) {
+      await enterAmount();
+      await dismiss();
+      await sheet.waitFor({ state: "hidden" });
+      assert.deepEqual(await expenses(), before, `${method} must discard the spend`);
+      assert.equal(await undo.count(), 0, `${method} must not show a save confirmation`);
+    }
+    await enterAmount();
+    await save.press("Enter");
+    await undo.waitFor();
+    const after = await expenses();
+    assert.equal(after.length, before.length + 1);
+    assert.ok(after.some((entry) => entry.amount === 7 && entry.status === "paid" &&
+      !before.some((original) => original.id === entry.id)));
+    console.log("Passed quick-add discard and explicit save regression");
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkStarterSetup(browser, starter) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
@@ -400,6 +449,7 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
+    await checkQuickAdd(browser);
     for (const vp of VIEWPORTS) {
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },

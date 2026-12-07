@@ -71,7 +71,7 @@ export default function QuickAddSheet({
     };
     const onKey = (event: globalThis.KeyboardEvent) => {
       const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-      if (event.key === "Enter" && !event.isComposing) {
+      if (event.key === "Enter" && !event.isComposing && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
         actions.current.save();
         return;
