@@ -72,11 +72,13 @@
   color: inherit;
 }
 @media (max-width: 640px) {
-  .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row {
-    margin-inline: -8px -16px;
-  }
-  .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row .signal-card-log {
-    padding-inline: 8px;
+  @container (width > 120px) {
+    .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row {
+      margin-inline: -8px -16px;
+    }
+    .folio-board .category-grid-node:is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-heading-row .signal-card-log {
+      padding-inline: 8px;
+    }
   }
 }
 @container (max-width: 120px) {
