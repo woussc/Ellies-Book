@@ -45,8 +45,11 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
-      - name: Domain gate (dependency-free)
-        run: node --test tests/budget-domain.test.mjs tests/book-model.test.mjs tests/board-model.test.mjs tests/canvas-model.test.mjs tests/library-model.test.mjs tests/markdown-render.test.mjs tests/project-garden.test.mjs tests/ai-portal.test.mjs tests/ai-share.test.mjs tests/ai-ui.test.mjs tests/repeat-model.test.mjs tests/carryover-model.test.mjs tests/folio.test.mjs tests/folio-drag.test.mjs
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Domain and repo-contract gate (dependency-free)
+        run: node --test tests/repo-contracts.test.mjs tests/budget-domain.test.mjs tests/book-model.test.mjs tests/board-model.test.mjs tests/canvas-model.test.mjs tests/library-model.test.mjs tests/markdown-render.test.mjs tests/project-garden.test.mjs tests/ai-portal.test.mjs tests/ai-connector.test.mjs tests/ai-share.test.mjs tests/ai-ui.test.mjs tests/repeat-model.test.mjs tests/carryover-model.test.mjs tests/entry-date.test.mjs tests/folio.test.mjs tests/folio-drag.test.mjs
 
       - name: Build (vinext / Vite production build)
         run: pnpm run build
@@ -57,8 +60,8 @@ jobs:
       - name: Receipt photos (history, checked backups and durable transactions)
         run: node --test tests/receipt-model.test.mjs tests/receipt-files.test.mjs
 
-      - name: Native receipt storage contract
-        run: node --experimental-strip-types --experimental-test-module-mocks --test tests/receipt-storage.test.mjs
+      - name: Native platform and receipt storage contracts
+        run: pnpm run test:native
 
       - name: Rendered-HTML contract
         # The build already ran above, so call the node test directly instead of
