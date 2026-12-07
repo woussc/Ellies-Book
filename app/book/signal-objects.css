@@ -83,7 +83,9 @@
 .folio-board .budget-grid-node .signal-balance-screen strong {font-size:clamp(32px,4.25vw,62px);letter-spacing:-.06em;line-height:1.25}
 .signal-balance-note {margin-top:4px!important}
 .folio-board .signal-balance-over {background:#fff1e7;flex-wrap:wrap}
-.folio-board .signal-balance-over .signal-headline strong {color:var(--danger)}
+.folio-board .budget-grid-node .signal-warning {color:var(--signal-warning-on-dark)}
+.folio-board .budget-grid-node .signal-balance-screen .signal-warning {color:var(--signal-warning-fg)}
+.folio-board .signal-balance-over .signal-headline strong {color:var(--signal-warning-fg)}
 .folio-board .signal-balance-long {padding:16px}
 .folio-board .budget-grid-node .signal-balance-long strong {font-size:32px;overflow-wrap:anywhere}
 .folio-board .budget-grid-node .signal-figures {margin-top:14px;gap:8px}

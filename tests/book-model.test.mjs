@@ -15,6 +15,7 @@ import {
   readStoredBudget,
   reportText,
   removeExpense,
+  restoreRemovedExpense,
   serializeBook,
   totals,
 } from "../app/book/model.mjs";
@@ -167,6 +168,43 @@ test("removal excludes spending from projections but keeps a complete, persisten
   const removed = removeExpense(b, "shop");
   assert.match(reportText(removed), /We've paid \$1,600/);
   assert.match(csvText(removed), /"Food & groceries","900","0","0","900"/);
+});
+
+test("undo puts a removed entry back in place, including a skipped repeat date", () => {
+  const original = exampleBudget();
+  const removed = removeExpense(original, "shop");
+  const shop = original.expenses.find((entry) => entry.id === "shop");
+  const restored = restoreRemovedExpense(removed, shop, 1);
+  assert.deepEqual(restored.expenses.map((entry) => entry.id), ["rent", "shop", "internet", "weekend"]);
+  assert.equal(totals(restored).spent, totals(original).spent);
+  assert.equal(totals(restored).committed, totals(original).committed);
+  assert.equal(totals(restored).left, totals(original).left);
+  assert.equal(restored.events.at(-1).before, null);
+  assert.equal(restored.events.at(-1).after, shop);
+  assert.match(restored.events.at(-1).text, /Restored Weekly grocery shop/);
+  assert.equal(restoreRemovedExpense(restored, shop, 1), restored);
+
+  const repeating = {
+    ...original,
+    repeatRules: [{
+      id: "rule-shop",
+      frequency: "monthly",
+      startDate: "2026-11-16",
+      description: "Weekly grocery shop",
+      categoryId: "category-1",
+      amount: 126.5,
+      skipped: ["2026-12-16"],
+    }],
+    expenses: original.expenses.map((entry) => entry.id === "shop"
+      ? { ...entry, repeatId: "rule-shop", occurrenceDate: "2026-11-16" }
+      : entry),
+  };
+  const repeatingRemoved = removeExpense(repeating, "shop");
+  assert.deepEqual(repeatingRemoved.repeatRules[0].skipped, ["2026-12-16", "2026-11-16"]);
+  const repeatingRestored = restoreRemovedExpense(repeatingRemoved, repeating.expenses[1], 1);
+  assert.deepEqual(repeatingRestored.repeatRules[0].skipped, ["2026-12-16"]);
+  assert.equal(repeatingRestored.expenses[1].id, "shop");
+  assert.equal(restoreRemovedExpense(repeating, null), repeating);
 });
 
 test("invalid corrections cannot replace a valid book or rewrite immutable entry identity", () => {

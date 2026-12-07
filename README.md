@@ -23,7 +23,7 @@ Worker and GitHub Pages mount the same `app/book/budget-app.tsx`. The legacy stu
 - `app/budget-domain.mjs` owns financial lineage, headroom and forecast calculations. A paid invoice cannot remain an open commitment.
 - The canonical graph/table/vault helpers and Worker sync API remain available; v1 does not claim cloud backup. Native iOS packaging through Capacitor is later.
 
-See [ADR 0009](docs/adr/0009-look-a-five-flow-app.md), [GLOSSARY](GLOSSARY.md) and the [graph contract](docs/foundation/GRAPH-PURCHASE-LIST-CONTRACT.md).
+See [ADR 0009](docs/adr/0009-look-a-five-flow-app.md) and the [glossary](GLOSSARY.md). Canonical graph and table projections live in `app/budget-domain.mjs`.
 
 ## Development
 
@@ -41,7 +41,7 @@ node --test tests/rendered-html.test.mjs
 pnpm run build:pages
 ```
 
-The Worker serves at the root; the static build uses `/Ellies-Book/` for project Pages. Both self-host DM Sans and Lora. Review widths: 390, 768 and 1440px.
+The Worker serves at the root; the static build uses `/Ellies-Book/` for project Pages. The app self-hosts Manrope. Review widths: 390, 768 and 1440px.
 
 | Path | Purpose |
 | :--- | :--- |
@@ -51,4 +51,4 @@ The Worker serves at the root; the static build uses `/Ellies-Book/` for project
 | `tests/` | Domain, storage and rendered entry-point contracts. |
 | [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) | Repository operating contract. |
 | [docs/adr/](docs/adr/) | Product and architectural decisions. |
-| [docs/foundation/](docs/foundation/) | Long-term project, knowledge-graph and canonical-table contracts. |
+| [GLOSSARY.md](GLOSSARY.md) | Shared words for books, entries and money. |

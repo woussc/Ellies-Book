@@ -23,6 +23,13 @@
   --note: #f0eddc;
   --commit: #c7d5c0;
   --danger: #b62d38;
+  --signal-warning-fg: #4c0d18;
+  --signal-warning-on-dark: #ffe8e4;
+  --outline-pressed-fg: #7a2e08;
+  --primary-action-press: #e06a22;
+  --control-press: #dfe6d8;
+  --snackbar-offset: 24px;
+  --snackbar-offset-nav: 96px;
   --signal-confirmed: #287447;
   --signal-planned: #a33375;
   --signal-committed: #2c5bc5;

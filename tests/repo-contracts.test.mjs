@@ -90,6 +90,8 @@ test("Fenu Clear Signal tokens and visual guardrails hold across app CSS", () =>
     "--signal-committed",
     "--signal-paid",
     "--signal-left",
+    "--signal-warning-fg",
+    "--outline-pressed-fg",
   ];
   for (const token of requiredTokens) {
     assert.ok(globals.includes(`${token}:`), `app/globals.css must define Clear Signal token ${token}`);
@@ -140,8 +142,15 @@ test("app modules do not call crypto.randomUUID() at module top level (Workerd s
   }
 });
 
+test("operating docs name the product Fenu", () => {
+  for (const rel of ["CLAUDE.md", "GLOSSARY.md", "docs/adr/0009-look-a-five-flow-app.md"]) {
+    const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.match(text, /\bFenu\b/, `${rel} should name the product Fenu`);
+  }
+});
+
 test("pruned agent scratch and vendored skill directories do not creep back into the repo", () => {
-  for (const rel of [".scratch", ".agent", ".agents", ".taste-skill", "CLAUDE.md", "skills-lock.json"]) {
+  for (const rel of [".scratch", ".agent", ".agents", ".taste-skill", "skills-lock.json"]) {
     assert.equal(
       fs.existsSync(path.join(ROOT, rel)),
       false,

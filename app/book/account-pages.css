@@ -27,7 +27,7 @@
 .book-subtabs button[aria-pressed=true] {
   background: #fff4eb;
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--outline-pressed-fg);
 }
 
 .person-page .profile-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }

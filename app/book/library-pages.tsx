@@ -13,6 +13,7 @@ import type { Budget, Profile } from "./model.mjs";
 import type { Library, LocalBook, MemberRole } from "./library-model.mjs";
 import { MemberEditor, MemberRows, initials } from "./account-pages";
 import { newProjectActivity } from "./activity-model.mjs";
+import { booksCopy } from "./page-states.mjs";
 
 type CategoryDraft = { name: string; amount: string };
 
@@ -321,6 +322,7 @@ export function BooksPage({
   onBackup,
   onMarkdown,
   backupBusy,
+  loading = false,
 }: {
   library: Library;
   currentBookId: string | null;
@@ -335,6 +337,7 @@ export function BooksPage({
   onBackup: () => void;
   onMarkdown: () => void;
   backupBusy: boolean;
+  loading?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState(currentBookId);
   const [tab, setTab] = useState<"Overview" | "Members" | "Exports">(currentBookId ? "Members" : "Overview");
@@ -344,7 +347,7 @@ export function BooksPage({
     ?? (library.activeProjectId === "example" ? books.find(b => b.id === "example-book") : null) ?? books[0];
   const example = book?.projects[0].sample;
   return (
-    <div className="library-page">
+    <div className="library-page books-page">
       <header className="library-heading">
         <div>
           <h1>Your books</h1>
@@ -354,13 +357,13 @@ export function BooksPage({
           + New book
         </button>
       </header>
-      {!books.length && (
-        <section className="empty-library">
-          <h2>A place for your next chapter.</h2>
-          <p>Create a book, then give its first project a budget.</p>
-          <button className="primary" onClick={onNewBook}>
+      {(loading || !books.length) && (
+        <section className="empty-library" role="status">
+          <h2>{loading ? booksCopy.loadingTitle : booksCopy.emptyTitle}</h2>
+          <p>{loading ? booksCopy.loadingBody : booksCopy.emptyBody}</p>
+          {!loading && <button className="primary" onClick={onNewBook}>
             Create my first book
-          </button>
+          </button>}
         </section>
       )}
       {book && <div className="books-grid">
@@ -370,7 +373,7 @@ export function BooksPage({
             const owner = item.owner ?? (library.profile.name || "Local owner");
             const memberCount = 1 + (item.members?.length ?? 0);
             const projectCount = item.projects.length;
-            return <button key={item.id} type="button" className="book-list-item" aria-label={`Select book: ${item.name}`}
+            return <button key={item.id} type="button" className="book-list-item"
               aria-pressed={book.id === item.id} onClick={() => { setSelectedId(item.id); setTab("Overview"); }}>
               <span className="member-avatar" aria-hidden="true">{initials(item.name)}</span>
               <span><strong>{item.name}</strong><small>{practice ? "Practice data" : `Owned by ${owner}`}</small>

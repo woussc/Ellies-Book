@@ -19,6 +19,7 @@ import {
   money,
   reportText,
   removeExpense,
+  restoreRemovedExpense,
   round,
   totals,
 } from "./model.mjs";
@@ -55,6 +56,9 @@ import "./workspace.css";
 import "./signal-objects.css";
 import { renderMarkdownDocument } from "../markdown-render";
 import type { Budget, Category, Expense } from "./model.mjs";
+import { entryFieldErrors, firstInvalidEntryField } from "./entry-form.mjs";
+import { entryCopy, friendlyStorageError } from "./page-states.mjs";
+import "./wide-layout.css";
 type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement";
 type ToastKind = "success" | "error" | "info";
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
@@ -240,6 +244,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   const [entryFilter, setEntryFilter] = useState("all");
   const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [undoRemoval, setUndoRemoval] = useState<{ expense: Expense; index: number; saved: boolean } | null>(null);
+  const [undoNote, setUndoNote] = useState<string | null>(null);
+  const undoActionRef = useRef<HTMLButtonElement>(null);
   const [repeatDraft,setRepeatDraft]=useState<RepeatOptions>({frequency:'none',endDate:'',scope:'this'});
   const [confirmStop,setConfirmStop]=useState(false);
   const newRepeatDraft=useRef(repeatDraft);
@@ -255,7 +263,27 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const removalHeading = useRef<HTMLHeadingElement>(null);
   const removeTrigger = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const visibleEntries = [...budget.expenses].reverse().filter((e) => entryFilter === "all" || e.status === entryFilter);
   const t = totals(budget);
+  function clearField(name: string) {
+    setFieldErrors((current) => {
+      if (!current[name]) return current;
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+  }
+  useEffect(() => {
+    if (!undoRemoval) return;
+    const id = window.setTimeout(() => setUndoRemoval(null), 6000);
+    undoActionRef.current?.focus();
+    return () => window.clearTimeout(id);
+  }, [undoRemoval]);
+  useEffect(() => {
+    if (!undoNote) return;
+    const id = window.setTimeout(() => setUndoNote(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [undoNote]);
   const origin=carryoverStatus(budget),sourcePeriod=previousBudgetPeriod(budget);
   const allocated = budget.categories.reduce((s, c) => s + c.amount, 0);
   const unassigned = round(budget.total - allocated);
@@ -321,6 +349,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     setEditingId(expense.id);
     setConfirmRemoval(false);
     setConfirmStop(false);
+    setFieldErrors({});
     const rule=budget.repeatRules?.find(r=>r.id===expense.repeatId);
     setRepeatDraft({frequency:rule?.frequency??'none',endDate:repeatTiming(budget,expense)?.endDate??'',scope:'this'});
     setDraft({ ...expense, payee:expense.payee??'', amount: String(expense.amount), notes: expense.notes ?? "" });
@@ -334,6 +363,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     setEditingId(null);
     setConfirmRemoval(false);
     setConfirmStop(false);
+    setFieldErrors({});
     setRepeatDraft(newRepeatDraft.current);
     setDraft(newEntryDraft.current);
     setCategoryManual(newCategoryManual.current);
@@ -375,6 +405,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
     if (editingId) closeExpense(false);
     setLearnPayee(null);
+    setFieldErrors({});
     setAddingEntry(true);
     requestAnimationFrame(() => {
       spendingForm.current?.scrollIntoView({ block: "start" });
@@ -383,9 +414,31 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }
   function deleteExpense() {
     if (!editingId) return;
+    if (book.blocked) {
+      notify("This browser is protecting your saved book, so this entry stays.", "error");
+      return;
+    }
+    const index = budget.expenses.findIndex((entry) => entry.id === editingId);
+    const expense = budget.expenses[index];
+    if (!expense) return;
+    const snapshot = structuredClone(expense);
     const saved = setBudget((b) => removeExpense(b, editingId));
-    closeExpense();
-    notify(saved ? "Entry removed. Your totals are up to date; its history stays in the audit trail." : "Entry removed on this page only. Download a book backup before leaving.");
+    closeExpense(false);
+    setUndoNote(null);
+    setUndoRemoval({ expense: snapshot, index: Math.max(0, index), saved: Boolean(saved) });
+  }
+  function undoRemove() {
+    if (!undoRemoval) return;
+    const { expense, index } = undoRemoval;
+    try {
+      const saved = Boolean(setBudget((b) => restoreRemovedExpense(b, expense, index)));
+      setUndoRemoval(null);
+      setUndoNote(saved
+        ? `${expense.description} is back in the book.`
+        : `${expense.description} is back on this page. Download a backup before you leave.`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Couldn’t bring that entry back.", "error");
+    }
   }
   function updateCategory(id: string, patch: Partial<Category>) {
     setBudget((b) => editCategory(b, id, patch));
@@ -459,6 +512,20 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   async function addExpense(e: FormEvent) {
     e.preventDefault();
     if (savingReceipt || photoBusy) return;
+    const errors = entryFieldErrors({
+      description: draft.description,
+      amount: draft.amount,
+      categoryId: draftCategory,
+      date: draft.date,
+      repeatFrequency: repeatDraft.frequency,
+      repeatEndDate: repeatDraft.endDate,
+    }, { hasCategory: budget.categories.length > 0 });
+    setFieldErrors(errors);
+    const firstInvalid = firstInvalidEntryField(errors);
+    if (firstInvalid) {
+      spendingForm.current?.querySelector<HTMLElement>(`[data-field="${firstInvalid}"]`)?.focus();
+      return;
+    }
     setReceiptSaveError('');
     const amount = round(draft.amount);
     if (!(amount > 0)) return;
@@ -652,9 +719,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               </button>
             </div>
           )}
-          {storageError && (
-            <div className="error" role="alert">
-              <p>{error}</p>
+          {(storageError || backupError) && (
+            <div className="error page-alert" role="alert">
+              {storageError && <p>{friendlyStorageError(error)}</p>}
+              {backupError && <p>{backupError}</p>}
               <button className="text-button" onClick={backup}>
                 Download current book
               </button>
@@ -696,17 +764,16 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                 go("home");
                 notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
               }} />}
-              {page === "books" && <BooksPage library={library} currentBookId={membersBookId} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject}
+              {page === "books" && <BooksPage loading={status === "loading"} library={library} currentBookId={membersBookId} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject}
                 onRestore={restore} onBackup={backupAll} onMarkdown={markdownBackupAll} backupBusy={backupBusy}
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
-              {page === "activity" && <ActivityPage library={library} currentBook={currentBook} />}
-              {page === "profile" && <ProfilePage library={library} currentBook={currentBook}
+              {page === "activity" && <ActivityPage loading={status === "loading"} library={library} currentBook={currentBook} />}
+              {page === "profile" && <ProfilePage loading={status === "loading"} library={library} currentBook={currentBook}
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
                 onPlan={plan => showAccountResult(saveAccount({ type: "plan", plan }, `${plan} plan selected.`))}
                 onCustomize={(projectId, values) => saveAccount({ type: "customize", projectId, values }, "Codes and colors saved.")}
                 onMembers={bookId => go("books", bookId)} />}
-              {backupError && <p role="alert" className="error receipt-save-error">{backupError}</p>}
               {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${budgetMonth(budget)} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
                 try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Your board is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
                 catch(error){return error instanceof Error?error.message:'Could not approve this budget.';}
@@ -992,7 +1059,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               )}
               {page === 'statement' && <StatementImport key={budget.id+periodId(budget)} book={book} onClose={()=>go('spend')}/>}
               {page === "spend" && (
-                <>
+                <div className="entries-workspace">
                   {header(
                     "Entries",
                     `${budget.name} · Add, correct or change the stage of one entry.`,
@@ -1001,7 +1068,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                   <StatementImportHistory book={book}/>
                   <AutoSort budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={<><button className="primary" onClick={openNewEntry}>Add entry</button><button className="secondary auto-sort-import" onClick={()=>go('statement')} disabled={storageError}>Import statement</button></>}>{offerContent=>(
                   <div className={`content-grid spend-grid${addingEntry || editingId || offerContent ? "" : " entries-list-only"}`}>
-                    {offerContent || (addingEntry || editingId) && <form ref={spendingForm} className="paper spending-form" onSubmit={addExpense}>
+                    {offerContent || (addingEntry || editingId) && <form ref={spendingForm} className="paper spending-form" noValidate onSubmit={addExpense}>
                       <fieldset className="entry-edit-fields" disabled={savingReceipt}>
                       <div className="spending-form-heading">
                         <h2>{editingId ? "Edit entry" : "Add entry"}</h2>
@@ -1015,14 +1082,18 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <label className="field">
                         What’s it for?
                         <input
-                          required
+                          data-field="description"
                           maxLength={100}
                           placeholder="e.g. Weekly grocery shop"
+                          aria-invalid={fieldErrors.description ? true : undefined}
+                          aria-describedby={fieldErrors.description ? "entry-description-error" : undefined}
                           value={draft.description}
-                          onChange={(e) =>
-                            setDraft({ ...draft, description: e.target.value })
-                          }
+                          onChange={(e) => {
+                            setDraft({ ...draft, description: e.target.value });
+                            clearField("description");
+                          }}
                         />
+                        {fieldErrors.description && <span id="entry-description-error" className="field-error" role="alert">{fieldErrors.description}</span>}
                       </label>
                       <div className="form-pair">
                         <label className="field">
@@ -1030,31 +1101,37 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                           <span className="input-wrap">
                             <span>$</span>
                             <input
+                              data-field="amount"
                               aria-label="Spending amount"
                               type="number"
                               min="0.01"
                               max="1000000000"
                               step="0.01"
                               inputMode="decimal"
-                              required
                               placeholder="0.00"
+                              aria-invalid={fieldErrors.amount ? true : undefined}
+                              aria-describedby={fieldErrors.amount ? "entry-amount-error" : undefined}
                               value={draft.amount}
-                              onChange={(e) =>
-                                setDraft({ ...draft, amount: e.target.value })
-                              }
+                              onChange={(e) => {
+                                setDraft({ ...draft, amount: e.target.value });
+                                clearField("amount");
+                              }}
                             />
                             <small>USD</small>
                           </span>
+                          {fieldErrors.amount && <span id="entry-amount-error" className="field-error" role="alert">{fieldErrors.amount}</span>}
                         </label>
                         <label className="field">
                           Category
                           <select
-                            required
+                            data-field="categoryId"
+                            aria-invalid={fieldErrors.categoryId ? true : undefined}
+                            aria-describedby={fieldErrors.categoryId ? "entry-category-error" : undefined}
                             value={
                               draftCategory
                             }
                             onChange={(e) =>
-                              {setDraft({ ...draft, categoryId: e.target.value });setCategoryManual(true);}
+                              {setDraft({ ...draft, categoryId: e.target.value });setCategoryManual(true);clearField("categoryId");}
                             }
                           >
                             {budget.categories.map((c) => (
@@ -1063,6 +1140,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                               </option>
                             ))}
                           </select>
+                          {fieldErrors.categoryId && <span id="entry-category-error" className="field-error" role="alert">{fieldErrors.categoryId}</span>}
                         </label>
                       </div>
                       {suggestion&&<p className="auto-sort-suggestion" role="status">Suggested by your {suggestion.payee} rule. You can choose another category for this entry.</p>}
@@ -1115,19 +1193,23 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <label className="field date-field">
                         Date
                         <input
+                          data-field="date"
                           type="date"
-                          required
+                          aria-invalid={fieldErrors.date ? true : undefined}
+                          aria-describedby={fieldErrors.date ? "entry-date-error" : undefined}
                           value={draft.date}
-                          onChange={(e) =>
-                            setDraft({ ...draft, date: e.target.value })
-                          }
+                          onChange={(e) => {
+                            setDraft({ ...draft, date: e.target.value });
+                            clearField("date");
+                          }}
                         />
+                        {fieldErrors.date && <span id="entry-date-error" className="field-error" role="alert">{fieldErrors.date}</span>}
                       </label>
                       <label className="field">Entry note (Markdown)
                         <textarea maxLength={50000} rows={5} value={draft.notes} onChange={e=>setDraft({...draft, notes:e.target.value})} placeholder="Details, receipt reference or [[related entry]]" />
                       </label>
                       <ReceiptEditor key={editingId ?? 'new'} budget={budget} entryId={editingId ?? undefined} value={receiptDraft} onChange={value => {setReceiptDraft(value);setReceiptSaveError('');}} onBusy={setPhotoBusy}/>
-                      <RepeatEditor value={repeatDraft} onChange={setRepeatDraft} date={draft.date} rule={editingRule}/>
+                      <RepeatEditor value={repeatDraft} onChange={(next) => { setRepeatDraft(next); clearField("repeatEnd"); }} date={draft.date} rule={editingRule} endError={fieldErrors.repeatEnd}/>
                       {editingRule&&<>
                         <div className="repeat-actions">
                           {editingExpense?.status==='planned'&&<button type="button" className="outline-button" onClick={()=>{
@@ -1152,53 +1234,58 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         {savingReceipt ? 'Saving entry and photos…' : editingId ? "Save changes" : "Save entry"} <Icon name="check" size={19} />
                       </button>
                       {receiptSaveError && <p className="error receipt-save-error" role="alert">{receiptSaveError}</p>}
-                      {editingId && (
-                        confirmRemoval ? (
-                          <section className="remove-entry-confirmation" aria-labelledby="remove-entry-heading">
-                            <h3 id="remove-entry-heading" ref={removalHeading} tabIndex={-1}>Remove “{budget.expenses.find((e) => e.id === editingId)?.description}”?</h3>
-                            <p>It will no longer count in your totals or report. The original entry stays in your audit trail.</p>
-                            <div className="remove-entry-actions">
-                              <button type="button" className="secondary" onClick={() => {
-                                setConfirmRemoval(false);
-                                requestAnimationFrame(() => removeTrigger.current?.focus());
-                              }}>Keep entry</button>
-                              <button type="button" className="secondary danger-button" onClick={deleteExpense}>Yes, remove entry</button>
-                            </div>
-                          </section>
-                        ) : (
-                          <button ref={removeTrigger} type="button" className="text-button remove-entry" onClick={() => {
-                            setConfirmRemoval(true);
-                            requestAnimationFrame(() => removalHeading.current?.focus());
-                          }}>Remove entry</button>
-                        )
-                      )}
                       </fieldset>
+                      {editingId && (
+                        <section className="entry-danger-zone" aria-label="Remove this entry">
+                          <p>Taking an entry out is separate from saving. You can bring it back for a few seconds.</p>
+                          {confirmRemoval ? (
+                            <div className="remove-entry-confirmation" role="group" aria-labelledby="remove-entry-heading">
+                              <h3 id="remove-entry-heading" ref={removalHeading} tabIndex={-1}>Remove “{budget.expenses.find((e) => e.id === editingId)?.description}”?</h3>
+                              <p>It will no longer count in your totals or report. The original entry stays in your audit trail.</p>
+                              <div className="remove-entry-actions">
+                                <button type="button" className="secondary" onClick={() => {
+                                  setConfirmRemoval(false);
+                                  requestAnimationFrame(() => removeTrigger.current?.focus());
+                                }}>Keep entry</button>
+                                <button type="button" className="secondary danger-button" disabled={savingReceipt} onClick={deleteExpense}>Yes, remove entry</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button ref={removeTrigger} type="button" className="text-button remove-entry" disabled={savingReceipt} onClick={() => {
+                              setConfirmRemoval(true);
+                              requestAnimationFrame(() => removalHeading.current?.focus());
+                            }}>Remove entry</button>
+                          )}
+                        </section>
+                      )}
                     </form>}
                     <section className="recent-spending">
                       <div className="entry-filters" role="group" aria-label="Filter entries">{["all","planned","committed","paid"].map(s=><button key={s} className="outline-button" aria-pressed={entryFilter===s} onClick={()=>setEntryFilter(s)}>{s[0].toUpperCase()+s.slice(1)}</button>)}</div>
                       <div className="section-heading">
                         <h2 ref={entriesHeading} tabIndex={-1}>In your book</h2>
                         <span>
-                          {budget.expenses.length}{" "}
-                          {budget.expenses.length === 1 ? "entry" : "entries"}
+                          {entryFilter === "all"
+                            ? `${budget.expenses.length} ${budget.expenses.length === 1 ? "entry" : "entries"}`
+                            : `${visibleEntries.length} ${entryFilter}`}
                         </span>
                       </div>
                       {!budget.expenses.length ? (
                         <div className="empty-state">
                           <Icon name="book" size={40} />
-                          <h3>Your first entry starts here.</h3>
-                          <p>
-                            Big purchases, small coffees, future plans. They all
-                            belong.
-                          </p>
+                          <h3>{entryCopy.emptyTitle}</h3>
+                          <p>{entryCopy.emptyBody}</p>
+                        </div>
+                      ) : !visibleEntries.length ? (
+                        <div className="empty-state" role="status">
+                          <h3>{entryCopy.filteredTitle}</h3>
+                          <p>{entryCopy.filteredBody}</p>
                         </div>
                       ) : (
-                        [...budget.expenses].reverse().filter(e=>entryFilter==="all" || e.status===entryFilter).map((e) => (
+                        visibleEntries.map((e) => (
                           <article className="expense-row" key={e.id}>
                             <button
                               type="button"
                               className={`expense-edit${editingId === e.id ? " is-editing" : ""}`}
-                              aria-label={`Edit ${e.description}, ${money(e.amount)}, ${e.status}`}
                               aria-pressed={editingId === e.id}
                               onClick={(event) => openExpense(e, event.currentTarget)}
                             >
@@ -1253,7 +1340,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </p>
                     </section>
                   </div>)}</AutoSort>
-                </>
+                </div>
               )}
               {budget.created && (
                 <section hidden={page !== "home"}>
@@ -1449,6 +1536,17 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           )}
         </main>
       </div>
+      {(undoRemoval || undoNote) && (
+        <div className="undo-snackbar" role="status">
+          <p>{undoRemoval
+            ? (undoRemoval.saved
+              ? `${undoRemoval.expense.description} is out of the book. Totals are up to date.`
+              : `${undoRemoval.expense.description} is off this page’s totals. This browser couldn’t store that.`)
+            : undoNote}</p>
+          {undoRemoval && <button ref={undoActionRef} type="button" className="undo-action" onClick={undoRemove}>Undo</button>}
+          <button type="button" className="icon-button" aria-label="Dismiss" onClick={() => { setUndoRemoval(null); setUndoNote(null); }}><Icon name="close" size={16} /></button>
+        </div>
+      )}
       <nav className={`mobile-nav${budget.created ? " has-quick-add" : ""}`} aria-label="Mobile navigation">
         {pages.slice(0, 2).map(phoneNav)}
         {launchSpend()}

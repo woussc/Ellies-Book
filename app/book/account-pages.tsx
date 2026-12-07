@@ -8,6 +8,7 @@ import type { Library, LocalBook, MemberRole, Plan } from "./library-model.mjs";
 import type { Budget } from "./model.mjs";
 import { RemovedEntryReceipts } from "./receipt-photos";
 import { SignalIcon } from "./signal-display";
+import { activityCopy, profileCopy } from "./page-states.mjs";
 import "./account-pages.css";
 
 export function initials(name: string) {
@@ -46,16 +47,20 @@ export function MemberEditor({ onAdd }: { onAdd: (name: string, role: MemberRole
   const [name, setName] = useState("");
   const [role, setRole] = useState<MemberRole>("Editor");
   const [error, setError] = useState("");
-  return <form className="member-editor" onSubmit={e => {
+  return <form className="member-editor" noValidate onSubmit={e => {
     e.preventDefault();
+    if (!name.trim()) {
+      setError("Add the member’s name.");
+      return;
+    }
     const message = onAdd(name, role);
     setError(message);
     if (!message) setName("");
   }}>
-    <label>Member name<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
+    <label>Member name<input maxLength={100} aria-invalid={error ? true : undefined} aria-describedby={error ? "member-name-error" : undefined} value={name} onChange={e => { setName(e.target.value); setError(""); }} /></label>
     <label>Role<select value={role} onChange={e => setRole(e.target.value as MemberRole)}><option>Editor</option><option>Viewer</option></select></label>
     <button className="secondary">Add member</button>
-    {error && <p role="alert">{error}</p>}
+    {error && <p id="member-name-error" role="alert">{error}</p>}
   </form>;
 }
 
@@ -78,7 +83,7 @@ function projectOptions(book: LocalBook) {
   });
 }
 
-export function ActivityPage({ library, currentBook }: { library: Library; currentBook?: LocalBook }) {
+export function ActivityPage({ library, currentBook, loading = false }: { library: Library; currentBook?: LocalBook; loading?: boolean }) {
   const books = booksWithExample(library);
   const [scope, setScope] = useState("");
   const scopes = books.flatMap(book => [
@@ -94,7 +99,7 @@ export function ActivityPage({ library, currentBook }: { library: Library; curre
       <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
         {scopes.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
       </select>
-    } /> : <section className="empty-library"><h2>No activity yet</h2><p>Create a book and save a change to start its audit trail.</p></section>}
+    } /> : <section className="empty-library" role="status"><h2>{loading ? activityCopy.loadingTitle : activityCopy.emptyTitle}</h2><p>{loading ? activityCopy.loadingBody : activityCopy.emptyBody}</p></section>}
   </div>;
 }
 
@@ -130,8 +135,8 @@ function ActivityTimeline({ book, project, profileName, selector }: { book: Loca
       </WrappingSelectLabel>
     </div>
     <section className="activity-timeline" aria-label="Audit trail">
-      {!days.size && <><h2>{entries.length ? "No activity for these filters" : "No changes recorded yet."}</h2>
-        {!entries.length && <p>Saved edits and membership changes will appear here.</p>}</>}
+      {!days.size && <div className="empty-state" role="status"><h2>{entries.length ? activityCopy.filteredTitle : activityCopy.quietTitle}</h2>
+        <p>{entries.length ? activityCopy.filteredBody : activityCopy.quietBody}</p></div>}
       {[...days].map(([day, rows]) => <section key={day}>
         <h2>{day}</h2>
         <ol>{rows.map(({ event, project }) => {
@@ -191,8 +196,8 @@ function CustomizationForm({ project, onSave }: {
   </form>;
 }
 
-export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize, onMembers }: {
-  library: Library; currentBook?: LocalBook; onName: (name: string) => void; onPlan: (plan: Plan) => void;
+export function ProfilePage({ library, currentBook, loading = false, onName, onPlan, onCustomize, onMembers }: {
+  library: Library; currentBook?: LocalBook; loading?: boolean; onName: (name: string) => void; onPlan: (plan: Plan) => void;
   onCustomize: (projectId: string, values: Record<string, NodeCustomization>) => string; onMembers: (bookId: string) => void;
 }) {
   const [name, setName] = useState(library.profile.name);
@@ -205,6 +210,7 @@ export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize,
   const plan = library.profile.plan ?? "Free";
   return <div className="library-page person-page">
     <header className="library-heading"><div><h1>Your profile</h1><p>Your name, your preferences, your books.</p></div></header>
+    {loading && <p className="page-alert" role="status">{profileCopy.loadingTitle} {profileCopy.loadingBody}</p>}
     <div className="profile-columns">
       <div className="person-column">
         <section className="profile-person">
@@ -222,7 +228,7 @@ export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize,
           <div className="profile-members-head"><div><h2>Members</h2><p>Who owns this book, and who’s on it.</p></div>
             {book && <BookSelect books={library.books} value={book.id} onChange={setBookId} label="Book membership" />}</div>
           {book ? <><MemberRows book={book} name={library.profile.name} /><p>The same names appear in Activity.</p>
-            <button className="secondary" onClick={() => onMembers(book.id)}>Manage in Books</button></> : <p>Create a book to see its members.</p>}
+            <button className="secondary" onClick={() => onMembers(book.id)}>Manage in Books</button></> : <p role="status">{profileCopy.noBook}</p>}
         </section>
         <section className="profile-person profile-preferences"><h2>Preferences</h2><p>Reduce motion follows your device setting.</p></section>
       </div>
