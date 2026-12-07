@@ -22,6 +22,10 @@ import {
   round,
   totals,
 } from "./model.mjs";
+import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
+import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
+import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
+import "./quick-add.css";
 import { useBook } from "./use-book";
 import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
 import { buildAiReadyPack } from "./ai-portal.mjs";
@@ -189,6 +193,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const [setupBookId, setSetupBookId] = useState<string | null>(null);
   const [membersBookId, setMembersBookId] = useState<string | null>(null);
   const [addingEntry, setAddingEntry] = useState(false);
+  const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null } | null>(null);
+  const [spendPulse, setSpendPulse] = useState<SpendPulse>(null);
+  const [spendUndo, setSpendUndo] = useState<{ id: string; left: number; budgetSet: boolean } | null>(null);
   const boardScroll = useRef(0);
   const page = activePage ?? (budget.created ? "home" : "start");
   const navigationPage=page==='carryover'?'home':page==='statement'?'spend':page==='report'?'books':page;
@@ -266,6 +273,16 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       entryNotice.current?.scrollIntoView({block:'center'});
     }
   },[page,toast]);
+  useEffect(() => {
+    if (!spendUndo) return;
+    const id = setTimeout(() => setSpendUndo(null), 8000);
+    return () => clearTimeout(id);
+  }, [spendUndo]);
+  useEffect(() => {
+    if (!spendPulse) return;
+    const id = setTimeout(() => setSpendPulse(null), 4500);
+    return () => clearTimeout(id);
+  }, [spendPulse]);
   function change(next: Budget, action: string) {
     return setBudget({
       ...next,
@@ -326,6 +343,33 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "nearest" });
     });
+  }
+  function openQuickAdd(categoryId?: string) {
+    if (!budget.created) return;
+    setQuickAdd((current) => ({ key: (current?.key ?? 0) + 1, categoryId: categoryId || null }));
+  }
+  function commitQuickAdd(input: QuickAddInput) {
+    let next: Budget;
+    const id = crypto.randomUUID();
+    try {
+      next = applyQuickAdd(budget, { ...input, id, date: quickAddDate(budget) });
+    } catch (error) {
+      return error instanceof Error ? error.message : "Could not save this spend.";
+    }
+    const delta = leftToSpendDelta(budget, next);
+    const saved = setBudget(next);
+    setQuickAdd(null);
+    setSpendPulse({ delta, left: totals(next).left, token: Date.now() });
+    setSpendUndo({ id, left: totals(next).left, budgetSet: next.budgetSet !== false });
+    if (!saved) notify("Saved on this page only. Download a book backup before leaving.", "error");
+    return null;
+  }
+  function undoSpend() {
+    if (!spendUndo) return;
+    const next = undoQuickAdd(budget, spendUndo.id);
+    setBudget(next);
+    setSpendPulse({ delta: leftToSpendDelta(budget, next), left: totals(next).left, token: Date.now() });
+    setSpendUndo(null);
   }
   function openNewEntry() {
     if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
@@ -543,7 +587,19 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
     }
   }
+  const launchSpend = () => budget.created ? <button type="button" className="quick-add-launch" onClick={() => openQuickAdd()}><Icon name="plus" size={26} /><span className="sr-only">Add a spend</span></button> : null;
+  const desktopNav = (p: (typeof pages)[number]) => (
+    <button key={p.id} className={navigationPage === p.id ? "nav-item active" : "nav-item"} aria-current={navigationPage === p.id ? "page" : undefined} onClick={() => go(p.id)}>
+      <Icon name={p.icon} /><span>{p.short}</span>
+    </button>
+  );
+  const phoneNav = (p: (typeof pages)[number]) => (
+    <button key={p.id} aria-current={navigationPage === p.id ? "page" : undefined} className={navigationPage === p.id ? "active" : ""} onClick={() => go(p.id)}>
+      <Icon name={p.icon} /><span>{p.short}</span>
+    </button>
+  );
   return (
+    <SpendPulseProvider pulse={spendPulse}>
     <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
@@ -557,17 +613,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           <span>fennuma</span>
         </button>
         <nav aria-label="Main navigation">
-          {pages.map((p) => (
-            <button
-              key={p.id}
-              className={navigationPage === p.id ? "nav-item active" : "nav-item"}
-              aria-current={navigationPage === p.id ? "page" : undefined}
-              onClick={() => go(p.id)}
-            >
-              <Icon name={p.icon} />
-              <span>{p.short}</span>
-            </button>
-          ))}
+          {pages.slice(0, 2).map(desktopNav)}
+          {launchSpend()}
+          {pages.slice(2).map(desktopNav)}
         </nav>
         <div className="account-control">
           <span>{plan}</span>
@@ -1222,11 +1270,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onPlan={() => go("plan")}
                     onSettings={() => go("settings")}
                     onCarryover={() => go('carryover')}
-                    onSpend={(categoryId) => {
-                      if (categoryId) setDraft(d => ({ ...d, categoryId }));
-                      go("spend");
-                      if (!editingId) setAddingEntry(true);
-                    }}
+                    onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                   />
                 </section>
@@ -1405,22 +1449,26 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           )}
         </main>
       </div>
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        {pages.map((p) => (
-          <button
-            key={p.id}
-            aria-current={navigationPage === p.id ? "page" : undefined}
-            className={navigationPage === p.id ? "active" : ""}
-            onClick={() => go(p.id)}
-          >
-            <Icon name={p.icon} />
-            <span>{p.short}</span>
-          </button>
-        ))}
+      <nav className={`mobile-nav${budget.created ? " has-quick-add" : ""}`} aria-label="Mobile navigation">
+        {pages.slice(0, 2).map(phoneNav)}
+        {launchSpend()}
+        {pages.slice(2).map(phoneNav)}
       </nav>
+      {quickAdd && (
+        <QuickAddSheet
+          key={quickAdd.key}
+          budget={budget}
+          presetCategoryId={quickAdd.categoryId}
+          onSave={commitQuickAdd}
+          onClose={() => setQuickAdd(null)}
+          onPlan={() => { setQuickAdd(null); go("plan"); }}
+        />
+      )}
+      {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} />}
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
       {page !== "start" && notification}
     </div>
+    </SpendPulseProvider>
   );
 }
 function BudgetForm({

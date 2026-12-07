@@ -3,6 +3,7 @@ import { categoryOverage, folioCategories, sectionEntries, sourceId } from './fo
 import { displayDate } from './repeat-entry';
 import { categoryKind, safeDisplay, signalData, signalDisplay, signalRing } from './signal-model.mjs';
 import { SignalChart, SignalDial, SignalFigures, SignalIcon, SignalStage, SignalWarning } from './signal-display';
+import { AnimatedLeft, SpendDelta } from './quick-add-feedback';
 
 export function longSignalMoney(data:ReturnType<typeof signalData>) {
   return [data.approved,data.left,data.planned,data.committed,data.paid,data.exposure].some(amount=>amount!==null&&money(amount).length>11);
@@ -12,9 +13,9 @@ export function valuesOnly(id:string,width:number,long:boolean) {
   return width<145||id!=='budget'&&width<440&&long;
 }
 
-type CardProps={budget:Budget;id:string;name?:string;profile:string;width:number;folded:boolean;onOpen:()=>void;onEntry:(id:string)=>void;onEntries?:()=>void};
+type CardProps={budget:Budget;id:string;name?:string;profile:string;width:number;folded:boolean;onOpen:()=>void;onLogSpend?:()=>void;onEntry:(id:string)=>void;onEntries?:()=>void};
 
-export function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,onEntries}:CardProps) {
+export function SignalCard({budget,id,name,profile,width,folded,onOpen,onLogSpend,onEntry,onEntries}:CardProps) {
   const project=id==='budget',data=signalData(budget,id),title=project?'Budget':name??'Category';
   const long=longSignalMoney(data),choice=signalDisplay(budget,profile,id);
   const display=valuesOnly(id,width,long)?'values':safeDisplay(budget,id,choice);
@@ -23,17 +24,27 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onEntry,o
   const ring=project&&display==='ring'?signalRing(data,true):null;
   const paired=!project&&display==='values'&&['travel','together'].includes(categoryKind(name));
   const headline=<div className={`signal-headline${long?' signal-long-money':''}${project&&overage?' signal-headline-over':''}`}>
-    {project&&overage?<><span className="signal-warning"><SignalIcon kind="warning"/>{data.approved===0?'Unbudgeted':'Over by'}</span><strong className="money">{money(overage)}</strong></>:<>
+    {project&&overage?<><span className="signal-warning"><SignalIcon kind="warning"/>{data.approved===0?'Unbudgeted':'Over by'}</span><strong className="money">{money(overage)}</strong><SpendDelta/></>:<>
       <span className="signal-meta">{project?<><SignalIcon kind="left"/>Left to spend</>:<SignalStage stage="paid"/>}</span>
-      <strong className="money">{project?data.left===null?'Unavailable':money(data.left):money(data.paid)}</strong>
+      <strong className="money">{project?data.left===null?'Unavailable':<AnimatedLeft value={data.left}/>:money(data.paid)}</strong>
+      {project&&data.left!==null&&<SpendDelta/>}
     </>}
     {project&&data.left===null&&<p className="signal-balance-note">Set an approved budget to see Left.</p>}
   </div>;
+  const countLabel=`${entries.length} ${entries.length===1?'entry':'entries'}`;
   return <>
-    <button className="folio-grid-open signal-card-heading" onClick={onOpen}>
+    {onLogSpend&&!project?<div className="signal-card-heading-row">
+      <button type="button" className="signal-card-heading signal-card-log" onClick={onLogSpend} aria-label={`Log a spend in ${title}`}>
+        <h2><SignalIcon kind={categoryKind(name)} size={20}/><span>{title}</span></h2>
+        {!folded&&<span className="signal-display-name">{countLabel}</span>}
+      </button>
+      <button type="button" className="folio-grid-open signal-card-details" onClick={onOpen} aria-label={`Open ${title}`}>
+        <SignalIcon kind="chevron" size={16}/>
+      </button>
+    </div>:<button className="folio-grid-open signal-card-heading" onClick={onOpen}>
       <h2><SignalIcon kind={project?'budget':categoryKind(name)} size={20}/><span>{title}</span></h2>
-      <span className="signal-heading-tail">{!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{entries.length} {entries.length===1?'entry':'entries'}</span>)}<SignalIcon kind="chevron" size={16}/></span>
-    </button>
+      <span className="signal-heading-tail">{!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{countLabel}</span>)}<SignalIcon kind="chevron" size={16}/></span>
+    </button>}
     {!folded&&<>
       {project?<div className={`signal-balance-screen${overage?' signal-balance-over':''}${long?' signal-balance-long':''}`}>
         {headline}{ring&&<SignalDial {...ring} project/>}
