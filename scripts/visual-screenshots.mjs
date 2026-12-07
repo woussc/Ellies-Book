@@ -339,6 +339,64 @@ async function checkRestoreFeedback(page) {
   assert.equal(after.books.length, before.books.length + 1);
 }
 
+async function checkNarrowCategoryResize(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    const click = (name) => page.getByRole("button", { name, exact: true }).click();
+    await page.goto(BASE_URL);
+    await page.getByLabel("Book name", { exact: true }).fill("Team resize regression");
+    await click("Team");
+    await click("Continue →");
+    await page.getByLabel("Project budget ($)", { exact: true }).fill("1200");
+    await click("Continue →");
+    await click("Open my board");
+    await page.evaluate(() => document.fonts.ready);
+
+    const card = page.locator(".category-grid-node").filter({ has: page.getByRole("heading", { name: "Tools & software", exact: true }) });
+    assert.equal(await card.getAttribute("data-folio-columns"), "3");
+    await click("Edit layout");
+    await card.locator(".signal-card-heading").click();
+    const edge = card.locator(".folio-edge.e");
+    await edge.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await edge.boundingBox();
+    const startX = x + width - 3, startY = y + height / 2;
+    const pitch = await card.evaluate((node) => (node.parentElement.clientWidth + 16) / 12);
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX - 2 * pitch, startY, { steps: 12 });
+    await page.mouse.up();
+    await click("Finish editing layout");
+
+    const result = await card.evaluate(async (node) => {
+      const deadline = performance.now() + 2200;
+      let frames = 0, unfolded = 0, wrongSpan = 0, overflow = 0, overlap = 0;
+      do {
+        await new Promise(requestAnimationFrame);
+        frames++;
+        if (!node.classList.contains("folded")) unfolded++;
+        if (node.dataset.folioColumns !== "1") wrongSpan++;
+        const card = node.getBoundingClientRect();
+        const arrow = node.querySelector(".signal-card-details").getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(node.querySelector("h2 > span"));
+        const lines = [...range.getClientRects()];
+        if ([...lines, arrow].some((r) => r.left < card.left - 1 || r.right > card.right + 1 || r.top < card.top - 1 || r.bottom > card.bottom + 1)) overflow++;
+        if (lines.some((r) => Math.min(r.right, arrow.right) - Math.max(r.left, arrow.left) > 1 &&
+          Math.min(r.bottom, arrow.bottom) - Math.max(r.top, arrow.top) > 1)) overlap++;
+      } while (performance.now() < deadline);
+      return { frames, unfolded, wrongSpan, overflow, overlap };
+    });
+    const { frames, ...failures } = result;
+    assert.ok(frames > 1, "Observe the resized card over multiple frames");
+    assert.deepEqual(failures, { unfolded: 0, wrongSpan: 0, overflow: 0, overlap: 0 });
+    await card.screenshot({ path: `${OUT_DIR}/desktop-1440-team-category-one-column.png` });
+    console.log(`Passed Team 3-to-1-column drag at 1440px: ${frames} frames, zero unfold, overflow or overlap`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkStarterSetup(browser, starter) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
@@ -400,6 +458,7 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
+    await checkNarrowCategoryResize(browser);
     for (const vp of VIEWPORTS) {
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },

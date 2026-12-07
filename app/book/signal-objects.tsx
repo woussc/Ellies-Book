@@ -22,7 +22,8 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onLogSpen
   const entries=budget.expenses.filter(e=>e.categoryId===id);
   const overage=project?Math.max(0,-(data.left??0)):categoryOverage(budget,id);
   const ring=project&&display==='ring'?signalRing(data,true):null;
-  const paired=!project&&display==='values'&&['travel','together'].includes(categoryKind(name));
+  const supportsPair=!project&&['travel','together'].includes(categoryKind(name));
+  const paired=display==='values'&&supportsPair;
   const headline=<div className={`signal-headline${long?' signal-long-money':''}${project&&overage?' signal-headline-over':''}`}>
     {project&&overage?<><span className="signal-warning"><SignalIcon kind="warning"/>{data.approved===0?'Unbudgeted':'Over by'}</span><strong className="money">{money(overage)}</strong><SpendDelta/></>:<>
       <span className="signal-meta">{project?<><SignalIcon kind="left"/>Left to spend</>:<SignalStage stage="paid"/>}</span>
@@ -33,6 +34,11 @@ export function SignalCard({budget,id,name,profile,width,folded,onOpen,onLogSpen
   </div>;
   const countLabel=`${entries.length} ${entries.length===1?'entry':'entries'}`;
   return <>
+    {!project&&<div className="folio-measure-money" aria-hidden="true">
+      <div className={`signal-headline${long?' signal-long-money':''}`}><strong className="money">{money(data.paid)}</strong></div>
+      {supportsPair&&<div className="signal-paired-values"><strong className="money">{money(Math.max(data.paid,data.planned,data.committed))}</strong></div>}
+      <dl className="signal-figures"><div><dt>Amount</dt><dd><span className="money">{money(Math.max(data.planned,data.committed,data.exposure,overage,...entries.slice(0,3).map(e=>e.amount)))}</span></dd></div></dl>
+    </div>}
     {onLogSpend&&!project?<div className="signal-card-heading-row">
       <button type="button" className="signal-card-heading signal-card-log" onClick={onLogSpend} aria-label={`Log a spend in ${title}`}>
         <h2><SignalIcon kind={categoryKind(name)} size={20}/><span>{title}</span></h2>
@@ -72,9 +78,11 @@ export function SignalPlanned({budget,folded,onOpen}:{budget:Budget;folded:boole
   const rows=folioCategories(budget).map(c=>({id:c.id,name:c.name,amount:round(sectionEntries(budget,c.id,'planned').reduce((sum,e)=>sum+e.amount,0))})).filter(c=>c.amount>0);
   const uncategorized=round(entries.filter(e=>!budget.categories.some(c=>c.id===e.categoryId)).reduce((sum,e)=>sum+e.amount,0));
   if(uncategorized>0)rows.push({id:'uncategorized',name:'Uncategorised',amount:uncategorized});
+  const amount=money(data.planned),valueClass=`signal-planned-value${amount.length>11?' signal-long-money':''}`;
   return <>
+    <div className="folio-measure-money" aria-hidden="true"><div className={valueClass}><strong className="money">{amount}</strong></div></div>
     <button className="folio-grid-open signal-card-heading" data-source-id={sourceId('budget','planned')+':source'} onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2><span className="signal-heading-tail">{!folded&&<span className="signal-meta">From Budget</span>}<SignalIcon kind="chevron" size={16}/></span></button>
-    {!folded&&<><div className={`signal-planned-value${money(data.planned).length>11?' signal-long-money':''}`}><strong className="money">{money(data.planned)}</strong><span>{entries.length} {entries.length===1?'entry':'entries'}<br/>not deducted</span></div>
+    {!folded&&<><div className={valueClass}><strong className="money">{amount}</strong><span>{entries.length} {entries.length===1?'entry':'entries'}<br/>not deducted</span></div>
       {rows.length>0?<dl className="signal-plan-split">{rows.map(c=><div key={c.id}><dt>{c.name}</dt><dd className="money">{money(c.amount)}</dd></div>)}</dl>:<p className="signal-meta">No Planned estimates yet.</p>}
       </>}
   </>;
