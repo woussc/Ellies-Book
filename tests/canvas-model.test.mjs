@@ -61,7 +61,7 @@ test("semantic hit bounds keep every widget tappable without growing its visible
   assert.deepEqual(graph.nodes, before);
 });
 
-test("Fennuma keeps money exact, uses role shapes, and exposes four financial summaries with local records", () => {
+test("Fenu keeps money exact, uses role shapes, and exposes four financial summaries with local records", () => {
   const b = exampleBudget();
   const graph = canvasGraph(b, undefined, false, true, "overview", 390);
   assert.equal(graph.nodes.length, 8);

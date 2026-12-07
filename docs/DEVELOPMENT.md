@@ -1,6 +1,6 @@
-# Local Development Guide — Ellie's Book
+# Local Development Guide — Fenu
 
-This guide explains how to run Ellie's Book on your own desktop computer. It is
+This guide explains how to run Fenu on your own desktop computer. It is
 written for someone who is new to this kind of setup. Follow the steps in order.
 If a command fails, check the **Troubleshooting** section at the end.
 
@@ -151,7 +151,7 @@ pnpm run lint
 
 ## 4. Local Cloudflare / Wrangler data (hybrid sync)
 
-Ellie's Book uses a **hybrid local-first + cloud** persistence model (ADR 0001,
+Fenu uses a **hybrid local-first + cloud** persistence model (ADR 0001,
 Decision 1). The app targets Cloudflare Workers with a D1 (SQLite) database, and
 `pnpm run dev` runs it through the Cloudflare Vite plugin, which uses a local
 Wrangler/Miniflare emulation under the hood.

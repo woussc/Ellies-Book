@@ -458,7 +458,7 @@ export function BooksPage({
           Restore / add books
           <input
             type="file"
-            accept=".md,.fennuma,text/markdown,application/json"
+            accept=".md,.fenu,.fennuma,text/markdown,application/json"
             onChange={(e) => {
               onRestore(e.target.files?.[0]);
               e.target.value = "";

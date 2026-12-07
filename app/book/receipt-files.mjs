@@ -21,7 +21,7 @@ export function base64Blob(encoded) {
  const bytes = atob(encoded);
  return new Blob([Uint8Array.from(bytes, c => c.charCodeAt(0))], {type: 'image/jpeg'});
 }
-// A self-contained .fennuma archive: versioned manifest + Markdown + JPEG bytes.
+// A self-contained .fenu archive (older .fennuma files are still accepted): versioned manifest + Markdown + JPEG bytes.
 // No server, external image URLs or third-party archive decoder is involved.
 export async function createReceiptBackup(library, read) {
  const markdown = serializeLibrary(library), assets = [];
@@ -35,9 +35,9 @@ export async function createReceiptBackup(library, read) {
 }
 export async function parseReceiptBackup(text) {
  let data;
- try { data = JSON.parse(text); } catch { throw new Error('Could not read this full backup. Choose the original .fennuma file.'); }
+ try { data = JSON.parse(text); } catch { throw new Error('Could not read this full backup. Choose the original .fenu or .fennuma file.'); }
  if (data?.schema !== 'fennuma/receipts-v1' || typeof data.markdown !== 'string' || !Array.isArray(data.assets))
-   throw new Error('Could not read this full backup. Choose a Fennuma .fennuma or Markdown backup.');
+   throw new Error('Could not read this full backup. Choose a Fenu (.fenu or .fennuma) or Markdown backup.');
  const library = parseLibrary(data.markdown), manifest = receiptManifest(library);
  if (!library.books.length) throw new Error('This backup has no books to add. Export a full project backup instead.');
  if (data.assets.length !== manifest.length || new Set(data.assets.map(a => a?.id)).size !== manifest.length)

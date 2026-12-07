@@ -63,7 +63,7 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
       </div>
       <p className="hint">Paste into ChatGPT or Claude. Only share with an app you trust.</p>
       <p role="status">{message}</p>
-      {offerDownload && <a className="text-button" download="ellies-book-ai.md" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(pack)}`}>Download AI copy</a>}
+      {offerDownload && <a className="text-button" download="fenu-ai.md" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(pack)}`}>Download AI copy</a>}
       <details className="ai-exact-copy">
         <summary>See exactly what’s shared</summary>
         <label className="field">Exact copy

@@ -31,7 +31,7 @@ function validate(library) {
     library.profile.name.length > 100 ||
     (library.profile.plan !== undefined && !["Free", "Pro"].includes(library.profile.plan))
   ) {
-    throw new Error("This library is not a supported Ellie’s Book backup.");
+    throw new Error("This library is not a supported Fenu backup.");
   }
   const books = new Set(),
     projects = new Set();
@@ -110,7 +110,7 @@ export function serializeLibrary(library) {
     })),
     ...(library.example ? { example: serializeBook(library.example) } : {}),
   };
-  return `---\nschema: ellies-book/library-v1\ndata: ${JSON.stringify(data)}\n---\n# Ellie’s Book library\n\nEach project contains its own Markdown book. Budgets are not pooled.\n`;
+  return `---\nschema: ellies-book/library-v1\ndata: ${JSON.stringify(data)}\n---\n# Fenu library\n\nEach project contains its own Markdown book. Budgets are not pooled.\n`;
 }
 
 export function parseLibrary(markdown) {
@@ -119,7 +119,7 @@ export function parseLibrary(markdown) {
       markdown,
     );
   if (!match)
-    throw new Error("Choose an Ellie’s Book Markdown library backup.");
+    throw new Error("Choose a Fenu Markdown library backup.");
   try {
     const data = JSON.parse(match[1]);
     return withLegacyActors(validate({
