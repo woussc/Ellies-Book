@@ -94,20 +94,27 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
     {project&&data.left===null&&<p className="signal-balance-note">Set an approved budget to see Left.</p>}
   </div>;
   const countLabel=`${entries.length} ${entries.length===1?'entry':'entries'}`;
+  const quickLook=<SignalQuickLook title={title} folded={folded} entries={entries} value={project?(data.left===null?'Unavailable':money(Math.abs(data.left??0))):money(data.paid)} valueLabel={project?(data.left!==null&&data.left<0?'over budget':'left to spend'):'paid in this category'} onOpen={onOpen} onEntry={onEntry}/>;
   return <>
-    {onLogSpend&&!project?<div className="signal-card-heading-row">
-      <button type="button" className="signal-card-heading signal-card-log" onClick={onLogSpend}>
-        <h2><SignalIcon kind={categoryKind(name)} size={20}/><span>{title}</span></h2>
-        {!folded&&<> <span className="signal-display-name">{countLabel}</span></>}
-        <span className="sr-only">. Log a spend</span>
-      </button>
-      <button type="button" className="folio-grid-open signal-card-details" onClick={onOpen} aria-label={`Open ${title}`}>
-        <SignalIcon kind="chevron" size={16}/>
-      </button>
-    </div>:<button className="folio-grid-open signal-card-heading" onClick={onOpen}>
-      <h2><SignalIcon kind={project?'budget':categoryKind(name)} size={20}/><span>{title}</span></h2>
-      <span className="signal-heading-tail">{!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{countLabel}</span>)}<SignalIcon kind="chevron" size={16}/></span>
-    </button>}
+    <div className="signal-card-heading-row">
+      {onLogSpend&&!project?<>
+        <button type="button" className="signal-card-heading signal-card-log" onClick={onLogSpend}>
+          <h2><SignalIcon kind={categoryKind(name)} size={20}/><span>{title}</span></h2>
+          {!folded&&<> <span className="signal-display-name">{countLabel}</span></>}
+          <span className="sr-only">. Log a spend</span>
+        </button>
+        {quickLook}
+        <button type="button" className="folio-grid-open signal-card-details" onClick={onOpen} aria-label={`Open ${title}`}>
+          <SignalIcon kind="chevron" size={16}/>
+        </button>
+      </>:<>
+        <button className="folio-grid-open signal-card-heading" onClick={onOpen}>
+          <h2><SignalIcon kind={project?'budget':categoryKind(name)} size={20}/><span>{title}</span></h2>
+          <span className="signal-heading-tail">{!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{countLabel}</span>)}<SignalIcon kind="chevron" size={16}/></span>
+        </button>
+        {quickLook}
+      </>}
+    </div>
     {!folded&&<>
       {project?<div className={`signal-balance-screen${overage?' signal-balance-over':''}${long?' signal-balance-long':''}`}>
         {headline}{ring&&<SignalDial {...ring} project/>}
@@ -127,7 +134,6 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
         {!paired&&display!=='values'&&entries.length>0&&densityRowCount>0&&<div className="folio-grid-previews signal-previews signal-density-previews" data-density-optional="true">{entries.slice(0,densityRowCount).map(e=><button className="folio-preview" key={e.id} onClick={()=>onEntry(e.id)}><span>{e.description}</span><strong className="money">{money(e.amount)}</strong><small><SignalStage stage={e.status}/> · {displayDate(e.date)}{e.notes?' · Note':''}</small></button>)}</div>}
         {entries.length===0&&onEntries&&<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Entries</button>}
       </>}
-      <SignalQuickLook title={title} folded={folded} entries={entries} value={project?(data.left===null?'Unavailable':money(Math.abs(data.left??0))):money(data.paid)} valueLabel={project?(data.left!==null&&data.left<0?'over budget':'left to spend'):'paid in this category'} onOpen={onOpen} onEntry={onEntry}/>
     </>}
   </>;
 }
@@ -138,10 +144,12 @@ export function SignalPlanned({budget,folded,onOpen,onEntry}:{budget:Budget;fold
   const uncategorized=round(entries.filter(e=>!budget.categories.some(c=>c.id===e.categoryId)).reduce((sum,e)=>sum+e.amount,0));
   if(uncategorized>0)rows.push({id:'uncategorized',name:'Uncategorised',amount:uncategorized});
   return <>
-    <button className="folio-grid-open signal-card-heading" data-source-id={sourceId('budget','planned')+':source'} onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2><span className="signal-heading-tail">{!folded&&<span className="signal-meta">From Budget</span>}<SignalIcon kind="chevron" size={16}/></span></button>
+    <div className="signal-card-heading-row">
+      <button className="folio-grid-open signal-card-heading" data-source-id={sourceId('budget','planned')+':source'} onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2><span className="signal-heading-tail">{!folded&&<span className="signal-meta">From Budget</span>}<SignalIcon kind="chevron" size={16}/></span></button>
+      <SignalQuickLook title="Planned" folded={folded} entries={entries} value={money(data.planned)} valueLabel="planned estimates · not deducted" onOpen={onOpen} onEntry={onEntry}/>
+    </div>
     {!folded&&<><div className={`signal-planned-value${money(data.planned).length>11?' signal-long-money':''}`}><strong className="money">{money(data.planned)}</strong><span>{entries.length} {entries.length===1?'entry':'entries'}<br/>not deducted</span></div>
       {rows.length>0?<dl className="signal-plan-split">{rows.map(c=><div key={c.id}><dt>{c.name}</dt><dd className="money">{money(c.amount)}</dd></div>)}</dl>:<p className="signal-meta">No Planned estimates yet.</p>}
       </>}
-    <SignalQuickLook title="Planned" folded={folded} entries={entries} value={money(data.planned)} valueLabel="planned estimates · not deducted" onOpen={onOpen} onEntry={onEntry}/>
   </>;
 }
