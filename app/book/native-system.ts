@@ -50,3 +50,27 @@ export async function stopNativeLiveActivity() {
   const result = await FenuNative.stopLiveActivity();
   return result.stopped;
 }
+
+export type NativeMcpStatus = {
+  running: boolean;
+  allowLan: boolean;
+  port: number;
+  host: string;
+  url: string;
+  token: string;
+};
+
+export async function nativeMcpStatus(): Promise<NativeMcpStatus | null> {
+  if (!nativeSystemAvailable()) return null;
+  return FenuNative.getMcpStatus();
+}
+
+export async function startNativeMcpConnector(allowLan: boolean) {
+  if (!nativeSystemAvailable()) throw new Error("The MCP connector is only available in the native iPhone app.");
+  return FenuNative.startMcp({ allowLan });
+}
+
+export async function stopNativeMcpConnector() {
+  if (!nativeSystemAvailable()) return null;
+  return FenuNative.stopMcp();
+}

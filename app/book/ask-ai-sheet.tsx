@@ -2,36 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { copyAiPack, shareAiPack } from "./ai-share";
-import { aiProviderPresets, type AiProviderConnection } from "./ai-provider-model.mjs";
-import {
-  askProvider,
-  hasProviderSecret,
-  loadProviderConnections,
-  removeProviderConnection,
-  saveProviderConnection,
-  saveProviderSecret,
-} from "./ai-provider";
+import { nativeMcpStatus, nativeSystemAvailable, startNativeMcpConnector, stopNativeMcpConnector, type NativeMcpStatus } from "./native-system";
 import type { Budget } from "./model.mjs";
 
-type ProviderDraft = {
-  preset: string;
-  name: string;
-  kind: string;
-  endpoint: string;
-  model: string;
-  key: string;
-};
-
-function draftForPreset(id: string): ProviderDraft {
-  const preset = aiProviderPresets.find((candidate) => candidate.id === id) ?? aiProviderPresets[0];
-  return {
-    preset: preset.id,
-    name: preset.id === "local" ? "My local model" : preset.label,
-    kind: preset.kind,
-    endpoint: preset.endpoint,
-    model: preset.model,
-    key: "",
-  };
+function mcpSetupText(status: NativeMcpStatus) {
+  return JSON.stringify({
+    url: status.url,
+    transport: "streamable-http",
+    headers: { Authorization: `Bearer ${status.token}` },
+  }, null, 2);
 }
 
 export default function AskAiSheet({ pack, book, onClose }: { pack: string; book: Budget; onClose: () => void }) {
@@ -39,33 +18,28 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [offerDownload, setOfferDownload] = useState(false);
-  const [connections, setConnections] = useState<AiProviderConnection[]>(() => loadProviderConnections());
-  const [providerDraft, setProviderDraft] = useState<ProviderDraft>(() => draftForPreset("openai"));
-  const [selectedConnection, setSelectedConnection] = useState("");
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState<{ connection: string; text: string } | null>(null);
-  const [providerMessage, setProviderMessage] = useState("");
-  const [providerBusy, setProviderBusy] = useState<"save" | "ask" | "remove" | null>(null);
-  const [reentryKey, setReentryKey] = useState("");
-  const [selectedSecretReady, setSelectedSecretReady] = useState(true);
+  const [mcpStatus, setMcpStatus] = useState<NativeMcpStatus | null>(null);
+  const [mcpBusy, setMcpBusy] = useState(false);
+  const [mcpMessage, setMcpMessage] = useState("");
+  const [scope, setScope] = useState<"device" | "network">("device");
   const entryNotes = book.expenses.filter(entry => entry.notes).length;
-  const selected = connections.find((connection) => connection.id === selectedConnection) ?? connections[0];
-  const currentPreset = aiProviderPresets.find((preset) => preset.id === providerDraft.preset);
-  const selectedId = selected?.id ?? "";
-  const keyNeeded = !!selected && selected.usesKey !== false && !selectedSecretReady;
+  const native = nativeSystemAvailable();
 
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
 
   useEffect(() => {
-    if (!selectedId) return;
+    if (!native) return;
     let live = true;
-    void hasProviderSecret(selectedId).then((ready) => {
-      if (live) setSelectedSecretReady(ready);
+    void nativeMcpStatus().then((status) => {
+      if (live) {
+        setMcpStatus(status);
+        if (status?.running) setScope(status.allowLan ? "network" : "device");
+      }
     }).catch(() => {});
     return () => { live = false; };
-  }, [selectedId]);
+  }, [native]);
 
   async function share() {
     setBusy(true);
@@ -84,66 +58,35 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
     }
   }
 
-  async function saveConnection() {
-    setProviderBusy("save");
-    setProviderMessage("");
+  async function toggleMcp() {
+    setMcpBusy(true);
+    setMcpMessage("");
     try {
-      if (currentPreset?.requiresKey && !providerDraft.key.trim()) throw new Error("Enter the connection key for this provider.");
-      const connection = await saveProviderConnection(providerDraft, providerDraft.key);
-      const next = loadProviderConnections();
-      setConnections(next);
-      setSelectedConnection(connection.id);
-      setProviderDraft((draft) => ({ ...draft, key: "" }));
-      setProviderMessage(`${connection.name} is ready. Nothing has been sent yet.`);
-    } catch (error) {
-      setProviderMessage(error instanceof Error ? error.message : "Could not save this connection.");
-    } finally {
-      setProviderBusy(null);
-    }
-  }
-
-  async function removeConnection(id: string) {
-    setProviderBusy("remove");
-    setProviderMessage("");
-    try {
-      await removeProviderConnection(id);
-      const next = loadProviderConnections();
-      setConnections(next);
-      if (selectedConnection === id) setSelectedConnection(next[0]?.id ?? "");
-      setProviderMessage("Connection removed from this device.");
-    } catch (error) {
-      setProviderMessage(error instanceof Error ? error.message : "Could not remove this connection.");
-    } finally {
-      setProviderBusy(null);
-    }
-  }
-
-  async function askConnectedProvider() {
-    if (!selected) {
-      setProviderMessage("Save a connection first.");
-      return;
-    }
-    if (keyNeeded && !reentryKey.trim()) {
-      setProviderMessage("Enter the connection key again for this browser session.");
-      return;
-    }
-    setProviderBusy("ask");
-    setProviderMessage("");
-    try {
-      const renewedKey = reentryKey.trim();
-      const text = await askProvider(selected, question, pack, renewedKey);
-      if (renewedKey) {
-        await saveProviderSecret(selected.id, renewedKey);
-        setReentryKey("");
-        setSelectedSecretReady(true);
+      if (mcpStatus?.running) {
+        const status = await stopNativeMcpConnector();
+        setMcpStatus(status);
+        setMcpMessage("MCP connector stopped. AI apps can no longer read this book.");
+      } else {
+        const status = await startNativeMcpConnector(scope === "network");
+        setMcpStatus(status);
+        setMcpMessage(scope === "network"
+          ? "MCP connector is on for devices on this network while Fenu stays open."
+          : "MCP connector is on for this iPhone while Fenu stays open.");
       }
-      setAnswer({ connection: selected.name, text });
-      setProviderMessage("Answer received. Your book has not changed.");
     } catch (error) {
-      setAnswer(null);
-      setProviderMessage(error instanceof Error ? error.message : "Could not reach this provider.");
+      setMcpMessage(error instanceof Error ? error.message : "Could not update the MCP connector.");
     } finally {
-      setProviderBusy(null);
+      setMcpBusy(false);
+    }
+  }
+
+  async function copyMcpSetup() {
+    if (!mcpStatus?.running) return;
+    try {
+      await navigator.clipboard.writeText(mcpSetupText(mcpStatus));
+      setMcpMessage("Copied the MCP URL and bearer token. Paste them only into an AI app you trust.");
+    } catch {
+      setMcpMessage("Could not copy the MCP connection details.");
     }
   }
 
@@ -153,9 +96,9 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
         <h2 id="ask-ai-title">Ask AI</h2>
         <button className="text-button" onClick={() => dialog.current?.close()}>Close</button>
       </div>
-      <p id="ask-ai-description">A read-only copy of your book. Nothing is sent to us.</p>
+      <p id="ask-ai-description">Connect an AI app through the open MCP connector, or share a read-only copy manually. Nothing is sent to us.</p>
       <section className="ai-share-contents" aria-labelledby="ai-shared-title">
-        <h3 id="ai-shared-title">What gets shared</h3>
+        <h3 id="ai-shared-title">What AI can read</h3>
         <ul>
           <li>Budget totals</li>
           <li>{book.categories.length} {book.categories.length === 1 ? "category" : "categories"}</li>
@@ -164,91 +107,44 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
           <li>{book.notes.trim() ? "Project notes" : "Project notes (none added yet)"}</li>
         </ul>
       </section>
+
+      <section className="ai-connect" aria-labelledby="ai-connect-title">
+        <h3 id="ai-connect-title">Open MCP connector</h3>
+        <p>AI apps connect to Fenu through the Model Context Protocol. Fenu exposes read-only tools and resources; it does not expose a write tool, upload your book, or answer as an AI model itself.</p>
+        {native ? <>
+          <div className="ai-scope" role="radiogroup" aria-label="Connector scope">
+            <div className="ai-scope-choice">
+              <input id="mcp-scope-device" type="radio" name="mcp-scope" checked={scope === "device"} disabled={mcpStatus?.running || mcpBusy} onChange={() => setScope("device")} />
+              <label htmlFor="mcp-scope-device"><span className="sr-only">This iPhone only</span><span aria-hidden="true"><strong>This iPhone only</strong><small>Localhost only. Best when the AI app runs on this iPhone.</small></span></label>
+            </div>
+            <div className="ai-scope-choice">
+              <input id="mcp-scope-network" type="radio" name="mcp-scope" checked={scope === "network"} disabled={mcpStatus?.running || mcpBusy} onChange={() => setScope("network")} />
+              <label htmlFor="mcp-scope-network"><span className="sr-only">Devices on this network</span><span aria-hidden="true"><strong>Devices on this network</strong><small>For a Mac or another device. Use trusted Wi-Fi; the bearer token is still required.</small></span></label>
+            </div>
+          </div>
+          <div className="ai-mcp-actions">
+            <button type="button" className="primary" disabled={mcpBusy} onClick={toggleMcp}>{mcpBusy ? "Updating…" : mcpStatus?.running ? "Stop MCP connector" : "Start MCP connector"}</button>
+            {mcpStatus?.running && <button type="button" className="secondary" onClick={copyMcpSetup}>Copy connection details</button>}
+          </div>
+          {mcpStatus?.running && <dl className="ai-mcp-details">
+            <div><dt>Endpoint</dt><dd>{mcpStatus.url}</dd></div>
+            <div><dt>Token</dt><dd>Stored in Keychain · copied with connection details</dd></div>
+            <div><dt>Availability</dt><dd>While Fenu is open on this iPhone</dd></div>
+          </dl>}
+        </> : <>
+          <p className="hint">In the native iPhone app this connector runs on the device and serves the currently open book. For a saved Markdown backup on a computer, use the existing stdio connector:</p>
+          <pre className="ai-mcp-command">node scripts/ellies-book-mcp.mjs /absolute/path/to/ellies-book.md</pre>
+        </>}
+        <p role="status" className="ai-provider-status">{mcpMessage}</p>
+      </section>
+
       <section className="ai-questions" aria-labelledby="ai-questions-title">
-        <h3 id="ai-questions-title">Try asking</h3>
+        <h3 id="ai-questions-title">Try asking through your AI app</h3>
         <ul>
           <li>Where am I overspending?</li>
           <li>What’s left for the rest of the month?</li>
           <li>Write a short update for my partner.</li>
         </ul>
-      </section>
-
-      <section className="ai-connect" aria-labelledby="ai-connect-title">
-        <h3 id="ai-connect-title">Connect your own AI</h3>
-        <p>Choose your provider and model. Fenu only sends the read-only copy above when you press Ask.</p>
-
-        {connections.length > 0 && <div className="ai-connection-list" role="list" aria-label="Saved AI connections">
-          {connections.map((connection) => <div className="ai-connection" role="listitem" key={connection.id}>
-            <input
-              id={`ai-connection-${connection.id}`}
-              type="radio"
-              name="ai-connection"
-              checked={selected?.id === connection.id}
-              onChange={() => { setSelectedConnection(connection.id); setReentryKey(""); }}
-            />
-            <label htmlFor={`ai-connection-${connection.id}`}>
-              <span className="sr-only">Use</span><span className="ai-connection-copy"><strong>{connection.name}</strong><small>{connection.model}</small></span>
-            </label>
-            <button type="button" className="text-button" disabled={providerBusy !== null} onClick={() => removeConnection(connection.id)}>Remove</button>
-          </div>)}
-        </div>}
-
-        <details className="ai-connection-form">
-          <summary>Add a connection</summary>
-          <div className="ai-provider-grid">
-            <label className="field">Provider
-              <select value={providerDraft.preset} onChange={(event) => setProviderDraft(draftForPreset(event.currentTarget.value))}>
-                {aiProviderPresets.map((preset) => <option value={preset.id} key={preset.id}>{preset.label}</option>)}
-              </select>
-            </label>
-            <label className="field">Connection name
-              <input value={providerDraft.name} maxLength={48} onChange={(event) => {
-                const { value } = event.currentTarget;
-                setProviderDraft((draft) => ({ ...draft, name: value }));
-              }} />
-            </label>
-            <label className="field">Endpoint
-              <input value={providerDraft.endpoint} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => {
-                const { value } = event.currentTarget;
-                setProviderDraft((draft) => ({ ...draft, endpoint: value }));
-              }} />
-            </label>
-            <label className="field">Model
-              <input value={providerDraft.model} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => {
-                const { value } = event.currentTarget;
-                setProviderDraft((draft) => ({ ...draft, model: value }));
-              }} />
-            </label>
-            <label className="field">Connection key
-              <input value={providerDraft.key} type="password" autoComplete="off" placeholder={currentPreset?.requiresKey ? "Required" : "Optional for local models"} onChange={(event) => {
-                const { value } = event.currentTarget;
-                setProviderDraft((draft) => ({ ...draft, key: value }));
-              }} />
-            </label>
-          </div>
-          <p className="hint">Remote providers must use HTTPS. On iPhone, keys are stored in the device Keychain; in a browser they are not written to Fenu’s budget data.</p>
-          <button type="button" className="secondary" disabled={providerBusy !== null} onClick={saveConnection}>{providerBusy === "save" ? "Saving…" : "Save connection"}</button>
-        </details>
-
-        {connections.length > 0 && <div className="ai-ask-provider">
-          {keyNeeded && <>
-            <label className="field">Connection key again
-              <input value={reentryKey} type="password" autoComplete="off" placeholder="Required again in this browser" onChange={(event) => setReentryKey(event.currentTarget.value)} />
-            </label>
-            <p className="hint">Browser keys are not written into budget data or permanent browser storage. Enter this key again to use the saved connection.</p>
-          </>}
-          <label className="field">Your question
-            <textarea value={question} rows={3} placeholder="Where am I overspending?" onChange={(event) => setQuestion(event.currentTarget.value)} />
-          </label>
-          <button type="button" className="primary" disabled={providerBusy !== null || !question.trim() || (keyNeeded && !reentryKey.trim())} onClick={askConnectedProvider}>
-            {providerBusy === "ask" ? "Asking…" : `Ask ${selected?.name ?? "provider"}`}
-          </button>
-        </div>}
-        {answer && <article className="ai-answer" aria-label={`Answer from ${answer.connection}`}>
-          <h4>Answer from {answer.connection}</h4>
-          <p>{answer.text}</p>
-        </article>}
-        <p role="status" className="ai-provider-status">{providerMessage}</p>
       </section>
 
       <div className="ai-sheet-actions">
@@ -258,7 +154,7 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
           catch { setOfferDownload(true); setMessage("Could not copy. Select the preview text or download a copy."); }
         }}>Copy for AI</button>
       </div>
-      <p className="hint">Paste into ChatGPT or Claude. Only share with an app you trust.</p>
+      <p className="hint">Manual sharing is a fallback for AI apps that do not support MCP. Only share with an app you trust.</p>
       <p role="status">{message}</p>
       {offerDownload && <a className="text-button" download="fenu-ai.md" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(pack)}`}>Download AI copy</a>}
       <details className="ai-exact-copy">

@@ -29,6 +29,7 @@ import "./quick-add.css";
 import { useBook } from "./use-book";
 import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
 import { syncNativeBudgetStatus } from "./native-system";
+import { registerNativeMcpBook } from "./native-mcp";
 import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
 import AskAiSheet from "./ask-ai-sheet";
@@ -180,7 +181,9 @@ export default function BudgetApp() {
   useEffect(() => watchNativeKeyboard(registerNativeShare), []);
   const book = useBook();
   useEffect(() => {
-    if (book.status === "saved") void syncNativeBudgetStatus(book.budget).catch(() => {});
+    if (book.status !== "saved") return;
+    registerNativeMcpBook(book.budget);
+    void syncNativeBudgetStatus(book.budget).catch(() => {});
   }, [book.budget, book.status]);
   const [activePage, setPage] = useState<Page | null>(null);
   const [toast, setToast] = useState<{text: string; kind: ToastKind} | null>(null);
