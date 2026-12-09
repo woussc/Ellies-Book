@@ -185,8 +185,7 @@ function openLinkedCard(url: string) {
   try { id = decodeURIComponent(url.slice("fenu://board/".length)); } catch { return; }
   if (!id) return;
   (window as typeof window & { fenuPendingCard?: string }).fenuPendingCard = id;
-  window.dispatchEvent(new CustomEvent("fenu:open-board"));
-  setTimeout(() => window.dispatchEvent(new CustomEvent("fenu:open-card", { detail: id })), 0);
+  window.dispatchEvent(new CustomEvent("fenu:open-board", { detail: id }));
 }
 
 export default function BudgetApp() {
@@ -340,12 +339,21 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }
   goRef.current = go;
   useEffect(() => {
-    function openBoard() {
-      if (page !== "home") goRef.current("home");
+    function openBoard(event: Event) {
+      const id = (event as CustomEvent<string>).detail;
+      delete (window as typeof window & { fenuPendingCard?: string }).fenuPendingCard;
+      const forward = () => setTimeout(() => window.dispatchEvent(new CustomEvent("fenu:open-card", { detail: id })), 0);
+      if (page === "home") {
+        forward();
+        return;
+      }
+      if (editingId && !window.confirm("Open the board and discard these unsaved edits?")) return;
+      goRef.current("home");
+      forward();
     }
     window.addEventListener("fenu:open-board", openBoard);
     return () => window.removeEventListener("fenu:open-board", openBoard);
-  }, [page]);
+  }, [page, editingId]);
   function openExpense(expense: Expense, trigger?: HTMLButtonElement) {
     if (editingId === expense.id) {
       spendingForm.current?.scrollIntoView({ block: "start" });
