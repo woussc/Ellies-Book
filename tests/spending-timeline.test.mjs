@@ -67,8 +67,10 @@ test('statement provenance exposes reviewed extraction without resurrecting undo
   accounts:[{id:'account',label:'Everyday checking'}],
   batches:[{id:'cross',accountId:'account',period:budget.period,at:'2026-11-22T10:00:00Z',items:[{entryId:'paid-elsewhere',projectId:paymentProject.id,period:budget.period,sourceId:'a:3',key:'k3',kind:'link',before:null,after:null,bankDescription:'BANK PAYMENT'}],excluded:0,undone:false}],
  }};
- const library={books:[{id:'book',name:'Book',projects:[paymentProject,destination]}],example:undefined,activeProjectId:paymentProject.id,profile:{name:'',plan:'Free'}};
+ const copiedProject={...paymentProject,id:'copied-project'};
+ const library={books:[{id:'book',name:'Book',projects:[paymentProject,destination,copiedProject]}],example:undefined,activeProjectId:paymentProject.id,profile:{name:'',plan:'Free'}};
  assert.equal(statementEntryProvenance(paymentProject,library)['paid-elsewhere'].bankDescription,'BANK PAYMENT');
+ assert.equal(statementEntryProvenance(copiedProject,library)['paid-elsewhere'],undefined,'A copied entry id never inherits another project’s provenance');
 });
 
 test('reconciliation candidates surface near matches without changing them',()=>{

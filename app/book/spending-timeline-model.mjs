@@ -99,6 +99,7 @@ export function statementEntryProvenance(budget, library) {
     for (const batch of project.statementImports?.batches ?? []) {
       if (batch.undone) continue;
       for (const item of batch.items) {
+        if ((item.projectId ?? project.id) !== budget.id) continue;
         provenance[item.entryId] = {
           kind: item.kind,
           bankDescription: item.bankDescription ?? '',
