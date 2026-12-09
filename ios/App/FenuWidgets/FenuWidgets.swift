@@ -122,10 +122,12 @@ private struct FenuBlockEntries: View {
                         Text(entry.description)
                             .font(.caption)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                         Spacer(minLength: 4)
                         Text(widgetMoney(entry.amount, currency: currency))
                             .font(.caption.weight(.semibold))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.65)
                     }
                 }
             }
@@ -273,13 +275,15 @@ private struct FenuBlockCard: View {
                     Text(block.title)
                         .font(detail == 0 ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
                         .lineLimit(1)
-                    Text(block.ownerName)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    if detail > 0 {
+                        Text(block.ownerName)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 4)
-                if block.pulled {
+                if block.pulled && detail > 0 {
                     Image(systemName: "arrow.up.forward.square")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -305,7 +309,7 @@ private struct FenuBlockCard: View {
                 }
             }
 
-            if detail > 0 {
+            if detail > 1 {
                 content
             }
             if detail > 0 {
@@ -344,6 +348,91 @@ private struct FenuBlockCard: View {
         default:
             FenuFigures(block: block, currency: currency)
         }
+    }
+}
+
+private func fenuWidgetLink(_ block: FenuWidgetBlock) -> URL {
+    var allowed = CharacterSet.urlPathAllowed
+    allowed.remove(charactersIn: "/")
+    let id = block.id.addingPercentEncoding(withAllowedCharacters: allowed) ?? block.id
+    return URL(string: "fenu://board/\(id)") ?? URL(string: "fenu://board")!
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct RefreshFenuWidgetsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Refresh budget blocks"
+    static var description = IntentDescription("Reloads the visible Fenu widgets from the latest shared book snapshot.")
+
+    func perform() async throws -> some IntentResult {
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuHomeWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuBlockWidget")
+        return .result()
+    }
+}
+
+private struct FenuWidgetActionPill: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Color(.secondarySystemBackground), in: Capsule())
+    }
+}
+
+private struct FenuWidgetActionIcons: View {
+    let block: FenuWidgetBlock
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Link(destination: fenuWidgetLink(block)) {
+                Image(systemName: "arrow.up.forward.square")
+                    .accessibilityLabel("Open card")
+            }
+            Link(destination: URL(string: "fenu://ask-ai")!) {
+                Image(systemName: "sparkles")
+                    .accessibilityLabel("Ask AI")
+            }
+            if #available(iOSApplicationExtension 17.0, *) {
+                Button(intent: RefreshFenuWidgetsIntent()) {
+                    Image(systemName: "arrow.clockwise")
+                        .accessibilityLabel("Refresh widgets")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.primary)
+        .padding(7)
+        .background(.ultraThinMaterial, in: Capsule())
+        .padding(6)
+    }
+}
+
+private struct FenuWidgetActions: View {
+    let block: FenuWidgetBlock
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Link(destination: fenuWidgetLink(block)) {
+                FenuWidgetActionPill(title: "Open", systemImage: "arrow.up.forward.square")
+            }
+            Link(destination: URL(string: "fenu://ask-ai")!) {
+                FenuWidgetActionPill(title: "Ask AI", systemImage: "sparkles")
+            }
+            Spacer(minLength: 0)
+            if #available(iOSApplicationExtension 17.0, *) {
+                Button(intent: RefreshFenuWidgetsIntent()) {
+                    FenuWidgetActionPill(title: "Refresh", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .foregroundStyle(.primary)
     }
 }
 
@@ -401,17 +490,27 @@ struct FenuHomeWidgetEntryView: View {
     }
 
     private func medium(_ snapshot: FenuWidgetSnapshot, blocks: [FenuWidgetBlock], first: FenuWidgetBlock) -> some View {
-        HStack(spacing: 10) {
-            Link(destination: widgetLink(first)) {
-                FenuBlockCard(block: first, currency: snapshot.currency, detail: blocks.count == 1 ? 2 : 1, showsOpenCount: blocks.count == 1 ? 0 : blocks.count - 1)
-            }
-            if blocks.count > 1 {
-                Link(destination: widgetLink(blocks[1])) {
-                    FenuBlockCard(block: blocks[1], currency: snapshot.currency, detail: 1)
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Link(destination: widgetLink(first)) {
+                    FenuBlockCard(block: first, currency: snapshot.currency, detail: 1, showsOpenCount: blocks.count == 1 ? 0 : blocks.count - 1)
                 }
+                if blocks.count > 1 {
+                    Link(destination: widgetLink(blocks[1])) {
+                        FenuBlockCard(block: blocks[1], currency: snapshot.currency, detail: 1)
+                    }
+                }
+            }
+            if blocks.count == 1 {
+                FenuWidgetActions(block: first)
             }
         }
         .padding(10)
+        .overlay(alignment: .bottomTrailing) {
+            if blocks.count > 1 {
+                FenuWidgetActionIcons(block: first)
+            }
+        }
         .fenuWidgetBackground()
     }
 
@@ -430,6 +529,7 @@ struct FenuHomeWidgetEntryView: View {
             } else if shown.count == 1 {
                 Spacer(minLength: 0)
             }
+            FenuWidgetActions(block: shown[0])
         }
         .padding(10)
         .fenuWidgetBackground()
@@ -442,10 +542,7 @@ struct FenuHomeWidgetEntryView: View {
     }
 
     private func widgetLink(_ block: FenuWidgetBlock) -> URL {
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove(charactersIn: "/")
-        let id = block.id.addingPercentEncoding(withAllowedCharacters: allowed) ?? block.id
-        return URL(string: "fenu://board/\(id)") ?? URL(string: "fenu://board")!
+        fenuWidgetLink(block)
     }
 
     private var empty: some View {

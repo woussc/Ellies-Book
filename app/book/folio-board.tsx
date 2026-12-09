@@ -9,14 +9,16 @@ import './folio-board.css';
 import FolioCanvas, {cardTint} from './folio-canvas';
 import {SignalChart,SignalIcon,SignalStage,SignalWarning} from './signal-display';
 import {categoryKind} from './signal-model.mjs';
+import {nativeMcpStatus,nativeSystemAvailable} from './native-system';
 
 function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'add'}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M6 18 18 6M6 6h12v12',back:'M19 12H5m6-6-6 6 6 6',arrange:'m4 17 12-12 4 4L8 21H4ZM14 7l4 4',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
-type Props={periodControls:ReactNode;tools:ReactNode;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void};
-export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,periodControls,tools}:Props){
+type Props={periodControls:ReactNode;tools:ReactNode;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onAskAi:()=>void};
+export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onAskAi,periodControls,tools}:Props){
   const [editingLayout,setEditingLayout]=useState(false),[toolsOpen,setToolsOpen]=useState(false),[owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
+  const [aiDockOpen,setAiDockOpen]=useState(false),[aiMessage,setAiMessage]=useState(''),[mcpState,setMcpState]=useState<'web'|'ready'|'running'>('web'),[mcpPort,setMcpPort]=useState(0);
   const [ghost,setGhost]=useState<{x:number;y:number;text:string}|null>(null);
   const gesture=useRef<{x:number;y:number;owner:string;section:string;cancelled?:boolean;moved?:boolean}|null>(null),ignoreClick=useRef(false);
   const root=useRef<HTMLDivElement>(null),focusTarget=useRef<string|null>(null),returnToPlanned=useRef(false);
@@ -27,18 +29,46 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   useEffect(()=>{
     function openLinkedCard(id:string){
       const target=view.windows.find(w=>w.sourceNodeId===id);
-      if(!target)return;
-      focusTarget.current=id;
-      if(owner===target.owner)setTimeout(()=>focusWindow(target.owner,target.section),0);
-      setOwner(target.owner);
+      if(target){
+        focusTarget.current=id;
+        if(owner===target.owner)setTimeout(()=>focusWindow(target.owner,target.section),0);
+        setOwner(target.owner);
+        return;
+      }
+      const marker='/section:',separator=id.lastIndexOf(marker),parent=separator>0?id.slice(0,separator):'',section=separator>0?id.slice(separator+marker.length):'',ownerId=parent==='budget'?'budget':parent.startsWith('category:')?parent.slice('category:'.length):'';
+      if(!ownerId||!sections(budget,ownerId).includes(section))return;
+      focusTarget.current=`${id}:breakdown`;
+      setActive(a=>({...a,[ownerId]:section}));
+      setOwner(ownerId);
     }
-    function hear(event:Event){openLinkedCard((event as CustomEvent<string>).detail);}
+    function hear(event:Event){
+      const id=(event as CustomEvent<string>).detail,pendingWindow=window as typeof window&{fenuPendingCard?:string};
+      if(pendingWindow.fenuPendingCard===id)delete pendingWindow.fenuPendingCard;
+      openLinkedCard(id);
+    }
     window.addEventListener('fenu:open-card',hear);
     const pending=(window as typeof window&{fenuPendingCard?:string}).fenuPendingCard;
     if(pending){delete (window as typeof window&{fenuPendingCard?:string}).fenuPendingCard;openLinkedCard(pending);}
     return()=>window.removeEventListener('fenu:open-card',hear);
-  },[view,owner]);
-  useEffect(()=>{const target=focusTarget.current;if(!target)return;const el=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===target);el?.focus({preventScroll:true});el?.scrollIntoView({block:'center'});focusTarget.current=null;},[view,owner]);
+  },[view,owner,budget]);
+  useEffect(()=>{
+    const target=focusTarget.current;
+    if(!target)return;
+    const frame=requestAnimationFrame(()=>{
+      const el=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===target);
+      if(!el)return;
+      el.focus({preventScroll:true});
+      el.scrollIntoView({block:'center'});
+      focusTarget.current=null;
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[view,owner,active]);
+  useEffect(()=>{
+    if(!aiDockOpen||!nativeSystemAvailable())return;
+    let active=true;
+    void nativeMcpStatus().then(status=>{if(!active)return;setMcpState(status?.running?'running':'ready');setMcpPort(status?.port??0);}).catch(()=>{if(active)setMcpState('ready');});
+    return()=>{active=false;};
+  },[aiDockOpen,budget.id]);
   if(owner && owner!=='budget' && !categories.some(c=>c.id===owner)){setOwner(null);setArranging(false);setNotice('');}
 
   function save(action:FolioAction){const ok=setBudget(b=>changeFolio(b,action));setNotice(ok?'Layout saved. Money is unchanged.':'Layout is only on this page. Download a backup before leaving.');}
@@ -63,7 +93,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   </div>;}
   function breakdown(id:string,section:string){return section==='left'?<div className="folio-breakdown"><p>Room left = Approved − Paid − open Committed.</p><dl>{[['Approved',budget.total],['Paid',t.spent],['Committed',t.committed]].map(([label,amount])=><div key={label}><dt>{label}</dt><dd className="money">{label==='Approved'&&budget.budgetSet===false?'Not set':money(Number(amount))}</dd></div>)}</dl><p>Planned estimates do not reduce Room left. Forecast spend includes Planned.</p></div>:entryRows(id,section);}
   function fullSections(id:string){const order=sections(budget,id),full=(s:string)=>s==='entries'||s==='spending'&&categoryOverage(budget,id)>0||id==='budget'&&['left','paid'].includes(s);return order.filter((s,index)=>{const start=order.slice(0,index).map(full).lastIndexOf(true)+1,next=order.findIndex((s,i)=>i>index&&full(s)),end=next<0?order.length:next;return full(s)||(end-start)%2===1&&index===start;});}
-  function tile(id:string,section:string,index:number){const amount=cardAmount(id,section),rows=sectionEntries(budget,id,section),expanded=active[id]===section,lifted=view.windows.some(w=>w.sourceNodeId===sourceId(id,section)),unbudgeted=section==='left'&&budget.budgetSet===false,order=sections(budget,id),fullWidth=(s:string)=>s==='entries'||s==='spending'&&categoryOverage(budget,id)>0||id==='budget'&&['left','paid'].includes(s),runStart=order.slice(0,index).map(fullWidth).lastIndexOf(true)+1,next=order.findIndex((s,i)=>i>index&&fullWidth(s)),end=next<0?order.length:next,full=fullWidth(section)||(end-runStart)%2===1&&index===runStart;
+  function tile(id:string,section:string,index:number){const amount=cardAmount(id,section),rows=sectionEntries(budget,id,section),expanded=active[id]===section,lifted=view.windows.some(w=>w.sourceNodeId===sourceId(id,section)),unbudgeted=section==='left'&&budget.budgetSet===false,order=sections(budget,id),fullWidth=(s:string)=>s==='entries'||s==='spending'&&categoryOverage(budget,id)>0||id==='budget'&&['left','paid'].includes(s),runStart=order.slice(0,index).map(fullWidth).lastIndexOf(true)+1,next=order.findIndex((s,i)=>i>index&&fullWidth(s)),end=next<0?order.length:next,full=fullWidth(section)||(end-runStart)%2===1&&index===runStart,allocation=id==='budget'?budget.total:categories.find(c=>c.id===id)?.amount??0,stageRatio=allocation>0&&['planned','committed','paid'].includes(section)?amount/allocation:0;
     return <article className={`folio-tile ${section==='left'||section==='spending'?'major':''} ${section==='entries'?'entries-tile':''} ${expanded?'active':''}`} data-section={section} style={{...tint(sourceId(id,section)),gridColumn:full?'1 / -1':'span 1'}} key={section}>
       <span className={`folio-tile-label ${overBudget(section)?'folio-over-budget':''}`}>{overBudget(section)?<><SignalIcon kind="warning"/>Over by</>:['planned','committed','paid'].includes(section)?<SignalStage stage={section}/>:sectionLabel(section)}</span>
       <button className="folio-icon folio-lift" aria-label={`Pull out ${sectionLabel(section)} from ${parentName(id)}`} onPointerDown={e=>start(e,id,section)} onPointerMove={move} onPointerUp={release} onPointerCancel={()=>{gesture.current=null;setGhost(null);ignoreClick.current=true;}} onLostPointerCapture={()=>{gesture.current=null;setGhost(null);}} onClick={()=>{if(ignoreClick.current){ignoreClick.current=false;return;}lift(id,section);}}><Glyph kind="out"/></button>
@@ -72,6 +102,9 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
         {!['left','entries'].includes(section)&&<span className="folio-tile-count">{rows.length} {rows.length===1?'entry':'entries'}</span>}
         {section==='spending'&&overState(id)}
         <span className="folio-tile-preview">{section==='left'?'After Paid and open Committed':!rows.length?'No entries yet':section==='entries'?rows.slice(0,2).map(e=><span key={e.id}>{e.description} · {money(e.amount)}</span>):<span>{rows[0].description}{rows.length>1?` + ${rows.length-1} more`:''}</span>}</span>
+        {rows.length>1&&<span className="folio-density-extra" aria-hidden="true">{rows.slice(1,3).map(e=><span key={e.id}><span>{e.description}</span><strong className="money">{money(e.amount)}</strong></span>)}</span>}
+        {stageRatio>0&&<span className="folio-density-meter" aria-hidden="true"><span style={{width:`${Math.min(100,Math.max(3,stageRatio*100))}%`}}/></span>}
+        {stageRatio>0&&<span className="folio-density-note">{Math.round(stageRatio*100)}% of {id==='budget'?'approved budget':'allocation'}</span>}
         <span className="folio-tile-foot">{lifted?'Shown alongside':expanded?'Hide breakdown':'View breakdown'} <span aria-hidden="true">→</span></span>
       </button>
     </article>;}
@@ -97,8 +130,17 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       {breakdown(id,w.section)}
     </article>;}}}/></div>}
   </div></>;}
+  const aiPrompts=[
+    `Explain why ${money(Math.abs(t.left))} is ${t.left<0?'over budget':'left'} in ${budget.name}.`,
+    'Which Planned entries can move without affecting Committed bills?',
+    'Prepare a weekly review using Planned, Committed, and Paid entries.'
+  ];
+  async function copyAiPrompt(prompt:string){
+    try{await navigator.clipboard.writeText(prompt);setAiMessage('Prompt copied. Paste it into your connected AI app.');}
+    catch{setAiMessage('Could not copy the prompt. Open the connector for the full AI copy.');}
+  }
   return <div className="folio-board" ref={root}>
-    <div className="folio-scope-bar"><nav className="folio-breadcrumb" aria-label="Project hierarchy"><button className="outline-button" aria-label="Books" title="Books" onClick={onBooks}><SignalIcon kind="books" size={20}/></button><span>{book.name.replace(/ \(restored\)$/,'')}</span></nav><div className="folio-scope-actions"><button className="outline-button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>More</button></div></div>
+    <div className="folio-scope-bar"><nav className="folio-breadcrumb" aria-label="Project hierarchy"><button className="outline-button" aria-label="Books" title="Books" onClick={onBooks}><SignalIcon kind="books" size={20}/></button><span>{book.name.replace(/ \(restored\)$/,'')}</span></nav><div className="folio-scope-actions"><button className="outline-button folio-ai-trigger" aria-expanded={aiDockOpen} onClick={()=>setAiDockOpen(!aiDockOpen)}>Ask AI</button><button className="outline-button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>More</button></div></div>
     {toolsOpen&&<div className="folio-project-tools" role="group" aria-label="Project tools"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button>{tools}</div>}
     {owner?workspace(owner):<>
       <div className="folio-project-heading"><div><h1>{budget.name}</h1><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · USD</p></div><div className="folio-project-period">{periodControls}</div><div className="folio-project-actions"><button className="outline-button signal-edit" aria-pressed={editingLayout} onClick={()=>setEditingLayout(!editingLayout)}><Glyph kind="arrange"/><span className="folio-action-label">{editingLayout?'Finish editing layout':'Edit layout'}</span></button></div></div>
@@ -106,6 +148,13 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       {!categories.length&&<button className="outline-button" onClick={onPlan}>Add category allocations</button>}
       {!!view.windows.length&&<nav className="folio-open-cards" aria-label="Open cards"><h3>Open cards</h3>{view.windows.filter(w=>w.owner==='budget'||categories.some(c=>c.id===w.owner)).map(w=><button className="outline-button" key={w.sourceNodeId} onClick={()=>{focusTarget.current=w.sourceNodeId;open(w.owner);}}>{parentName(w.owner)} · {sectionLabel(w.section)}</button>)}</nav>}
     </>}
+    {aiDockOpen&&<aside className="folio-ai-dock" aria-label="Board AI connector">
+      <header><div><h2>AI connector</h2><p>{mcpState==='running'?`MCP running${mcpPort?` · localhost:${mcpPort}`:''}`:mcpState==='ready'?'MCP ready on this iPhone':'Manual copy or local connector'}</p></div><button className="outline-button" aria-label="Close AI connector" onClick={()=>setAiDockOpen(false)}><Glyph kind="close"/></button></header>
+      <p>Connect your own AI app through the open MCP connector. Fenu keeps this book local and read-only for AI access.</p>
+      <div className="folio-ai-prompts" role="group" aria-label="Suggested AI prompts">{aiPrompts.map(prompt=><button key={prompt} onClick={()=>void copyAiPrompt(prompt)}>{prompt}</button>)}</div>
+      <div className="folio-ai-actions"><button className="outline-button" onClick={onAskAi}>Open connector</button><span>Board · live book context</span></div>
+      <p className="folio-ai-message" role="status">{aiMessage}</p>
+    </aside>}
     <p className="folio-notice" role="status">{notice}</p>
     {ghost&&<div className="folio-drag-ghost" style={{left:ghost.x,top:ghost.y}}>{ghost.text}</div>}
   </div>;

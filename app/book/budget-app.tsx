@@ -179,10 +179,17 @@ function CategoryInput({
     />
   );
 }
-function openLinkedCard(url: string) {
-  if (!url.startsWith("fenu://board/")) return;
+function openNativeLink(url: string) {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return; }
+  if (parsed.protocol !== "fenu:") return;
+  if (parsed.host === "ask-ai") {
+    window.dispatchEvent(new Event("fenu:open-ai"));
+    return;
+  }
+  if (parsed.host !== "board") return;
   let id = "";
-  try { id = decodeURIComponent(url.slice("fenu://board/".length)); } catch { return; }
+  try { id = decodeURIComponent(parsed.pathname.slice(1)); } catch { return; }
   if (!id) return;
   (window as typeof window & { fenuPendingCard?: string }).fenuPendingCard = id;
   window.dispatchEvent(new CustomEvent("fenu:open-board", { detail: id }));
@@ -192,9 +199,9 @@ export default function BudgetApp() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let handle: { remove: () => Promise<void> } | undefined;
-    void CapacitorApp.addListener("appUrlOpen", ({ url }) => openLinkedCard(url)).then((listener) => { handle = listener; });
+    void CapacitorApp.addListener("appUrlOpen", ({ url }) => openNativeLink(url)).then((listener) => { handle = listener; });
     void CapacitorApp.getLaunchUrl().then((result) => {
-      if (result?.url) openLinkedCard(result.url);
+      if (result?.url) openNativeLink(result.url);
     }).catch(() => {});
     return () => { void handle?.remove(); };
   }, []);
@@ -341,19 +348,28 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   useEffect(() => {
     function openBoard(event: Event) {
       const id = (event as CustomEvent<string>).detail;
-      delete (window as typeof window & { fenuPendingCard?: string }).fenuPendingCard;
       const forward = () => setTimeout(() => window.dispatchEvent(new CustomEvent("fenu:open-card", { detail: id })), 0);
       if (page === "home") {
         forward();
         return;
       }
-      if (editingId && !window.confirm("Open the board and discard these unsaved edits?")) return;
+      if (editingId && !window.confirm("Open the board and discard these unsaved edits?")) {
+        delete (window as typeof window & { fenuPendingCard?: string }).fenuPendingCard;
+        return;
+      }
       goRef.current("home");
       forward();
     }
     window.addEventListener("fenu:open-board", openBoard);
     return () => window.removeEventListener("fenu:open-board", openBoard);
   }, [page, editingId]);
+  useEffect(() => {
+    function openAiConnector() {
+      setAiPack(buildAiReadyPack(budget));
+    }
+    window.addEventListener("fenu:open-ai", openAiConnector);
+    return () => window.removeEventListener("fenu:open-ai", openAiConnector);
+  }, [budget]);
   function openExpense(expense: Expense, trigger?: HTMLButtonElement) {
     if (editingId === expense.id) {
       spendingForm.current?.scrollIntoView({ block: "start" });

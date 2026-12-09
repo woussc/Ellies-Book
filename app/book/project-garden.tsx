@@ -54,8 +54,7 @@ export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,o
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
   return <div className="project-garden">
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} periodControls={periodControls} tools={<>
-      <button className="outline-button" onClick={onAskAi}>Ask AI</button>
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onAskAi={onAskAi} periodControls={periodControls} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
     </>}/>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
