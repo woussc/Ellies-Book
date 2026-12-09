@@ -442,7 +442,9 @@ struct FenuHomeWidgetEntryView: View {
     }
 
     private func widgetLink(_ block: FenuWidgetBlock) -> URL {
-        let id = block.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? block.id
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/")
+        let id = block.id.addingPercentEncoding(withAllowedCharacters: allowed) ?? block.id
         return URL(string: "fenu://board/\(id)") ?? URL(string: "fenu://board")!
     }
 
