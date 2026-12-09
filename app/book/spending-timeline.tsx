@@ -45,7 +45,7 @@ function TimelineStrip({ timeline, selectedDate, onSelectDate }: { timeline: Tim
 
 function CalendarCell({ cell, selectedDate, onSelectDate }: { cell: TimelineCalendarCell; selectedDate: string | null; onSelectDate: (date: string | null) => void }) {
   const day = cell.day, selected = selectedDate === cell.date, today = localDate() === cell.date;
-  if (!cell.inPeriod) return <div className={`timeline-calendar-cell outside${cell.inMonth ? '' : ' other-month'}`} aria-hidden="true"><span>{Number(cell.date.slice(8))}</span></div>;
+  if (!cell.inPeriod || !cell.inMonth) return <div className={`timeline-calendar-cell outside${cell.inMonth ? '' : ' other-month'}`} aria-hidden="true"><span>{Number(cell.date.slice(8))}</span></div>;
   const visible = day.entries.slice(0, 2);
   return <button type="button" className={`timeline-calendar-cell${selected ? ' selected' : ''}${today ? ' today' : ''}${cell.inMonth ? '' : ' other-month'}`} aria-pressed={selected} aria-label={dayDescription(day)} onClick={() => onSelectDate(selected ? null : cell.date)}>
     <span className="timeline-calendar-date">{Number(cell.date.slice(8))}</span>
