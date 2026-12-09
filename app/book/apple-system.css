@@ -409,6 +409,10 @@ textarea:focus,
   color: var(--muted);
 }
 
+.budget-grid-node .signal-chart {
+  color: var(--text);
+}
+
 .budget-grid-node .signal-card-heading .money,
 .budget-grid-node .signal-chart .money {
   color: var(--text);
