@@ -46,6 +46,9 @@ test('calendar months align week cells to period and month boundaries',()=>{
  assert.equal(month.weeks.at(-1).at(-1).inPeriod,false);
  budget.startDate='2026-01-15';budget.endDate='2026-03-02';
  assert.deepEqual(timelineCalendarMonths(budget).map(m=>m.key),['2026-01','2026-02','2026-03']);
+ budget.startDate='2026-01-01';budget.endDate='2027-02-04';
+ assert.equal(spendingTimeline(budget).length,400,'Long periods keep every spending day');
+ assert.equal(timelineCalendarMonths(budget).length,14,'Long periods keep every calendar month');
 });
 
 test('statement provenance exposes reviewed extraction without resurrecting undone batches',()=>{

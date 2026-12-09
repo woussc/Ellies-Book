@@ -16,7 +16,7 @@ export function addTimelineDays(date, count) {
 export function timelineRange(budget) {
   if (!valid(budget.startDate) || !valid(budget.endDate) || budget.startDate > budget.endDate) return null;
   const days = [];
-  for (let date = budget.startDate; date <= budget.endDate && days.length < 366; date = addTimelineDays(date, 1)) days.push(date);
+  for (let date = budget.startDate; date <= budget.endDate; date = addTimelineDays(date, 1)) days.push(date);
   return { start: budget.startDate, end: budget.endDate, days };
 }
 
@@ -69,7 +69,7 @@ export function timelineCalendarMonths(budget) {
   const byDate = Object.fromEntries(timeline.map(day => [day.date, day]));
   const result = [];
   const endKey = monthKey(budget.endDate);
-  for (let key = monthKey(budget.startDate); key <= endKey && result.length < 14; key = nextMonth(key)) {
+  for (let key = monthKey(budget.startDate); key <= endKey; key = nextMonth(key)) {
     const first = monthStart(key), last = addTimelineDays(monthStart(nextMonth(key)), -1);
     const leading = utc(first).getUTCDay();
     const start = addTimelineDays(first, -leading);
