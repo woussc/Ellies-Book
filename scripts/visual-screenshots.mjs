@@ -187,6 +187,48 @@ async function checkNoteModes(page) {
   await page.getByRole('button',{name:'Back to project',exact:true}).click();
 }
 
+
+async function checkEntriesTimeline(page, viewport) {
+  const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
+  await navigate(page, "Entries", "Entries");
+  const before = await stored();
+  const timeline = page.locator('.spending-timeline');
+  await timeline.waitFor();
+  assert.equal(await page.getByLabel('Viewing period',{exact:true}).inputValue(),'2026-11','The example period picker and spending timeline must describe the same period');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),'Entries timeline must not create horizontal page overflow');
+  await timeline.getByRole('button',{name:/Nov 1, 2026: 1 entry/}).click();
+  assert.equal(await page.locator('.expense-row').count(),1,'Timeline day selection filters the accessible entry list');
+  assert.match(await page.locator('.expense-row').first().innerText(),/November rent/);
+  assert.match(await page.locator('.section-heading span').innerText(),/^1 of 4 entries/);
+  await timeline.getByRole('button',{name:/Clear Nov 1/}).click();
+  assert.equal(await page.locator('.expense-row').count(),4,'Clearing the timeline date restores every entry');
+  await timeline.getByRole('button',{name:'Calendar',exact:true}).click();
+  await page.locator('.timeline-calendar-grid').waitFor();
+  await timeline.getByRole('button',{name:/Nov 20, 2026: 1 entry/}).click();
+  assert.equal(await page.locator('.expense-row').count(),1,'Calendar day selection filters the same entry list');
+  assert.match(await page.locator('.expense-row').first().innerText(),/Internet bill/);
+  await page.waitForFunction(() => {
+    const selected = document.querySelector('.timeline-calendar-cell.selected');
+    return selected && getComputedStyle(selected).backgroundColor !== 'rgb(255, 255, 255)';
+  });
+  await page.screenshot({ path: `${OUT_DIR}/${viewport.label}-entries-calendar.png`, fullPage: true });
+  await timeline.getByRole('button',{name:/Clear Nov 20/}).click();
+
+  await page.getByRole('button',{name:'Add entry',exact:true}).click();
+  await page.waitForFunction(() => document.activeElement === document.querySelector('.spending-form input'));
+  await page.getByRole('textbox',{name:'What’s it for?',exact:true}).fill('Internet bill copy');
+  await page.getByRole('spinbutton',{name:'Spending amount',exact:true}).fill('65');
+  await page.getByRole('textbox',{name:'Date',exact:true}).fill('2026-11-21');
+  await page.locator('.reconciliation-notice').waitFor();
+  await page.getByRole('button',{name:/Review “Internet bill”/}).click();
+  await page.getByRole('heading',{name:'Edit entry',exact:true}).waitFor();
+  await page.locator('.spending-form').getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.getByRole('heading',{name:'Add entry',exact:true}).waitFor();
+  assert.equal(await page.getByRole('textbox',{name:'What’s it for?',exact:true}).inputValue(),'Internet bill copy','Reviewing a possible match must preserve the unfinished entry draft');
+  await page.locator('.spending-form').getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.deepEqual(await stored(),before,'Timeline, calendar and reconciliation review must not change records or money');
+}
+
 async function checkRemovedCategory(page, viewport) {
   await page.locator('[data-folio-content="category-4"] .folio-grid-open').click();
   await page.getByRole("heading", { name: "A little extra", exact: true }).waitFor();
@@ -436,6 +478,7 @@ async function main() {
       await checkBoardLayout(page, vp);
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
+      await checkEntriesTimeline(page, vp);
       await checkReportAndAudit(page);
       await navigate(page, "Your board", "Board");
       await checkRemovedCategory(page, vp);

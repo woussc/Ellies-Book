@@ -43,6 +43,8 @@ import {budgetMonth,carryoverStatus,confirmBudgetStart,previousBudgetPeriod} fro
 import {displayDate,RepeatEditor,RepeatTiming} from './repeat-entry';
 import {openPeriod,periodId,repeatTiming,saveRepeatingEntry,skipOccurrence,stopRepeating,type RepeatOptions} from './repeat-model.mjs';
 import {SignalIcon} from "./signal-display";
+import SpendingTimeline, {ReconciliationNotice} from "./spending-timeline";
+import {statementEntryProvenance,timelineFilterEntries} from "./spending-timeline-model.mjs";
 import { BookSetup, BooksPage } from "./library-pages";
 import { ActivityPage, ProfilePage, initials } from "./account-pages";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
@@ -241,6 +243,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const draftCategory=suggestion?.categoryId||draft.categoryId||budget.categories[0]?.id||'';
   const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   const [entryFilter, setEntryFilter] = useState("all");
+  const [selectedEntryDate, setSelectedEntryDate] = useState<string | null>(null);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [repeatDraft,setRepeatDraft]=useState<RepeatOptions>({frequency:'none',endDate:'',scope:'this'});
   const [confirmStop,setConfirmStop]=useState(false);
@@ -253,16 +256,22 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const spendingForm = useRef<HTMLFormElement>(null);
   const entryNotice = useRef<HTMLDivElement>(null);
   const editingTrigger = useRef<HTMLButtonElement | null>(null);
+  const restoreAddingEntry = useRef(false);
   const entriesHeading = useRef<HTMLHeadingElement>(null);
   const removalHeading = useRef<HTMLHeadingElement>(null);
   const removeTrigger = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const t = totals(budget);
+  const visibleExpenses = timelineFilterEntries([...budget.expenses].reverse(), entryFilter, selectedEntryDate);
+  const entryProvenance = statementEntryProvenance(budget);
   const origin=carryoverStatus(budget),sourcePeriod=previousBudgetPeriod(budget);
   const allocated = budget.categories.reduce((s, c) => s + c.amount, 0);
   const unassigned = round(budget.total - allocated);
   const notify = (text: string, kind: ToastKind = "success") =>
     setToast({ text, kind });
+  useEffect(() => {
+    setSelectedEntryDate(null);
+  }, [budget.id, budget.period, budget.startDate, budget.endDate]);
   useEffect(() => {
     if (!toast) return;
     if (toast.kind === "error") return;
@@ -310,7 +319,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     // Opening an entry is not consent to the pending learn offer.
     setLearnPayee(null);
     setAddingEntry(false);
-    if (!editingId) {newEntryDraft.current = draft;newRepeatDraft.current=repeatDraft;newCategoryManual.current=categoryManual;newReceiptDraft.current=receiptDraft;}
+    if (!editingId) {restoreAddingEntry.current=addingEntry;newEntryDraft.current = draft;newRepeatDraft.current=repeatDraft;newCategoryManual.current=categoryManual;newReceiptDraft.current=receiptDraft;}
     receiptBaseline.current = JSON.stringify(expense);
     setReceiptDraft({ids: [...(expense.receiptIds ?? [])], assets: []});
     setReceiptSaveError('');setPhotoBusy(false);
@@ -329,6 +338,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }
   function closeExpense(returnFocus = true) {
     setEditingId(null);
+    setAddingEntry(restoreAddingEntry.current);
+    restoreAddingEntry.current=false;
     setConfirmRemoval(false);
     setConfirmStop(false);
     setRepeatDraft(newRepeatDraft.current);
@@ -1122,6 +1133,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                           }
                         />
                       </label>
+                      <ReconciliationNotice entries={budget.expenses} draft={draft} excludeId={editingId} onReview={openExpense}/>
                       <label className="field">Entry note (Markdown)
                         <textarea maxLength={50000} rows={5} value={draft.notes} onChange={e=>setDraft({...draft, notes:e.target.value})} placeholder="Details, receipt reference or [[related entry]]" />
                       </label>
@@ -1174,11 +1186,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </fieldset>
                     </form>}
                     <section className="recent-spending">
+                      <SpendingTimeline budget={budget} selectedDate={selectedEntryDate} onSelectDate={setSelectedEntryDate}/>
                       <div className="entry-filters" role="group" aria-label="Filter entries">{["all","planned","committed","paid"].map(s=><button key={s} className="outline-button" aria-pressed={entryFilter===s} onClick={()=>setEntryFilter(s)}>{s[0].toUpperCase()+s.slice(1)}</button>)}</div>
                       <div className="section-heading">
                         <h2 ref={entriesHeading} tabIndex={-1}>In your book</h2>
                         <span>
-                          {budget.expenses.length}{" "}
+                          {selectedEntryDate||entryFilter!=="all"?`${visibleExpenses.length} of `:""}{budget.expenses.length}{" "}
                           {budget.expenses.length === 1 ? "entry" : "entries"}
                         </span>
                       </div>
@@ -1191,13 +1204,20 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                             belong.
                           </p>
                         </div>
+                      ) : !visibleExpenses.length ? (
+                        <div className="empty-state">
+                          <Icon name="book" size={40} />
+                          <h3>No entries match this view.</h3>
+                          <p>Clear the date or choose another stage filter.</p>
+                          {selectedEntryDate&&<button type="button" className="outline-button" onClick={()=>setSelectedEntryDate(null)}>Clear date</button>}
+                        </div>
                       ) : (
-                        [...budget.expenses].reverse().filter(e=>entryFilter==="all" || e.status===entryFilter).map((e) => (
+                        visibleExpenses.map((e) => (
                           <article className="expense-row" key={e.id}>
                             <button
                               type="button"
                               className={`expense-edit${editingId === e.id ? " is-editing" : ""}`}
-                              aria-label={`Edit ${e.description}, ${money(e.amount)}, ${e.status}`}
+                              aria-label={`Edit ${e.description}, ${money(e.amount)}, ${e.status}${entryProvenance[e.id]?`, ${entryProvenance[e.id].kind === "match" ? "matched bill" : entryProvenance[e.id].kind === "link" ? "linked payment" : "imported"} from ${entryProvenance[e.id].accountLabel}`:""}`}
                               aria-pressed={editingId === e.id}
                               onClick={(event) => openExpense(e, event.currentTarget)}
                             >
@@ -1217,6 +1237,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                               <Stage value={e.status}/>
                             </span>
                             <RepeatTiming budget={budget} entry={e}/>
+                            {entryProvenance[e.id]&&<span className={`entry-provenance ${entryProvenance[e.id].kind}`} title={entryProvenance[e.id].bankDescription||undefined}><SignalIcon kind="paid" size={13}/>{entryProvenance[e.id].kind==='match'?'Matched bill':entryProvenance[e.id].kind==='link'?'Linked payment':'Imported'} · {entryProvenance[e.id].accountLabel}{entryProvenance[e.id].bankDescription&&<> · <span className="entry-provenance-source">{entryProvenance[e.id].bankDescription}</span></>}</span>}
                             <ReceiptCount entry={e}/>
                             <span className="expense-edit-label">{editingId === e.id ? "Editing entry" : "Edit entry"}<Icon name="arrow" size={15} /></span>
                             </button>
