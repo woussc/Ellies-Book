@@ -96,9 +96,11 @@ export function restoreFolioRects(rects,wanted,previouslyHidden,columns,maxRows)
 }
 // Only deliberate changes cross from responsive content space into storage.
 // In particular, an untouched peer must return to its authored slot later.
+// A displaced peer is saved as one coherent content-space coordinate; mixing
+// a displayed column with an older authored row can overlap the edited card.
 export function mergeFolioPlacement(authored,before,after,editedId){
  // Automatic h is a last-measured hint for restoration while unmounted, not an authored size.
- return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;const edited=source.id===editedId,heightChanged=edited&&a.h!==b.h;return {...source,x:edited||a.x!==b.x?b.x:source.x,y:edited||a.y!==b.y?b.y:source.y,w:edited&&a.w!==b.w?b.w:source.w,h:heightChanged||source.heightEdited===false?b.h:source.h,...(heightChanged?{heightEdited:true}:{})};});
+ return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;const edited=source.id===editedId,moved=a.x!==b.x||a.y!==b.y,heightChanged=edited&&a.h!==b.h;return {...source,x:edited||moved?b.x:source.x,y:edited||moved?b.y:source.y,w:edited&&a.w!==b.w?b.w:source.w,h:heightChanged||source.heightEdited===false?b.h:source.h,...(heightChanged?{heightEdited:true}:{})};});
 }
 export function folioDragTarget(rect,edge,dx,dy,{pitch,rows,rowPitch,columns,maxRows,minW=1,minH=1}){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),r={...rect};
