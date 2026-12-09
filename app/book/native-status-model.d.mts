@@ -39,6 +39,7 @@ export interface NativeWidgetBlock {
   webSpan: number;
 }
 export interface NativeBudgetSnapshot {
+  bookId: string;
   bookName: string;
   period: string;
   currency: string;

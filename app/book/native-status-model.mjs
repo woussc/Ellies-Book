@@ -104,6 +104,7 @@ export function nativeWidgetBlocks(budget) {
 export function nativeBudgetSnapshot(budget, now = Date.now()) {
   const total = totals(budget);
   return {
+    bookId: budget.id || "",
     bookName: budget.name || "Fenu budget",
     period: budget.period || "Current period",
     currency: "USD",

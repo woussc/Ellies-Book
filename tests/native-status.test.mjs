@@ -9,6 +9,7 @@ test("native budget snapshot mirrors exact totals without mutating the book", ()
   const before = structuredClone(budget);
   const snapshot = nativeBudgetSnapshot(budget, 1796800000000);
   const expected = totals(budget);
+  assert.equal(snapshot.bookId, budget.id);
   assert.equal(snapshot.bookName, budget.name);
   assert.equal(snapshot.period, budget.period);
   assert.equal(snapshot.remaining, expected.left);

@@ -75,6 +75,7 @@ struct FenuWidgetBlock: Codable, Hashable {
 }
 
 struct FenuWidgetSnapshot: Codable, Hashable {
+    var bookId: String?
     var bookName: String
     var period: String
     var currency: String

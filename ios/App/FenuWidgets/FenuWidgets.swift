@@ -351,7 +351,12 @@ struct FenuHomeWidgetEntryView: View {
 
     private func blocks(_ snapshot: FenuWidgetSnapshot) -> [FenuWidgetBlock] {
         let all = snapshot.widgetBlocks
-        if let selectedBlockId, let selected = all.first(where: { $0.id == selectedBlockId }) {
+        if let selectedBlockId {
+            guard let separator = selectedBlockId.firstIndex(of: "|") else { return [] }
+            let bookId = String(selectedBlockId[..<separator])
+            let blockId = String(selectedBlockId[selectedBlockId.index(after: separator)...])
+            guard bookId == (snapshot.bookId ?? ""),
+                  let selected = all.first(where: { $0.id == blockId && $0.pulled }) else { return [] }
             return [selected]
         }
         let pulled = all.filter(\.pulled)
@@ -433,7 +438,7 @@ struct FenuHomeWidgetEntryView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Fenu", systemImage: "book.closed")
                 .font(.headline)
-            Text("Open Fenu once to place your budget here.")
+            Text("Open Fenu once, or pull this card out again.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -468,8 +473,10 @@ struct FenuBlockQuery: EntityQuery {
     }
 
     private func allBlocks() -> [FenuBlockEntity] {
-        (FenuWidgetSnapshot.stored()?.widgetBlocks ?? []).map { block in
-            FenuBlockEntity(id: block.id, title: block.title, subtitle: block.ownerName)
+        guard let snapshot = FenuWidgetSnapshot.stored() else { return [] }
+        let bookId = snapshot.bookId ?? ""
+        return snapshot.widgetBlocks.filter(\.pulled).map { block in
+            FenuBlockEntity(id: "\(bookId)|\(block.id)", title: block.title, subtitle: block.ownerName)
         }
     }
 }
