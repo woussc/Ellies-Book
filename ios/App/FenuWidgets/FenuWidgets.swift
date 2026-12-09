@@ -276,7 +276,7 @@ private struct FenuBlockCard: View {
                 }
             }
 
-            Text(block.section == "entries" ? "\(block.count) \(block.count == 1 ? "entry" : "entries")" : widgetMoney(block.amount, currency: currency))
+            Text(block.section == "entries" ? "\(block.count) \(block.count == 1 ? "entry" : "entries")" : (block.amountLabel ?? widgetMoney(block.amount, currency: currency)))
                 .font((detail == 0 ? Font.title3 : Font.system(.title, design: .rounded)).weight(.bold))
                 .minimumScaleFactor(0.55)
                 .lineLimit(1)

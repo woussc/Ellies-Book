@@ -59,6 +59,7 @@ struct FenuWidgetBlock: Codable, Hashable {
     var title: String
     var label: String
     var amount: Double
+    var amountLabel: String?
     var count: Int
     var display: String
     var kind: String

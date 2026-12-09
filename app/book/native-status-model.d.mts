@@ -24,6 +24,7 @@ export interface NativeWidgetBlock {
   title: string;
   label: string;
   amount: number;
+  amountLabel: string | null;
   count: number;
   display: string;
   kind: string;

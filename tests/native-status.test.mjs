@@ -43,3 +43,12 @@ test("native widget blocks mirror pulled board cards with exact entries and disp
   assert.equal(blocks.at(-1).pulled, false);
   assert.deepEqual(budget, before);
 });
+
+test("native widget blocks preserve not-set budget amounts", () => {
+  const source = changeFolio(exampleBudget(), { type: "lift", owner: "budget", section: "left" });
+  const budget = { ...source, total: 0, budgetSet: false };
+  const blocks = nativeBudgetSnapshot(budget).blocks;
+  assert.equal(blocks[0].section, "left");
+  assert.equal(blocks[0].amountLabel, "Not set");
+  assert.equal(blocks.at(-1).amountLabel, "Not set");
+});
