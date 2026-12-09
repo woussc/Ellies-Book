@@ -169,7 +169,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const displaySource=source&&Object.keys(stack?.sources??{}).find(id=>stack?.sources?.[id]===source);
  const displayName=stack?source?.name:(selected==='budget'?'Budget':cards.find(c=>c.id===selected)?.name);
  const selectedRect=!stack&&visible.find(r=>r.id===selected);
- const plannedOnly=selected===plannedCardId,widthLimited=!!(selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected))));
+ const plannedOnly=!stack&&selected===plannedCardId,widthLimited=!!(selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected))));
  const chosenDisplay=signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
  const display=plannedOnly||widthLimited?'values':safeDisplay(budget,displayOwner,chosenDisplay,source?.section);
  const displayChoices=plannedOnly?(['values'] as const):signalOptions(displayOwner,source?.section);

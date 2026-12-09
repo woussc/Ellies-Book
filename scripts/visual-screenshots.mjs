@@ -295,6 +295,16 @@ async function checkBoardLayout(page, viewport) {
   await page.getByRole('button',{name:'Finish editing sections',exact:true}).click();
   await page.getByRole('button',{name:'Pull out Planned from Budget',exact:true}).click();
   assert.equal(await page.locator('.folio-window').count(),1);
+  await page.getByRole('button',{name:'Arrange Budget sections',exact:true}).click();
+  await page.locator('.folio-window h2').click();
+  const liftedDisplay=page.getByRole('combobox',{name:/^Display for /});
+  assert.equal(await liftedDisplay.count(),1,'A selected pulled-out section has one display picker');
+  assert.equal(await liftedDisplay.isDisabled(),false,'A pulled-out Planned section can change displays');
+  const comparison=liftedDisplay.locator('option[value="comparison"]');
+  assert.equal(await comparison.isDisabled(),false,'Planned estimates support Comparison without paid entries');
+  await liftedDisplay.selectOption('comparison');
+  await page.locator('.folio-window .signal-comparison').waitFor();
+  await page.getByRole('button',{name:'Finish editing sections',exact:true}).click();
   await page.getByRole('button',{name:'Return Planned to Budget',exact:true}).click();
   assert.equal(await page.locator('.folio-window').count(),0);
   await page.getByRole('button',{name:'Back to project',exact:true}).click();
