@@ -79,10 +79,13 @@ final class FenuMcpServer {
     private(set) var running = false
     private(set) var allowLan = false
     private(set) var port = 0
+    private var shouldRun = false
+    private var starting = false
     var evaluator: ((String, @escaping (String?) -> Void) -> Void)?
 
     func start(allowLan: Bool, completion: @escaping (Result<Int, Error>) -> Void) {
-        stop()
+        pause()
+        shouldRun = true
         self.allowLan = allowLan
         do {
             token = try FenuKeychain.connectorToken()
@@ -96,16 +99,19 @@ final class FenuMcpServer {
             let listener = try NWListener(using: parameters, on: endpointPort)
             self.listener = listener
             var finished = false
+            starting = true
             listener.stateUpdateHandler = { [weak self] state in
                 guard let self, !finished else { return }
                 switch state {
                 case .ready:
                     finished = true
+                    self.starting = false
                     self.running = true
                     self.port = Int(listener.port?.rawValue ?? self.preferredPort)
                     completion(.success(self.port))
                 case .failed(let error):
                     finished = true
+                    self.starting = false
                     self.running = false
                     completion(.failure(error))
                 case .cancelled:
@@ -123,11 +129,25 @@ final class FenuMcpServer {
         }
     }
 
-    func stop() {
+    private func pause() {
         listener?.cancel()
         listener = nil
         running = false
         port = 0
+    }
+
+    func stop() {
+        shouldRun = false
+        pause()
+    }
+
+    func pauseForBackground() {
+        pause()
+    }
+
+    func resumeIfNeeded() {
+        guard shouldRun, !running, !starting else { return }
+        start(allowLan: allowLan) { _ in }
     }
 
     var statusToken: String {
@@ -310,6 +330,7 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         UserDefaults(suiteName: FenuWidgetStore.appGroup)?.set(json, forKey: FenuWidgetStore.snapshotKey)
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuHomeWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuBlockWidget")
         if #available(iOS 16.1, *) {
             let state = snapshot.state
             Task {

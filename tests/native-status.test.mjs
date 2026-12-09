@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { exampleBudget, totals } from "../app/book/model.mjs";
+import { changeFolio } from "../app/book/folio-model.mjs";
 import { nativeBudgetSnapshot } from "../app/book/native-status-model.mjs";
 
 test("native budget snapshot mirrors exact totals without mutating the book", () => {
@@ -17,5 +18,27 @@ test("native budget snapshot mirrors exact totals without mutating the book", ()
   assert.notEqual(snapshot.planned, expected.plan, "widget Planned must not reuse category allocations when they differ");
   assert.equal(snapshot.committedCount, budget.expenses.filter((entry) => entry.status === "committed").length);
   assert.equal(snapshot.updatedAt, 1796800000);
+  assert.deepEqual(budget, before);
+  assert.ok(snapshot.blocks.length >= 1);
+  const overview = snapshot.blocks.at(-1);
+  assert.equal(overview.id, "budget/overview");
+  assert.equal(overview.display, "ring");
+  assert.deepEqual(overview.ring, { amount: expected.left, basis: budget.total });
+});
+
+test("native widget blocks mirror pulled board cards with exact entries and display context", () => {
+  const budget = changeFolio(exampleBudget(), { type: "lift", owner: "budget", section: "paid" });
+  const before = structuredClone(budget);
+  const blocks = nativeBudgetSnapshot(budget).blocks;
+  const paid = blocks[0];
+  assert.equal(paid.id, "budget/section:paid");
+  assert.equal(paid.ownerName, "Budget");
+  assert.equal(paid.title, "Paid");
+  assert.equal(paid.amount, totals(budget).spent);
+  assert.equal(paid.count, budget.expenses.filter((entry) => entry.status === "paid").length);
+  assert.equal(paid.display, "values");
+  assert.deepEqual(paid.entries.map((entry) => [entry.description, entry.amount, entry.status]), budget.expenses.filter((entry) => entry.status === "paid").map((entry) => [entry.description, entry.amount, entry.status]));
+  assert.equal(paid.figures.left, totals(budget).left);
+  assert.equal(blocks.at(-1).pulled, false);
   assert.deepEqual(budget, before);
 });

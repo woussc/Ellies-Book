@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -34,86 +35,398 @@ struct FenuWidgetProvider: TimelineProvider {
     }
 }
 
-struct FenuHomeWidgetEntryView: View {
-    @Environment(\.widgetFamily) private var family
-    let entry: FenuWidgetEntry
+private extension Color {
+    init?(hex: String) {
+        guard hex.count == 7, hex.hasPrefix("#"), let value = UInt64(hex.dropFirst(), radix: 16) else { return nil }
+        self.init(
+            red: Double((value >> 16) & 0xff) / 255,
+            green: Double((value >> 8) & 0xff) / 255,
+            blue: Double(value & 0xff) / 255
+        )
+    }
+}
+
+private func widgetMoney(_ value: Double, currency: String) -> String {
+    value.formatted(.currency(code: currency))
+}
+
+private func stageColor(_ stage: String) -> Color {
+    switch stage {
+    case "planned": return .purple
+    case "committed": return .blue
+    case "paid": return .green
+    case "left": return .teal
+    default: return .secondary
+    }
+}
+
+private func stageIcon(_ stage: String) -> String {
+    switch stage {
+    case "planned": return "sparkles"
+    case "committed": return "clock"
+    case "paid": return "checkmark.circle"
+    case "entries": return "list.bullet"
+    case "left": return "circle.lefthalf.filled"
+    default: return "square.grid.2x2"
+    }
+}
+
+private func blockBackground(_ block: FenuWidgetBlock) -> Color {
+    if let custom = Color(hex: block.color) { return custom.opacity(0.17) }
+    switch block.kind {
+    case "home": return Color(red: 0.914, green: 0.945, blue: 1.0)
+    case "everyday": return Color(red: 0.867, green: 0.957, blue: 0.984)
+    case "travel": return Color(red: 0.937, green: 0.902, blue: 1.0)
+    case "together": return Color(red: 0.976, green: 0.902, blue: 0.949)
+    case "category": return Color(red: 0.929, green: 0.941, blue: 0.98)
+    default: return Color(.secondarySystemBackground)
+    }
+}
+
+private func blockInk(_ block: FenuWidgetBlock) -> Color {
+    switch block.kind {
+    case "home": return Color(red: 0.157, green: 0.373, blue: 0.737)
+    case "everyday": return Color(red: 0.102, green: 0.42, blue: 0.525)
+    case "travel": return Color(red: 0.451, green: 0.259, blue: 0.71)
+    case "together": return Color(red: 0.62, green: 0.231, blue: 0.486)
+    case "category": return Color(red: 0.267, green: 0.325, blue: 0.518)
+    default: return .primary
+    }
+}
+
+private struct FenuStageLabel: View {
+    let stage: String
+    let title: String
 
     var body: some View {
-        if let snapshot = entry.snapshot {
+        Label(title, systemImage: stageIcon(stage))
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(stageColor(stage))
+            .lineLimit(1)
+    }
+}
+
+private struct FenuBlockEntries: View {
+    let block: FenuWidgetBlock
+    let currency: String
+    let rows: Int
+
+    var body: some View {
+        if !block.entries.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(Array(block.entries.prefix(rows).enumerated()), id: \.offset) { _, entry in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: stageIcon(entry.status))
+                            .font(.caption2)
+                            .foregroundStyle(stageColor(entry.status))
+                        Text(entry.description)
+                            .font(.caption)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(widgetMoney(entry.amount, currency: currency))
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct FenuComparisonChart: View {
+    let rows: [FenuWidgetComparisonRow]
+    let currency: String
+    let limit: Int
+
+    var body: some View {
+        let shown = Array(rows.prefix(limit))
+        if !shown.isEmpty {
+            VStack(alignment: .leading, spacing: 7) {
+                ForEach(Array(shown.enumerated()), id: \.offset) { _, row in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(row.label).font(.caption2).lineLimit(1)
+                            Spacer(minLength: 6)
+                            Text(widgetMoney(row.amount, currency: currency)).font(.caption2.weight(.semibold)).lineLimit(1)
+                        }
+                        GeometryReader { proxy in
+                            let maxAmount = max(shown.map(\.amount).max() ?? 0, 0.01)
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color(.systemGray5))
+                                Capsule().fill(stageColor(row.stage))
+                                    .frame(width: max(3, proxy.size.width * CGFloat(row.amount / maxAmount)))
+                            }
+                        }
+                        .frame(height: 6)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct FenuHistoryChart: View {
+    let history: FenuWidgetHistory
+    let currency: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            GeometryReader { proxy in
+                let points = history.points
+                let maximum = max(points.map(\.amount).max() ?? 0, 0.01)
+                Path { path in
+                    for (index, point) in points.enumerated() {
+                        let x = points.count == 1 ? proxy.size.width / 2 : proxy.size.width * CGFloat(index) / CGFloat(points.count - 1)
+                        let y = proxy.size.height * (1 - CGFloat(point.amount / maximum))
+                        if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                        else { path.addLine(to: CGPoint(x: x, y: y)) }
+                    }
+                }
+                .stroke(Color.green, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+            .frame(height: 44)
+            HStack {
+                Text(history.start).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Spacer()
+                Text(widgetMoney(history.amount, currency: currency)).font(.caption2.weight(.semibold)).lineLimit(1)
+                Spacer()
+                Text(history.end).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+}
+
+private struct FenuRingChart: View {
+    let ring: FenuWidgetRing
+    let currency: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle().stroke(Color(.systemGray5), lineWidth: 7)
+                Circle()
+                    .trim(from: 0, to: min(max(ring.amount / max(ring.basis, 0.01), 0), 1))
+                    .stroke(Color.teal, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text(widgetMoney(ring.amount, currency: currency))
+                    .font(.caption.weight(.bold))
+                    .minimumScaleFactor(0.55)
+                    .lineLimit(1)
+                    .padding(8)
+            }
+            .frame(width: 62, height: 62)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("left to spend").font(.caption2).foregroundStyle(.secondary)
+                Text("of \(widgetMoney(ring.basis, currency: currency))").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+}
+
+private struct FenuFigures: View {
+    let block: FenuWidgetBlock
+    let currency: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            figure("Planned", block.figures.planned, "planned")
+            figure("To pay", block.figures.committed, "committed")
+            figure("Paid", block.figures.paid, "paid")
+        }
+    }
+
+    private func figure(_ title: String, _ amount: Double, _ stage: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            FenuStageLabel(stage: stage, title: title)
+            Text(widgetMoney(amount, currency: currency))
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct FenuBlockCard: View {
+    let block: FenuWidgetBlock
+    let currency: String
+    var detail: Int = 1
+    var showsOpenCount: Int = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: detail == 0 ? 5 : 8) {
+            HStack(alignment: .top, spacing: 7) {
+                Image(systemName: stageIcon(block.section))
+                    .font(detail == 0 ? .caption : .subheadline)
+                    .foregroundStyle(blockInk(block))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(block.title)
+                        .font(detail == 0 ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Text(block.ownerName)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if block.pulled {
+                    Image(systemName: "arrow.up.forward.square")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Text(widgetMoney(block.amount, currency: currency))
+                .font((detail == 0 ? Font.title3 : Font.system(.title, design: .rounded)).weight(.bold))
+                .minimumScaleFactor(0.55)
+                .lineLimit(1)
+
+            HStack(spacing: 5) {
+                Text("\(block.count) \(block.count == 1 ? "entry" : "entries")")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                if block.overBudget {
+                    Label("Over by \(widgetMoney(block.overAmount, currency: currency))", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.red)
+                        .lineLimit(1)
+                }
+            }
+
+            if detail > 0 {
+                content
+            }
+            if detail > 0 {
+                FenuBlockEntries(block: block, currency: currency, rows: detail == 1 ? 1 : 2)
+            }
+            Spacer(minLength: 0)
+            if showsOpenCount > 1 {
+                Text("+\(showsOpenCount - 1) more open \(showsOpenCount == 2 ? "card" : "cards")")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(detail == 0 ? 10 : 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(blockBackground(block))
+        .clipShape(RoundedRectangle(cornerRadius: detail == 0 ? 14 : 18, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch block.display {
+        case "comparison":
+            FenuComparisonChart(rows: block.comparison, currency: currency, limit: detail == 1 ? 2 : 3)
+        case "history":
+            if let history = block.history {
+                FenuHistoryChart(history: history, currency: currency)
+            } else {
+                FenuFigures(block: block, currency: currency)
+            }
+        case "ring":
+            if let ring = block.ring {
+                FenuRingChart(ring: ring, currency: currency)
+            } else {
+                FenuFigures(block: block, currency: currency)
+            }
+        default:
+            FenuFigures(block: block, currency: currency)
+        }
+    }
+}
+
+struct FenuHomeWidgetEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    let snapshot: FenuWidgetSnapshot?
+    var selectedBlockId: String? = nil
+    var singleBlock = false
+
+    var body: some View {
+        if let snapshot {
+            content(snapshot)
+        } else {
+            empty
+        }
+    }
+
+    private func blocks(_ snapshot: FenuWidgetSnapshot) -> [FenuWidgetBlock] {
+        let all = snapshot.widgetBlocks
+        if let selectedBlockId, let selected = all.first(where: { $0.id == selectedBlockId }) {
+            return [selected]
+        }
+        let pulled = all.filter(\.pulled)
+        let preferred = pulled.isEmpty ? all.filter { !$0.pulled } : pulled
+        return singleBlock ? Array(preferred.prefix(1)) : preferred
+    }
+
+    @ViewBuilder
+    private func content(_ snapshot: FenuWidgetSnapshot) -> some View {
+        let blocks = blocks(snapshot)
+        if let first = blocks.first {
             switch family {
             case .systemMedium:
-                medium(snapshot)
+                medium(snapshot, blocks: blocks, first: first)
+            case .systemLarge:
+                large(snapshot, blocks: blocks)
             default:
-                small(snapshot)
+                small(snapshot, blocks: blocks, first: first)
             }
         } else {
             empty
         }
     }
 
-    private func small(_ snapshot: FenuWidgetSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(snapshot.bookName, systemImage: "book.closed")
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-            Text(snapshot.compactRemaining)
-                .font(.title2.weight(.bold))
-                .minimumScaleFactor(0.65)
-                .lineLimit(1)
-            Text(snapshot.budgetSet ? "left in \(snapshot.period)" : "budget not set")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            HStack(spacing: 5) {
-                Image(systemName: snapshot.committedCount != 0 ? "clock.badge.exclamationmark" : "checkmark.circle")
-                Text(snapshot.committedCount != 0 ? "\(snapshot.committedCount) to pay" : "All paid")
+    private func small(_ snapshot: FenuWidgetSnapshot, blocks: [FenuWidgetBlock], first: FenuWidgetBlock) -> some View {
+        FenuBlockCard(block: first, currency: snapshot.currency, detail: 0, showsOpenCount: blocks.count)
+            .padding(8)
+            .widgetURL(widgetLink(first))
+            .fenuWidgetBackground()
+    }
+
+    private func medium(_ snapshot: FenuWidgetSnapshot, blocks: [FenuWidgetBlock], first: FenuWidgetBlock) -> some View {
+        HStack(spacing: 10) {
+            Link(destination: widgetLink(first)) {
+                FenuBlockCard(block: first, currency: snapshot.currency, detail: blocks.count == 1 ? 2 : 1, showsOpenCount: blocks.count == 1 ? 0 : blocks.count - 1)
             }
-            .font(.caption.weight(.medium))
-            .foregroundStyle(snapshot.committedCount != 0 ? Color.blue : Color.green)
+            if blocks.count > 1 {
+                Link(destination: widgetLink(blocks[1])) {
+                    FenuBlockCard(block: blocks[1], currency: snapshot.currency, detail: 1)
+                }
+            }
         }
-        .padding()
+        .padding(10)
         .fenuWidgetBackground()
     }
 
-    private func medium(_ snapshot: FenuWidgetSnapshot) -> some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 7) {
-                Label(snapshot.bookName, systemImage: "book.closed")
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                Text(snapshot.compactRemaining)
-                    .font(.system(.title, design: .rounded).weight(.bold))
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                Text(snapshot.budgetSet ? "left in \(snapshot.period)" : "budget not set")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text("Updated \(snapshot.updatedDate.formatted(date: .omitted, time: .shortened))")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+    private func large(_ snapshot: FenuWidgetSnapshot, blocks: [FenuWidgetBlock]) -> some View {
+        let shown = Array(blocks.prefix(4))
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                cardLink(shown[0], snapshot: snapshot)
+                if shown.count > 1 { cardLink(shown[1], snapshot: snapshot) }
             }
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 8) {
-                amount("Paid", snapshot.money(snapshot.paid), "checkmark.circle", .green)
-                amount("To pay", snapshot.money(snapshot.committed), "clock", .blue)
-                amount("Planned", snapshot.money(snapshot.planned), "sparkles", .purple)
+            if shown.count > 2 {
+                HStack(spacing: 10) {
+                    cardLink(shown[2], snapshot: snapshot)
+                    if shown.count > 3 { cardLink(shown[3], snapshot: snapshot) }
+                }
+            } else if shown.count == 1 {
+                Spacer(minLength: 0)
             }
         }
-        .padding()
+        .padding(10)
         .fenuWidgetBackground()
     }
 
-    private func amount(_ label: String, _ value: String, _ icon: String, _ color: Color) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            Label(label, systemImage: icon)
-                .labelStyle(.titleAndIcon)
-                .font(.caption2)
-                .foregroundStyle(color)
-            Text(value)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
+    private func cardLink(_ block: FenuWidgetBlock, snapshot: FenuWidgetSnapshot) -> some View {
+        Link(destination: widgetLink(block)) {
+            FenuBlockCard(block: block, currency: snapshot.currency, detail: 2)
         }
+    }
+
+    private func widgetLink(_ block: FenuWidgetBlock) -> URL {
+        let id = block.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? block.id
+        return URL(string: "fenu://board/\(id)") ?? URL(string: "fenu://board")!
     }
 
     private var empty: some View {
@@ -129,16 +442,94 @@ struct FenuHomeWidgetEntryView: View {
     }
 }
 
+
+@available(iOSApplicationExtension 17.0, *)
+struct FenuBlockEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Budget block"
+    static var defaultQuery = FenuBlockQuery()
+
+    var id: String
+    var title: String
+    var subtitle: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(subtitle)")
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct FenuBlockQuery: EntityQuery {
+    func entities(for identifiers: [FenuBlockEntity.ID]) async throws -> [FenuBlockEntity] {
+        allBlocks().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [FenuBlockEntity] {
+        allBlocks()
+    }
+
+    private func allBlocks() -> [FenuBlockEntity] {
+        (FenuWidgetSnapshot.stored()?.widgetBlocks ?? []).map { block in
+            FenuBlockEntity(id: block.id, title: block.title, subtitle: block.ownerName)
+        }
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct SelectFenuBlockIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Choose budget block"
+    static var description = IntentDescription("Show one card pulled out in Fenu.")
+
+    @Parameter(title: "Block")
+    var block: FenuBlockEntity?
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct FenuConfiguredWidgetEntry: TimelineEntry {
+    let date: Date
+    let snapshot: FenuWidgetSnapshot?
+    let selectedBlockId: String?
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct FenuBlockWidgetProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> FenuConfiguredWidgetEntry {
+        FenuConfiguredWidgetEntry(date: .now, snapshot: nil, selectedBlockId: nil)
+    }
+
+    func snapshot(for configuration: SelectFenuBlockIntent, in context: Context) async -> FenuConfiguredWidgetEntry {
+        FenuConfiguredWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored(), selectedBlockId: configuration.block?.id)
+    }
+
+    func timeline(for configuration: SelectFenuBlockIntent, in context: Context) async -> Timeline<FenuConfiguredWidgetEntry> {
+        let entry = FenuConfiguredWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored(), selectedBlockId: configuration.block?.id)
+        return Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(30 * 60)))
+    }
+}
+
+@available(iOSApplicationExtension 17.0, *)
+struct FenuBlockWidget: Widget {
+    let kind = "FenuBlockWidget"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: kind, intent: SelectFenuBlockIntent.self, provider: FenuBlockWidgetProvider()) { entry in
+            FenuHomeWidgetEntryView(snapshot: entry.snapshot, selectedBlockId: entry.selectedBlockId, singleBlock: true)
+        }
+        .configurationDisplayName("Budget block")
+        .description("Place one budget card from Fenu on your Home Screen.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    }
+}
+
 struct FenuHomeWidget: Widget {
     let kind = "FenuHomeWidget"
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: FenuWidgetProvider()) { entry in
-            FenuHomeWidgetEntryView(entry: entry)
+            FenuHomeWidgetEntryView(snapshot: entry.snapshot)
         }
-        .configurationDisplayName("Budget snapshot")
-        .description("See room left, paid spending and bills still to pay.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .configurationDisplayName("Budget blocks")
+        .description("See the budget cards you pulled out in Fenu.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -215,6 +606,9 @@ struct FenuLiveActivityWidget: Widget {
 struct FenuWidgets: WidgetBundle {
     var body: some Widget {
         FenuHomeWidget()
+        if #available(iOSApplicationExtension 17.0, *) {
+            FenuBlockWidget()
+        }
         if #available(iOSApplicationExtension 16.1, *) {
             FenuLiveActivityWidget()
         }

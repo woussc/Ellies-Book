@@ -9,6 +9,8 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
+import { App as CapacitorApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import {
   advanceExpense,
   csvText,
@@ -177,7 +179,25 @@ function CategoryInput({
     />
   );
 }
+function openLinkedCard(url: string) {
+  if (!url.startsWith("fenu://board/")) return;
+  let id = "";
+  try { id = decodeURIComponent(url.slice("fenu://board/".length)); } catch { return; }
+  if (!id) return;
+  (window as typeof window & { fenuPendingCard?: string }).fenuPendingCard = id;
+  window.dispatchEvent(new CustomEvent("fenu:open-card", { detail: id }));
+}
+
 export default function BudgetApp() {
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let handle: { remove: () => Promise<void> } | undefined;
+    void CapacitorApp.addListener("appUrlOpen", ({ url }) => openLinkedCard(url)).then((listener) => { handle = listener; });
+    void CapacitorApp.getLaunchUrl().then((result) => {
+      if (result?.url) openLinkedCard(result.url);
+    }).catch(() => {});
+    return () => { void handle?.remove(); };
+  }, []);
   useEffect(() => watchNativeKeyboard(registerNativeShare), []);
   const book = useBook();
   useEffect(() => {

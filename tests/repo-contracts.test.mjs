@@ -82,6 +82,8 @@ test("native iOS capabilities are declared consistently", () => {
   const plist = fs.readFileSync(path.join(ROOT, "ios/App/App/Info.plist"), "utf8");
   assert.match(plist, /<key>NSSupportsLiveActivities<\/key>\s*<true\/>/);
   assert.match(plist, /NSAllowsLocalNetworking/);
+  assert.match(plist, /<string>fenu<\/string>/, "widgets must be able to deep-link into their board card");
+  assert.match(plist, /read-only MCP connector/, "local-network permission copy must describe the MCP connector honestly");
 
   const pbx = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
   assert.match(pbx, /name = FenuWidgets;/);
@@ -109,6 +111,18 @@ test("native iOS capabilities are declared consistently", () => {
   }
   assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
   assert.match(plugin, /await activity\.end\(dismissalPolicy: \.immediate\)/, "stale Live Activities must end before starting the current project");
+  assert.match(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "configurable board-block widgets must refresh when the book syncs");
+  assert.match(plugin, /NWListener/, "the native MCP connector must use a real network listener");
+  assert.match(plugin, /authorization.*Bearer/, "MCP connections must require the Keychain-backed bearer token");
+  assert.match(plugin, /resumeIfNeeded/, "the MCP connector must resume after a foreground return");
+  const scene = fs.readFileSync(path.join(ROOT, "ios/App/App/SceneDelegate.swift"), "utf8");
+  assert.match(scene, /sceneDidEnterBackground[\s\S]*pauseForBackground/, "scene lifecycle must pause the MCP listener in background");
+  assert.match(scene, /sceneDidBecomeActive[\s\S]*resumeIfNeeded/, "scene lifecycle must resume the MCP listener in foreground");
+
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  for (const required of ["FenuBlockWidget", "AppIntentConfiguration", "SelectFenuBlockIntent", "systemLarge", "FenuComparisonChart", "FenuHistoryChart", "FenuRingChart", "fenu://board/"]) {
+    assert.ok(widgets.includes(required), `widgets must include ${required}`);
+  }
 });
 
 

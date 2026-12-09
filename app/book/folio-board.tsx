@@ -24,7 +24,21 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   const custom = plan === 'Pro' ? budget.customization : undefined;
   const tint = (id:string) => cardTint(custom?.[id]?.color);
   useEffect(()=>{function cancel(e:KeyboardEvent){if(e.key==='Escape'&&gesture.current){gesture.current.cancelled=true;ignoreClick.current=true;setGhost(null);}}document.addEventListener('keydown',cancel);return()=>document.removeEventListener('keydown',cancel);},[]);
-  useEffect(()=>{const target=focusTarget.current;if(!target)return;const el=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===target);el?.focus({preventScroll:true});el?.scrollIntoView({block:'nearest'});focusTarget.current=null;},[view,owner]);
+  useEffect(()=>{
+    function openLinkedCard(id:string){
+      const target=view.windows.find(w=>w.sourceNodeId===id);
+      if(!target)return;
+      focusTarget.current=id;
+      if(owner===target.owner)setTimeout(()=>focusWindow(target.owner,target.section),0);
+      setOwner(target.owner);
+    }
+    function hear(event:Event){openLinkedCard((event as CustomEvent<string>).detail);}
+    window.addEventListener('fenu:open-card',hear);
+    const pending=(window as typeof window&{fenuPendingCard?:string}).fenuPendingCard;
+    if(pending){delete (window as typeof window&{fenuPendingCard?:string}).fenuPendingCard;openLinkedCard(pending);}
+    return()=>window.removeEventListener('fenu:open-card',hear);
+  },[view,owner]);
+  useEffect(()=>{const target=focusTarget.current;if(!target)return;const el=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===target);el?.focus({preventScroll:true});el?.scrollIntoView({block:'center'});focusTarget.current=null;},[view,owner]);
   if(owner && owner!=='budget' && !categories.some(c=>c.id===owner)){setOwner(null);setArranging(false);setNotice('');}
 
   function save(action:FolioAction){const ok=setBudget(b=>changeFolio(b,action));setNotice(ok?'Layout saved. Money is unchanged.':'Layout is only on this page. Download a backup before leaving.');}
@@ -35,7 +49,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   function cardLabel(section:string){return overBudget(section)?'Over by':sectionLabel(section);}
   function cardAmount(id:string,section:string){return overBudget(section)?-t.left:sectionAmount(budget,id,section);}
   function overState(id:string){const over=categoryOverage(budget,id);return over>0?<SignalWarning amount={over}/>:null;}
-  function focusWindow(id:string,section:string){const target=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===sourceId(id,section));target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'});}
+  function focusWindow(id:string,section:string){const target=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===sourceId(id,section));target?.focus({preventScroll:true});target?.scrollIntoView({block:'center'});}
   function lift(id:string,section:string){setActive(a=>({...a,[id]:null}));if(view.windows.some(w=>w.sourceNodeId===sourceId(id,section))){focusWindow(id,section);return;}focusTarget.current=sourceId(id,section);save({type:'lift',owner:id,section});setOwner(id);}
   function showSection(id:string,section:string){if(view.windows.some(w=>w.sourceNodeId===sourceId(id,section))){setActive(a=>({...a,[id]:null}));focusWindow(id,section);}else setActive(a=>({...a,[id]:a[id]===section?null:section}));}
   function start(e:PointerEvent<HTMLButtonElement>,id:string,section:string){if(e.button!==0)return;ignoreClick.current=false;gesture.current={x:e.clientX,y:e.clientY,owner:id,section};e.currentTarget.setPointerCapture(e.pointerId);}

@@ -22,6 +22,17 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.woussc.elliesbook</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fenu</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -71,7 +82,7 @@
     <key>NSSupportsLiveActivities</key>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Connect to an AI model running on your own device or local network when you choose that provider.</string>
+    <string>Let AI apps you choose connect to the read-only MCP connector on this device or your local network.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
       <key>NSAllowsLocalNetworking</key>

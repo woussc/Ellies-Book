@@ -8,6 +8,72 @@ enum FenuWidgetStore {
     static let snapshotKey = "fenu.widget.snapshot"
 }
 
+
+struct FenuWidgetEntryItem: Codable, Hashable {
+    var description: String
+    var amount: Double
+    var status: String
+    var date: String
+    var category: String
+    var note: Bool
+}
+
+struct FenuWidgetFigures: Codable, Hashable {
+    var approved: Double?
+    var planned: Double
+    var paid: Double
+    var committed: Double
+    var exposure: Double
+    var left: Double?
+    var count: Int
+}
+
+struct FenuWidgetComparisonRow: Codable, Hashable {
+    var label: String
+    var amount: Double
+    var stage: String
+}
+
+struct FenuWidgetHistoryPoint: Codable, Hashable {
+    var date: String
+    var amount: Double
+}
+
+struct FenuWidgetHistory: Codable, Hashable {
+    var start: String
+    var end: String
+    var amount: Double
+    var points: [FenuWidgetHistoryPoint]
+}
+
+struct FenuWidgetRing: Codable, Hashable {
+    var amount: Double
+    var basis: Double
+}
+
+struct FenuWidgetBlock: Codable, Hashable {
+    var id: String
+    var owner: String
+    var ownerName: String
+    var section: String
+    var title: String
+    var label: String
+    var amount: Double
+    var count: Int
+    var display: String
+    var kind: String
+    var color: String
+    var pulled: Bool
+    var overBudget: Bool
+    var overAmount: Double
+    var figures: FenuWidgetFigures
+    var entries: [FenuWidgetEntryItem]
+    var comparison: [FenuWidgetComparisonRow]
+    var history: FenuWidgetHistory?
+    var ring: FenuWidgetRing?
+    var webSpan: Int
+}
+
 struct FenuWidgetSnapshot: Codable, Hashable {
     var bookName: String
     var period: String
@@ -19,6 +85,7 @@ struct FenuWidgetSnapshot: Codable, Hashable {
     var planned: Double
     var committedCount: Int
     var updatedAt: TimeInterval
+    var blocks: [FenuWidgetBlock]?
 
     var state: FenuActivityContentState {
         FenuActivityContentState(
@@ -51,6 +118,10 @@ struct FenuWidgetSnapshot: Codable, Hashable {
 
     var updatedDate: Date {
         Date(timeIntervalSince1970: updatedAt)
+    }
+
+    var widgetBlocks: [FenuWidgetBlock] {
+        blocks ?? []
     }
 }
 
