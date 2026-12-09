@@ -41,18 +41,15 @@ function readResource(book, uri) {
  * serialized response, or null for notifications. It never writes the book.
  */
 export function createMcpRequestHandler(loadBook, unavailableMessage = "Could not read the current book.") {
-  return (body) => {
-    let request;
-    try { request = JSON.parse(body); }
-    catch { return JSON.stringify(jsonRpcError(null, -32700, "Could not read JSON.")); }
+  function handleOne(request) {
     if (!request || Array.isArray(request) || request.jsonrpc !== "2.0" || typeof request.method !== "string" ||
         (Object.hasOwn(request, "id") && !validId(request.id))) {
-      return JSON.stringify(jsonRpcError(null, -32600, "Invalid JSON-RPC request."));
+      return jsonRpcError(null, -32600, "Invalid JSON-RPC request.");
     }
     if (!Object.hasOwn(request, "id")) return null;
     const { id, method, params = {} } = request;
     if (!params || typeof params !== "object" || Array.isArray(params)) {
-      return JSON.stringify(jsonRpcError(id, -32602, "Parameters must be an object."));
+      return jsonRpcError(id, -32602, "Parameters must be an object.");
     }
     try {
       let result;
@@ -83,13 +80,26 @@ export function createMcpRequestHandler(loadBook, unavailableMessage = "Could no
         const text = readResource(loadBook(), params.uri);
         result = { contents: [{ uri: params.uri, mimeType: "text/markdown", text }] };
       } else {
-        return JSON.stringify(jsonRpcError(id, -32601, "Unknown method."));
+        return jsonRpcError(id, -32601, "Unknown method.");
       }
-      return JSON.stringify(jsonRpc(id, result));
+      return jsonRpc(id, result);
     } catch (error) {
       const invalidInput = error instanceof TypeError || error instanceof RangeError;
-      return JSON.stringify(jsonRpcError(id, invalidInput ? -32602 : -32603,
-        invalidInput && error instanceof Error ? error.message : unavailableMessage));
+      return jsonRpcError(id, invalidInput ? -32602 : -32603,
+        invalidInput && error instanceof Error ? error.message : unavailableMessage);
     }
+  }
+
+  return (body) => {
+    let payload;
+    try { payload = JSON.parse(body); }
+    catch { return JSON.stringify(jsonRpcError(null, -32700, "Could not read JSON.")); }
+    if (Array.isArray(payload)) {
+      if (!payload.length) return JSON.stringify(jsonRpcError(null, -32600, "Invalid JSON-RPC request."));
+      const responses = payload.map(handleOne).filter((response) => response !== null);
+      return responses.length ? JSON.stringify(responses) : null;
+    }
+    const response = handleOne(payload);
+    return response === null ? null : JSON.stringify(response);
   };
 }

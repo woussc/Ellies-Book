@@ -37,3 +37,18 @@ test("MCP protocol validates input without mutating the book", () => {
   assert.equal(JSON.parse(handle(request(9, "resources/read", { uri: "fenu://book/write" }))).error.code, -32602);
   assert.deepEqual(book, before);
 });
+
+test("MCP protocol answers valid JSON-RPC batches and omits notifications", () => {
+  const handle = createMcpRequestHandler(() => exampleBudget());
+  const batch = JSON.stringify([
+    { jsonrpc: "2.0", id: 1, method: "ping", params: {} },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
+  ]);
+  const responses = JSON.parse(handle(batch));
+  assert.deepEqual(responses.map((response) => response.id), [1, 2]);
+  assert.deepEqual(responses[0].result, {});
+  assert.equal(responses[1].result.tools.length, 5);
+  assert.equal(JSON.parse(handle("[]")).error.code, -32600);
+  assert.equal(handle(JSON.stringify([{ jsonrpc: "2.0", method: "notifications/initialized" }])), null);
+});
