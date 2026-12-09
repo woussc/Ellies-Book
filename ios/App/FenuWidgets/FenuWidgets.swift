@@ -165,6 +165,12 @@ private struct FenuComparisonChart: View {
     }
 }
 
+private func fenuHistoryDay(_ value: String) -> TimeInterval? {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withFullDate]
+    return formatter.date(from: value)?.timeIntervalSince1970
+}
+
 private struct FenuHistoryChart: View {
     let history: FenuWidgetHistory
     let currency: String
@@ -174,9 +180,13 @@ private struct FenuHistoryChart: View {
             GeometryReader { proxy in
                 let points = history.points
                 let maximum = max(points.map(\.amount).max() ?? 0, 0.01)
+                let start = fenuHistoryDay(history.start)
+                let end = fenuHistoryDay(history.end)
+                let span = start.flatMap { start in end.map { max($0 - start, 1) } }
                 Path { path in
                     for (index, point) in points.enumerated() {
-                        let x = points.count == 1 ? proxy.size.width / 2 : proxy.size.width * CGFloat(index) / CGFloat(points.count - 1)
+                        let position = start.flatMap { start in span.flatMap { span in fenuHistoryDay(point.date).map { ($0 - start) / span } } }
+                        let x = points.count == 1 ? proxy.size.width / 2 : position.map { proxy.size.width * CGFloat(min(max($0, 0), 1)) } ?? proxy.size.width * CGFloat(index) / CGFloat(points.count - 1)
                         let y = proxy.size.height * (1 - CGFloat(point.amount / maximum))
                         if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
                         else { path.addLine(to: CGPoint(x: x, y: y)) }
