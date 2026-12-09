@@ -446,6 +446,13 @@ test('display availability explains empty chart choices without hiding available
  assert.equal(displayAvailability(b,empty,'ring'),'Needs spending');
  assert.equal(displayAvailability(b,empty,'comparison'),'Needs a paid entry');
  assert.equal(displayAvailability(b,empty,'values'),null);
+ const family=b.categories[3].id,plannedOnly={...b,expenses:b.expenses.filter(e=>e.categoryId!==family||e.status==='planned')};
+ assert.ok(plannedOnly.expenses.some(e=>e.categoryId===family&&e.status==='planned'),'The fixture keeps a Planned estimate');
+ assert.equal(displayAvailability(plannedOnly,family,'comparison','planned'),null);
+ assert.equal(safeDisplay(plannedOnly,family,'comparison','planned'),'comparison');
+ const noPlanned={...plannedOnly,expenses:plannedOnly.expenses.filter(e=>e.status!=='planned')};
+ assert.equal(displayAvailability(noPlanned,family,'comparison','planned'),'Needs a planned entry');
+ assert.equal(safeDisplay(noPlanned,family,'comparison','planned'),'values');
 });
 
 test('fixed-seed content-space edits preserve intent, peer facts, and deterministic row spacing',()=>{

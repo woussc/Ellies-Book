@@ -106,23 +106,26 @@ export function signalRing(data, budget) {
   return data.exposure > 0 ? { amount: data.paid, basis: data.exposure } : null;
 }
 
-export function safeDisplay(budget, owner, choice) {
+export function safeDisplay(budget, owner, choice, section) {
   const project = owner === 'budget', data = signalData(budget, owner);
   if (choice === 'ring' && !signalRing(data,project))
     return project && data.approved > 0 && data.left < 0 ? 'allocation' : 'values';
   if ((choice === 'allocation' || choice === 'split') && !signalSegments(data,project)) return 'values';
-  if (choice === 'comparison' && !comparisonRows(budget,owner).length) return 'values';
+  if (choice === 'comparison' && !comparisonRows(budget,owner,section).length) return 'values';
   if (choice === 'history' && !paidHistory(budget,owner)) return 'values';
   return choice;
 }
 
-export function displayAvailability(budget, owner, choice) {
+export function displayAvailability(budget, owner, choice, section) {
   const project = owner === 'budget', data = signalData(budget, owner);
   if (choice === 'ring') return signalRing(data,project) ? null :
     project ? 'Needs budget room' : 'Needs spending';
   if (choice === 'allocation' || choice === 'split') return signalSegments(data,project) ? null :
     project ? 'Needs a budget or spending' : 'Needs spending';
-  if (choice === 'comparison') return comparisonRows(budget,owner).length ? null : 'Needs a paid entry';
+  if (choice === 'comparison') {
+    const kind=['planned','committed','paid'].includes(section)?section:section?'':'paid';
+    return comparisonRows(budget,owner,section).length ? null : `Needs ${kind?`a ${kind}`:'an'} entry`;
+  }
   if (choice === 'history') return paidHistory(budget,owner) ? null : 'Needs two paid dates';
   return null;
 }

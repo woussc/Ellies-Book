@@ -171,11 +171,11 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const selectedRect=!stack&&visible.find(r=>r.id===selected);
  const plannedOnly=selected===plannedCardId,widthLimited=!!(selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected))));
  const chosenDisplay=signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
- const display=plannedOnly||widthLimited?'values':safeDisplay(budget,displayOwner,chosenDisplay);
+ const display=plannedOnly||widthLimited?'values':safeDisplay(budget,displayOwner,chosenDisplay,source?.section);
  const budgetHero=!stack&&selected==='budget';
  const displayChoices=(plannedOnly?(['values'] as const):signalOptions(displayOwner,source?.section)).filter(choice=>!(budgetHero&&choice==='ring'));
  const displayValue=budgetHero&&display==='ring'?'values':display;
- const displayReason=(choice:Display)=>widthLimited&&choice!=='values'?'Widen the card':displayAvailability(budget,displayOwner,choice);
+ const displayReason=(choice:Display)=>widthLimited&&choice!=='values'?'Widen the card':displayAvailability(budget,displayOwner,choice,source?.section);
  function saveDisplay(choice:Display) {
   const id=displaySource??parentId(displayOwner);
   const ok=setBudget(b=>{const folio=folioView(b);return {...b,board:{...boardLayout(b),folio:{...folio,displays:{...folio.displays,[profile]:{...folio.displays?.[profile],[id]:choice}}}}};});
