@@ -220,8 +220,8 @@ function NativeStatusPreference({ budget }: { budget: Budget }) {
         result && !result.liveActivity ? "Live Activities are off or unavailable" : "",
       ].filter(Boolean).join("; ");
       setMessage(next
-        ? unavailable ? `iPhone status is partly on: ${unavailable}.` : "iPhone status is on. The badge shows bills still to pay; Dynamic Island appears on supported iPhones."
-        : "Dynamic Island status is off. The home-screen widget still updates from this device.");
+        ? unavailable ? `iPhone status is partly on: ${unavailable}.` : "iPhone status is on. The badge shows bills still to pay; lock-screen and Dynamic Island status appear on supported iPhones."
+        : "Lock-screen and Dynamic Island status are off. The home-screen widget still updates from this device.");
     } catch {
       setMessage("Could not update iPhone status right now.");
     } finally {
@@ -230,8 +230,8 @@ function NativeStatusPreference({ budget }: { budget: Budget }) {
   }
   return <section className="native-status-card" aria-labelledby="native-status-title">
     <h3 id="native-status-title">iPhone status</h3>
-    <p>Home-screen widgets update automatically on this device. Badge counts and Dynamic Island status only start after you turn them on here.</p>
-    <button className="secondary" disabled={busy} onClick={toggle}>{busy ? "Updating…" : enabled ? "Turn off badge & island status" : "Turn on badge & island status"}</button>
+    <p>Home-screen widgets update automatically on this device. Badge counts plus lock-screen and Dynamic Island status only start after you turn them on here; they can show the book name and amounts while the iPhone is locked.</p>
+    <button className="secondary" disabled={busy} onClick={toggle}>{busy ? "Updating…" : enabled ? "Turn off badge & lock-screen status" : "Turn on badge & lock-screen status"}</button>
     <p role="status">{message}</p>
   </section>;
 }
