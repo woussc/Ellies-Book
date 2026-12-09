@@ -658,7 +658,7 @@ for(const engine of engines){
   await p.locator('[data-folio-content="budget"] .folio-grid-open').click();
   const leftTile=p.locator('.folio-tile[data-section="left"]');
   assert.equal(await leftTile.locator('.folio-tile-label').innerText(),'Over by');
-  assert.equal(await leftTile.locator('strong').innerText(),overage);
+  assert.equal(await leftTile.locator('.folio-tile-read>strong').innerText(),overage);
   await click('Pull out Room left from Budget');
   const leftWindow=p.locator('.folio-window');
   assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
