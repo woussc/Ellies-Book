@@ -26,8 +26,23 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   const custom = plan === 'Pro' ? budget.customization : undefined;
   const tint = (id:string) => cardTint(custom?.[id]?.color);
   useEffect(()=>{function cancel(e:KeyboardEvent){if(e.key==='Escape'&&gesture.current){gesture.current.cancelled=true;ignoreClick.current=true;setGhost(null);}}document.addEventListener('keydown',cancel);return()=>document.removeEventListener('keydown',cancel);},[]);
+  function focusBoardTarget(target:string){
+    const el=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id],[data-folio-content]')??[]).find(el=>el.dataset.sourceId===target||el.dataset.folioContent===target);
+    if(!el)return false;
+    const focusable=el.dataset.folioContent?el.querySelector<HTMLElement>('button')??el:el;
+    focusable.focus({preventScroll:true});
+    el.scrollIntoView({block:'center'});
+    focusTarget.current=null;
+    return true;
+  }
   useEffect(()=>{
     function openLinkedCard(id:string){
+      if(id==='budget/overview'){
+        focusTarget.current='budget';
+        setOwner(null);
+        setTimeout(()=>focusBoardTarget('budget'),50);
+        return;
+      }
       const target=view.windows.find(w=>w.sourceNodeId===id);
       if(target){
         focusTarget.current=id;
@@ -55,11 +70,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
     const target=focusTarget.current;
     if(!target)return;
     const frame=requestAnimationFrame(()=>{
-      const el=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-source-id]')??[]).find(el=>el.dataset.sourceId===target);
-      if(!el)return;
-      el.focus({preventScroll:true});
-      el.scrollIntoView({block:'center'});
-      focusTarget.current=null;
+      focusBoardTarget(target);
     });
     return()=>cancelAnimationFrame(frame);
   },[view,owner,active]);
