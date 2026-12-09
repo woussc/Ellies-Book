@@ -127,7 +127,6 @@ export function buildProviderRequest(connection, question, pack) {
     auth: { header: "Authorization", prefix: "Bearer " },
     body: JSON.stringify({
       model: connection.model,
-      temperature: 0.2,
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },

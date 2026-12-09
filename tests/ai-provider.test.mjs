@@ -34,6 +34,7 @@ test("provider requests stay read-only and use each provider's wire shape", () =
   assert.equal(openRequest.auth.prefix, "Bearer ");
   const openBody = JSON.parse(openRequest.body);
   assert.equal(openBody.model, "test-model");
+  assert.equal("temperature" in openBody, false, "reasoning models reject an explicit temperature");
   assert.equal(openBody.messages.at(-1).role, "user");
   assert.match(openBody.messages[0].content, /Never claim you changed/);
   assert.match(openBody.messages[1].content, /Where am I overspending/);
