@@ -77,6 +77,48 @@ test("iOS deployment target stays at 15.4 in SPM manifest and Xcode project", ()
   }
 });
 
+
+test("native iOS capabilities are declared consistently", () => {
+  const plist = fs.readFileSync(path.join(ROOT, "ios/App/App/Info.plist"), "utf8");
+  assert.match(plist, /<key>NSSupportsLiveActivities<\/key>\s*<true\/>/);
+  assert.match(plist, /NSAllowsLocalNetworking/);
+
+  const pbx = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
+  assert.match(pbx, /name = FenuWidgets;/);
+  assert.match(pbx, /FenuWidgets\.appex in Embed App Extensions/);
+  assert.match(pbx, /com\.woussc\.elliesbook\.widgets/);
+  assert.equal((pbx.match(/CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/g) || []).length, 2, "Debug and Release app builds must both use the shared-app-group entitlements");
+  assert.equal((pbx.match(/CODE_SIGN_ENTITLEMENTS = FenuWidgets\/FenuWidgets\.entitlements;/g) || []).length, 2, "Debug and Release widget builds must both use the shared-app-group entitlements");
+
+  for (const file of ["ios/App/App/App.entitlements", "ios/App/FenuWidgets/FenuWidgets.entitlements"]) {
+    const entitlements = fs.readFileSync(path.join(ROOT, file), "utf8");
+    assert.match(entitlements, /group\.com\.woussc\.elliesbook\.shared/, `${file} must use the shared app group`);
+  }
+
+  const appPrivacy = fs.readFileSync(path.join(ROOT, "ios/App/App/PrivacyInfo.xcprivacy"), "utf8");
+  const widgetPrivacy = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/PrivacyInfo.xcprivacy"), "utf8");
+  assert.match(appPrivacy, /NSPrivacyAccessedAPICategoryUserDefaults/);
+  assert.match(appPrivacy, /1C8F\.1/, "app-group UserDefaults use must be declared for App Store privacy validation");
+  assert.match(widgetPrivacy, /NSPrivacyAccessedAPICategoryUserDefaults/);
+  assert.match(widgetPrivacy, /1C8F\.1/, "widget extension app-group UserDefaults use must be declared");
+  assert.match(pbx, /FenuWidgets\/PrivacyInfo\.xcprivacy|PrivacyInfo\.xcprivacy in Resources/, "widget privacy manifest must be included in the extension bundle");
+
+  const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
+  for (const method of ["saveSecret", "request", "setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity"]) {
+    assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
+  }
+});
+
+
+test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
+  const css = fs.readFileSync(path.join(ROOT, "app/book/apple-system.css"), "utf8");
+  assert.match(css, /horizontal-viewport-segments:\s*2/, "dual-screen devices must receive an explicit two-pane layout hook");
+  assert.match(css, /orientation:\s*landscape/, "iPhone landscape must compact chrome while preserving touch targets");
+  assert.match(css, /min-height:\s*44px/, "compact iPhone navigation must preserve 44px touch targets");
+  assert.match(css, /env\(safe-area-inset-bottom/, "adaptive layouts must respect iPhone safe areas");
+  assert.match(css, /padding-inline:\s*max\(40px, env\(safe-area-inset-left/, "iPhone landscape content must stay clear of the horizontal sensor safe area");
+});
+
 test("Fenu Clear Signal tokens and visual guardrails hold across app CSS", () => {
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
   assert.match(globals, /color-scheme:\s*light;/, "App must stay light-mode only");

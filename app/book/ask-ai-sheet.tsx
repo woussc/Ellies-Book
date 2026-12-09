@@ -2,17 +2,56 @@
 
 import { useEffect, useRef, useState } from "react";
 import { copyAiPack, shareAiPack } from "./ai-share";
+import { aiProviderPresets, type AiProviderConnection } from "./ai-provider-model.mjs";
+import {
+  askProvider,
+  loadProviderConnections,
+  removeProviderConnection,
+  saveProviderConnection,
+} from "./ai-provider";
 import type { Budget } from "./model.mjs";
+
+type ProviderDraft = {
+  preset: string;
+  name: string;
+  kind: string;
+  endpoint: string;
+  model: string;
+  key: string;
+};
+
+function draftForPreset(id: string): ProviderDraft {
+  const preset = aiProviderPresets.find((candidate) => candidate.id === id) ?? aiProviderPresets[0];
+  return {
+    preset: preset.id,
+    name: preset.id === "local" ? "My local model" : preset.label,
+    kind: preset.kind,
+    endpoint: preset.endpoint,
+    model: preset.model,
+    key: "",
+  };
+}
 
 export default function AskAiSheet({ pack, book, onClose }: { pack: string; book: Budget; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [offerDownload, setOfferDownload] = useState(false);
+  const [connections, setConnections] = useState<AiProviderConnection[]>(() => loadProviderConnections());
+  const [providerDraft, setProviderDraft] = useState<ProviderDraft>(() => draftForPreset("openai"));
+  const [selectedConnection, setSelectedConnection] = useState("");
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState<{ connection: string; text: string } | null>(null);
+  const [providerMessage, setProviderMessage] = useState("");
+  const [providerBusy, setProviderBusy] = useState<"save" | "ask" | "remove" | null>(null);
   const entryNotes = book.expenses.filter(entry => entry.notes).length;
+  const selected = connections.find((connection) => connection.id === selectedConnection) ?? connections[0];
+  const currentPreset = aiProviderPresets.find((preset) => preset.id === providerDraft.preset);
+
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
+
   async function share() {
     setBusy(true);
     try {
@@ -29,6 +68,60 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
       setBusy(false);
     }
   }
+
+  async function saveConnection() {
+    setProviderBusy("save");
+    setProviderMessage("");
+    try {
+      if (currentPreset?.requiresKey && !providerDraft.key.trim()) throw new Error("Enter the connection key for this provider.");
+      const connection = await saveProviderConnection(providerDraft, providerDraft.key);
+      const next = loadProviderConnections();
+      setConnections(next);
+      setSelectedConnection(connection.id);
+      setProviderDraft((draft) => ({ ...draft, key: "" }));
+      setProviderMessage(`${connection.name} is ready. Nothing has been sent yet.`);
+    } catch (error) {
+      setProviderMessage(error instanceof Error ? error.message : "Could not save this connection.");
+    } finally {
+      setProviderBusy(null);
+    }
+  }
+
+  async function removeConnection(id: string) {
+    setProviderBusy("remove");
+    setProviderMessage("");
+    try {
+      await removeProviderConnection(id);
+      const next = loadProviderConnections();
+      setConnections(next);
+      if (selectedConnection === id) setSelectedConnection(next[0]?.id ?? "");
+      setProviderMessage("Connection removed from this device.");
+    } catch (error) {
+      setProviderMessage(error instanceof Error ? error.message : "Could not remove this connection.");
+    } finally {
+      setProviderBusy(null);
+    }
+  }
+
+  async function askConnectedProvider() {
+    if (!selected) {
+      setProviderMessage("Save a connection first.");
+      return;
+    }
+    setProviderBusy("ask");
+    setProviderMessage("");
+    try {
+      const text = await askProvider(selected, question, pack);
+      setAnswer({ connection: selected.name, text });
+      setProviderMessage("Answer received. Your book has not changed.");
+    } catch (error) {
+      setAnswer(null);
+      setProviderMessage(error instanceof Error ? error.message : "Could not reach this provider.");
+    } finally {
+      setProviderBusy(null);
+    }
+  }
+
   return (
     <dialog ref={dialog} className="ai-sheet" aria-labelledby="ask-ai-title" aria-describedby="ask-ai-description" onClose={onClose}>
       <div className="ai-sheet-heading">
@@ -54,6 +147,79 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
           <li>Write a short update for my partner.</li>
         </ul>
       </section>
+
+      <section className="ai-connect" aria-labelledby="ai-connect-title">
+        <h3 id="ai-connect-title">Connect your own AI</h3>
+        <p>Choose your provider and model. Fenu only sends the read-only copy above when you press Ask.</p>
+
+        {connections.length > 0 && <div className="ai-connection-list" role="list" aria-label="Saved AI connections">
+          {connections.map((connection) => <div className="ai-connection" role="listitem" key={connection.id}>
+            <input
+              id={`ai-connection-${connection.id}`}
+              type="radio"
+              name="ai-connection"
+              checked={selected?.id === connection.id}
+              onChange={() => setSelectedConnection(connection.id)}
+            />
+            <label htmlFor={`ai-connection-${connection.id}`}>
+              <span className="sr-only">Use</span><span className="ai-connection-copy"><strong>{connection.name}</strong><small>{connection.model}</small></span>
+            </label>
+            <button type="button" className="text-button" disabled={providerBusy !== null} onClick={() => removeConnection(connection.id)}>Remove</button>
+          </div>)}
+        </div>}
+
+        <details className="ai-connection-form">
+          <summary>Add a connection</summary>
+          <div className="ai-provider-grid">
+            <label className="field">Provider
+              <select value={providerDraft.preset} onChange={(event) => setProviderDraft(draftForPreset(event.currentTarget.value))}>
+                {aiProviderPresets.map((preset) => <option value={preset.id} key={preset.id}>{preset.label}</option>)}
+              </select>
+            </label>
+            <label className="field">Connection name
+              <input value={providerDraft.name} maxLength={48} onChange={(event) => {
+                const { value } = event.currentTarget;
+                setProviderDraft((draft) => ({ ...draft, name: value }));
+              }} />
+            </label>
+            <label className="field">Endpoint
+              <input value={providerDraft.endpoint} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => {
+                const { value } = event.currentTarget;
+                setProviderDraft((draft) => ({ ...draft, endpoint: value }));
+              }} />
+            </label>
+            <label className="field">Model
+              <input value={providerDraft.model} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => {
+                const { value } = event.currentTarget;
+                setProviderDraft((draft) => ({ ...draft, model: value }));
+              }} />
+            </label>
+            <label className="field">Connection key
+              <input value={providerDraft.key} type="password" autoComplete="off" placeholder={currentPreset?.requiresKey ? "Required" : "Optional for local models"} onChange={(event) => {
+                const { value } = event.currentTarget;
+                setProviderDraft((draft) => ({ ...draft, key: value }));
+              }} />
+            </label>
+          </div>
+          <p className="hint">Remote providers must use HTTPS. On iPhone, keys are stored in the device Keychain; in a browser they are not written to Fenu’s budget data.</p>
+          <button type="button" className="secondary" disabled={providerBusy !== null} onClick={saveConnection}>{providerBusy === "save" ? "Saving…" : "Save connection"}</button>
+        </details>
+
+        {connections.length > 0 && <div className="ai-ask-provider">
+          <label className="field">Your question
+            <textarea value={question} rows={3} placeholder="Where am I overspending?" onChange={(event) => setQuestion(event.currentTarget.value)} />
+          </label>
+          <button type="button" className="primary" disabled={providerBusy !== null || !question.trim()} onClick={askConnectedProvider}>
+            {providerBusy === "ask" ? "Asking…" : `Ask ${selected?.name ?? "provider"}`}
+          </button>
+        </div>}
+        {answer && <article className="ai-answer" aria-label={`Answer from ${answer.connection}`}>
+          <h4>Answer from {answer.connection}</h4>
+          <p>{answer.text}</p>
+        </article>}
+        <p role="status" className="ai-provider-status">{providerMessage}</p>
+      </section>
+
       <div className="ai-sheet-actions">
         <button className="primary" disabled={busy} onClick={share}>{busy ? "Opening share…" : "Share to AI app"}</button>
         <button className="secondary" disabled={busy} onClick={async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { projectActivity } from "./activity-model.mjs";
 import { customizationTargets, type NodeCustomization } from "./customization-model.mjs";
 import { sectionLabel } from "./folio-model.mjs";
@@ -8,6 +8,7 @@ import type { Library, LocalBook, MemberRole, Plan } from "./library-model.mjs";
 import type { Budget } from "./model.mjs";
 import { RemovedEntryReceipts } from "./receipt-photos";
 import { SignalIcon } from "./signal-display";
+import { nativeCapabilities, nativeStatusEnabled, setNativeStatusEnabled, stopNativeLiveActivity, syncNativeBudgetStatus } from "./native-system";
 import "./account-pages.css";
 
 export function initials(name: string) {
@@ -191,8 +192,52 @@ function CustomizationForm({ project, onSave }: {
   </form>;
 }
 
-export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize, onMembers }: {
-  library: Library; currentBook?: LocalBook; onName: (name: string) => void; onPlan: (plan: Plan) => void;
+
+function NativeStatusPreference({ budget }: { budget: Budget }) {
+  const [supported, setSupported] = useState(false);
+  const [enabled, setEnabled] = useState(() => nativeStatusEnabled());
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    let live = true;
+    void nativeCapabilities().then(capabilities => {
+      if (live) setSupported(!!capabilities?.widgets);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!supported) return null;
+  async function toggle() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const next = !enabled;
+      setNativeStatusEnabled(next);
+      const result = next ? await syncNativeBudgetStatus(budget, true) : null;
+      if (!next) await stopNativeLiveActivity();
+      setEnabled(next);
+      const unavailable = [
+        result && result.badgeGranted === false ? "badge permission is off in Settings" : "",
+        result && !result.liveActivity ? "Live Activities are off or unavailable" : "",
+      ].filter(Boolean).join("; ");
+      setMessage(next
+        ? unavailable ? `iPhone status is partly on: ${unavailable}.` : "iPhone status is on. The badge shows bills still to pay; Dynamic Island appears on supported iPhones."
+        : "Dynamic Island status is off. The home-screen widget still updates from this device.");
+    } catch {
+      setMessage("Could not update iPhone status right now.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className="native-status-card" aria-labelledby="native-status-title">
+    <h3 id="native-status-title">iPhone status</h3>
+    <p>Home-screen widgets update automatically on this device. Badge counts and Dynamic Island status only start after you turn them on here.</p>
+    <button className="secondary" disabled={busy} onClick={toggle}>{busy ? "Updating…" : enabled ? "Turn off badge & island status" : "Turn on badge & island status"}</button>
+    <p role="status">{message}</p>
+  </section>;
+}
+
+export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCustomize, onMembers }: {
+  library: Library; currentBook?: LocalBook; budget: Budget; onName: (name: string) => void; onPlan: (plan: Plan) => void;
   onCustomize: (projectId: string, values: Record<string, NodeCustomization>) => string; onMembers: (bookId: string) => void;
 }) {
   const [name, setName] = useState(library.profile.name);
@@ -224,7 +269,7 @@ export function ProfilePage({ library, currentBook, onName, onPlan, onCustomize,
           {book ? <><MemberRows book={book} name={library.profile.name} /><p>The same names appear in Activity.</p>
             <button className="secondary" onClick={() => onMembers(book.id)}>Manage in Books</button></> : <p>Create a book to see its members.</p>}
         </section>
-        <section className="profile-person profile-preferences"><h2>Preferences</h2><p>Reduce motion follows your device setting.</p></section>
+        <section className="profile-person profile-preferences"><h2>Preferences</h2><p>Reduce motion follows your device setting.</p><NativeStatusPreference budget={budget} /></section>
       </div>
       <div className="person-column">
         <section className="profile-person profile-plan">

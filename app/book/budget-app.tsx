@@ -28,6 +28,7 @@ import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./q
 import "./quick-add.css";
 import { useBook } from "./use-book";
 import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
+import { syncNativeBudgetStatus } from "./native-system";
 import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
 import AskAiSheet from "./ask-ai-sheet";
@@ -178,6 +179,9 @@ function CategoryInput({
 export default function BudgetApp() {
   useEffect(() => watchNativeKeyboard(registerNativeShare), []);
   const book = useBook();
+  useEffect(() => {
+    if (book.status === "saved") void syncNativeBudgetStatus(book.budget).catch(() => {});
+  }, [book.budget, book.status]);
   const [activePage, setPage] = useState<Page | null>(null);
   const [toast, setToast] = useState<{text: string; kind: ToastKind} | null>(null);
   return <ProjectWorkspace key={`${book.budget.id}:${periodId(book.budget)}:${book.budget.startDate}:${book.budget.endDate}`} book={book} activePage={activePage} setPage={setPage} toast={toast} setToast={setToast} />;
@@ -711,7 +715,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
               {page === "activity" && <ActivityPage library={library} currentBook={currentBook} />}
-              {page === "profile" && <ProfilePage library={library} currentBook={currentBook}
+              {page === "profile" && <ProfilePage library={library} currentBook={currentBook} budget={budget}
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
                 onPlan={plan => showAccountResult(saveAccount({ type: "plan", plan }, `${plan} plan selected.`))}
                 onCustomize={(projectId, values) => saveAccount({ type: "customize", projectId, values }, "Codes and colors saved.")}
@@ -1292,6 +1296,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onCarryover={() => go('carryover')}
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
+                    onAskAi={() => setAiPack(buildAiReadyPack(budget))}
                   />
                 </section>
               )}
