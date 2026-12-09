@@ -156,6 +156,7 @@ textarea:focus,
 
 .app-shell main {
   padding-top: 28px;
+  scroll-margin-top: 84px;
 }
 
 .page-heading h1,
