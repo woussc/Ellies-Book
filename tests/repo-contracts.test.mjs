@@ -107,6 +107,8 @@ test("native iOS capabilities are declared consistently", () => {
   for (const method of ["saveSecret", "request", "setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity"]) {
     assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
   }
+  assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
+  assert.match(plugin, /await activity\.end\(dismissalPolicy: \.immediate\)/, "stale Live Activities must end before starting the current project");
 });
 
 

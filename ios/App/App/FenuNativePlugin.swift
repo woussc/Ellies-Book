@@ -179,9 +179,18 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         let state = snapshot.state
         Task {
             do {
-                if let activity = Activity<FenuActivityAttributes>.activities.first {
-                    await activity.update(using: state)
-                    call.resolve(["id": activity.id, "updated": true])
+                var updatedId: String?
+                for activity in Activity<FenuActivityAttributes>.activities {
+                    let current = activity.attributes
+                    if current.bookName == attributes.bookName && current.period == attributes.period && current.currency == attributes.currency {
+                        await activity.update(using: state)
+                        updatedId = activity.id
+                    } else {
+                        await activity.end(dismissalPolicy: .immediate)
+                    }
+                }
+                if let updatedId {
+                    call.resolve(["id": updatedId, "updated": true])
                 } else {
                     let activity = try Activity<FenuActivityAttributes>.request(attributes: attributes, contentState: state, pushType: nil)
                     call.resolve(["id": activity.id, "updated": false])
