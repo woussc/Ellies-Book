@@ -34,10 +34,14 @@ function SignalQuickLook({title,value,valueLabel,entries,folded,onOpen,onEntry}:
       setAnchored({left,top,width});
     };
     anchor();
+    const visibility=window.setInterval(()=>{
+      const rect=card.current?.getBoundingClientRect();
+      if(rect&&rect.width===0&&rect.height===0)closeQuickLook();
+    },150);
     document.addEventListener('keydown',close);
     window.addEventListener('resize',anchor);
     window.addEventListener('scroll',anchor,true);
-    return()=>{document.removeEventListener('keydown',close);window.removeEventListener('resize',anchor);window.removeEventListener('scroll',anchor,true);};
+    return()=>{window.clearInterval(visibility);document.removeEventListener('keydown',close);window.removeEventListener('resize',anchor);window.removeEventListener('scroll',anchor,true);};
   },[open]);
   function closeQuickLook(){
     setOpen(false);
