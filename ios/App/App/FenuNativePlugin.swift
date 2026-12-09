@@ -75,6 +75,7 @@ final class FenuMcpServer {
     private let queue = DispatchQueue(label: "com.woussc.elliesbook.mcp")
     private let preferredPort: UInt16 = 8765
     private var listener: NWListener?
+    private var connections: [ObjectIdentifier: NWConnection] = [:]
     private var token = ""
     private(set) var running = false
     private(set) var allowLan = false
@@ -132,6 +133,10 @@ final class FenuMcpServer {
     private func pause() {
         listener?.cancel()
         listener = nil
+        for connection in connections.values {
+            connection.cancel()
+        }
+        connections.removeAll()
         running = false
         port = 0
     }
@@ -155,6 +160,15 @@ final class FenuMcpServer {
     }
 
     private func handle(_ connection: NWConnection) {
+        let id = ObjectIdentifier(connection)
+        connections[id] = connection
+        connection.stateUpdateHandler = { [weak self] state in
+            if case .cancelled = state {
+                self?.connections.removeValue(forKey: id)
+            } else if case .failed = state {
+                self?.connections.removeValue(forKey: id)
+            }
+        }
         connection.start(queue: queue)
         receive(connection, buffer: Data())
     }
