@@ -46,6 +46,7 @@ test("web provider connections keep keys out of persistent budget data and send 
   local.clear(); session.clear(); pluginCalls.length = 0; native = false;
   const connection = await saveProviderConnection({ name: "Router", kind: "openai-compatible", endpoint: "https://openrouter.ai/api/v1", model: "openai/gpt" }, "web-key");
   assert.equal(loadProviderConnections().length, 1);
+  assert.equal(loadProviderConnections()[0].usesKey, true);
   assert.equal(local.values.get("ellies-book:ai-provider-connections").includes("web-key"), false);
   assert.equal(session.values.get("ellies-book:ai-provider-secret:" + connection.id), "web-key");
   const originalFetch = globalThis.fetch;
@@ -56,12 +57,17 @@ test("web provider connections keep keys out of persistent budget data and send 
   };
   try {
     assert.equal(await askProvider(connection, "What is left?", "# pack"), "Web answer");
+    assert.equal(seen.url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(seen.options.headers.Authorization, "Bearer web-key");
+    assert.equal(JSON.parse(seen.options.body).model, "openai/gpt");
+    assert.equal(await askProvider(connection, "What is left?", "# pack", "renewed-key"), "Web answer");
+    assert.equal(seen.options.headers.Authorization, "Bearer renewed-key", "a re-entered browser-session key must replace the missing expired-session secret");
   } finally {
     globalThis.fetch = originalFetch;
   }
-  assert.equal(seen.url, "https://openrouter.ai/api/v1/chat/completions");
-  assert.equal(seen.options.headers.Authorization, "Bearer web-key");
-  assert.equal(JSON.parse(seen.options.body).model, "openai/gpt");
+  const localConnection = await saveProviderConnection({ name: "Local", kind: "openai-compatible", endpoint: "http://localhost:11434/v1", model: "llama" }, "");
+  assert.equal(localConnection.usesKey, false, "keyless local connections must not demand a browser-session key");
+  await removeProviderConnection(localConnection.id);
   await removeProviderConnection(connection.id);
   assert.equal(loadProviderConnections().length, 0);
   assert.equal(session.values.has("ellies-book:ai-provider-secret:" + connection.id), false);

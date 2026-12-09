@@ -5,9 +5,11 @@ import { copyAiPack, shareAiPack } from "./ai-share";
 import { aiProviderPresets, type AiProviderConnection } from "./ai-provider-model.mjs";
 import {
   askProvider,
+  hasProviderSecret,
   loadProviderConnections,
   removeProviderConnection,
   saveProviderConnection,
+  saveProviderSecret,
 } from "./ai-provider";
 import type { Budget } from "./model.mjs";
 
@@ -44,13 +46,26 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
   const [answer, setAnswer] = useState<{ connection: string; text: string } | null>(null);
   const [providerMessage, setProviderMessage] = useState("");
   const [providerBusy, setProviderBusy] = useState<"save" | "ask" | "remove" | null>(null);
+  const [reentryKey, setReentryKey] = useState("");
+  const [selectedSecretReady, setSelectedSecretReady] = useState(true);
   const entryNotes = book.expenses.filter(entry => entry.notes).length;
   const selected = connections.find((connection) => connection.id === selectedConnection) ?? connections[0];
   const currentPreset = aiProviderPresets.find((preset) => preset.id === providerDraft.preset);
+  const selectedId = selected?.id ?? "";
+  const keyNeeded = !!selected && selected.usesKey !== false && !selectedSecretReady;
 
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    let live = true;
+    void hasProviderSecret(selectedId).then((ready) => {
+      if (live) setSelectedSecretReady(ready);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [selectedId]);
 
   async function share() {
     setBusy(true);
@@ -108,10 +123,20 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
       setProviderMessage("Save a connection first.");
       return;
     }
+    if (keyNeeded && !reentryKey.trim()) {
+      setProviderMessage("Enter the connection key again for this browser session.");
+      return;
+    }
     setProviderBusy("ask");
     setProviderMessage("");
     try {
-      const text = await askProvider(selected, question, pack);
+      const renewedKey = reentryKey.trim();
+      const text = await askProvider(selected, question, pack, renewedKey);
+      if (renewedKey) {
+        await saveProviderSecret(selected.id, renewedKey);
+        setReentryKey("");
+        setSelectedSecretReady(true);
+      }
       setAnswer({ connection: selected.name, text });
       setProviderMessage("Answer received. Your book has not changed.");
     } catch (error) {
@@ -159,7 +184,7 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
               type="radio"
               name="ai-connection"
               checked={selected?.id === connection.id}
-              onChange={() => setSelectedConnection(connection.id)}
+              onChange={() => { setSelectedConnection(connection.id); setReentryKey(""); }}
             />
             <label htmlFor={`ai-connection-${connection.id}`}>
               <span className="sr-only">Use</span><span className="ai-connection-copy"><strong>{connection.name}</strong><small>{connection.model}</small></span>
@@ -206,10 +231,16 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
         </details>
 
         {connections.length > 0 && <div className="ai-ask-provider">
+          {keyNeeded && <>
+            <label className="field">Connection key again
+              <input value={reentryKey} type="password" autoComplete="off" placeholder="Required again in this browser" onChange={(event) => setReentryKey(event.currentTarget.value)} />
+            </label>
+            <p className="hint">Browser keys are not written into budget data or permanent browser storage. Enter this key again to use the saved connection.</p>
+          </>}
           <label className="field">Your question
             <textarea value={question} rows={3} placeholder="Where am I overspending?" onChange={(event) => setQuestion(event.currentTarget.value)} />
           </label>
-          <button type="button" className="primary" disabled={providerBusy !== null || !question.trim()} onClick={askConnectedProvider}>
+          <button type="button" className="primary" disabled={providerBusy !== null || !question.trim() || (keyNeeded && !reentryKey.trim())} onClick={askConnectedProvider}>
             {providerBusy === "ask" ? "Asking…" : `Ask ${selected?.name ?? "provider"}`}
           </button>
         </div>}

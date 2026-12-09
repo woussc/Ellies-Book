@@ -13,6 +13,7 @@ export interface AiProviderConnection {
   endpoint: string;
   model: string;
   createdAt: string;
+  usesKey?: boolean;
 }
 export interface AiProviderRequest {
   url: string;

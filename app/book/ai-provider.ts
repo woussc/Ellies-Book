@@ -50,6 +50,11 @@ function sessionSecret(id: string) {
   }
 }
 
+export async function saveProviderSecret(id: string, secret: string) {
+  if (!secret.trim()) return;
+  await saveSecret(id, secret.trim());
+}
+
 async function saveSecret(id: string, secret: string) {
   if (!secret) return;
   if (Capacitor.isNativePlatform()) {
@@ -79,7 +84,7 @@ export async function saveProviderConnection(
   secret: string,
 ) {
   const connections = loadProviderConnections();
-  const connection = normalizeProviderConnection(input, connections);
+  const connection = { ...normalizeProviderConnection(input, connections), usesKey: !!secret.trim() };
   await saveSecret(connection.id, secret.trim());
   storeProviderConnections([...connections, connection]);
   return connection;
@@ -95,7 +100,7 @@ export async function hasProviderSecret(id: string) {
   return !!sessionSecret(id);
 }
 
-export async function askProvider(connection: AiProviderConnection, question: string, pack: string) {
+export async function askProvider(connection: AiProviderConnection, question: string, pack: string, secretOverride = "") {
   const request = buildProviderRequest(connection, question, pack);
   if (Capacitor.isNativePlatform()) {
     const response = await FenuNative.request({
@@ -107,7 +112,7 @@ export async function askProvider(connection: AiProviderConnection, question: st
     if (response.status < 200 || response.status >= 300) throw new Error(providerErrorMessage(response.status, response.body));
     return parseProviderResponse(connection.kind, response.body);
   }
-  const secret = sessionSecret(connection.id);
+  const secret = secretOverride.trim() || sessionSecret(connection.id);
   const headers = { ...request.headers };
   if (secret) headers[request.auth.header] = `${request.auth.prefix}${secret}`;
   let response: Response;
