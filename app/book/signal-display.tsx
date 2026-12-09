@@ -117,7 +117,9 @@ function History({ budget, owner, showPeriod }: { budget:Budget; owner:string; s
     <span className="signal-history-zero money">{money(0)}</span>
     <svg viewBox="0 0 320 92" preserveAspectRatio="none" role="img" aria-label={points.map(point => `${displayDate(point.date)}: ${money(point.amount)}`).join('; ')}>
       <path className="signal-history-axis" d="M0 0V90H320"/>
+      <path className="signal-history-area" d={`${path} V 90 Z`}/>
       <path className="signal-history-line" d={path}/>
+      {points.map(point=><circle key={point.date} className="signal-history-point" cx={x(point.date)} cy={y(point.amount)} r="2.5"/>)}
     </svg>
     <figcaption>
       <div className="signal-history-dates">{[start,end].map(date => <time key={date} dateTime={date} title={displayDate(date)}>

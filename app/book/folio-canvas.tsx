@@ -3,9 +3,9 @@ import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type SetS
 import {money,type Budget} from './model.mjs';
 import {folioView,folioCategories,sectionAmount,parentId} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {savedFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
+import {savedFolioRects,hydrateFolioRects,fitFolioRects,cascadeFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
 import {useFolioDrag} from './use-folio-drag';
-import {categoryKind,displayLabels,plannedCardId,signalData,signalDisplay,signalOptions,signalRects,usableCardColor,type Display} from './signal-model.mjs';
+import {categoryKind,displayAvailability,displayLabels,plannedCardId,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,usableCardColor,type Display} from './signal-model.mjs';
 import {SignalCard,SignalPlanned,longSignalMoney,valuesOnly} from './signal-objects';
 
 const subscribe=(fn:()=>void)=>{const media=['(max-width:640px)','(max-width:1099px)'].map(q=>matchMedia(q));media.forEach(m=>m.addEventListener('change',fn));return()=>media.forEach(m=>m.removeEventListener('change',fn));};
@@ -86,11 +86,16 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  }
  const isFolded=(r:FolioRect)=>!stack&&foldedIds.has(r.id);
  const rowMinimums={...naturalMinimums,...(!stack&&!preview?Object.fromEntries(defaults.filter(r=>unsaved.has(r.id)).map(r=>[r.id,r.h])):{})};
- const measures={minH:rowMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds},contentRects=fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns,preview?undefined:unsaved);
+ const measures={minH:rowMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds};
+ const baseRowMinimums={...naturalMinimums,...(!stack?Object.fromEntries(defaults.filter(r=>unsaved.has(r.id)).map(r=>[r.id,r.h])):{})};
+ const baseMeasures={minH:baseRowMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds};
+ const baseContentRects=fitFolioRects(candidate.filter(r=>!hidden.includes(r.id)),baseMeasures,columns,unsaved);
+ const contentRects=preview?fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns):baseContentRects;
  const visible=[...contentRects].sort((a,b)=>a.y-b.y||a.x-b.x),pitch=(width+16)/columns;
- const bodyPixels:Record<string,number>=Object.fromEntries(contentRects.map(r=>{const source=authored.find(s=>s.id===r.id);return [r.id,folioCardHeight(contentPixels[r.id]??0,source?.h??0,naturalMinimums[r.id]??1,row,source?.heightEdited)];}));
- const tracks=folioTracks(visible,bodyPixels,row),rowStarts=[0];
- const maxRows=folioRowLimit(contentRects,phone);
+ const pixelsFor=(rects:FolioRect[])=>Object.fromEntries(rects.map(r=>{const source=candidate.find(s=>s.id===r.id)??authored.find(s=>s.id===r.id);return [r.id,folioCardHeight(contentPixels[r.id]??0,source?.h??0,naturalMinimums[r.id]??1,row,source?.heightEdited)];}));
+ const baseBodyPixels:Record<string,number>=pixelsFor(baseContentRects),bodyPixels:Record<string,number>=preview?pixelsFor(contentRects):baseBodyPixels;
+ const tracks=folioTracks(baseContentRects,baseBodyPixels,row),rowStarts=[0];
+ const maxRows=folioRowLimit(baseContentRects,phone);
  if(editing)while(tracks.length<maxRows)tracks.push(row);
  for(const height of tracks)rowStarts.push(rowStarts.at(-1)!+height+16);
  useEffect(()=>{const el=root.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.clientWidth));ro.observe(el);return()=>ro.disconnect();},[]);
@@ -116,7 +121,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();
   void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);
   return()=>{active=false;observer.disconnect();document.fonts.removeEventListener('loadingdone',measure);};
- },[budget,phone,row,width,preview,stack]);
+ },[budget,phone,row,width,stack]);
  function persist(next:FolioRect[]|null){
   if(!next)return;
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
@@ -153,7 +158,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   target={...target,w:Math.max(target.id==='budget'?minWidths.budget:stack?minWidths[target.id]??2:compactSpan(target.id),target.w)};
   const seen=contentRects.find(r=>r.id===target.id)!;
   if(['x','y','w','h'].every(k=>seen[k as keyof FolioRect]===target[k as keyof FolioRect]))return candidate.filter(r=>!hidden.includes(r.id));
-  const next=pushFolioRects(contentRects,target,columns,maxRows);if(!next)return null;
+  const next=cascadeFolioRects(contentRects,target,columns,maxRows);if(!next)return null;
   return mergeFolioPlacement(candidate.filter(r=>!hidden.includes(r.id)),contentRects,next,target.id);
  }
  const box=(r:FolioRect)=>({x:r.x*pitch,y:rowStarts[r.y]??0,w:r.w*pitch-16,h:bodyPixels[r.id]??row});
@@ -164,16 +169,20 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const displaySource=source&&Object.keys(stack?.sources??{}).find(id=>stack?.sources?.[id]===source);
  const displayName=stack?source?.name:(selected==='budget'?'Budget':cards.find(c=>c.id===selected)?.name);
  const selectedRect=!stack&&visible.find(r=>r.id===selected);
- const displayConstrained=selected===plannedCardId||selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected)));
- const display=displayConstrained?'values':signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
- const displayChoices=displayConstrained?(['values'] as const):signalOptions(displayOwner,source?.section);
+ const plannedOnly=selected===plannedCardId,widthLimited=!!(selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected))));
+ const chosenDisplay=signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
+ const display=plannedOnly||widthLimited?'values':safeDisplay(budget,displayOwner,chosenDisplay);
+ const budgetHero=!stack&&selected==='budget';
+ const displayChoices=(plannedOnly?(['values'] as const):signalOptions(displayOwner,source?.section)).filter(choice=>!(budgetHero&&choice==='ring'));
+ const displayValue=budgetHero&&display==='ring'?'values':display;
+ const displayReason=(choice:Display)=>widthLimited&&choice!=='values'?'Widen the card':displayAvailability(budget,displayOwner,choice);
  function saveDisplay(choice:Display) {
   const id=displaySource??parentId(displayOwner);
   const ok=setBudget(b=>{const folio=folioView(b);return {...b,board:{...boardLayout(b),folio:{...folio,displays:{...folio.displays,[profile]:{...folio.displays?.[profile],[id]:choice}}}}};});
   setNotice(ok?'Display saved. Money is unchanged.':'Display is not saved. Download a backup before leaving.');
  }
  function handles(r:FolioRect){return editing&&selected===r.id?<>{(['n','e','s','w','nw','ne','sw','se'] as FolioEdge[]).map(edge=><span key={edge} className={`folio-edge ${edge}`} aria-hidden="true" onPointerDown={e=>drag.start(e,r,edge)} onTouchStart={e=>drag.start(e,r,edge,true)}/>)}{(box(r).w<104||box(r).h<104)&&<span className="folio-body-zone" aria-hidden="true" onPointerDown={e=>drag.start(e,r,'move')} onTouchStart={e=>drag.start(e,r,'move',true)}/>}</>:null;}
- return <section className={`folio-grid-section ${stack?'folio-stack-grid':''}`}><div className="folio-layout-toolbar">{editing?<><p>{phone?'Swipe to scroll. Hold the body to move. Tap a card, then drag a grip to resize.':'Drag the body to move. Drag an edge or corner to resize.'}<span>Neighbours take the nearest free space. No room? The card returns.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move; Shift and arrow keys resize. Escape cancels a drag.</span></p>{displayName&&<label className="signal-display-choice">Display for {displayName}<select value={display} disabled={!!displayConstrained} onChange={e=>saveDisplay(e.target.value as Display)}>{displayChoices.map(choice=><option key={choice} value={choice}>{displayConstrained?'Values — widen for charts':displayLabels[choice]}</option>)}</select></label>}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button>{!stack&&<button className="outline-button" onClick={()=>{setCardDraft(cards.filter(c=>!hidden.includes(c.id)).map(c=>c.id));setCardError('');cardsDialog.current?.showModal();}}>Show cards</button>}</>:null}</div>
+ return <section className={`folio-grid-section ${stack?'folio-stack-grid':''}`}><div className="folio-layout-toolbar">{editing?<><p>{phone?'Swipe to scroll. Hold the body to move. Tap a card, then drag a grip to resize.':'Drag the body to move. Drag an edge or corner to resize.'}<span>Neighbours flow into the next open space. No room? The card returns.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move; Shift and arrow keys resize. Escape cancels a drag.</span></p>{displayName&&<label className="signal-display-choice">Display for {displayName}<select value={displayValue} disabled={plannedOnly} onChange={e=>saveDisplay(e.target.value as Display)}>{displayChoices.map(choice=>{const reason=displayReason(choice);return <option key={choice} value={choice} disabled={!!reason}>{displayLabels[choice]}{reason?` — ${reason}`:''}</option>;})}</select></label>}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button>{!stack&&<button className="outline-button" onClick={()=>{setCardDraft(cards.filter(c=>!hidden.includes(c.id)).map(c=>c.id));setCardError('');cardsDialog.current?.showModal();}}>Show cards</button>}</>:null}</div>
  {!stack&&<dialog ref={cardsDialog} className="folio-cards-dialog" aria-labelledby="folio-cards-title"><div><h2 id="folio-cards-title">Show cards</h2><p>Choose what you see, not what your book contains.</p><label><span>Budget</span><input type="checkbox" checked disabled readOnly/></label>{cards.map(c=><label key={c.id}><span>{c.name}</span><input type="checkbox" checked={cardDraft.includes(c.id)} onChange={e=>setCardDraft(ids=>e.target.checked?[...ids,c.id]:ids.filter(id=>id!==c.id))}/></label>)}{cardError&&<p role="alert">{cardError}</p>}<div className="folio-cards-actions"><button className="outline-button" onClick={()=>cardsDialog.current?.close()}>Cancel</button><button className="outline-button" onClick={saveCards}>Done</button></div></div></dialog>}
  <div ref={root} className={`folio-grid ${editing?'editing':''}`} style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:tracks.map(n=>`${n}px`).join(' ')}} aria-label="Project budget and category map">
  {editing&&<div className="folio-grid-guides" aria-hidden="true" style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:tracks.map(n=>`${n}px`).join(' ')}}>{Array.from({length:columns*tracks.length},(_,i)=><span key={i}/>)}</div>}

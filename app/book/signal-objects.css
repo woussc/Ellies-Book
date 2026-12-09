@@ -53,7 +53,9 @@
 .folio-board .category-grid-node .signal-planned {color:#701848}
 .folio-board .category-grid-node .signal-committed {color:#103785}
 .folio-board .category-grid-node .signal-paid {color:#263a50}
-.folio-board .signal-chart {animation:none}
+.folio-board .signal-chart {animation:signal-fade 180ms ease-out}
+.folio-board .category-grid-node:not(.folded) .signal-chart:not(:empty) {flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+.folio-board .category-grid-node:not(.folded) .signal-chart>* {width:100%}
 .signal-headline {margin:12px 0 4px;gap:4px}
 .signal-headline .signal-meta {display:flex;align-items:center;gap:6px;font-size:13px}
 .signal-headline strong {font-size:34px;letter-spacing:-.05em;line-height:1.25}
@@ -120,6 +122,8 @@
 .signal-left-dial .signal-dial-tick {opacity:1}
 .signal-left-dial strong {font-size:27px!important}
 .folio-board .signal-ring {flex-direction:column;align-items:center;gap:5px;margin:8px 0 0}
+.folio-board .category-grid-node:not(.folded) .signal-ring {width:100%;justify-content:center}
+.folio-board .category-grid-node:not(.folded) .signal-paid-dial {width:min(200px,72%);height:auto;aspect-ratio:1}
 .folio-board .signal-ring p {font-size:11px;line-height:1.35;text-align:center}
 .folio-board .signal-ring p .money {font-size:12px;color:inherit}
 .folio-board .signal-comparison {margin:28px 0 0}
@@ -200,6 +204,7 @@
   .folio-board .category-grid-node .signal-figures .signal-stage {font-size:11px}
   .folio-board .category-grid-node .signal-figures dd {font-size:12px}
   .signal-paid-dial {width:94px;height:94px}
+  .folio-board .category-grid-node:not(.folded) .signal-paid-dial {width:min(140px,72%)}
   .signal-paid-dial strong {font-size:20px!important}
   .signal-paid-dial :is(small,span) {font-size:11px}
   .folio-board .signal-ring p .money {font-size:11px}

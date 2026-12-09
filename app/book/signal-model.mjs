@@ -116,6 +116,17 @@ export function safeDisplay(budget, owner, choice) {
   return choice;
 }
 
+export function displayAvailability(budget, owner, choice) {
+  const project = owner === 'budget', data = signalData(budget, owner);
+  if (choice === 'ring') return signalRing(data,project) ? null :
+    project ? 'Needs budget room' : 'Needs spending';
+  if (choice === 'allocation' || choice === 'split') return signalSegments(data,project) ? null :
+    project ? 'Needs a budget or spending' : 'Needs spending';
+  if (choice === 'comparison') return comparisonRows(budget,owner).length ? null : 'Needs a paid entry';
+  if (choice === 'history') return paidHistory(budget,owner) ? null : 'Needs two paid dates';
+  return null;
+}
+
 export function usableCardColor(color = '') {
   if (!/^#[0-9a-f]{6}$/i.test(color)) return false;
   const [r, g, b] = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));

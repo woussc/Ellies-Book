@@ -56,6 +56,29 @@ export function pushFolioRects(rects,target,columns,maxRows){
  }
  return rects.map(r=>placed.find(p=>p.id===r.id));
 }
+// Collision cascades use a dense reading-order flow. A nearest-slot push is
+// fine for one small collision, but larger moves and resizes otherwise leave
+// narrow columns stranded in deep vertical holes.
+export function flowFolioRects(rects,target,columns,maxRows){
+ if(target.x<0||target.y<0||target.x+target.w>columns||target.y+target.h>maxRows)return null;
+ const placed=[target],order=rects.filter(r=>r.id!==target.id).sort((a,b)=>a.y-b.y||a.x-b.x);
+ for(const r of order){
+  let slot=null;
+  for(let y=0;y<=maxRows-r.h&&!slot;y++)for(let x=0;x<=columns-r.w;x++){
+   const p={...r,x,y};
+   if(!placed.some(a=>overlaps(a,p))){slot=p;break;}
+  }
+  if(!slot)return null;
+  placed.push(slot);
+ }
+ return rects.map(r=>placed.find(p=>p.id===r.id));
+}
+export function cascadeFolioRects(rects,target,columns,maxRows){
+ const pushed=pushFolioRects(rects,target,columns,maxRows);
+ if(!pushed)return null;
+ const cascade=rects.some((r,i)=>r.id!==target.id&&['x','y','w','h'].some(k=>pushed[i][k]!==r[k]));
+ return cascade?flowFolioRects(rects,target,columns,maxRows)??pushed:pushed;
+}
 export function restoreFolioRects(rects,wanted,previouslyHidden,columns,maxRows){
  let visible=rects.filter(r=>wanted.has(r.id)&&!previouslyHidden.has(r.id));
  for(const remembered of rects.filter(r=>wanted.has(r.id)&&previouslyHidden.has(r.id))){

@@ -13,6 +13,7 @@ export function paidHistory(budget:Budget, owner:string):{start:string;end:strin
 export function signalSegments(data:SignalData, budget:boolean):{segments:[string,number][];max:number;limit:number|null}|null;
 export function signalRing(data:SignalData, budget:boolean):{amount:number;basis:number}|null;
 export function safeDisplay(budget:Budget, owner:string, choice:Display):Display;
+export function displayAvailability(budget:Budget, owner:string, choice:Display):string|null;
 export function usableCardColor(color?:string):boolean;
 export const plannedCardId: 'budget/section:planned';
 export function signalRects(ids:string[], phone:boolean, heights:Record<string,number>, columns?:number):import('./folio-layout.mjs').FolioRect[];
