@@ -59,6 +59,13 @@ test('statement provenance exposes reviewed extraction without resurrecting undo
  };
  assert.deepEqual(statementEntryProvenance(budget)[entry.id],{kind:'match',bankDescription:'BANK RENT',accountLabel:'Everyday checking',at:'2026-11-20T10:00:00Z'});
  assert.equal(statementEntryProvenance(budget)[budget.expenses[1].id],undefined);
+ const paymentProject={...budget,id:'payment-project',expenses:[{...entry,id:'paid-elsewhere'}]};
+ const destination={...budget,id:'destination',expenses:[],statementImports:{
+  accounts:[{id:'account',label:'Everyday checking'}],
+  batches:[{id:'cross',accountId:'account',period:budget.period,at:'2026-11-22T10:00:00Z',items:[{entryId:'paid-elsewhere',projectId:paymentProject.id,period:budget.period,sourceId:'a:3',key:'k3',kind:'link',before:null,after:null,bankDescription:'BANK PAYMENT'}],excluded:0,undone:false}],
+ }};
+ const library={books:[{id:'book',name:'Book',projects:[paymentProject,destination]}],example:undefined,activeProjectId:paymentProject.id,profile:{name:'',plan:'Free'}};
+ assert.equal(statementEntryProvenance(paymentProject,library)['paid-elsewhere'].bankDescription,'BANK PAYMENT');
 });
 
 test('reconciliation candidates surface near matches without changing them',()=>{

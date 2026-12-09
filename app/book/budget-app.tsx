@@ -263,7 +263,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const t = totals(budget);
   const visibleExpenses = timelineFilterEntries([...budget.expenses].reverse(), entryFilter, selectedEntryDate);
-  const entryProvenance = statementEntryProvenance(budget);
+  const entryProvenance = statementEntryProvenance(budget, library);
   const origin=carryoverStatus(budget),sourcePeriod=previousBudgetPeriod(budget);
   const allocated = budget.categories.reduce((s, c) => s + c.amount, 0);
   const unassigned = round(budget.total - allocated);

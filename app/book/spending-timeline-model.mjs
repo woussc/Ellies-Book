@@ -90,18 +90,22 @@ export function timelineCalendarMonths(budget) {
   return result;
 }
 
-export function statementEntryProvenance(budget) {
-  const accounts = new Map((budget.statementImports?.accounts ?? []).map(account => [account.id, account.label]));
+export function statementEntryProvenance(budget, library) {
+  const book = library?.books.find(candidate => candidate.projects.some(project => project.id === budget.id));
+  const projects = book?.projects ?? (library?.example?.id === budget.id ? [library.example] : [budget]);
+  const accounts = new Map(projects.flatMap(project => (project.statementImports?.accounts ?? []).map(account => [account.id, account.label])));
   const provenance = {};
-  for (const batch of budget.statementImports?.batches ?? []) {
-    if (batch.undone) continue;
-    for (const item of batch.items) {
-      provenance[item.entryId] = {
-        kind: item.kind,
-        bankDescription: item.bankDescription ?? '',
-        accountLabel: accounts.get(batch.accountId) ?? 'Statement account',
-        at: batch.at,
-      };
+  for (const project of projects) {
+    for (const batch of project.statementImports?.batches ?? []) {
+      if (batch.undone) continue;
+      for (const item of batch.items) {
+        provenance[item.entryId] = {
+          kind: item.kind,
+          bankDescription: item.bankDescription ?? '',
+          accountLabel: accounts.get(batch.accountId) ?? 'Statement account',
+          at: batch.at,
+        };
+      }
     }
   }
   return provenance;

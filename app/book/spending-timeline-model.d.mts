@@ -1,4 +1,5 @@
 import type { Budget, Expense } from './model.mjs';
+import type { Library } from './library-model.mjs';
 
 export const entryStages: ['planned', 'committed', 'paid'];
 export type TimelineDay = {
@@ -31,7 +32,7 @@ export function entriesByTimelineDate(expenses: Expense[]): Record<string, Expen
 export function timelineDaySummary(entries: Expense[]): Omit<TimelineDay, 'date' | 'entries'>;
 export function spendingTimeline(budget: Budget): TimelineDay[] | null;
 export function timelineCalendarMonths(budget: Budget): TimelineCalendarMonth[];
-export function statementEntryProvenance(budget: Budget): Record<string, StatementProvenance>;
+export function statementEntryProvenance(budget: Budget, library?: Library): Record<string, StatementProvenance>;
 export function timelineFilterEntries(expenses: Expense[], status: string, date?: string | null): Expense[];
 export function reconciliationCandidates(
   expenses: Expense[],
