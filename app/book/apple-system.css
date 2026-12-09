@@ -1,0 +1,535 @@
+/* Apple system design layer: SF typography, grouped surfaces, hairlines,
+   restrained color, depth through layering rather than decoration. */
+:root {
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --text: #1c1c1e;
+  --muted: #6c6c70;
+  --border: rgb(60 60 67 / 14%);
+  --line: rgb(60 60 67 / 12%);
+  --accent: #007aff;
+  --accent-fg: #ffffff;
+  --primary-action: #ff9500;
+  --primary-action-fg: #1c1c1e;
+  --focus: #007aff;
+  --radius: 18px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  --serif: var(--font);
+  --soft: #f2f2f7;
+  --green-soft: #e5f2ff;
+  --note: #f7f7f8;
+  --commit: #d1d1d6;
+  --danger: #d70015;
+  --signal-confirmed: #248a3d;
+  --signal-planned: #af52de;
+  --signal-committed: #007aff;
+  --signal-paid: #3a3a3c;
+  --signal-left: #636366;
+  --signal-track: #d1d1d6;
+  --control-boundary: rgb(60 60 67 / 26%);
+  --quick-add-scrim: rgb(0 0 0 / 36%);
+  --quick-add-key: #f2f2f7;
+  --quick-add-key-pressed: #d1d1d6;
+  --quick-add-key-ink: #1c1c1e;
+  --quick-add-chip: #f2f2f7;
+  --quick-add-chip-ink: #1c1c1e;
+  --quick-add-selected: #1c1c1e;
+  --quick-add-selected-ink: #ffffff;
+  --quick-add-delta: #8a5500;
+  --quick-add-delta-bg: #fff4df;
+  --quick-add-handle: rgb(60 60 67 / 30%);
+  --quick-add-caret: #1c1c1e;
+  --signal-chassis: #1c1c1e;
+  --signal-screen: #f2f2f7;
+  --signal-ivory: #f2f2f7;
+  --signal-home: #d8cdf6;
+  --signal-everyday: #c7edf4;
+  --signal-travel: #f0e4c5;
+  --signal-together: #f4d0e2;
+}
+
+html,
+body {
+  background: var(--bg);
+}
+
+body {
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.025em;
+}
+
+h1 {
+  font-size: clamp(30px, 4vw, 38px);
+  line-height: 1.16;
+  font-weight: 700;
+}
+
+h2 {
+  font-weight: 650;
+}
+
+.money,
+.garden-detail-metrics dd,
+.garden-dialog .garden-metrics dd,
+.expense-top > strong:last-child,
+.category-amount,
+.input-wrap input[type="number"] {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
+}
+
+input,
+select,
+textarea,
+.input-wrap {
+  border-color: rgb(60 60 67 / 13%);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 70%);
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.input-wrap:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgb(0 122 255 / 14%);
+}
+
+::selection {
+  background: rgb(0 122 255 / 18%);
+  color: var(--text);
+}
+
+.app-shell .product-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: 64px;
+  padding: 10px 32px;
+  background: rgb(242 242 247 / 94%);
+  border-bottom: 0.5px solid rgb(60 60 67 / 16%);
+}
+
+.product-topbar .brand,
+.product-topbar .nav-item,
+.app-shell .mobile-nav button {
+  border: 1px solid rgb(60 60 67 / 16%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 72%);
+  color: #3a3a3c;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 4%);
+}
+
+.product-topbar .brand {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.product-topbar .brand svg {
+  color: var(--accent);
+}
+
+.product-topbar .nav-item {
+  font-weight: 500;
+}
+
+.product-topbar .nav-item.active,
+.app-shell .mobile-nav button.active {
+  background: #e5f2ff;
+  border-color: rgb(0 122 255 / 38%);
+  color: #0057d9;
+}
+
+.product-topbar .account-control {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.app-shell main {
+  padding-top: 28px;
+}
+
+.page-heading h1,
+.folio-board .folio-project-heading h1,
+.library-page h1 {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.page-heading p,
+.library-page p,
+.folio-board .folio-project-heading p {
+  color: var(--muted);
+}
+
+.primary,
+.secondary,
+.outline-button,
+.text-button {
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.primary {
+  border: 1px solid rgb(0 0 0 / 10%);
+  background: var(--primary-action);
+  color: var(--primary-action-fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+}
+
+.primary:active {
+  background: #e08600;
+  color: #1c1c1e;
+}
+
+.secondary,
+.outline-button,
+.text-button {
+  border-color: rgb(60 60 67 / 14%);
+  background: rgb(255 255 255 / 72%);
+  color: var(--accent);
+}
+
+.secondary:hover,
+.outline-button:hover,
+.text-button:hover {
+  border-color: rgb(0 122 255 / 32%);
+  background: #eef7ff;
+}
+
+.outline-button[aria-pressed="true"],
+.size-option[aria-pressed="true"],
+.template-choices .selected,
+.profile.selected {
+  border-color: rgb(0 122 255 / 38%);
+  background: #e5f2ff;
+  color: #0057d9;
+}
+
+.paper,
+.board-module,
+.setup-form,
+.intro-note,
+.summary-aside,
+.category-overview,
+.notes-panel,
+.report-paper,
+.book-backup,
+.legacy-notice,
+.activity-timeline,
+.books-grid .library-book,
+.profile-person,
+.folio-overview article,
+.folio-parent,
+.folio-window,
+.folio-grid-node,
+.carryover-review {
+  border-color: rgb(60 60 67 / 10%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 12px 28px rgb(0 0 0 / 5%);
+}
+
+.paper,
+.board-module,
+.setup-form,
+.category-overview,
+.notes-panel,
+.report-paper,
+.activity-timeline,
+.books-grid .library-book,
+.profile-person,
+.folio-overview article,
+.folio-parent,
+.folio-window,
+.folio-grid-node,
+.carryover-review {
+  border-radius: 22px;
+}
+
+.intro-note,
+.summary-aside,
+.sample-banner {
+  background: #f7f7f8;
+}
+
+.sample-banner {
+  border: 1px solid rgb(60 60 67 / 10%);
+  border-radius: 14px;
+}
+
+.board-module,
+.folio-grid-node,
+.folio-parent,
+.folio-window {
+  scroll-margin-top: 84px;
+}
+
+.board-node,
+.folio-board .folio-tile,
+.folio-board .folio-preview {
+  background: rgb(255 255 255 / 62%);
+  border-color: rgb(60 60 67 / 10%);
+}
+
+.board-node.connected {
+  border-color: rgb(0 122 255 / 36%);
+}
+
+.budget-track,
+.board-node-meter,
+.category-track {
+  background: #e5e5ea;
+}
+
+.budget-track > span,
+.board-node-meter > span {
+  background: var(--accent);
+}
+
+.garden-canvas {
+  background: var(--bg);
+}
+
+.garden-node {
+  border-color: rgb(60 60 67 / 16%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.toast,
+.quick-add-snackbar {
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+}
+
+.quick-add-dialog {
+  border: 0;
+  border-radius: 28px;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 24%);
+}
+
+.quick-add-dialog::backdrop {
+  background: var(--quick-add-scrim);
+}
+
+.quick-add-handle {
+  width: 56px;
+  background: rgb(60 60 67 / 30%);
+  background-clip: content-box;
+}
+
+.quick-add-amount {
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.quick-add-chip,
+.quick-add-key {
+  border: 1px solid rgb(60 60 67 / 10%);
+  background: #f2f2f7;
+  color: #1c1c1e;
+}
+
+.quick-add-chip {
+  border-radius: 999px;
+}
+
+.quick-add-chip[aria-pressed="true"] {
+  border-color: #1c1c1e;
+  background: #1c1c1e;
+  color: #ffffff;
+}
+
+.quick-add-key {
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+.quick-add-key:active,
+.quick-add-chip:active {
+  background: #d1d1d6;
+}
+
+.quick-add-save {
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.quick-add-undo {
+  border-radius: 999px;
+  color: var(--accent);
+}
+
+.folio-board .signal-overview {
+  border-radius: 24px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 12px 28px rgb(0 0 0 / 5%);
+}
+
+.signal-balance-screen {
+  border-radius: 20px;
+  background: var(--signal-screen);
+}
+
+.budget-grid-node .signal-readout {
+  border-radius: 16px;
+}
+
+.folio-board .signal-card-heading,
+.folio-board .folio-grid-open-tail {
+  border-radius: 12px;
+}
+
+.signal-comparison-track,
+.signal-allocation-track {
+  border-radius: 999px;
+}
+
+/* The budget summary behaves like an iOS grouped card: quiet container,
+   legible inset readout, and color reserved for state. */
+.folio-board .signal-overview.budget-grid-node {
+  background: var(--surface);
+  color: var(--text);
+  --signal-category-ink: var(--text);
+  --folio-line: rgb(60 60 67 / 14%);
+}
+
+.folio-board .budget-grid-node .signal-card-heading .signal-meta,
+.folio-board .budget-grid-node .signal-chart :is(.signal-comparison figcaption, .signal-history figcaption, .signal-history-zero),
+.budget-grid-node .signal-allocation-key > span,
+.budget-grid-node .signal-allocation-key .signal-stage {
+  color: var(--muted);
+}
+
+.budget-grid-node .signal-card-heading .money,
+.budget-grid-node .signal-chart .money {
+  color: var(--text);
+}
+
+.signal-balance-screen {
+  background: #f2f2f7;
+  color: var(--text);
+}
+
+.folio-board .signal-balance-screen .signal-meta {
+  color: var(--muted);
+}
+
+.budget-grid-node .signal-readout-planned {
+  background: #f2e7fb;
+  color: #6f2a91;
+}
+
+.budget-grid-node .signal-readout-committed {
+  background: #dceeff;
+  color: #0057d9;
+}
+
+.budget-grid-node .signal-readout-paid {
+  background: #f2f2f7;
+  color: #3a3a3c;
+}
+
+.budget-grid-node .signal-history-axis {
+  stroke: #c7c7cc;
+}
+
+.budget-grid-node .signal-history-line {
+  stroke: #3a3a3c;
+}
+
+@media (max-width: 1024px) {
+  .app-shell.project-app-shell .mobile-nav {
+    gap: 8px;
+    padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: rgb(247 247 248 / 96%);
+    border-top: 0.5px solid rgb(60 60 67 / 16%);
+  }
+
+  .app-shell .mobile-nav button {
+    min-height: 52px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .app-shell .mobile-nav button.active {
+    font-weight: 650;
+  }
+
+  .app-shell.project-app-shell .mobile-nav .quick-add-launch {
+    border: 1px solid rgb(0 0 0 / 12%);
+    border-radius: 12px;
+    background: var(--primary-action);
+    color: var(--primary-action-fg);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+  }
+
+  .quick-add-dialog {
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell .product-topbar {
+    min-height: 60px;
+    padding: 8px 16px;
+    background: rgb(242 242 247 / 96%);
+  }
+
+  .product-topbar .brand {
+    border-radius: 11px;
+  }
+
+  .app-shell main {
+    padding-top: 20px;
+  }
+
+  .page-heading h1,
+  .folio-board .folio-project-heading h1 {
+    font-size: 30px;
+    line-height: 1.18;
+  }
+
+  .paper,
+  .board-module,
+  .setup-form,
+  .category-overview,
+  .notes-panel,
+  .report-paper,
+  .activity-timeline,
+  .books-grid .library-book,
+  .profile-person,
+  .folio-overview article,
+  .folio-parent,
+  .folio-window,
+  .folio-grid-node,
+  .carryover-review {
+    border-radius: 20px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: rgb(60 60 67 / 32%);
+    --line: rgb(60 60 67 / 30%);
+    --control-boundary: rgb(60 60 67 / 48%);
+  }
+
+  .product-topbar .brand,
+  .product-topbar .nav-item,
+  .app-shell .mobile-nav button,
+  input,
+  select,
+  textarea,
+  .input-wrap {
+    border-color: rgb(60 60 67 / 44%);
+  }
+}

@@ -21,7 +21,7 @@ export const viewport: Viewport = {
   // tag and use the complete, shared phone viewport below (one tag only).
   width: undefined,
   initialScale: undefined,
-  themeColor: "#f6f4ed",
+  themeColor: "#f2f2f7",
 };
 
 export default function RootLayout({

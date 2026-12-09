@@ -16,7 +16,7 @@
   --primary-action: #f47932;
   --primary-action-fg: #2c170d;
   --radius: 16px;
-  --font: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   --serif: var(--font);
   --soft: #e7ece2;
   --green-soft: #e7ece2;

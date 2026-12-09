@@ -80,7 +80,7 @@ test("iOS deployment target stays at 15.4 in SPM manifest and Xcode project", ()
 test("Fenu Clear Signal tokens and visual guardrails hold across app CSS", () => {
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
   assert.match(globals, /color-scheme:\s*light;/, "App must stay light-mode only");
-  assert.match(globals, /--font:\s*"Manrope"/, "Primary font token must lead with Manrope");
+  assert.match(globals, /--font:\s*-apple-system/, "Primary font token must lead with the Apple system font stack");
 
   const requiredTokens = [
     "--primary-action",
