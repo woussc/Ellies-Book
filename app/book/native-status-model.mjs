@@ -10,7 +10,7 @@ export function nativeBudgetSnapshot(budget, now = Date.now()) {
     remaining: round(total.left),
     paid: round(total.spent),
     committed: round(total.committed),
-    planned: round(total.plan),
+    planned: round(budget.expenses.filter((entry) => entry.status === "planned").reduce((sum, entry) => sum + entry.amount, 0)),
     committedCount: budget.expenses.filter((entry) => entry.status === "committed").length,
     updatedAt: Math.floor(now / 1000),
   };
