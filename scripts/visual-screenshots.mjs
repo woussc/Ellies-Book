@@ -321,6 +321,8 @@ async function checkBoardLayout(page, viewport) {
   assert.ok(Math.abs(endLabel.x+endLabel.width-plot.x-plot.width)<1,'The end date must align with the end of the plot');
   assert.ok(zero.x+zero.width<plot.x,'Zero belongs on the vertical axis');
   await history.screenshot({path:`${OUT_DIR}/${viewport.label}-paid-history.png`});
+  await display.selectOption('ring');
+  await budgetCard.locator('.signal-left-dial').waitFor();
   await display.selectOption('allocation');
   await budgetCard.locator('.signal-allocation').waitFor();
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
