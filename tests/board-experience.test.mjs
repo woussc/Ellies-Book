@@ -20,14 +20,22 @@ test("resizing cards unlocks density tiers instead of only stretching whitespace
   const css = read("app/book/folio-board.css");
   const objects = read("app/book/signal-objects.tsx");
   assert.match(board, /folio-density-extra/);
+  const canvas = read("app/book/folio-canvas.tsx");
+  assert.match(canvas, /data-density-optional/);
+  assert.match(canvas, /signal-quicklook-panel/);
+  assert.match(canvas, /renderedHeight/);
   assert.match(board, /folio-density-meter/);
   assert.match(board, /stageRatio\*100/);
   assert.match(css, /@container \(width > 240px\)/);
   assert.match(css, /@container \(width > 330px\)/);
   assert.match(css, /@container \(width < 190px\)/);
   assert.match(objects, /widthPreviewLimit=width>=520\?4:width>=320\?3:2/);
-  assert.match(objects, /height>=420\?1:0/);
-  assert.match(objects, /display!=='values'&&entries\.length>0&&height>=360/);
+  assert.match(objects, /baseHeight>0\?Math\.max\(0,height-baseHeight\):0/);
+  assert.match(objects, /availableHeight>=76\?1:0/);
+  assert.match(objects, /availableHeight>=204\?3:availableHeight>=140\?2:availableHeight>=76\?1:0/);
+  assert.match(objects, /display!=='values'&&entries\.length>0&&densityRowCount>0/);
+  assert.match(objects, /data-density-optional/);
+  assert.match(objects, /setInterval/);
   assert.match(objects, /width<180/);
 });
 
@@ -53,6 +61,7 @@ test("widget actions deep-link to board and AI while refresh stays non-mutating"
   assert.match(app, /fenu:open-board/);
   assert.ok(board.includes("lastIndexOf(marker)"));
   assert.ok(board.includes("parent.startsWith('category:')"));
+  assert.ok(board.includes("budget/overview"));
   assert.match(board, /setActive\(a=>\(\{\.\.\.a,\[ownerId\]:section\}\)\)/);
   assert.doesNotMatch(widgets, /mark.*paid|update.*expense|mutat/i);
 });

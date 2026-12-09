@@ -43,6 +43,7 @@ function intrinsicContentHeight(content:HTMLElement){
  if(!folded&&!content.parentElement?.classList.contains('signal-overview'))return Math.max(content.scrollHeight,content.getBoundingClientRect().height);
  const probe=content.cloneNode(true) as HTMLElement;
  probe.style.cssText=`position:fixed;visibility:hidden;pointer-events:none;display:${folded?'block':'flex'};flex-direction:column;width:${content.getBoundingClientRect().width}px;height:auto;min-height:0;inset:0 auto auto 0;`;
+ probe.querySelectorAll('[data-density-optional]').forEach(node=>node.remove());
  content.after(probe);const height=Math.max(probe.getBoundingClientRect().height,probe.scrollHeight);probe.remove();return height;
 }
 function stackDefaults(stack:Stack,columns:number,heights:Record<string,number>){
@@ -98,6 +99,10 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const maxRows=folioRowLimit(baseContentRects,phone);
  if(editing)while(tracks.length<maxRows)tracks.push(row);
  for(const height of tracks)rowStarts.push(rowStarts.at(-1)!+height+16);
+ function renderedHeight(rect:FolioRect){
+  const start=rowStarts[rect.y]??0,end=rowStarts[Math.min(rowStarts.length-1,rect.y+rect.h)]??start;
+  return Math.max(end-start-16,bodyPixels[rect.id]??0);
+ }
  useEffect(()=>{const el=root.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.clientWidth));ro.observe(el);return()=>ro.disconnect();},[]);
  useLayoutEffect(()=>{
   const el=root.current;if(!el)return;let active=true;
@@ -121,7 +126,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();
   void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);
   return()=>{active=false;observer.disconnect();document.fonts.removeEventListener('loadingdone',measure);};
- },[budget,phone,row,width,stack]);
+ },[budget,phone,row,width,stack,editing]);
  function persist(next:FolioRect[]|null){
   if(!next)return;
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
@@ -188,7 +193,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  {visible.map(r=>{const c=categories.find(c=>c.id===r.id),folded=isFolded(r),cardWidth=r.w*pitch-16,b=held?.id===r.id?held.box:null;return <FolioCard data-folio-columns={r.w} key={r.id} held={!!b} className={`folio-grid-node ${r.id==='budget'?'budget-grid-node':r.id===plannedCardId?'signal-planned-node':'category-grid-node'} ${folded?'folded':''} ${stack?'':'signal-overview'} ${c?'signal-category-'+categoryKind(c.name):''} ${selected===r.id?'selected':''} ${b?'held':''} ${b&&slot&&!slot.valid?'invalid':''}`} style={{...(stack?{}:cardTint(customization?.[parentId(r.id)]?.color,r.id==='budget')),gridColumn:`${r.x+1} / span ${r.w}`,gridRow:`${r.y+1} / span ${r.h}`,minHeight:b?.h??bodyPixels[r.id],...(b?{position:'absolute',gridColumn:'auto',gridRow:'auto',left:0,top:0,width:b.w,transform:`translate(${b.x}px,${b.y}px)`}:{})}} tabIndex={editing?0:undefined} onClickCapture={e=>{if(editing){e.preventDefault();e.stopPropagation();if(drag.suppressClick.current){drag.suppressClick.current=false;return;}setSelected(r.id);}}} onClick={e=>{if(editing||stack||!onQuickAdd||!c||r.id==='budget'||r.id===plannedCardId)return;const target=e.target;if(!(target instanceof Element)||target.closest('button,a,input,select,textarea,label,.signal-quicklook-panel'))return;e.currentTarget.tabIndex=-1;e.currentTarget.focus({preventScroll:true});onQuickAdd(r.id);}} onPointerDown={e=>{if(!editing)return;const b=e.currentTarget.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;drag.start(e,r,((y<14?'n':y>b.height-14?'s':'')+(x<14?'w':x>b.width-14?'e':'')) as FolioEdge||'move');}} onTouchStart={e=>drag.start(e,r,'move',true)} onKeyDown={e=>{if(!editing||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();setSelected(r.id);const target={...r};if(e.shiftKey){if(e.key==='ArrowLeft')target.w=Math.max(r.id==='budget'?minWidths.budget:stack?minWidths[r.id]??2:1,r.w-1);if(e.key==='ArrowRight')target.w=Math.min(columns-r.x,r.w+1);if(e.key==='ArrowUp')target.h=Math.max(naturalMinimums[r.id]??1,r.h-1);if(e.key==='ArrowDown')target.h++;}else{if(e.key==='ArrowLeft')target.x=Math.max(0,r.x-1);if(e.key==='ArrowRight')target.x=Math.min(columns-r.w,r.x+1);if(e.key==='ArrowUp')target.y=Math.max(0,r.y-1);if(e.key==='ArrowDown')target.y++;}persist(place(target));}}>
  <div data-folio-content={r.id}>
  {!stack&&r.id!=='budget'&&folded&&<span className="folio-measure-money money" aria-hidden="true">{money(r.id===plannedCardId?sectionAmount(budget,'budget','planned'):Math.max(sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)))}</span>}
- {stack?stack.render(r.id,signalDisplay(budget,profile,stack.sources?.[r.id]?.owner??stack.owner,stack.sources?.[r.id]?.section,r.id)):r.id===plannedCardId?<SignalPlanned budget={budget} folded={folded} onOpen={()=>editing?setSelected(r.id):onPlanned?.()} onEntry={id=>editing?setSelected(r.id):onEntry(id)}/>:<SignalCard budget={budget} id={r.id} name={c?.name} profile={profile} folded={folded} width={cardWidth} height={bodyPixels[r.id]??row} onOpen={()=>editing?setSelected(r.id):onOpen(r.id)} onLogSpend={!editing&&!stack&&c&&onQuickAdd?()=>onQuickAdd(r.id):undefined} onEntry={id=>editing?setSelected(r.id):onEntry(id)} onEntries={onEntries}/>}
+ {stack?stack.render(r.id,signalDisplay(budget,profile,stack.sources?.[r.id]?.owner??stack.owner,stack.sources?.[r.id]?.section,r.id)):r.id===plannedCardId?<SignalPlanned budget={budget} folded={folded} onOpen={()=>editing?setSelected(r.id):onPlanned?.()} onEntry={id=>editing?setSelected(r.id):onEntry(id)}/>:<SignalCard budget={budget} id={r.id} name={c?.name} profile={profile} folded={folded} width={cardWidth} height={renderedHeight(r)} baseHeight={contentPixels[r.id]??0} onOpen={()=>editing?setSelected(r.id):onOpen(r.id)} onLogSpend={!editing&&!stack&&c&&onQuickAdd?()=>onQuickAdd(r.id):undefined} onEntry={id=>editing?setSelected(r.id):onEntry(id)} onEntries={onEntries}/>}
  </div>{handles(r)}</FolioCard>;})}
  </div><p className="folio-grid-notice" role="status">{notice}</p></section>;
 }
