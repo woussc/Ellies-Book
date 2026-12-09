@@ -364,9 +364,9 @@ struct FenuHomeWidgetEntryView: View {
     private func blocks(_ snapshot: FenuWidgetSnapshot) -> [FenuWidgetBlock] {
         let all = snapshot.widgetBlocks
         if let selectedBlockId {
-            guard let separator = selectedBlockId.firstIndex(of: "|") else { return [] }
-            let bookId = String(selectedBlockId[..<separator])
-            let blockId = String(selectedBlockId[selectedBlockId.index(after: separator)...])
+            guard let scoped = fenuDecodeScopedBlockId(selectedBlockId) else { return [] }
+            let bookId = scoped.bookId
+            let blockId = scoped.blockId
             guard bookId == (snapshot.bookId ?? ""),
                   let selected = all.first(where: { $0.id == blockId && $0.pulled }) else { return [] }
             return [selected]
@@ -463,48 +463,6 @@ struct FenuHomeWidgetEntryView: View {
 
 
 @available(iOSApplicationExtension 17.0, *)
-struct FenuBlockEntity: AppEntity {
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Budget block"
-    static var defaultQuery = FenuBlockQuery()
-
-    var id: String
-    var title: String
-    var subtitle: String
-
-    var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(title)", subtitle: "\(subtitle)")
-    }
-}
-
-@available(iOSApplicationExtension 17.0, *)
-struct FenuBlockQuery: EntityQuery {
-    func entities(for identifiers: [FenuBlockEntity.ID]) async throws -> [FenuBlockEntity] {
-        allBlocks().filter { identifiers.contains($0.id) }
-    }
-
-    func suggestedEntities() async throws -> [FenuBlockEntity] {
-        allBlocks()
-    }
-
-    private func allBlocks() -> [FenuBlockEntity] {
-        guard let snapshot = FenuWidgetSnapshot.stored() else { return [] }
-        let bookId = snapshot.bookId ?? ""
-        return snapshot.widgetBlocks.filter(\.pulled).map { block in
-            FenuBlockEntity(id: "\(bookId)|\(block.id)", title: block.title, subtitle: block.ownerName)
-        }
-    }
-}
-
-@available(iOSApplicationExtension 17.0, *)
-struct SelectFenuBlockIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Choose budget block"
-    static var description = IntentDescription("Show one card pulled out in Fenu.")
-
-    @Parameter(title: "Block")
-    var block: FenuBlockEntity?
-}
-
-@available(iOSApplicationExtension 17.0, *)
 struct FenuConfiguredWidgetEntry: TimelineEntry {
     let date: Date
     let snapshot: FenuWidgetSnapshot?
@@ -518,11 +476,11 @@ struct FenuBlockWidgetProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: SelectFenuBlockIntent, in context: Context) async -> FenuConfiguredWidgetEntry {
-        FenuConfiguredWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored(), selectedBlockId: configuration.block?.id)
+        FenuConfiguredWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored(), selectedBlockId: configuration.block.isEmpty ? nil : configuration.block)
     }
 
     func timeline(for configuration: SelectFenuBlockIntent, in context: Context) async -> Timeline<FenuConfiguredWidgetEntry> {
-        let entry = FenuConfiguredWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored(), selectedBlockId: configuration.block?.id)
+        let entry = FenuConfiguredWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored(), selectedBlockId: configuration.block.isEmpty ? nil : configuration.block)
         return Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(30 * 60)))
     }
 }
