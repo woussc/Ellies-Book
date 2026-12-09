@@ -371,6 +371,9 @@
 .folio-board .signal-planned-node {container-type:inline-size}
 @container (width < 180px) {
   .signal-quicklook-button,.signal-hover-peek {display:none}
+  .category-grid-node .signal-card-heading-row {position:relative;display:block}
+  .category-grid-node .signal-card-log.signal-card-heading {padding-right:28px}
+  .category-grid-node .signal-card-details.folio-grid-open {position:absolute;top:0;right:0}
 }
 .folio-grid.editing .signal-quicklook-button,
 .folio-grid.editing .signal-hover-peek {display:none}
