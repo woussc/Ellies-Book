@@ -51,7 +51,7 @@ function stackDefaults(stack:Stack,columns:number,heights:Record<string,number>)
 }
 export function cardTint(color?:string,budget=false):CSSProperties {
  if(!usableCardColor(color))return {};
- return budget?{'--signal-chassis':`color-mix(in srgb, ${color} 30%, #26312d)`} as CSSProperties:{backgroundColor:`color-mix(in srgb, ${color} 17%, var(--surface))`};
+ return budget?{'--signal-chassis':`color-mix(in srgb, ${color} 30%, #26312d)`,'--signal-card-tint':`color-mix(in srgb, ${color} 16%, var(--surface))`} as CSSProperties:{backgroundColor:`color-mix(in srgb, ${color} 17%, var(--surface))`};
 }
 export default function FolioCanvas({budget,customization,setBudget,onOpen,onEntry,onEntries,onPlanned,onQuickAdd,editing,stack}:{editing:boolean;budget:Budget;customization?:Budget['customization'];setBudget:(next:SetStateAction<Budget>)=>boolean;onOpen:(id:string)=>void;onEntry:(id:string)=>void;onEntries?:()=>void;onPlanned?:()=>void;onQuickAdd?:(id:string)=>void;stack?:Stack}){
  const screen=useSyncExternalStore(subscribe,viewport,()=> 'web'),phone=screen==='phone',tablet=screen==='tablet',profile=phone?'phone':'web',columns=phone?4:tablet?8:12,row=phone?64:80;

@@ -396,7 +396,7 @@ textarea:focus,
 /* The budget summary behaves like an iOS grouped card: quiet container,
    legible inset readout, and color reserved for state. */
 .folio-board .signal-overview.budget-grid-node {
-  background: var(--surface);
+  background: var(--signal-card-tint, var(--surface));
   color: var(--text);
   --signal-category-ink: var(--text);
   --folio-line: rgb(60 60 67 / 14%);
