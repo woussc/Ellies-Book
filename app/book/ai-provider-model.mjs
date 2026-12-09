@@ -110,6 +110,7 @@ export function buildProviderRequest(connection, question, pack) {
       headers: {
         "content-type": "application/json",
         "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
       },
       auth: { header: "x-api-key", prefix: "" },
       body: JSON.stringify({

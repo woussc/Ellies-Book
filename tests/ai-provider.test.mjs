@@ -42,6 +42,7 @@ test("provider requests stay read-only and use each provider's wire shape", () =
   const anthropicRequest = buildProviderRequest(anthropic, "What is left?", "# pack");
   assert.equal(anthropicRequest.auth.header, "x-api-key");
   assert.equal(anthropicRequest.headers["anthropic-version"], "2023-06-01");
+  assert.equal(anthropicRequest.headers["anthropic-dangerous-direct-browser-access"], "true");
   const anthropicBody = JSON.parse(anthropicRequest.body);
   assert.equal(anthropicBody.max_tokens, 900);
   assert.match(anthropicBody.system, /read-only/);
