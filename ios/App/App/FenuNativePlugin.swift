@@ -82,6 +82,7 @@ final class FenuMcpServer {
     private(set) var port = 0
     private var shouldRun = false
     private var starting = false
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     var evaluator: ((String, @escaping (String?) -> Void) -> Void)?
 
     func start(allowLan: Bool, completion: @escaping (Result<Int, Error>) -> Void) {
@@ -143,16 +144,33 @@ final class FenuMcpServer {
 
     func stop() {
         shouldRun = false
+        endBackgroundTask()
         pause()
     }
 
     func pauseForBackground() {
-        pause()
+        guard shouldRun else {
+            pause()
+            return
+        }
+        guard backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Fenu MCP connector") { [weak self] in
+            self?.pause()
+            self?.endBackgroundTask()
+        }
+        if backgroundTask == .invalid { pause() }
     }
 
     func resumeIfNeeded() {
+        endBackgroundTask()
         guard shouldRun, !running, !starting else { return }
         start(allowLan: allowLan) { _ in }
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 
     var statusToken: String {

@@ -115,7 +115,7 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
           <div className="ai-scope" role="radiogroup" aria-label="Connector scope">
             <div className="ai-scope-choice">
               <input id="mcp-scope-device" type="radio" name="mcp-scope" checked={scope === "device"} disabled={mcpStatus?.running || mcpBusy} onChange={() => setScope("device")} />
-              <label htmlFor="mcp-scope-device"><span className="sr-only">This iPhone only</span><span aria-hidden="true"><strong>This iPhone only</strong><small>Localhost only. Best when the AI app runs on this iPhone.</small></span></label>
+              <label htmlFor="mcp-scope-device"><span className="sr-only">This iPhone only</span><span aria-hidden="true"><strong>This iPhone only</strong><small>Localhost only. Best for a quick switch to an AI app on this iPhone.</small></span></label>
             </div>
             <div className="ai-scope-choice">
               <input id="mcp-scope-network" type="radio" name="mcp-scope" checked={scope === "network"} disabled={mcpStatus?.running || mcpBusy} onChange={() => setScope("network")} />
@@ -129,7 +129,7 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
           {mcpStatus?.running && <dl className="ai-mcp-details">
             <div><dt>Endpoint</dt><dd>{mcpStatus.url}</dd></div>
             <div><dt>Token</dt><dd>Stored in Keychain · copied with connection details</dd></div>
-            <div><dt>Availability</dt><dd>While Fenu is open on this iPhone</dd></div>
+            <div><dt>Availability</dt><dd>While Fenu is open, plus a short iOS-granted app-switching window</dd></div>
           </dl>}
         </> : <>
           <p className="hint">In the native iPhone app this connector runs on the device and serves the currently open book. For a saved Markdown backup on a computer, use the existing stdio connector:</p>
