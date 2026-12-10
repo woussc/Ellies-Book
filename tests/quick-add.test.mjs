@@ -7,8 +7,10 @@ import {
   keypadDisplay,
   keypadPush,
   leftToSpendDelta,
+  quickAddBalance,
   quickAddCanSave,
   quickAddDate,
+  quickAddDatePlan,
   quickAddDescription,
   quickAddSaveLabel,
   quickAddSelection,
@@ -42,6 +44,14 @@ test("keypad builds a decimal amount and refuses a zero save", () => {
   for (const key of ["1", "2", ".", "4", "0"]) raw = keypadPush(raw, key);
   assert.equal(raw, "12.40");
   assert.equal(keypadDisplay(raw), "12.40");
+  let stepped = "12.40";
+  const seen = [keypadDisplay(stepped)];
+  while (stepped) {
+    stepped = keypadPush(stepped, "backspace");
+    seen.push(keypadDisplay(stepped));
+  }
+  assert.deepEqual(seen, ["12.40", "12.4", "12.", "12", "1", "0"]);
+  assert.equal(keypadDisplay("999999999.99"), "999,999,999.99");
   assert.equal(keypadAmount(raw), 12.4);
   assert.equal(keypadPush("12.40", "9"), "12.40");
   assert.equal(keypadPush("0", "5"), "5");
@@ -97,8 +107,18 @@ test("a category card preset wins over the last-used category", () => {
   assert.equal(fromCard.selectedId, "category-0");
   assert.equal(fromCard.chips[0].name, "Home & bills");
   assert.equal(quickAddSelection(budget, "missing").selectedId, "category-1");
+  const plannedLast = {
+    ...budget,
+    expenses: [...budget.expenses, { id: "rent", categoryId: "category-0", description: "Rent", amount: 1200, status: "committed", date: "2026-12-20", history: ["committed"] }],
+  };
+  assert.equal(quickAddSelection(plannedLast, null).selectedId, "category-1");
   assert.equal(quickAddDate(budget, "2026-11-02"), "2026-12-01");
   assert.equal(quickAddDate(budget, "2027-01-04"), "2026-12-31");
+  assert.deepEqual(quickAddDatePlan(budget, "2026-11-02"), { date: "2026-12-01", clamped: true, label: "Dec 1, 2026" });
+  assert.equal(quickAddDatePlan(budget, "2026-12-07").clamped, false);
+  assert.equal(quickAddBalance(-500).text, "Over by $500.00");
+  assert.equal(quickAddBalance(3560.1).text, "Left to spend $3,560.10");
+  assert.equal(quickAddBalance(-12, false).text, "Saved as paid");
 });
 
 function roundLeft(budget, delta) {

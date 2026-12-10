@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { money, type Budget } from "./model.mjs";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import type { Budget } from "./model.mjs";
 import {
   keypadAmount,
   keypadDisplay,
   keypadPush,
+  quickAddBalance,
   quickAddCanSave,
+  quickAddCurrencyMark,
+  quickAddDatePlan,
   quickAddSaveLabel,
   quickAddSelection,
 } from "./quick-add-model.mjs";
@@ -45,20 +48,29 @@ export default function QuickAddSheet({
   onPlan: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const amountRef = useRef<HTMLParagraphElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLInputElement>(null);
   const selection = quickAddSelection(budget, presetCategoryId);
+  const datePlan = quickAddDatePlan(budget);
   const [raw, setRaw] = useState("");
   const [label, setLabel] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
   const [categoryId, setCategoryId] = useState(selection.selectedId);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(0);
-  const gesture = useRef<{ y: number } | null>(null);
-  const actions = useRef<{ push: (key: string) => void; save: () => void; close: () => void }>({
+  const gesture = useRef<{ y: number; distance: number } | null>(null);
+  const dragged = useRef(0);
+  const actions = useRef<{ push: (key: string) => void; save: () => void; close: () => void; canSave: () => boolean }>({
     push() {},
     save() {},
     close() {},
+    canSave: () => false,
   });
   const amount = keypadAmount(raw);
+  const display = keypadDisplay(raw);
+  const mark = quickAddCurrencyMark();
   const category = budget.categories.find((item) => item.id === categoryId) ?? selection.chips[0];
   const canSave = quickAddCanSave(amount) && !!category;
   const saveLabel = quickAddSaveLabel(amount, category?.name ?? "");
@@ -70,13 +82,15 @@ export default function QuickAddSheet({
       if (event.target === el) actions.current.close();
     };
     const onKey = (event: globalThis.KeyboardEvent) => {
-      const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-      if (event.key === "Enter" && !event.isComposing) {
+      const target = event.target;
+      const note = target instanceof HTMLInputElement && target.classList.contains("quick-add-note-input");
+      if (event.key === "Enter" && !event.isComposing && note) {
         event.preventDefault();
-        actions.current.save();
+        if (actions.current.canSave()) actions.current.save();
+        else target.blur();
         return;
       }
-      if (typing) return;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
       if (event.key === "Backspace") {
         event.preventDefault();
         actions.current.push("backspace");
@@ -88,17 +102,59 @@ export default function QuickAddSheet({
         actions.current.push(event.key);
       }
     };
+    const viewport = window.visualViewport;
+    const syncKeyboard = () => {
+      if (!viewport) return;
+      const obscured = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      el?.style.setProperty("--quick-add-keyboard", `${Math.round(obscured)}px`);
+    };
     el?.addEventListener("click", onClick);
     el?.addEventListener("keydown", onKey);
+    viewport?.addEventListener("resize", syncKeyboard);
+    viewport?.addEventListener("scroll", syncKeyboard);
     el?.showModal();
     amountRef.current?.focus();
+    chipsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    const header = toolbarRef.current;
+    const down = (event: globalThis.PointerEvent) => {
+      if (event.button !== 0 || (event.target as Element).closest("button")) return;
+      gesture.current = { y: event.clientY, distance: 0 };
+      header?.setPointerCapture(event.pointerId);
+    };
+    const move = (event: globalThis.PointerEvent) => {
+      if (!gesture.current || event.currentTarget !== header) return;
+      const distance = Math.max(0, event.clientY - gesture.current.y);
+      gesture.current.distance = distance;
+      setDrag(distance);
+    };
+    const up = () => {
+      if (!gesture.current) return;
+      const distance = gesture.current.distance;
+      gesture.current = null;
+      if (distance > 96) actions.current.close();
+      else setDrag(0);
+    };
+    header?.addEventListener("pointerdown", down);
+    header?.addEventListener("pointermove", move);
+    header?.addEventListener("pointerup", up);
+    header?.addEventListener("pointercancel", up);
     return () => {
       el?.removeEventListener("click", onClick);
       el?.removeEventListener("keydown", onKey);
+      viewport?.removeEventListener("resize", syncKeyboard);
+      viewport?.removeEventListener("scroll", syncKeyboard);
+      header?.removeEventListener("pointerdown", down);
+      header?.removeEventListener("pointermove", move);
+      header?.removeEventListener("pointerup", up);
+      header?.removeEventListener("pointercancel", up);
       if (el?.open) el.close();
       previous?.focus({ preventScroll: true });
     };
   }, []);
+
+  useEffect(() => {
+    if (noteOpen) noteRef.current?.focus();
+  }, [noteOpen]);
 
   function push(key: string) {
     setRaw((current) => keypadPush(current, key));
@@ -112,7 +168,7 @@ export default function QuickAddSheet({
   }
 
   useEffect(() => {
-    actions.current = { push, save, close: onClose };
+    actions.current = { push, save, close: onClose, canSave: () => canSave };
   });
 
   function onChipKey(event: KeyboardEvent<HTMLButtonElement>) {
@@ -127,19 +183,32 @@ export default function QuickAddSheet({
 
   function onHandleDown(event: PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0) return;
-    gesture.current = { y: event.clientY };
+    gesture.current = { y: event.clientY, distance: 0 };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onHandleMove(event: PointerEvent<HTMLButtonElement>) {
     if (!gesture.current) return;
-    setDrag(Math.max(0, event.clientY - gesture.current.y));
+    const distance = Math.max(0, event.clientY - gesture.current.y);
+    gesture.current.distance = distance;
+    setDrag(distance);
   }
   function onHandleUp() {
     if (!gesture.current) return;
+    const distance = gesture.current.distance;
+    dragged.current = distance;
     gesture.current = null;
-    if (drag > 96) onClose();
+    if (distance > 96) onClose();
     else setDrag(0);
   }
+  function onHandleClick() {
+    if (dragged.current > 8) {
+      dragged.current = 0;
+      return;
+    }
+    onClose();
+  }
+
+  const amountStyle = { "--chars": display.length + mark.length + 1 } as CSSProperties;
 
   return (
     <dialog
@@ -158,8 +227,9 @@ export default function QuickAddSheet({
           onPointerMove={onHandleMove}
           onPointerUp={onHandleUp}
           onPointerCancel={onHandleUp}
+          onClick={onHandleClick}
         />
-        <div className="quick-add-toolbar">
+        <div className="quick-add-toolbar" ref={toolbarRef}>
           <h2 id="quick-add-title">Add a spend</h2>
           <button type="button" className="icon-button quick-add-close" aria-label="Close add a spend" onClick={onClose}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
@@ -172,38 +242,47 @@ export default function QuickAddSheet({
           </div>
         ) : (
           <>
-            <p className="quick-add-amount" tabIndex={-1} ref={amountRef} aria-live="polite" aria-atomic="true">
-              <span className="sr-only">Amount {keypadDisplay(raw)} dollars</span>
-              <span className="quick-add-amount-currency" aria-hidden="true">$</span>
-              <span className="quick-add-amount-value" aria-hidden="true">{keypadDisplay(raw)}</span>
+            <p className="quick-add-amount" tabIndex={-1} ref={amountRef} style={amountStyle} aria-live="polite" aria-atomic="true">
+              <span className="sr-only">Amount {display}</span>
+              <span className="quick-add-amount-currency" aria-hidden="true">{mark}</span>
+              <span className="quick-add-amount-value" aria-hidden="true">{display}</span>
               <span className="quick-add-caret" aria-hidden="true" />
             </p>
-            <label className="quick-add-for">
-              <span>What’s it for? <span className="quick-add-optional">Optional</span></span>
-              <input
-                value={label}
-                maxLength={100}
-                autoComplete="off"
-                enterKeyHint="done"
-                placeholder={category?.name ?? "Category name"}
-                onChange={(event) => setLabel(event.target.value)}
-              />
-            </label>
-            <div className="quick-add-chips" role="group" aria-label="Category">
-              {selection.chips.map((chip) => (
-                <button
-                  type="button"
-                  key={chip.id}
-                  className="quick-add-chip"
-                  data-category={chip.id}
-                  aria-pressed={chip.id === category?.id}
-                  onClick={() => setCategoryId(chip.id)}
-                  onKeyDown={onChipKey}
-                >
-                  {chip.name}
-                </button>
-              ))}
+            {datePlan.clamped && <p className="quick-add-date">Logs to {datePlan.label}</p>}
+            <div className="quick-add-chips-wrap">
+              <div className="quick-add-chips" role="group" aria-label="Category" ref={chipsRef}>
+                {selection.chips.map((chip) => (
+                  <button
+                    type="button"
+                    key={chip.id}
+                    className="quick-add-chip"
+                    data-category={chip.id}
+                    aria-pressed={chip.id === category?.id}
+                    onClick={() => setCategoryId(chip.id)}
+                    onKeyDown={onChipKey}
+                  >
+                    {chip.name}
+                  </button>
+                ))}
+              </div>
             </div>
+            {noteOpen ? (
+              <label className="quick-add-for">
+                <span className="sr-only">Note</span>
+                <input
+                  ref={noteRef}
+                  className="quick-add-note-input"
+                  value={label}
+                  maxLength={100}
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  placeholder="Note (optional)"
+                  onChange={(event) => setLabel(event.target.value)}
+                />
+              </label>
+            ) : (
+              <button type="button" className="quick-add-note" onClick={() => setNoteOpen(true)}>Add note</button>
+            )}
             <div className="quick-add-keys" role="group" aria-label="Amount keypad">
               {KEYS.map((key) => (
                 <button type="button" key={key} className="quick-add-key" aria-label={keyLabel(key)} onClick={() => push(key)}>
@@ -226,15 +305,41 @@ export function QuickAddSnackbar({
   left,
   budgetSet,
   onUndo,
+  onExpire,
 }: {
   left: number;
   budgetSet: boolean;
   onUndo: () => void;
+  onExpire: () => void;
 }) {
+  const [paused, setPaused] = useState(false);
+  const remaining = useRef(8000);
+  const onExpireRef = useRef(onExpire);
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  });
+  useEffect(() => {
+    if (paused) return;
+    const started = performance.now();
+    const id = window.setTimeout(() => onExpireRef.current(), remaining.current);
+    return () => {
+      remaining.current = Math.max(0, remaining.current - (performance.now() - started));
+      window.clearTimeout(id);
+    };
+  }, [paused]);
+  const balance = quickAddBalance(left, budgetSet);
   return (
-    <div className="quick-add-snackbar" role="status">
+    <div
+      className="quick-add-snackbar"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
+      }}
+    >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
-      <p>{budgetSet ? <>Left to spend <strong className="money">{money(left)}</strong></> : "Saved as paid"}</p>
+      <p>{balance.text}</p>
       <button type="button" className="quick-add-undo" onClick={onUndo}>Undo</button>
     </div>
   );

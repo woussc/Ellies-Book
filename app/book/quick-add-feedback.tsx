@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { money, round } from "./model.mjs";
+import { round } from "./model.mjs";
+import { quickAddMoney } from "./quick-add-model.mjs";
 
 export type SpendPulse = { delta: number; left: number; token: number } | null;
 
@@ -38,12 +39,12 @@ export function AnimatedLeft({ value }: { value: number }) {
     return () => cancelAnimationFrame(handle);
   }, [start, token, value]);
   const amount = !token || prefersReducedMotion() ? value : frame?.token === token ? frame.amount : start;
-  return <>{money(amount)}</>;
+  return <>{quickAddMoney(amount)}</>;
 }
 
 export function SpendDelta() {
   const pulse = useSpendPulse();
-  if (!pulse || pulse.delta === 0) return null;
+  if (!pulse || pulse.delta === 0 || pulse.left < 0) return null;
   const sign = pulse.delta < 0 ? "−" : "+";
-  return <span className="quick-add-delta">{sign}{money(Math.abs(pulse.delta))}</span>;
+  return <span className="quick-add-delta">{sign}{quickAddMoney(Math.abs(pulse.delta))}</span>;
 }

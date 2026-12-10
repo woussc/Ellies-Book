@@ -281,6 +281,7 @@ export function exampleBudget() {
   return {
     ...b,
     name: "Our November",
+    period: "2026-11",
     startDate: "2026-11-01",
     endDate: "2026-11-30",
     total: 5000,
