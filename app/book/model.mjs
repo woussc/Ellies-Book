@@ -11,7 +11,7 @@ import {
 
 import { validActivityEvent } from "./activity-model.mjs";
 import { exportCustomization, reportCustomization, validateCustomization } from "./customization-model.mjs";
-import { parentId } from "./folio-model.mjs";
+import { categoryOverage, parentId } from "./folio-model.mjs";
 
 export const STORAGE_KEY = "ellies-book:book:v1.md";
 export const SAMPLE_STORAGE_KEY = "ellies-book:example:v1.md";
@@ -514,7 +514,9 @@ export function reportText(budget, plan) {
   return `# ${budget.name}\n${budget.period}${budget.startDate ? ` · ${budget.startDate} — ${budget.endDate}` : ''}\n\n${budget.budgetSet===false?'This period’s approved budget and allocations are not set.':`Our approved budget is ${money(budget.total)}. We've allocated ${money(t.plan)} by category.`}\n\nWe've paid ${money(t.spent)}, with ${money(t.committed)} still to pay. ${roomLeft}\n\n## By category\n${budget.categories
     .map((c) => {
       const s = totals(budget, c.id);
-      return `- ${c.name}: ${budget.budgetSet===false?'not set':money(c.amount)} allocated, ${money(s.spent)} paid, ${money(s.committed)} still to pay, ${budget.budgetSet===false?'not set':money(s.left)} left.`;
+      const overage = categoryOverage(budget, c.id);
+      const categoryBalance = overage > 0 ? `over by ${money(overage)}` : `${budget.budgetSet===false?'not set':money(s.left)} left`;
+      return `- ${c.name}: ${budget.budgetSet===false?'not set':money(c.amount)} allocated, ${money(s.spent)} paid, ${money(s.committed)} still to pay, ${categoryBalance}.`;
     })
     .join(
       "\n",
