@@ -13,7 +13,8 @@ export function longSignalMoney(data:ReturnType<typeof signalData>) {
 }
 
 export function valuesOnly(id:string,width:number,long:boolean) {
-  return width<180||id!=='budget'&&width<440&&long;
+  if(id==='budget')return width<180;
+  return width<120||(width<440&&long);
 }
 
 type QuickLookProps={title:string;value:string;valueLabel:string;entries:Expense[];folded:boolean;onOpen:()=>void;onEntry?:(id:string)=>void};
