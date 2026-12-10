@@ -84,7 +84,8 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
   const entries=project?budget.expenses:budget.expenses.filter(e=>e.categoryId===id);
   const overage=project?Math.max(0,-(data.left??0)):categoryOverage(budget,id);
   const ring=project&&display==='ring'?signalRing(data,true):null;
-  const paired=!project&&display==='values'&&['travel','together'].includes(categoryKind(name));
+  const supportsPair=!project&&['travel','together'].includes(categoryKind(name));
+  const paired=display==='values'&&supportsPair;
   const widthPreviewLimit=width>=520?4:width>=320?3:2,availableHeight=baseHeight>0?Math.max(0,height-baseHeight):0,previewLimit=widthPreviewLimit+(availableHeight>=76?1:0),densityRowCount=availableHeight>=204?3:availableHeight>=140?2:availableHeight>=76?1:0;
   const headline=<div className={`signal-headline${long?' signal-long-money':''}${project&&overage?' signal-headline-over':''}`}>
     {project&&overage?<><span className="signal-warning"><SignalIcon kind="warning"/>{data.approved===0?'Unbudgeted':'Over by'}</span><strong className="money">{quickAddMoney(Math.abs(data.left??overage))}</strong></>:<>
@@ -97,11 +98,16 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
   const countLabel=`${entries.length} ${entries.length===1?'entry':'entries'}`;
   const quickLook=<SignalQuickLook title={title} folded={folded} entries={entries} value={project?(data.left===null?'Unavailable':money(Math.abs(data.left??0))):money(data.paid)} valueLabel={project?(data.left!==null&&data.left<0?'over budget':'left to spend'):'paid in this category'} onOpen={onOpen} onEntry={onEntry}/>;
   return <>
-    <div className="signal-card-heading-row">
+    {!project&&<div className="folio-measure-money" aria-hidden="true">
+      <div className={`signal-headline${long?' signal-long-money':''}`}><strong className="money">{money(data.paid)}</strong></div>
+      {supportsPair&&<div className="signal-paired-values"><strong className="money">{money(Math.max(data.paid,data.planned,data.committed))}</strong></div>}
+      <dl className="signal-figures"><div><dt>Amount</dt><dd><span className="money">{money(Math.max(data.planned,data.committed,data.exposure,overage,...entries.slice(0,3).map(e=>e.amount)))}</span></dd></div></dl>
+    </div>}
+    <div className={`signal-card-heading-row${onLogSpend&&!project?' signal-card-heading-actions':''}`}>
       {onLogSpend&&!project?<>
         <button type="button" className="signal-card-heading signal-card-log" onClick={onLogSpend}>
           <h2><SignalIcon kind={categoryKind(name)} size={20}/><span>{title}</span></h2>
-          {!folded&&<> <span className="signal-display-name">{countLabel}</span></>}
+          {!folded&&<span className="signal-display-name">{countLabel}</span>}
           <span className="sr-only">. Log a spend</span>
         </button>
         {quickLook}
@@ -144,12 +150,14 @@ export function SignalPlanned({budget,folded,onOpen,onEntry}:{budget:Budget;fold
   const rows=folioCategories(budget).map(c=>({id:c.id,name:c.name,amount:round(sectionEntries(budget,c.id,'planned').reduce((sum,e)=>sum+e.amount,0))})).filter(c=>c.amount>0);
   const uncategorized=round(entries.filter(e=>!budget.categories.some(c=>c.id===e.categoryId)).reduce((sum,e)=>sum+e.amount,0));
   if(uncategorized>0)rows.push({id:'uncategorized',name:'Uncategorised',amount:uncategorized});
+  const amount=money(data.planned),valueClass=`signal-planned-value${amount.length>11?' signal-long-money':''}`;
   return <>
+    <div className="folio-measure-money" aria-hidden="true"><div className={valueClass}><strong className="money">{amount}</strong></div></div>
     <div className="signal-card-heading-row">
       <button className="folio-grid-open signal-card-heading" data-source-id={sourceId('budget','planned')+':source'} onClick={onOpen}><h2><SignalIcon kind="planned" size={20}/><span>Planned</span></h2><span className="signal-heading-tail">{!folded&&<span className="signal-meta">From Budget</span>}<SignalIcon kind="chevron" size={16}/></span></button>
-      <SignalQuickLook title="Planned" folded={folded} entries={entries} value={money(data.planned)} valueLabel="planned estimates · not deducted" onOpen={onOpen} onEntry={onEntry}/>
+      <SignalQuickLook title="Planned" folded={folded} entries={entries} value={amount} valueLabel="planned estimates · not deducted" onOpen={onOpen} onEntry={onEntry}/>
     </div>
-    {!folded&&<><div className={`signal-planned-value${money(data.planned).length>11?' signal-long-money':''}`}><strong className="money">{money(data.planned)}</strong><span>{entries.length} {entries.length===1?'entry':'entries'}<br/>not deducted</span></div>
+    {!folded&&<><div className={valueClass}><strong className="money">{amount}</strong><span>{entries.length} {entries.length===1?'entry':'entries'}<br/>not deducted</span></div>
       {rows.length>0?<dl className="signal-plan-split">{rows.map(c=><div key={c.id}><dt>{c.name}</dt><dd className="money">{money(c.amount)}</dd></div>)}</dl>:<p className="signal-meta">No Planned estimates yet.</p>}
       </>}
   </>;

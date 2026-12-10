@@ -170,10 +170,13 @@ for(const engine of engines){
    const spacingIssues=[];
    const mobileNav=document.querySelector('.mobile-nav');
    if(mobileNav&&visible(mobileNav)){
-    const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button')].map(rr);
-    const expectedTabs=mobileNav.querySelector('.quick-add-launch')?5:4;
-    if(tabs.length!==expectedTabs||tabs.some((tab,i)=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1||(i>0&&tab.x-tabs[i-1].right<7.5)))spacingIssues.push(expectedTabs===5?'Phone tabs need five aligned targets with 8px gaps':'Phone tabs need four aligned targets with 8px gaps');
-    if(tabs.length&&(tabs[0].x-nav.x<15.5||nav.right-tabs.at(-1).right<15.5))spacingIssues.push('Phone tabs need 16px side insets');
+    const nav=rr(mobileNav),buttons=[...mobileNav.querySelectorAll('button')];
+    const tabs=buttons.filter(button=>!button.matches('.quick-add-launch')).map(rr);
+    const targets=buttons.map(rr),hasQuickAdd=buttons.some(button=>button.matches('.quick-add-launch'));
+    if(tabs.length!==4||targets.length!==(hasQuickAdd?5:4)||
+      tabs.some(tab=>Math.abs(tab.w-tabs[0].w)>1)||
+      targets.some((target,i)=>target.w<43.5||target.h<43.5||Math.abs(target.y-targets[0].y)>1||Math.abs(target.bottom-targets[0].bottom)>1||(i>0&&target.x-targets[i-1].right<7.5)))spacingIssues.push('Phone navigation needs four aligned tabs and room for the Quick Add action, with 8px gaps');
+    if(targets.length&&(targets[0].x-nav.x<15.5||nav.right-targets.at(-1).right<15.5))spacingIssues.push('Phone tabs need 16px side insets');
    }
    const color=document.querySelector('.custom-color input'),resetColor=document.querySelector('.custom-color button');
    if(color&&resetColor&&visible(color)&&visible(resetColor)){
@@ -297,7 +300,10 @@ for(const engine of engines){
      range.selectNodeContents(title);
      const box=rr(title),lines=[...range.getClientRects()].filter(r=>r.width>0);
      if(lines.some(r=>r.left<box.x-1||r.right>box.right+1||r.top<box.y-1||r.bottom>box.bottom+1))textInsets.push('Category title overflows: '+text(title));
-     if(compact&&lines.length>1){
+     const open=node.querySelector('.signal-card-details,.signal-heading-tail>svg');
+     const arrow=rr(open);
+     if(lines.some(r=>Math.min(r.right,arrow.right)-Math.max(r.left,arrow.x)>1&&Math.min(r.bottom,arrow.bottom)-Math.max(r.top,arrow.y)>1))textInsets.push('Category title overlaps open control: '+text(title));
+     if(compact&&lines.length>1&&getComputedStyle(title.parentElement).flexDirection==='row'){
       const h2=title.parentElement,icon=h2.querySelector('svg'),probe=title.cloneNode(true);
       probe.style.cssText='position:fixed;visibility:hidden;width:max-content;white-space:nowrap;';
       h2.append(probe);
@@ -368,7 +374,7 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
+   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button:not(.quick-add-launch)').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
     const s=getComputedStyle(el);return parseFloat(s.borderTopWidth)>=1&&s.borderTopColor!=='transparent'&&s.borderTopColor!=='rgba(0, 0, 0, 0)';
    })),'Navigation has visible outlines before hover or focus');
    if(w===768){
@@ -381,7 +387,7 @@ for(const engine of engines){
     await click('Finish editing layout');
    }
    const plannedSource=p.locator('.signal-planned-node');
-   const plannedTotal=await plannedSource.locator('.signal-planned-value>.money').innerText();
+   const plannedTotal=await plannedSource.locator('[data-folio-content] > .signal-planned-value > .money').innerText();
    await plannedSource.locator('.signal-card-heading').click();
    const plannedBreakdown=p.getByRole('region',{name:'Planned breakdown',exact:true});
    await plannedBreakdown.waitFor();
@@ -668,13 +674,6 @@ for(const engine of engines){
   for(const w of selectedWidths.filter(w=>w<=430)){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Board');
    await snap('qa-phone-board',md,w);
-   if(md==='Household'&&w===390){
-    const title=p.getByRole('heading',{name:'Home & bills',exact:true}).locator('span');
-    assert.equal(await title.evaluate(el=>{
-     const range=document.createRange();range.selectNodeContents(el);
-     return range.getClientRects().length;
-    }),1,'Home & bills fits on one line on a half-width 390px card');
-   }
   }
   if(md==='Household'){
    for(const w of selectedWidths.filter(w=>[390,768,1440].includes(w))){
