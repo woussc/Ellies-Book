@@ -977,3 +977,22 @@ textarea:focus,
     display: none;
   }
 }
+
+@media (max-width: 640px) {
+  .folio-board .category-grid-node:is([data-folio-columns="1"], [data-folio-columns="2"]) .signal-card-log.signal-card-heading h2 {
+    gap: 4px;
+  }
+
+  .folio-board .category-grid-node:is([data-folio-columns="1"], [data-folio-columns="2"]) .signal-card-log.signal-card-heading h2 > svg {
+    width: 16px;
+    height: 16px;
+    padding: 3px;
+  }
+}
+
+@media (max-width: 640px) {
+  .folio-grid.editing .category-grid-node:is([data-folio-columns="1"], [data-folio-columns="2"]) .signal-card-heading-row {
+    margin-inline: 0;
+    width: 100%;
+  }
+}

@@ -372,6 +372,7 @@
 @container (width < 180px) {
   .signal-quicklook-button,.signal-hover-peek {display:none}
   .category-grid-node .signal-card-heading-row {position:relative;display:block}
+  .folio-board .category-grid-node:not(.folded):is([data-folio-columns="1"],[data-folio-columns="2"]) .signal-card-log.signal-card-heading {padding-right:28px}
   .category-grid-node .signal-card-log.signal-card-heading {padding-right:28px}
   .category-grid-node .signal-card-details.folio-grid-open {position:absolute;top:0;right:0}
 }
