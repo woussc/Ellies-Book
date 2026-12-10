@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { money, round, type Budget, type Expense } from './model.mjs';
-import { quickAddMoney } from './quick-add-model.mjs';
+import { money, overBudgetDisplay, round, type Budget, type Expense } from './model.mjs';
 import { categoryOverage, folioCategories, sectionEntries, sourceId } from './folio-model.mjs';
 import { displayDate } from './repeat-entry';
 import { categoryKind, safeDisplay, signalData, signalDisplay, signalRing } from './signal-model.mjs';
@@ -82,12 +81,13 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
   const long=longSignalMoney(data),choice=signalDisplay(budget,profile,id);
   const display=valuesOnly(id,width,long)?'values':safeDisplay(budget,id,choice);
   const entries=project?budget.expenses:budget.expenses.filter(e=>e.categoryId===id);
-  const overage=project?Math.max(0,-(data.left??0)):categoryOverage(budget,id);
+  const projectOverage=project?overBudgetDisplay(data.approved,data.left):null;
+  const categoryDeficit=project?0:categoryOverage(budget,id);
   const ring=project&&display==='ring'?signalRing(data,true):null;
   const paired=!project&&display==='values'&&['travel','together'].includes(categoryKind(name));
   const widthPreviewLimit=width>=520?4:width>=320?3:2,availableHeight=baseHeight>0?Math.max(0,height-baseHeight):0,previewLimit=widthPreviewLimit+(availableHeight>=76?1:0),densityRowCount=availableHeight>=204?3:availableHeight>=140?2:availableHeight>=76?1:0;
-  const headline=<div className={`signal-headline${long?' signal-long-money':''}${project&&overage?' signal-headline-over':''}`}>
-    {project&&overage?<><span className="signal-warning"><SignalIcon kind="warning"/>{data.approved===0?'Unbudgeted':'Over by'}</span><strong className="money">{quickAddMoney(Math.abs(data.left??overage))}</strong></>:<>
+  const headline=<div className={`signal-headline${long?' signal-long-money':''}${projectOverage?' signal-headline-over':''}`}>
+    {projectOverage?<><span className="signal-warning"><SignalIcon kind="warning"/>{projectOverage.label}</span><strong className="money">{projectOverage.amount}</strong></>:<>
       <span className="signal-meta">{project?<><SignalIcon kind="left"/>Left to spend</>:<SignalStage stage="paid"/>}</span>
       <strong className="money">{project?data.left===null?'Unavailable':<AnimatedLeft value={data.left}/>:money(data.paid)}</strong>
       {project&&data.left!==null&&data.left>=0&&<SpendDelta/>}
@@ -117,10 +117,10 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
       </>}
     </div>
     {!folded&&<>
-      {project?<div className={`signal-balance-screen${overage?' signal-balance-over':''}${long?' signal-balance-long':''}`}>
+      {project?<div className={`signal-balance-screen${projectOverage?' signal-balance-over':''}${long?' signal-balance-long':''}`}>
         {headline}{ring&&<SignalDial {...ring} project/>}
       </div>:!paired&&headline}
-      {!project&&overage>0&&<SignalWarning amount={overage}/>}
+      {categoryDeficit>0&&<SignalWarning amount={categoryDeficit}/>}
       {project&&data.approved===null&&data.exposure>0&&<span className="signal-warning"><SignalIcon kind="warning"/>Unbudgeted</span>}
       {project&&data.approved===0&&!data.count&&<p className="signal-meta">0 entries</p>}
       {!(project&&display==='ring')&&!paired&&<div className="signal-chart" key={display}><SignalChart budget={budget} owner={id} display={display}/></div>}

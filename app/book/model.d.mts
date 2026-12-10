@@ -81,6 +81,7 @@ export function persistBudget(storage: Storage, budget: Budget): void;
 export const profiles: Record<Profile, string[]>;
 export function round(value: string | number): number;
 export function money(value: number): string;
+export function overBudgetDisplay(approved: number | null, left: number | null): { label: string; amount: string } | null;
 export function blankBudget(profile?: Profile, initial?: {id?: string; period?: string}): Budget;
 export function exampleBudget(): Budget;
 export function advanceExpense(budget: Budget, id: string): Budget;
