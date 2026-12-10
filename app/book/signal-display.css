@@ -91,6 +91,11 @@
   .signal-history:not(.signal-history-pulled) time:has(.signal-history-medium) .signal-history-short {display:none}
   .signal-history:not(.signal-history-pulled) .signal-history-medium {display:inline}
 }
+@container (width < 230px){
+  .signal-history figcaption {grid-template-columns:minmax(0,1fr)}
+  .signal-history-dates {grid-column:1}
+}
+
 @container (width >= 230px){
   .signal-history-short {display:none}
   .signal-history-full {display:inline}
