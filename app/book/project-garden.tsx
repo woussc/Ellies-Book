@@ -48,15 +48,15 @@ type Props = {
   budget: Budget; book: {id:string;name:string}; onBooks:()=>void; onEntries:()=>void; storageError: boolean;
   setBudget: (next: SetStateAction<Budget>)=>boolean;
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
-  onExpense:(entry:Expense)=>void; plan:import('./library-model.mjs').Plan;
+  onExpense:(entry:Expense)=>void; onAskAi:()=>void; plan:import('./library-model.mjs').Plan;
 };
-export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,onPlan,onSettings,onSpend,onExpense,plan,storageError,onCarryover,periodControls}:Props) {
+export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,onPlan,onSettings,onSpend,onExpense,onAskAi,plan,storageError,onCarryover,periodControls}:Props) {
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
   return <div className="project-garden">
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} periodControls={periodControls} tools={
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onAskAi={onAskAi} periodControls={periodControls} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
-    }/>
+    </>}/>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
     {legend && <GardenDialog title="Node & color legend" onClose={()=>setLegend(false)}>
       <h2>Record types</h2><ul className="garden-legend">{[['project','Project'],['budget','Budget status'],['category','Category allocation'],['entry','Spending entry'],['note','Entry-owned note']].map(([kind,label])=><li key={kind}><NodeGlyph kind={kind}/>{label}</li>)}</ul>

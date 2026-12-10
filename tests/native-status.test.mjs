@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { exampleBudget, totals } from "../app/book/model.mjs";
+import { changeFolio } from "../app/book/folio-model.mjs";
+import { nativeBudgetSnapshot } from "../app/book/native-status-model.mjs";
+
+test("native budget snapshot mirrors exact totals without mutating the book", () => {
+  const budget = exampleBudget();
+  const before = structuredClone(budget);
+  const snapshot = nativeBudgetSnapshot(budget, 1796800000000);
+  const expected = totals(budget);
+  assert.equal(snapshot.bookId, budget.id);
+  assert.equal(snapshot.bookName, budget.name);
+  assert.equal(snapshot.period, budget.period);
+  assert.equal(snapshot.remaining, expected.left);
+  assert.equal(snapshot.paid, expected.spent);
+  assert.equal(snapshot.committed, expected.committed);
+  assert.equal(snapshot.planned, budget.expenses.filter((entry) => entry.status === "planned").reduce((sum, entry) => sum + entry.amount, 0));
+  assert.notEqual(snapshot.planned, expected.plan, "widget Planned must not reuse category allocations when they differ");
+  assert.equal(snapshot.committedCount, budget.expenses.filter((entry) => entry.status === "committed").length);
+  assert.equal(snapshot.updatedAt, 1796800000);
+  assert.deepEqual(budget, before);
+  assert.ok(snapshot.blocks.length >= 1);
+  const overview = snapshot.blocks.at(-1);
+  assert.equal(overview.id, "budget/overview");
+  assert.equal(overview.display, "ring");
+  assert.deepEqual(overview.ring, { amount: expected.left, basis: budget.total });
+});
+
+test("native widget blocks mirror pulled board cards with exact entries and display context", () => {
+  const budget = changeFolio(exampleBudget(), { type: "lift", owner: "budget", section: "paid" });
+  const before = structuredClone(budget);
+  const blocks = nativeBudgetSnapshot(budget).blocks;
+  const paid = blocks[0];
+  assert.equal(paid.id, "budget/section:paid");
+  assert.equal(paid.ownerName, "Budget");
+  assert.equal(paid.title, "Paid");
+  assert.equal(paid.amount, totals(budget).spent);
+  assert.equal(paid.count, budget.expenses.filter((entry) => entry.status === "paid").length);
+  assert.equal(paid.display, "values");
+  assert.deepEqual(paid.entries.map((entry) => [entry.description, entry.amount, entry.status]), budget.expenses.filter((entry) => entry.status === "paid").map((entry) => [entry.description, entry.amount, entry.status]));
+  assert.equal(paid.figures.left, totals(budget).left);
+  assert.equal(blocks.at(-1).pulled, false);
+  assert.deepEqual(budget, before);
+});
+
+test("native widget blocks preserve not-set budget amounts", () => {
+  const source = changeFolio(exampleBudget(), { type: "lift", owner: "budget", section: "left" });
+  const budget = { ...source, total: 0, budgetSet: false };
+  const blocks = nativeBudgetSnapshot(budget).blocks;
+  assert.equal(blocks[0].section, "left");
+  assert.equal(blocks[0].amountLabel, "Not set");
+  assert.equal(blocks.at(-1).amountLabel, "Not set");
+});

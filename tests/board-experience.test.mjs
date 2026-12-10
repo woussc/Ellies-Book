@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("board cards expose accessible quick-look overlays without changing money", () => {
+  const objects = read("app/book/signal-objects.tsx");
+  const css = read("app/book/signal-objects.css");
+  for (const text of ["SignalQuickLook", "Quick look", "createPortal", "role=\"dialog\"", "aria-expanded", "Escape", "Open card", "board stays visible", "onEntry"]) assert.ok(objects.includes(text), text);
+  assert.match(css, /\.signal-hover-peek/);
+  assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)/);
+  assert.match(css, /@media \(max-width:640px\)[\s\S]*\.signal-quicklook-panel[\s\S]*position:fixed/);
+  assert.match(objects, /entries=project\?budget\.expenses/);
+  assert.doesNotMatch(objects, /setBudget|changeFolio/);
+});
+
+test("resizing cards unlocks density tiers instead of only stretching whitespace", () => {
+  const board = read("app/book/folio-board.tsx");
+  const css = read("app/book/folio-board.css");
+  const objects = read("app/book/signal-objects.tsx");
+  assert.match(board, /folio-density-extra/);
+  const canvas = read("app/book/folio-canvas.tsx");
+  assert.match(canvas, /data-density-optional/);
+  assert.match(canvas, /signal-quicklook-panel/);
+  assert.match(canvas, /renderedHeight/);
+  assert.match(board, /folio-density-meter/);
+  assert.match(board, /stageRatio\*100/);
+  assert.match(css, /@container \(width > 240px\)/);
+  assert.match(css, /@container \(width > 330px\)/);
+  assert.match(css, /@container \(width < 190px\)/);
+  assert.match(objects, /widthPreviewLimit=width>=520\?4:width>=320\?3:2/);
+  assert.match(objects, /baseHeight>0\?Math\.max\(0,height-baseHeight\):0/);
+  assert.match(objects, /availableHeight>=76\?1:0/);
+  assert.match(objects, /availableHeight>=204\?3:availableHeight>=140\?2:availableHeight>=76\?1:0/);
+  assert.match(objects, /display!=='values'&&entries\.length>0&&densityRowCount>0/);
+  assert.match(objects, /data-density-optional/);
+  assert.match(objects, /setInterval/);
+  assert.match(objects, /width<160/);
+});
+
+
+test("folio measurement is bounded and input-driven so resize cannot feedback-loop", () => {
+  const canvas = read("app/book/folio-canvas.tsx");
+  assert.match(canvas, /sameMeasurements/);
+  assert.match(canvas, /Math\.ceil\(intrinsicContentHeight/);
+  assert.match(canvas, /frame<2/);
+  assert.match(canvas, /document\.fonts\.addEventListener\('loadingdone',measure\)/);
+  assert.doesNotMatch(canvas, /new ResizeObserver\(measure\)/);
+});
+
+test("AI connector is prominent on the board and uses read-only local context", () => {
+  const board = read("app/book/folio-board.tsx");
+  const garden = read("app/book/project-garden.tsx");
+  const css = read("app/book/folio-board.css");
+  for (const text of ["folio-ai-dock", "AI connector", "Open connector", "Suggested AI prompts", "read-only", "nativeMcpStatus", "copyAiPrompt"]) assert.ok(board.includes(text), text);
+  assert.match(board, /<button className="outline-button folio-ai-trigger"/);
+  assert.match(garden, /onAskAi=\{onAskAi\}/);
+  assert.match(css, /\.folio-ai-dock[\s\S]*position:fixed/);
+  assert.match(css, /@media\(max-width:640px\)[\s\S]*\.folio-ai-dock/);
+});
+
+test("widget actions deep-link to board and AI while refresh stays non-mutating", () => {
+  const widgets = read("ios/App/FenuWidgets/FenuWidgets.swift");
+  const app = read("app/book/budget-app.tsx");
+  const board = read("app/book/folio-board.tsx");
+  for (const text of ["RefreshFenuWidgetsIntent", "reloadTimelines", "FenuWidgetActions", "fenu://ask-ai", "Open", "Ask AI", "Refresh"]) assert.ok(widgets.includes(text), text);
+  assert.match(app, /parsed\.protocol !== "fenu:"/);
+  assert.match(app, /parsed\.host === "ask-ai"/);
+  assert.match(app, /fenu:open-ai/);
+  assert.match(app, /fenu:open-board/);
+  assert.ok(board.includes("lastIndexOf(marker)"));
+  assert.ok(board.includes("parent.startsWith('category:')"));
+  assert.ok(board.includes("budget/overview"));
+  assert.match(board, /setActive\(a=>\(\{\.\.\.a,\[ownerId\]:section\}\)\)/);
+  assert.doesNotMatch(widgets, /mark.*paid|update.*expense|mutat/i);
+});

@@ -4,8 +4,8 @@ import {exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mj
 import {boardLayout} from '../app/book/board-model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
-import {mergeFolioPlacement,restoreFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
-import {comparisonRows,paidHistory,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,signalRing,signalSegments,usableCardColor,plannedCardId} from '../app/book/signal-model.mjs';
+import {mergeFolioPlacement,restoreFolioRects,cascadeFolioRects,flowFolioRects,pushFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+import {comparisonRows,displayAvailability,paidHistory,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,signalRing,signalSegments,usableCardColor,plannedCardId} from '../app/book/signal-model.mjs';
 import {savedFolioRects} from '../app/book/folio-layout.mjs';
 
 test('legacy web arrangements seed tablet boards and stacks without changing saved desktop intent',()=>{
@@ -407,6 +407,52 @@ test('content growth pushes the card below, not a different column into a taller
  assert.equal(short.h,1);assert.equal(below.y,1);
  const grown=fitFolioRects(rects,measures({tall:3,short:2,below:1}),12);
  assert.equal(grown.find(r=>r.id==='short').h,2);assert.equal(grown.find(r=>r.id==='below').y,2);assert.equal(grown[0].y,rects[0].y);assert.equal(rects[1].h,1);
+});
+
+
+test('resize cascades flow into dense reading-order space instead of deep holes',()=>{
+ const rects=[
+  {id:'budget',x:0,y:0,w:6,h:5},{id:'home',x:6,y:0,w:3,h:5},{id:'food',x:9,y:0,w:3,h:5},
+  {id:'getting',x:0,y:5,w:4,h:3},{id:'family',x:4,y:5,w:4,h:3},{id:'little',x:8,y:5,w:4,h:3},{id:'planned',x:0,y:8,w:4,h:3},
+ ];
+ const target={...rects[1],w:4,h:6};
+ const pushed=pushFolioRects(rects,target,12,30),flowed=cascadeFolioRects(rects,target,12,30);
+ assert.equal(at(pushed,'food').x,9);assert.equal(at(pushed,'little').y,11,'nearest-slot pushes leave the scattered baseline this replaces');
+ assert.deepEqual(['food','getting','family','little','planned'].map(id=>[at(flowed,id).x,at(flowed,id).y]),[[0,5],[3,6],[7,6],[3,9],[7,9]]);
+ assert.ok(clear(flowed));assert.equal(at(flowed,'home').x,6);assert.equal(at(flowed,'home').w,4);
+ assert.deepEqual(flowFolioRects(rects,target,12,30),flowed,'resize flow is deterministic');
+});
+
+test('move cascades use the same dense flow while preserving the dragged destination',()=>{
+ const rects=[
+  {id:'budget',x:0,y:0,w:6,h:5},{id:'home',x:6,y:0,w:3,h:5},{id:'food',x:9,y:0,w:3,h:5},
+  {id:'getting',x:0,y:5,w:4,h:3},{id:'family',x:4,y:5,w:4,h:3},{id:'little',x:8,y:5,w:4,h:3},{id:'planned',x:0,y:8,w:4,h:3},
+ ];
+ const target={...rects[1],x:0,y:5},next=cascadeFolioRects(rects,target,12,30);
+ assert.deepEqual(['food','getting','family','little','planned'].map(id=>[at(next,id).x,at(next,id).y]),[[6,0],[3,5],[7,5],[3,8],[7,8]]);
+ assert.deepEqual([at(next,'home').x,at(next,'home').y],[0,5]);assert.ok(clear(next));
+});
+
+test('resize without a collision keeps untouched peers exactly in place',()=>{
+ const rects=[{id:'a',x:0,y:0,w:2,h:2},{id:'b',x:6,y:0,w:2,h:2}];
+ const next=cascadeFolioRects(rects,{...rects[0],h:3},12,10);
+ assert.deepEqual(at(next,'b'),rects[1]);
+});
+
+test('display availability explains empty chart choices without hiding available values',()=>{
+ const b=exampleBudget(),home=b.categories[0].id,empty=b.categories[2].id;
+ assert.equal(displayAvailability(b,'budget','history'),null);
+ assert.equal(displayAvailability(b,home,'history'),'Needs two paid dates');
+ assert.equal(displayAvailability(b,empty,'ring'),'Needs spending');
+ assert.equal(displayAvailability(b,empty,'comparison'),'Needs a paid entry');
+ assert.equal(displayAvailability(b,empty,'values'),null);
+ const family=b.categories[3].id,plannedOnly={...b,expenses:b.expenses.filter(e=>e.categoryId!==family||e.status==='planned')};
+ assert.ok(plannedOnly.expenses.some(e=>e.categoryId===family&&e.status==='planned'),'The fixture keeps a Planned estimate');
+ assert.equal(displayAvailability(plannedOnly,family,'comparison','planned'),null);
+ assert.equal(safeDisplay(plannedOnly,family,'comparison','planned'),'comparison');
+ const noPlanned={...plannedOnly,expenses:plannedOnly.expenses.filter(e=>e.status!=='planned')};
+ assert.equal(displayAvailability(noPlanned,family,'comparison','planned'),'Needs a planned entry');
+ assert.equal(safeDisplay(noPlanned,family,'comparison','planned'),'values');
 });
 
 test('fixed-seed content-space edits preserve intent, peer facts, and deterministic row spacing',()=>{

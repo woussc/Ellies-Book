@@ -26,12 +26,25 @@ export function keypadAmount(raw) {
   return round(amount);
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// One money seam. Book currency from the shared formatter belongs here so a later currency change does not spread through the sheet.
+export function quickAddMoney(amount) {
+  return money(round(Number(amount) || 0));
+}
+
+export function quickAddCurrencyMark() {
+  const mark = quickAddMoney(0).replace(/[0-9.,\s\u00a0\u2212-]/g, "");
+  return mark || "$";
+}
+
 export function keypadDisplay(raw) {
-  if (!raw || raw === ".") return "0.00";
-  if (raw.endsWith(".")) return `${raw.slice(0, -1) || "0"}.`;
+  if (!raw || raw === ".") return "0";
   const [whole, frac] = raw.split(".");
-  if (frac === undefined) return `${whole}.00`;
-  return `${whole || "0"}.${(frac + "00").slice(0, 2)}`;
+  const grouped = Number(whole || "0").toLocaleString("en-US");
+  if (raw.endsWith(".")) return `${grouped}.`;
+  if (frac === undefined) return grouped;
+  return `${grouped}.${frac}`;
 }
 
 export function quickAddCanSave(amount) {
@@ -40,7 +53,15 @@ export function quickAddCanSave(amount) {
 
 export function quickAddSaveLabel(amount, categoryName) {
   const name = categoryName?.trim() || "a category";
-  return `Save ${money(round(Number(amount) || 0))} to ${name}`;
+  return `Save ${quickAddMoney(amount)} to ${name}`;
+}
+
+export function quickAddBalance(left, budgetSet = true) {
+  if (budgetSet === false) return { over: false, label: "Saved as paid", amount: 0, text: "Saved as paid" };
+  const over = Number(left) < 0;
+  const amount = round(Math.abs(Number(left) || 0));
+  const label = over ? "Over by" : "Left to spend";
+  return { over, label, amount, text: `${label} ${quickAddMoney(amount)}` };
 }
 
 export function quickAddDescription(label, categoryName) {
@@ -60,13 +81,24 @@ export function quickAddDate(budget, today = localDate()) {
   return today;
 }
 
+export function quickAddDateLabel(iso) {
+  const [year, month, day] = String(iso).split("-");
+  const name = MONTHS[Number(month) - 1] ?? month;
+  return `${name} ${Number(day)}, ${year}`;
+}
+
+export function quickAddDatePlan(budget, today = localDate()) {
+  const date = quickAddDate(budget, today);
+  return { date, clamped: date !== today, label: quickAddDateLabel(date) };
+}
+
 export function quickAddSelection(budget, presetId) {
   const categories = budget.categories ?? [];
   const counts = new Map();
   for (const entry of budget.expenses ?? []) {
     counts.set(entry.categoryId, (counts.get(entry.categoryId) ?? 0) + 1);
   }
-  const last = [...(budget.expenses ?? [])].reverse().find((entry) => categories.some((category) => category.id === entry.categoryId));
+  const last = [...(budget.expenses ?? [])].reverse().find((entry) => entry.status === "paid" && categories.some((category) => category.id === entry.categoryId));
   const preset = categories.find((category) => category.id === presetId);
   const lastCategory = last ? categories.find((category) => category.id === last.categoryId) : undefined;
   const lead = preset ?? lastCategory ?? categories[0];
@@ -81,7 +113,7 @@ export function quickAddSelection(budget, presetId) {
 
 export function applyQuickAdd(budget, input) {
   const amount = round(input.amount);
-  if (!quickAddCanSave(amount)) throw new Error("Enter an amount between $0.01 and $1,000,000,000.");
+  if (!quickAddCanSave(amount)) throw new Error(`Enter an amount between ${quickAddMoney(0.01)} and ${quickAddMoney(1e9)}.`);
   const category = budget.categories.find((item) => item.id === input.categoryId);
   if (!category) throw new Error("Choose a category.");
   const description = quickAddDescription(input.label, category.name);

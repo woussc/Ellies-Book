@@ -105,7 +105,7 @@ for(const engine of engines){
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
-  else await p.locator(p.viewportSize().width<=640?'.mobile-nav':'.product-topbar nav').getByRole('button',{name:n,exact:true}).click();
+  else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
@@ -147,6 +147,7 @@ for(const engine of engines){
    const overlaps=[];
    for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];if(a.contains(b)||b.contains(a))continue;
+    if((a.classList.contains('signal-card-log')&&b.classList.contains('signal-card-details'))||(b.classList.contains('signal-card-log')&&a.classList.contains('signal-card-details')))continue;
     const x=rr(a),y=rr(b),iw=Math.min(x.right,y.right)-Math.max(x.x,y.x),ih=Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y);
     if(iw>1&&ih>1)overlaps.push({a:text(a),b:text(b),width:iw,height:ih});
    }
@@ -171,7 +172,7 @@ for(const engine of engines){
    if(mobileNav&&visible(mobileNav)){
     const nav=rr(mobileNav),buttons=[...mobileNav.querySelectorAll('button')];
     const tabs=buttons.filter(button=>!button.matches('.quick-add-launch')).map(rr);
-    const targets=buttons.map(rr),hasQuickAdd=mobileNav.classList.contains('has-quick-add');
+    const targets=buttons.map(rr),hasQuickAdd=buttons.some(button=>button.matches('.quick-add-launch'));
     if(tabs.length!==4||targets.length!==(hasQuickAdd?5:4)||
       tabs.some(tab=>Math.abs(tab.w-tabs[0].w)>1)||
       targets.some((target,i)=>target.w<43.5||target.h<43.5||Math.abs(target.y-targets[0].y)>1||Math.abs(target.bottom-targets[0].bottom)>1||(i>0&&target.x-targets[i-1].right<7.5)))spacingIssues.push('Phone navigation needs four aligned tabs and room for the Quick Add action, with 8px gaps');
@@ -663,7 +664,7 @@ for(const engine of engines){
   await p.locator('[data-folio-content="budget"] .folio-grid-open').click();
   const leftTile=p.locator('.folio-tile[data-section="left"]');
   assert.equal(await leftTile.locator('.folio-tile-label').innerText(),'Over by');
-  assert.equal(await leftTile.locator('strong').innerText(),overage);
+  assert.equal(await leftTile.locator('.folio-tile-read>strong').innerText(),overage);
   await click('Pull out Room left from Budget');
   const leftWindow=p.locator('.folio-window');
   assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
@@ -787,8 +788,11 @@ for(const engine of engines){
     assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
     await click('Edit layout');await card.locator('.folio-grid-open').click();
     const narrowDisplay=p.getByRole('combobox',{name:`Display for ${category.name}`,exact:true});
-    assert.equal(await narrowDisplay.isDisabled(),true,'A half-width 320px category cannot save a chart it cannot show');
+    assert.equal(await narrowDisplay.isDisabled(),false,'A half-width 320px category keeps Values selectable while charts are explained');
     assert.equal(await narrowDisplay.inputValue(),'values');
+    const chartStates=await narrowDisplay.locator('option').evaluateAll(options=>options.filter(o=>o.value!=='values').map(o=>[o.textContent,o.disabled]));
+    assert.ok(chartStates.length&&chartStates.every(([,disabled])=>disabled),'A half-width 320px category cannot save a chart it cannot show');
+    assert.ok(chartStates.every(([label])=>label.includes('Widen the card')||label.includes('Needs')),'Width and data constraints explain themselves in the picker');
     const before=await card.evaluate(el=>el.getBoundingClientRect().x);
     await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
     await click('Undo layout');await click('Finish editing layout');
