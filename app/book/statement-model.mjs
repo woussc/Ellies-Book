@@ -210,6 +210,11 @@ export function reviewStatement(library, request) {
             "needs",
             "Two rows point to the same entry. Leave one out or confirm separate purchases.",
           );
+        if (others.length && !r.separate)
+          return result(
+            "needs",
+            "These rows look alike. Same payment or separate purchases?",
+          );
         const totalMatchedCents = sameTarget.reduce(
           (sum, o) => sum + (exactAmount(o.amount) ? cents(o.amount) : 0),
           0,

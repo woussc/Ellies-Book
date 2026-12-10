@@ -678,4 +678,38 @@ test("multiple installments in one statement can settle or partially pay one bil
     ["needs", "needs"],
   );
   assert.throws(() => applyStatement(l, excessReq));
+
+  // Identical rows from overlapping screenshots targeting the same bill need separate confirmation.
+  const dupCopyReq = request(
+    [
+      row({
+        id: "d1",
+        sourceId: "d".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 10,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+      row({
+        id: "d2",
+        sourceId: "e".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 10,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+    ],
+    { id: "dup-copy-batch" },
+  );
+  assert.deepEqual(
+    reviewStatement(l, dupCopyReq).map((r) => r.state),
+    ["needs", "needs"],
+  );
+  assert.throws(() => applyStatement(l, dupCopyReq));
 });
