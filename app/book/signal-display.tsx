@@ -1,5 +1,5 @@
 import type { Budget } from './model.mjs';
-import { money } from './model.mjs';
+import { budgetCurrency, money } from './model.mjs';
 import { comparisonRows, paidHistory, signalData, signalRing, signalSegments, type Display, type SignalData } from './signal-model.mjs';
 import { displayDate } from './repeat-entry';
 import './signal-display.css';
@@ -33,18 +33,18 @@ export function SignalStage({ stage }: { stage: string }) {
   return <span className={`signal-stage signal-${stage}`}><SignalIcon kind={stage}/>{labels[stage]}</span>;
 }
 
-export function SignalFigures({ data, project, stacked }: { data:SignalData; project:boolean; stacked?:boolean }) {
+export function SignalFigures({ data, project, stacked, currency = "USD" }: { data:SignalData; project:boolean; stacked?:boolean; currency?:string }) {
   return <dl className={`signal-figures${stacked?' stacked':''}`}>
     {(['planned', 'committed', 'paid'] as const).filter(stage => project || data[stage] > 0).map(stage =>
-      <div key={stage} className={`signal-readout signal-readout-${stage}`}><dt><SignalStage stage={stage}/></dt><dd><span className="money">{money(data[stage])}</span></dd></div>)}
+      <div key={stage} className={`signal-readout signal-readout-${stage}`}><dt><SignalStage stage={stage}/></dt><dd><span className="money">{money(data[stage], currency)}</span></dd></div>)}
   </dl>;
 }
 
-export function SignalWarning({ amount }: { amount: number }) {
-  return <span className="signal-warning"><SignalIcon kind="warning"/>Over by <span className="money">{money(amount)}</span></span>;
+export function SignalWarning({ amount, currency = "USD" }: { amount: number; currency?: string }) {
+  return <span className="signal-warning"><SignalIcon kind="warning"/>Over by <span className="money">{money(amount, currency)}</span></span>;
 }
 
-function SignalAllocation({ data, project }: { data:SignalData; project:boolean }) {
+function SignalAllocation({ data, project, currency = "USD" }: { data:SignalData; project:boolean; currency?: string }) {
   const allocation = signalSegments(data, project);
   if (!allocation) return null;
   const { segments, max, limit } = allocation;
@@ -57,16 +57,16 @@ function SignalAllocation({ data, project }: { data:SignalData; project:boolean 
       {segments.filter(([stage]) => limit === null || stage !== 'left').map(([stage,amount]) => <span key={stage} style={{ flexGrow: amount / max }}><SignalStage stage={stage}/><span>{percent(amount,max)}</span></span>)}
     </div>
     {limit !== null && data.approved !== null && <div className="signal-allocation-limit">
-      <p className="signal-warning"><SignalIcon kind="warning"/><span>Red line: <span className="money">{money(data.approved)}</span> approved limit.</span></p>
-      <p className="signal-meta">The bar beyond the line is over budget. Percentages are shares of the <span className="money">{money(max)}</span> total paid plus open commitments.</p>
+      <p className="signal-warning"><SignalIcon kind="warning"/><span>Red line: <span className="money">{money(data.approved, currency)}</span> approved limit.</span></p>
+      <p className="signal-meta">The bar beyond the line is over budget. Percentages are shares of the <span className="money">{money(max, currency)}</span> total paid plus open commitments.</p>
     </div>}
   </div>;
 }
 
-export function SignalDial({ amount, basis, project = false }: { amount:number; basis:number; project?:boolean }) {
+export function SignalDial({ amount, basis, project = false, currency = "USD" }: { amount:number; basis:number; project?:boolean; currency?: string }) {
   const ratio = Math.max(0,Math.min(1,amount / basis)), label = project ? 'left' : 'paid';
   const center=64, radius=48, circumference=2*Math.PI*radius;
-  return <div className={`signal-instrument-dial${project?' signal-left-dial':' signal-paid-dial'}`} role="img" aria-label={`${percent(amount,basis)} ${label} of ${money(basis)} ${project?'Approved':'paid plus committed'}`}>
+  return <div className={`signal-instrument-dial${project?' signal-left-dial':' signal-paid-dial'}`} role="img" aria-label={`${percent(amount,basis)} ${label} of ${money(basis, currency)} ${project?'Approved':'paid plus committed'}`}>
     <svg viewBox={`0 0 ${center*2} ${center*2}`} aria-hidden="true">
       <circle cx={center} cy={center} r={radius} className="signal-dial-track"/>
       <circle cx={center} cy={center} r={radius} className="signal-dial-value" strokeLinecap="round" strokeDasharray={`${ratio*circumference} ${circumference}`} transform={`rotate(-90 ${center} ${center})`}/>
@@ -75,24 +75,24 @@ export function SignalDial({ amount, basis, project = false }: { amount:number; 
   </div>;
 }
 
-function Ring({ amount, basis, project }: { amount:number; basis:number; project:boolean }) {
+function Ring({ amount, basis, project, currency = "USD" }: { amount:number; basis:number; project:boolean; currency?: string }) {
   const label = project ? 'left' : 'paid';
   return <div className={`signal-ring signal-${label}`}>
-    <SignalDial amount={amount} basis={basis} project={project}/>
-    <p>of <span className="money">{money(basis)}</span><br/>{project?'Approved':'paid + committed'}</p>
+    <SignalDial amount={amount} basis={basis} project={project} currency={currency}/>
+    <p>of <span className="money">{money(basis, currency)}</span><br/>{project?'Approved':'paid + committed'}</p>
   </div>;
 }
 
-function Comparison({ budget, owner, section }: { budget:Budget; owner:string; section?:string }) {
+function Comparison({ budget, owner, section, currency = "USD" }: { budget:Budget; owner:string; section?:string; currency?: string }) {
   const rows = comparisonRows(budget,owner,section);
   const max = rows.reduce((largest,row) => Math.max(largest,row.amount),0);
   if (!max) return null;
   return <figure className="signal-comparison" aria-label={`${section ?? 'Paid'} comparison`}>
     {rows.slice(0,4).map(row => <div key={row.id}>
-      <div><span>{row.label}</span><span className="money">{money(row.amount)}</span></div>
+      <div><span>{row.label}</span><span className="money">{money(row.amount, currency)}</span></div>
       <div className="signal-comparison-track" aria-hidden="true"><span className={`signal-${row.stage}`} style={{ width:`${row.amount / max * 100}%` }}/></div>
     </div>)}
-    <figcaption>{section ? 'Amount' : 'Paid'} · scale <span className="money">{money(0)}</span>–<span className="money">{money(max)}</span>{rows.length>4 && ` · 4 of ${rows.length}`}</figcaption>
+    <figcaption>{section ? 'Amount' : 'Paid'} · scale <span className="money">{money(0, currency)}</span>–<span className="money">{money(max, currency)}</span>{rows.length>4 && ` · 4 of ${rows.length}`}</figcaption>
   </figure>;
 }
 
@@ -100,6 +100,7 @@ const historyDate = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'
 const historyMonth = new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'});
 
 function History({ budget, owner, showPeriod }: { budget:Budget; owner:string; showPeriod:boolean }) {
+  const currency = budgetCurrency(budget);
   const history = paidHistory(budget,owner);
   if (!history) return null;
   const { start, end, points, amount } = history, first = Date.parse(start), last = Date.parse(end);
@@ -108,10 +109,10 @@ function History({ budget, owner, showPeriod }: { budget:Budget; owner:string; s
   const x = (date:string) => (Date.parse(date) - first) / (last - first) * 320;
   const y = (value:number) => 90 - value / amount * 82;
   const path = points.reduce((line, point) => `${line} H ${x(point.date)} V ${y(point.amount)}`, 'M 0 90') + ' H 320';
-  return <figure className={`signal-history${showPeriod?' signal-history-pulled':''}`} aria-label={`Cumulative Paid in USD · ${period}`}>
-    <div className="signal-history-scale"><span>Paid · USD</span><strong className="money">{money(amount)}</strong></div>
-    <span className="signal-history-zero money">{money(0)}</span>
-    <svg viewBox="0 0 320 92" preserveAspectRatio="none" role="img" aria-label={points.map(point => `${displayDate(point.date)}: ${money(point.amount)}`).join('; ')}>
+  return <figure className={`signal-history${showPeriod?' signal-history-pulled':''}`} aria-label={`Cumulative paid · ${currency} · ${period}`}>
+    <div className="signal-history-scale"><span>Paid · {currency}</span><strong className="money">{money(amount, currency)}</strong></div>
+    <span className="signal-history-zero money">{money(0, currency)}</span>
+    <svg viewBox="0 0 320 92" preserveAspectRatio="none" role="img" aria-label={points.map(point => `${displayDate(point.date)}: ${money(point.amount, currency)}`).join('; ')}>
       <path className="signal-history-axis" d="M0 0V90H320"/>
       <path className="signal-history-area" d={`${path} V 90 Z`}/>
       <path className="signal-history-line" d={path}/>
@@ -130,12 +131,12 @@ function History({ budget, owner, showPeriod }: { budget:Budget; owner:string; s
 }
 
 export function SignalChart({ budget, owner, section, display }: { budget:Budget; owner:string; section?:string; display:Display }) {
-  const project = owner === 'budget', data = signalData(budget,owner,section);
+  const project = owner === 'budget', data = signalData(budget,owner,section), currency = budgetCurrency(budget);
   const ring = display === 'ring' ? signalRing(data,project) : null;
   if (display === 'allocation' || display === 'split' || display === 'ring' && project && data.left !== null && data.left < 0)
-    return <SignalAllocation data={data} project={project}/>;
-  if (ring) return <Ring {...ring} project={project}/>;
-  if (display === 'comparison') return <Comparison budget={budget} owner={owner} section={section}/>;
+    return <SignalAllocation data={data} project={project} currency={currency}/>;
+  if (ring) return <Ring {...ring} project={project} currency={currency}/>;
+  if (display === 'comparison') return <Comparison budget={budget} owner={owner} section={section} currency={currency}/>;
   if (display === 'history') return <History budget={budget} owner={owner} showPeriod={!!section}/>;
   return null;
 }

@@ -1,4 +1,4 @@
-import { money } from "./model.mjs";
+import { budgetCurrency, money } from "./model.mjs";
 import { periodId } from "./repeat-model.mjs";
 import { customizationTargets } from "./customization-model.mjs";
 import { sectionLabel } from "./folio-model.mjs";
@@ -8,8 +8,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const periods = (project) => new Map([...(project.periods ?? []), project].map(p => [periodId(p), p]));
 const byId = (records) => new Map(records.map(item => [item.id, item]));
 const categoryName = (category) => category ? category.name.trim() || "Unnamed category" : "Uncategorized";
-const entrySummary = (entry, category) => entry
-  ? [entry.description, titleCase(entry.status), money(entry.amount), category, entry.date, entry.payee, entry.notes,
+const cash = (amount, project) => money(amount, budgetCurrency(project));
+const entrySummary = (entry, category, project) => entry
+  ? [entry.description, titleCase(entry.status), cash(entry.amount, project), category, entry.date, entry.payee, entry.notes,
     entry.receiptIds?.length ? `${entry.receiptIds.length} receipt photo(s)` : ""].filter(Boolean).join(" · ")
   : "";
 
@@ -43,17 +44,17 @@ export function recordProjectActivity(previous, next, actor) {
       const now = categoryName(categories.get(entry?.categoryId));
       add({ category: entry ? now : was, subject: entry?.description ?? old.description,
         verb: old ? entry ? "changed" : "removed" : "added",
-        before: entrySummary(old, was), after: entrySummary(entry, now) });
+        before: entrySummary(old, was, current), after: entrySummary(entry, now, current) });
     }
     for (const key of new Set([...oldCategories.keys(), ...categories.keys()])) {
       const old = oldCategories.get(key), category = categories.get(key);
       if (same(old, category)) continue;
-      const summary = (c) => c ? [c.name, money(c.amount), c.owner, c.glCode].filter(Boolean).join(" · ") : "";
+      const summary = (c) => c ? [c.name, cash(c.amount, current), c.owner, c.glCode].filter(Boolean).join(" · ") : "";
       const name = categoryName(category ?? old);
       add({ category: name, subject: `${name} allocation`, verb: old ? category ? "changed" : "removed" : "added",
         before: summary(old), after: summary(category) });
     }
-    const summary = (p) => [p.budgetSet === false ? "Not set" : money(p.total), p.startDate, p.endDate].filter(Boolean).join(" · ");
+    const summary = (p) => [p.budgetSet === false ? "Not set" : cash(p.total, current), p.startDate, p.endDate].filter(Boolean).join(" · ");
     if (summary(before) !== summary(current)) add({ category: "Budget", subject: "budget details",
       verb: "changed", before: summary(before), after: summary(current) });
   }

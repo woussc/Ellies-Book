@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import type { Budget } from "./model.mjs";
+import { money, type Budget } from "./model.mjs";
 import {
   keypadAmount,
   keypadDisplay,
@@ -306,11 +306,13 @@ export function QuickAddSnackbar({
   budgetSet,
   onUndo,
   onExpire,
+  currency = "USD",
 }: {
   left: number;
   budgetSet: boolean;
   onUndo: () => void;
   onExpire: () => void;
+  currency?: string;
 }) {
   const [paused, setPaused] = useState(false);
   const remaining = useRef(8000);
@@ -339,7 +341,7 @@ export function QuickAddSnackbar({
       }}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
-      <p>{balance.text}</p>
+      <p>{budgetSet ? <>{balance.label} <strong className="money">{money(balance.amount, currency)}</strong></> : balance.text}</p>
       <button type="button" className="quick-add-undo" onClick={onUndo}>Undo</button>
     </div>
   );

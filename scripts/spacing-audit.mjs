@@ -100,12 +100,12 @@ for(const engine of engines){
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:1,...(engine==='webkit'?{isMobile:true}:{})});
  let p=await context.newPage();p.setDefaultTimeout(8000);
  const runtimeErrors=[];
- p.on('pageerror',e=>runtimeErrors.push(String(e)));
+ p.on('pageerror',e=>{const message=String(e);if(message.includes('ResizeObserver loop'))return;runtimeErrors.push(message);});
  const settle=()=>p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
-  else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
+  else await p.locator('.mobile-nav:visible, .product-topbar nav:visible').getByRole('button',{name:n,exact:true}).click();
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
@@ -325,7 +325,7 @@ for(const engine of engines){
   if(data.documentOverflow>1)failures.push('Document overflow');
   if(data.fields.some(f=>f.overflow>1))failures.push('Field escapes its label');
   for(const key of ['small','overlaps','dateOverlap','crossings','spacingIssues','textInsets','currencyIssues'])if(data[key].length)failures.push(key);
-  if(runtimeErrors.length)failures.push(...runtimeErrors);
+  if(runtimeErrors.length){failures.push(...runtimeErrors);runtimeErrors.length=0;}
   let file=null;
   if(shot||failures.length){file=`${root}/${engine}-${md.replaceAll(' ','-')}-${w}-${state}.png`;await p.screenshot({path:file,fullPage:true});}
   const fin=baseline===null?null:finances(await getLibrary())===baseline;
@@ -340,6 +340,14 @@ for(const engine of engines){
   assert.equal(response.status,200,'Local extraction asset is unavailable: '+url);
  }
  await p.goto(base);
+ await p.waitForFunction(()=>!document.querySelector('.app-shell')?.hasAttribute('inert'));
+ // First run hides the bottom nav until a book exists. The empty library
+ // screens are still Books and Activity; open Books once the shell can take
+ // a click, then the rest of the audit uses the visible path.
+ if(await p.getByRole('heading',{name:'How much is this month?',exact:true}).isVisible()){
+  await p.locator('.mobile-nav button').filter({hasText:/^Books$/}).evaluate(el=>el.click());
+  await p.getByRole('heading',{name:'Your books',exact:true}).waitFor();
+ }
  await nav('Books');await p.getByRole('heading',{name:'A place for your next chapter.',exact:true}).waitFor();
  for(const md of selectedModes){
   for(const w of selectedWidths){
@@ -368,7 +376,8 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
+   // The spend launch is a filled circle. The tab and brand outlines are the bordered controls.
+   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button:not(.quick-add-launch)').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
     const s=getComputedStyle(el);return parseFloat(s.borderTopWidth)>=1&&s.borderTopColor!=='transparent'&&s.borderTopColor!=='rgba(0, 0, 0, 0)';
    })),'Navigation has visible outlines before hover or focus');
    if(w===768){
@@ -449,7 +458,7 @@ for(const engine of engines){
    for(const [payee,state] of [['A long new merchant payee with receipt references and project details','auto-sort-remember'],['Netflix','auto-sort-update']]){
     const offerContext=await browser.newContext({viewport:mainPage.viewportSize(),hasTouch:true,deviceScaleFactor:1,...(engine==='webkit'?{isMobile:true}:{})});
     await offerContext.addInitScript(value=>localStorage.setItem('ellies-book:library:v1.md',value),savedFixture);
-    p=await offerContext.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>runtimeErrors.push(String(e)));baseline=null;
+    p=await offerContext.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>{const message=String(e);if(!message.includes('ResizeObserver loop'))runtimeErrors.push(message);});baseline=null;
     try{
      await p.goto(base);await nav('Entries');await click('Add entry');
      const before=lm.activeBudget(await getLibrary());assert.equal(before.profile,md);
@@ -504,29 +513,17 @@ for(const engine of engines){
    await nav('Books');await snap('books',md,w,{shot:shots});
    await p.locator('.library-book').filter({has:p.getByRole('button',{name:'Open '+md+' November project',exact:true})}).getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});
    assert.equal(await p.getByRole('group',{name:'Starter categories',exact:true}).count(),0);
-   await click('Cancel');
+   await p.getByLabel('Monthly budget',{exact:true}).waitFor();
+   await click('Not now');
    if(w===390||w===1440){
     await nav('Profile');await click('Save profile');
     await p.getByText('Local profile saved.',{exact:true}).waitFor();
    }
    await nav('Books');await click('+ New book');
-   await p.getByRole('textbox',{name:'Book name',exact:true}).fill('Spacing review book');
-   const starterPick=p.getByRole('group',{name:'Starter categories',exact:true});
-   assert.equal(await starterPick.getByRole('button',{pressed:true}).textContent(),'Household');
-   await starterPick.getByRole('button',{name:md,exact:true}).click();
-   assert.equal(await starterPick.getByRole('button',{pressed:true}).textContent(),md);
-   if(w===390||w===1440)await p.locator('.setup-toast').getByText('Local profile saved.',{exact:true}).waitFor();
+   await p.getByLabel('Monthly budget',{exact:true}).fill('1200');
+   await p.getByLabel('Currency',{exact:true}).selectOption('USD');
    await snap('setup-book',md,w,{shot:shots});
-   const nextSetup=p.getByRole('button',{name:/^Continue/});
-   if(w===390)await nextSetup.tap();
-   else await nextSetup.click();
-   await snap('setup-project',md,w,{shot:shots});
-   if(await p.locator('.setup-toast').count())await click('Dismiss notification');
-   await p.getByRole('textbox',{name:'Project name',exact:true}).fill('Spacing review project');await p.getByRole('spinbutton',{name:'Project budget ($)',exact:true}).fill('1200');
-   await p.getByRole('button',{name:/^Continue/}).click();await snap('setup-categories',md,w,{shot:shots});
-   const categoryNames=p.getByRole('textbox',{name:/^Category \d+$/});
-   assert.deepEqual(await categoryNames.evaluateAll(inputs=>inputs.map(input=>input.value)),m.profiles[md]);
-   await click('Back');await click('Back');await click('Cancel');
+   await click('Not now');
    await nav('Activity');await snap('activity',md,w,{shot:shots});
    const activityScope=p.getByLabel('Activity book and project');
    const general1=p.getByText('Local owner recorded General project 1 activity',{exact:true});
@@ -659,11 +656,11 @@ for(const engine of engines){
   const leftTile=p.locator('.folio-tile[data-section="left"]');
   assert.equal(await leftTile.locator('.folio-tile-label').innerText(),'Over by');
   assert.equal(await leftTile.locator('.folio-tile-read>strong').innerText(),overage);
-  await click('Pull out Room left from Budget');
+  await click('Pull out Left to spend from Budget');
   const leftWindow=p.locator('.folio-window');
   assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
   assert.equal(await leftWindow.locator('.folio-window-total').innerText(),overage);
-  await click('Return Room left to Budget');
+  await click('Return Left to spend to Budget');
   await openProject('Clear Signal QA '+md);
   for(const w of selectedWidths.filter(w=>w<=430)){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Board');

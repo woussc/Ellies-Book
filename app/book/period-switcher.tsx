@@ -9,7 +9,7 @@ import {budgetMonth,previousBudgetPeriod} from './carryover-model.mjs';
 function monthName(id:string) {
   return /^\d{4}-\d{2}$/.test(id)?new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(id+'-01T00:00:00Z')):id;
 }
-export default function PeriodSwitcher({budget,onOpen,onSettings,onStart}:{budget:Budget;onOpen:(id:string,dates?:{startDate:string;endDate:string})=>boolean;onSettings:()=>void;onStart:()=>void}) {
+export default function PeriodSwitcher({budget,onOpen,onSettings,onStart,hideStart=false}:{budget:Budget;onOpen:(id:string,dates?:{startDate:string;endDate:string})=>boolean;onSettings:()=>void;onStart:()=>void;hideStart?:boolean}) {
   const [pending,setPending]=useState<BudgetPeriod|null>(null);
   let upcoming:string|null=null;try {upcoming=nextPeriodId(budget);}catch{/* Old undated books keep their date-confirmation path. */}
   const options=[{...budget,periodId:periodId(budget)},...(budget.periods??[])].sort((a,b)=>(a.startDate??a.period).localeCompare(b.startDate??b.period));
@@ -24,7 +24,7 @@ export default function PeriodSwitcher({budget,onOpen,onSettings,onStart}:{budge
   return <section className="period-switcher" aria-label="Budget period navigation">
     <div className="period-controls"><label className="field"><span className="period-picker-label">Viewing period</span><select aria-label="Viewing period" value={periodId(budget)} onChange={e=>select(e.target.value)}>{options.map(p=><option key={p.periodId} value={p.periodId}>{monthName(p.period)}{p.periodConfirmed===false?' · Planned ahead':''}</option>)}</select></label>
     {upcoming?<button className="outline-button" onClick={()=>select(upcoming)}>Next period <span aria-hidden="true">→</span></button>:<button className="outline-button" onClick={onSettings}>Confirm period dates</button>}</div>
-    {budget.budgetSet===false&&<div className="period-budget-notice"><p>{source?'A new month, a familiar starting point. Reuse the previous month’s amounts, or start fresh.':'Planned ahead. Set this period’s budget and category allocations before using Room left.'} This period’s Approved Budget is Not set.</p><div className="carryover-actions"><button className="outline-button" onClick={onSettings}>{source?'Start fresh':'Set period budget'}</button>{source&&<button className="primary" onClick={onStart}>Start from {budgetMonth(source).replace(/ \d{4}$/,'')}</button>}</div></div>}
+    {budget.budgetSet===false&&!hideStart&&<div className="period-budget-notice"><p>{source?'A new month, a familiar starting point. Reuse the previous month’s amounts, or start fresh.':'Planned ahead. Set this period’s budget and category allocations before seeing what’s left to spend.'} This period’s Approved Budget is Not set.</p><div className="carryover-actions"><button className="outline-button" onClick={onSettings}>{source?'Start fresh':'Set period budget'}</button>{source&&<button className="primary" onClick={onStart}>Start from {budgetMonth(source).replace(/ \d{4}$/,'')}</button>}</div></div>}
     {pending&&<ConfirmPeriod key={pending.periodId} period={pending} onClose={()=>setPending(null)} onOpen={(dates)=>{if(onOpen(pending.periodId,dates))setPending(null);}}/>}
   </section>;
 }

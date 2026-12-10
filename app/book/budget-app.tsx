@@ -16,6 +16,8 @@ import {
   csvText,
   editCategory,
   editBudgetDetails,
+  budgetCurrency,
+  currencyMark,
   exampleBudget,
   localDate,
   money,
@@ -224,6 +226,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   setToast: (toast: {text: string; kind: ToastKind} | null) => void;
 }) {
   const { budget, library, libraryAction, restoreBooks, setBudget: saveBudget, removeExample, status, error, legacy, recovery } = book;
+  const code = budgetCurrency(budget);
+  const show = (amount: number) => money(amount, code);
+  const mark = currencyMark(code);
   function setBudget(next: SetStateAction<Budget>) {
     return saveBudget(next, budget.id,periodId(budget));
   }
@@ -310,7 +315,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   useEffect(() => {
     if (!toast) return;
     if (toast.kind === "error") return;
-    const id = setTimeout(() => setToast(null), 4500);
+    const id = setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(id);
   }, [toast, setToast]);
   useEffect(()=>{
@@ -600,7 +605,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       }
     }
   }
-  const periodControls = (budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
+  const periodControls = (budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} hideStart={page==='home'} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
       if((editingId||draft.description.trim()||draft.amount||draft.notes.trim()||receiptDraft.ids.length||receiptDraft.assets.length||photoBusy||savingReceipt)&&!window.confirm('Switch periods and discard these unsaved edits?'))return false;
       try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
       catch(error){notify(error instanceof Error?error.message:'Could not open this period.','error');return false;}
@@ -617,6 +622,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     </header>{periodControls}</>
   );
   const needsBudget = !budget.created && !["start", "books", "activity", "profile"].includes(page);
+  useEffect(() => {
+    if (needsBudget) go("start");
+    // go is recreated each render; the redirect only depends on needing a budget.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsBudget]);
   const currentBook = library.books.find(book => book.projects.some(project => project.id === budget.id));
   const plan = library.profile.plan ?? "Free";
   const reportCustom = page === "report" ? reportCustomization(budget, plan) : [];
@@ -671,7 +681,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   );
   return (
     <SpendPulseProvider pulse={spendPulse}>
-    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}`} inert={status === "loading" ? true : undefined}>
+    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${page === "start" && library.books.length === 0 ? " first-run" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -748,24 +758,14 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           )}
           {legacy && ["start", "books", "profile"].includes(page) && <div className="legacy-notice"><p>Your earlier Function Budget Studio data stays unchanged on this device.</p><button className="secondary" onClick={() => download(legacy,"fenu-legacy-copy.json","application/json")}>Download earlier data</button></div>}
           {page === "start" && notification}
-          {needsBudget ? (
+          {needsBudget ? null : (
             <>
-              {header(
-                "A fresh start, just for you.",
-                "Create your budget first. Everything else follows from there.",
-              )}
-              <button className="primary" onClick={() => go("start")}>
-                Start my budget <Icon name="arrow" />
-              </button>
-            </>
-          ) : (
-            <>
-              {page === "start" && <BookSetup key={setupBookId || "new-book"} book={library.books.find(book => book.id === setupBookId)} actor={library.profile.name} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
+              {page === "start" && <BookSetup key={setupBookId || "new-book"} ready={status !== "loading"} book={library.books.find(book => book.id === setupBookId)} takenBookNames={library.books.map(item => item.name)} canLeave={Boolean(setupBookId) || library.books.length > 0} actor={library.profile.name} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
                 const saved = libraryAction(setupBookId ? {type:"project",bookId:setupBookId,project} : {type:"book",name,project});
                 setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
                 setCategoryManual(false);setLearnPayee(null);
                 go("home");
-                notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
+                notify(saved ? "Your board is ready." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
               }} />}
               {page === "books" && <BooksPage library={library} currentBookId={membersBookId} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject}
                 onRestore={restore} onBackup={backupAll} onMarkdown={markdownBackupAll} backupBusy={backupBusy}
@@ -778,7 +778,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                 onCustomize={(projectId, values) => saveAccount({ type: "customize", projectId, values }, "Codes and colors saved.")}
                 onMembers={bookId => go("books", bookId)} />}
               {backupError && <p role="alert" className="error receipt-save-error">{backupError}</p>}
-              {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${budgetMonth(budget)} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
+              {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${budgetMonth(budget)} · ${code}`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
                 try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Your board is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
                 catch(error){return error instanceof Error?error.message:'Could not approve this budget.';}
               }}/></>}
@@ -820,7 +820,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <p>Allocate this project’s approved limit without creating a second budget.</p>
                       <button className="secondary" onClick={()=>go("plan")}>Edit category allocations</button>
                       {sourcePeriod&&<div className="carryover-actions"><button className="outline-button" onClick={()=>go('carryover')}>{budget.budgetSet===false?'Start from previous month':'Review carryover'}</button></div>}
-                      {origin&&<p className="carryover-origin">{origin.changed?`${budgetMonth(origin.source)} changed — review carryover. Approved amounts stay unchanged.`:`Includes ${money(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.`}</p>}
+                      {origin&&<p className="carryover-origin">{origin.changed?`${budgetMonth(origin.source)} changed — review carryover. Approved amounts stay unchanged.`:`Includes ${show(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.`}</p>}
                       {budget.notes && <details className="book-backup"><summary>Earlier project notes</summary><p>Preserved from your existing book. Copy relevant details into an entry’s note; nothing has been assigned or removed automatically.</p><div className="markdown-preview">{renderMarkdownDocument(budget.notes)}</div></details>}
                     </aside>
                   </div>
@@ -876,7 +876,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                               className="amount-field"
                               htmlFor={`category-amount-${c.id}`}
                             >
-                              <span>$</span>
+                              <span>{mark}</span>
                               <CategoryInput
                                 id={`category-amount-${c.id}`}
                                 key={c.amount}
@@ -914,7 +914,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                                   categories: budget.categories.filter(
                                     (item) => item.id !== c.id,
                                   ),
-                                }, `Removed category ${c.name} · ${money(c.amount)} planned`)
+                                }, `Removed category ${c.name} · ${show(c.amount)} planned`)
                               }
                             >
                               <Icon name="close" size={17} />
@@ -1000,7 +1000,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </form>
                       <div className="plan-total">
                         <span>Total allocated</span>
-                        <strong>{money(allocated)}</strong>
+                        <strong>{show(allocated)}</strong>
                       </div>
                       <button
                         className="primary"
@@ -1023,7 +1023,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <h2>Allocation summary</h2>
                       <p>Approved Budget</p>
                       <strong className="aside-total">
-                        {budget.budgetSet===false?'Not set yet':money(budget.total)}
+                        {budget.budgetSet===false?'Not set yet':show(budget.total)}
                       </strong>
                       <div className="budget-track">
                         <span
@@ -1034,7 +1034,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </div>
                       <div className="split-line">
                         <span>Allocated so far</span>
-                        <strong>{money(allocated)}</strong>
+                        <strong>{show(allocated)}</strong>
                       </div>
                       <div
                         className={`split-line ${unassigned < 0 ? "negative" : ""}`}
@@ -1044,7 +1044,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                             ? "Over your budget"
                             : "Still to give a home"}
                         </span>
-                        <strong>{money(Math.abs(unassigned))}</strong>
+                        <strong>{show(Math.abs(unassigned))}</strong>
                       </div>
                       <p className="aside-tip">
                         {unassigned < 0
@@ -1099,7 +1099,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         <label className="field">
                           Amount
                           <span className="input-wrap">
-                            <span>$</span>
+                            <span>{mark}</span>
                             <input
                               aria-label="Spending amount"
                               type="number"
@@ -1114,7 +1114,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                                 setDraft({ ...draft, amount: e.target.value })
                               }
                             />
-                            <small>USD</small>
+                            <small>{code}</small>
                           </span>
                         </label>
                         <label className="field">
@@ -1278,13 +1278,13 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                             <button
                               type="button"
                               className={`expense-edit${editingId === e.id ? " is-editing" : ""}`}
-                              aria-label={`Edit ${e.description}, ${money(e.amount)}, ${e.status}${entryProvenance[e.id]?`, ${entryProvenance[e.id].kind === "match" ? "matched bill" : entryProvenance[e.id].kind === "link" ? "linked payment" : "imported"} from ${entryProvenance[e.id].accountLabel}`:""}`}
+                              aria-label={`Edit ${e.description}, ${show(e.amount)}, ${e.status}${entryProvenance[e.id]?`, ${entryProvenance[e.id].kind === "match" ? "matched bill" : entryProvenance[e.id].kind === "link" ? "linked payment" : "imported"} from ${entryProvenance[e.id].accountLabel}`:""}`}
                               aria-pressed={editingId === e.id}
                               onClick={(event) => openExpense(e, event.currentTarget)}
                             >
                             <span className="expense-top">
                               <strong>{e.description}</strong>
-                              <strong>{money(e.amount)}</strong>
+                              <strong>{show(e.amount)}</strong>
                             </span>
                             <span className="expense-meta">
                               <span>
@@ -1351,6 +1351,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onPlan={() => go("plan")}
                     onSettings={() => go("settings")}
                     onCarryover={() => go('carryover')}
+                    onProfile={() => go("profile")}
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onAskAi={() => setAiPack(buildAiReadyPack(budget))}
@@ -1378,17 +1379,17 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         {budget.period}{budget.startDate && <> · {budget.startDate} — {budget.endDate}</>}
                       </p>
                       <p className="report-story">
-                        {budget.budgetSet===false?<>This period’s budget is not set yet. So far, we’ve </>:<>We’re working with <strong>{money(budget.total)}</strong>. So far, we’ve </>}
-                        paid <strong>{money(t.spent)}</strong>, with{" "}
-                        <strong>{money(t.committed)}</strong> still to pay.
+                        {budget.budgetSet===false?<>This period’s budget is not set yet. So far, we’ve </>:<>We’re working with <strong>{show(budget.total)}</strong>. So far, we’ve </>}
+                        paid <strong>{show(t.spent)}</strong>, with{" "}
+                        <strong>{show(t.committed)}</strong> still to pay.
                       </p>
                       <div className="report-left">
                         <span>
-                          {budget.budgetSet===false?'Room left needs':t.left < 0
+                          {budget.budgetSet===false?'Left to spend needs':t.left < 0
                             ? "That puts us over by"
                             : "That leaves us"}
                         </span>
-                        <strong>{budget.budgetSet===false?'a budget first':money(Math.abs(t.left))}</strong>
+                        <strong>{budget.budgetSet===false?'a budget first':show(Math.abs(t.left))}</strong>
                         <span>
                           {budget.budgetSet===false?'Set this period’s approved limit in Budget settings.':t.left < 0
                             ? "after existing commitments."
@@ -1413,10 +1414,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                               return (
                                 <tr key={c.id}>
                                   <th scope="row">{c.name}</th>
-                                  <td>{budget.budgetSet===false?'Not set':money(c.amount)}</td>
-                                  <td>{money(s.spent)}</td>
+                                  <td>{budget.budgetSet===false?'Not set':show(c.amount)}</td>
+                                  <td>{show(s.spent)}</td>
                                   <td className={budget.budgetSet!==false&&s.left < 0 ? "negative" : ""}>
-                                    {budget.budgetSet===false?'Not set':money(s.left)}
+                                    {budget.budgetSet===false?'Not set':show(s.left)}
                                   </td>
                                 </tr>
                               );
@@ -1426,7 +1427,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </div>
                       <p className="report-footnote">
                         Spent means paid. Left includes bills still to pay.{" "}
-                        {budget.budgetSet===false?'Budget and allocations have not been set.':<>{money(Math.abs(unassigned))}{" "}
+                        {budget.budgetSet===false?'Budget and allocations have not been set.':<>{show(Math.abs(unassigned))}{" "}
                         {unassigned < 0
                           ? "is allocated above the approved budget."
                           : "of the total budget is not assigned to categories."}</>}
@@ -1438,7 +1439,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         </li>)}</ul>
                       </>}
                       <h3>Entry notes</h3>
-                      {origin&&<p className="carryover-origin">Approved Budget includes {money(origin.amount)} carryover from {budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.{origin.changed?' The previous month changed; review carryover before relying on it.':''}</p>}
+                      {origin&&<p className="carryover-origin">Approved Budget includes {show(origin.amount)} carryover from {budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.{origin.changed?' The previous month changed; review carryover before relying on it.':''}</p>}
                       <div className="report-entry-notes">
                         {budget.expenses.some(e=>e.notes) ? budget.expenses.filter(e=>e.notes).map(e=><section key={e.id} className="report-notes"><h4>{e.description}</h4>{renderMarkdownDocument(e.notes!)}</section>) : <p>No entry notes yet.</p>}
                       </div>
@@ -1547,7 +1548,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
         />
       )}
       <div className="quick-add-announce" aria-live="polite" aria-atomic="true">
-        {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
+        {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} currency={code} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
       </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
       {page !== "start" && notification}
@@ -1566,6 +1567,8 @@ function BudgetForm({
 }) {
   // Editing details is a draft: only the explicit Save confirms the baseline.
   const [budget, setBudget] = useState(initialBudget);
+  const code = budgetCurrency(budget);
+  const mark = currencyMark(code);
   function create(event: FormEvent) {
     event.preventDefault();
     onSave({
@@ -1597,7 +1600,7 @@ function BudgetForm({
         <label className="field">
           Total budget{" "}
           <span className="input-wrap">
-            <span>$</span>
+            <span>{mark}</span>
             <input
               aria-label="Total budget"
               type="number"
@@ -1615,7 +1618,7 @@ function BudgetForm({
                 })
               }
             />
-            <small>USD</small>
+            <small>{code}</small>
           </span>
         </label>
         <label className="field">

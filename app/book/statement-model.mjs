@@ -1,5 +1,5 @@
 // Pure, book-scoped import transactions. Sources/passwords never enter this model.
-import { validateBudget } from "./model.mjs";
+import { budgetCurrency, validateBudget } from "./model.mjs";
 import { updateLibraryProject } from "./library-model.mjs";
 import { periodId, periodRange, validRepeatDate } from "./repeat-model.mjs";
 import { statementText as text } from "./statement-data.mjs";
@@ -105,7 +105,7 @@ export function reviewStatement(library, request) {
       !exactAmount(r.amount) ||
       !text(r.description, 100) ||
       (r.payee !== undefined && (typeof r.payee !== 'string' || r.payee.length > 100)) ||
-      r.currency !== "USD" ||
+      r.currency !== budgetCurrency(project) ||
       r.direction !== "out"
     )
       return result(

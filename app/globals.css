@@ -12,10 +12,17 @@
   --muted: #5d6964;
   --border: #d9ded3;
   --accent: #b84509;
+  --accent-ink: #9a3806;
   --accent-fg: #fffef9;
   --primary-action: #f47932;
+  --primary-action-pressed: #d46522;
   --primary-action-fg: #2c170d;
   --radius: 16px;
+  --board-hero-amount: clamp(40px, 12vw, 68px);
+  --board-hero-gap: 8px;
+  --board-bar-min: 44px;
+  --board-kicker-size: 14px;
+  --setup-amount-size: clamp(28px, 6vw, 40px);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   --serif: var(--font);
   --soft: #e7ece2;
@@ -716,6 +723,9 @@ main {
 .primary {
   background: var(--primary-action);
   color: var(--primary-action-fg);
+}
+.primary:active {
+  background: var(--primary-action-pressed);
 }
 .secondary {
   border-color: var(--line);
@@ -1887,7 +1897,8 @@ tbody th {
 }
 .toast {
   position: fixed;
-  bottom: 25px;
+  top: auto;
+  bottom: 24px;
   left: calc(50% + 100px);
   transform: translateX(-50%);
   background: var(--text);
@@ -2442,7 +2453,8 @@ tbody th {
     min-height: 36px;
   }
   .toast {
-    bottom: 89px;
+    top: auto;
+    bottom: 96px;
     left: 20px;
     right: 20px;
     transform: none;

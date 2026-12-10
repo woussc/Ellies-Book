@@ -1,308 +1,130 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  blankBudget,
-  localDate,
+  CURRENCIES,
+  budgetCurrency,
+  compactPeriodLabel,
+  currencyLabel,
+  firstRunProject,
+  localeCurrency,
   money,
-  profiles,
-  round,
+  monthAmount,
   totals,
+  uniqueName,
 } from "./model.mjs";
-import type { Budget, Profile } from "./model.mjs";
+import type { Budget } from "./model.mjs";
 import type { Library, LocalBook, MemberRole } from "./library-model.mjs";
 import { MemberEditor, MemberRows, initials } from "./account-pages";
 import { newProjectActivity } from "./activity-model.mjs";
 
-type CategoryDraft = { name: string; amount: string };
-
 export function BookSetup({
   book,
   actor,
+  canLeave = false,
+  takenBookNames = [],
+  ready = true,
   onCreate,
   onCancel,
   onExample,
 }: {
   book?: LocalBook;
   actor: string;
+  canLeave?: boolean;
+  takenBookNames?: string[];
+  ready?: boolean;
   onCreate: (bookName: string, project: Budget) => void;
   onCancel: () => void;
   onExample: () => void;
 }) {
-  const [step, setStep] = useState(book ? 1 : 0);
-  const [name, setName] = useState("");
-  const [profile, setProfile] = useState<Profile>(book?.projects[0].profile ?? "Household");
-  const [projectName, setProjectName] = useState("");
+  const profile = book?.projects[0].profile ?? "Household";
+  const share = profile === "Team"
+    ? "People, tools, travel, events, and a little extra already share it."
+    : profile === "Just me"
+      ? "Home, food, getting around, life, and a little extra already share it."
+      : "Home, food, getting around, family, and a little extra already share it.";
   const [total, setTotal] = useState("");
-  const [period, setPeriod] = useState(localDate().slice(0, 7));
-  const [startDate, setStartDate] = useState(localDate());
-  const [endDate, setEndDate] = useState(localDate());
-  const [categoryDrafts, setCategoryDrafts] = useState<Partial<Record<Profile, CategoryDraft[]>>>({});
-  const categories = categoryDrafts[profile] ?? profiles[profile].map((name) => ({ name, amount: "" }));
+  const [currency, setCurrency] = useState(book ? budgetCurrency(book.projects[0]) : "USD");
+  const [currencyTouched, setCurrencyTouched] = useState(false);
   const [error, setError] = useState("");
-  const allocated = round(
-    categories.reduce((sum, c) => sum + Number(c.amount || 0), 0),
-  );
-  function setCategories(update: (draft: CategoryDraft[]) => CategoryDraft[]) {
-    setCategoryDrafts((drafts) => ({
-      ...drafts,
-      [profile]: update(drafts[profile] ?? categories),
-    }));
-  }
+  const amountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const frame = requestAnimationFrame(() => amountRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
+  useEffect(() => {
+    if (book || currencyTouched) return;
+    const next = localeCurrency(navigator.language);
+    // The server render has no browser locale, so the first paint stays USD and this updates it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (next !== currency) setCurrency(next);
+  }, [book, currency, currencyTouched]);
   function next(event: FormEvent) {
     event.preventDefault();
+    const amount = monthAmount(total);
+    if (amount === null) {
+      setError("Enter an amount from 0.01 to 1,000,000,000.");
+      requestAnimationFrame(() => amountRef.current?.focus());
+      return;
+    }
     setError("");
-    if (step === 0 && !name.trim()) {
-      setError("Give your book a name.");
-      return;
+    try {
+      const started = firstRunProject({ total: amount, currency, profile });
+      const projectName = uniqueName(started.project.name, book?.projects.map((item) => item.name) ?? []);
+      onCreate(book?.name ?? uniqueName(started.bookName, takenBookNames), {
+        ...started.project,
+        name: projectName,
+        ...newProjectActivity(actor, projectName),
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Enter an amount from 0.01 to 1,000,000,000.");
+      requestAnimationFrame(() => amountRef.current?.focus());
     }
-    if (step < 2) {
-      setStep(step + 1);
-      return;
-    }
-    const names = categories.map((c) => c.name.trim().toLocaleLowerCase());
-    if (names.some((name) => !name)) {
-      setError("Give every category a name.");
-      return;
-    }
-    if (new Set(names).size !== names.length) {
-      setError("Give each category a different name.");
-      return;
-    }
-    if (allocated > Number(total)) {
-      setError("Category allocations cannot exceed this project’s budget.");
-      return;
-    }
-    if (endDate < startDate) { setError("End date must be on or after start date."); return; }
-    const project = blankBudget(profile);
-    const title = projectName.trim() || "General";
-    onCreate(book?.name ?? name.trim(), {
-      ...project,
-      name: title,
-      total: round(total),
-      period,
-      startDate,
-      endDate,
-      created: true,
-      categories: categories.map((category, i) => ({
-        id: `category-${i}`,
-        name: category.name.trim(),
-        amount: round(category.amount),
-        owner: "",
-        glCode: "",
-      })),
-      ...newProjectActivity(actor, title),
-    });
   }
   return (
-    <div className="library-page setup-page">
-      <ol className="setup-steps" aria-label="Setup progress">
-        {["Book", "Project", "Categories"].map((label, i) => (
-          <li key={label} aria-current={step === i ? "step" : undefined}>
-            <span>{i < step ? "✓" : i + 1}</span>
-            {label}
-          </li>
-        ))}
-      </ol>
-      <div className="setup-columns">
-        <div className="setup-intro">
-          <h1>
-            {
-              [
-                "Create a book",
-                "Set the project budget",
-                "Allocate categories",
-              ][step]
-            }
-          </h1>
-          <p>
-            {
-              [
-                "Keep a part of your life together, with a separate budget for each project.",
-                "One project, one budget. Other projects keep their own totals.",
-                "Choose where this project’s money can go. Change allocations in Budget settings.",
-              ][step]
-            }
-          </p>
-          <aside className="setup-note">
-            <strong>Book → Project → Categories</strong>
-            <p>
-              The board connects your plan to the entries you log. Moving a node
-              never moves money.
-            </p>
-          </aside>
+    <div className="library-page setup-page setup-single">
+      <form className="setup-form" noValidate onSubmit={next}>
+        <h1>How much is this month?</h1>
+        <p>Fenu opens your board from this one number. {share} Change them whenever you like.</p>
+        <label className="setup-amount" htmlFor="setup-amount">
+          Monthly budget
+          <input
+            id="setup-amount"
+            ref={amountRef}
+            required
+            inputMode="decimal"
+            type="number"
+            min="0.01"
+            max="1000000000"
+            step="0.01"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "setup-amount-error" : undefined}
+            value={total}
+            onChange={(e) => { setTotal(e.target.value); if (error) setError(""); }}
+          />
+        </label>
+        <div className="setup-field">
+          <label htmlFor="setup-currency">Currency</label>
+          <select id="setup-currency" value={currency} onChange={(e) => { setCurrencyTouched(true); setCurrency(e.target.value); }}>
+            {CURRENCIES.map((code) => (
+              <option key={code} value={code}>{currencyLabel(code)}</option>
+            ))}
+          </select>
         </div>
-        <form className="setup-form" onSubmit={next}>
-          {step === 0 && (
-            <>
-              <h2>Your book</h2>
-              <label>
-                Book name
-                <input
-                  required
-                  maxLength={100}
-                  value={name}
-                  placeholder="e.g. Small Hours Studio"
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <fieldset>
-                <legend>Starter categories</legend>
-                <div className="template-choices">
-                  {(["Household", "Just me", "Team"] as const).map((choice) => (
-                    <button
-                      key={choice}
-                      type="button"
-                      className="outline-button"
-                      aria-pressed={profile === choice}
-                      onClick={() => setProfile(choice)}
-                    >
-                      {choice}
-                    </button>
-                  ))}
-                </div>
-                <p className="hint">This sets the first categories. You can edit them in the Categories step.</p>
-              </fieldset>
-            </>
+        {error && <p className="error" id="setup-amount-error" role="alert">{error}</p>}
+        <div className="setup-actions">
+          {canLeave && (
+            <button type="button" className="secondary" onClick={onCancel}>Not now</button>
           )}
-          {step === 1 && (
-            <>
-              <h2>Your first project{book ? " in this book" : ""}</h2>
-              <label>
-                Project name
-                <input
-                  value={projectName}
-                  maxLength={100}
-                  placeholder="e.g. Studio refresh, or General"
-                  onChange={(e) => setProjectName(e.target.value)}
-                />
-              </label>
-              <label>
-                Project budget ($)
-                <input
-                  required
-                  inputMode="decimal"
-                  type="number"
-                  min="0.01"
-                  max="1000000000"
-                  step="0.01"
-                  value={total}
-                  onChange={(e) => setTotal(e.target.value)}
-                />
-              </label>
-              <label>
-                Period name
-                <input
-                  required
-                  type="month"
-                  value={period}
-                  onChange={(e) => setPeriod(e.target.value)}
-                />
-              </label>
-              <div className="form-pair budget-dates">
-                <label>Start date<input type="date" required value={startDate} onChange={e=>setStartDate(e.target.value)} /></label>
-                <label>End date<input type="date" required min={startDate} value={endDate} onChange={e=>setEndDate(e.target.value)} /></label>
-              </div>
-              <p className="safe-note">
-                This is this project’s budget, not a shared pot for the whole
-                book.
-              </p>
-              {!book && (
-                <button type="button" className="secondary" onClick={onExample}>
-                  Explore an example instead
-                </button>
-              )}
-            </>
-          )}
-          {step === 2 && (
-            <>
-              <h2>Your categories</h2>
-              <p className="hint">
-                {money(allocated)} allocated ·{" "}
-                {money(round(Number(total) - allocated))} unassigned
-              </p>
-              <div className="setup-categories">
-                {categories.map((category, i) => (
-                  <div className="setup-category" key={i}>
-                    <label>
-                      Category {i + 1}
-                      <input
-                        required
-                        maxLength={100}
-                        value={category.name}
-                        onChange={(e) =>
-                          setCategories((list) =>
-                            list.map((c, n) =>
-                              n === i ? { ...c, name: e.target.value } : c,
-                            ),
-                          )
-                        }
-                      />
-                    </label>
-                    <label>
-                      Allocation ($)
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        inputMode="decimal"
-                        max={total}
-                        value={category.amount}
-                        onChange={(e) =>
-                          setCategories((list) =>
-                            list.map((c, n) =>
-                              n === i ? { ...c, amount: e.target.value } : c,
-                            ),
-                          )
-                        }
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className="outline-button"
-                      disabled={categories.length === 1}
-                      aria-label={`Remove category ${i + 1}`}
-                      onClick={() =>
-                        setCategories((list) => list.filter((_, n) => n !== i))
-                      }
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() =>
-                  setCategories((list) => [...list, { name: "", amount: "" }])
-                }
-              >
-                + Add category
-              </button>
-            </>
-          )}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="setup-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() =>
-                step > (book ? 1 : 0) ? setStep(step - 1) : onCancel()
-              }
-            >
-              {step > (book ? 1 : 0) ? "Back" : "Cancel"}
-            </button>
-            <button className="primary" type="submit">
-              {step === 2 ? "Open my board" : "Continue →"}
-            </button>
-          </div>
-        </form>
-      </div>
+          <button className="primary" type="submit">Open my board</button>
+        </div>
+        {!book && (
+          <button type="button" className="setup-example" onClick={onExample}>
+            Look at an example
+          </button>
+        )}
+      </form>
     </div>
   );
 }
@@ -418,21 +240,21 @@ export function BooksPage({
                     {library.activeProjectId === project.id
                       ? "Current project · "
                       : ""}
-                    {project.period}
+                    {compactPeriodLabel(project)}
                   </small>
                 </div>
                 <dl>
                   <div>
                     <dt>Budget</dt>
-                    <dd>{project.budgetSet===false?'Not set':money(project.total)}</dd>
+                    <dd>{project.budgetSet===false?'Not set':money(project.total, budgetCurrency(project))}</dd>
                   </div>
                   <div>
                     <dt>In use</dt>
-                    <dd>{money(t.spent + t.committed)}</dd>
+                    <dd>{money(t.spent + t.committed, budgetCurrency(project))}</dd>
                   </div>
                   <div>
-                    <dt>Left to commit</dt>
-                    <dd>{project.budgetSet===false?'Set budget first':money(t.left)}</dd>
+                    <dt>Left to spend</dt>
+                    <dd>{project.budgetSet===false?'Set budget first':money(t.left, budgetCurrency(project))}</dd>
                   </div>
                 </dl>
                 <button

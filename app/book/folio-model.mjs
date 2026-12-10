@@ -2,7 +2,7 @@ import {boardLayout, orderedNodes} from './board-model.mjs';
 import {totals, round} from './model.mjs';
 
 export const budgetSections = ['left', 'planned', 'committed', 'paid'];
-export const sectionLabel = key => ({left:'Room left',planned:'Planned',committed:'Committed',paid:'Paid',spending:'Spending',entries:'Entries'})[key];
+export const sectionLabel = key => ({left:'Left to spend',planned:'Planned',committed:'Committed',paid:'Paid',spending:'Spending',entries:'Entries'})[key];
 export const parentId = owner => owner === 'budget' ? 'budget' : 'category:' + owner;
 export const sourceId = (owner, section) => `${parentId(owner)}/section:${section}`;
 export function folioView(budget) {
