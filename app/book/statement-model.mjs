@@ -1,9 +1,11 @@
 // Pure, book-scoped import transactions. Sources/passwords never enter this model.
-import { validateBudget } from "./model.mjs";
+import { money, validateBudget } from "./model.mjs";
 import { updateLibraryProject } from "./library-model.mjs";
 import { periodId, periodRange, validRepeatDate } from "./repeat-model.mjs";
 import { statementText as text } from "./statement-data.mjs";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const itemEntryIds = (item) =>
+  item.remaining ? [item.entryId, item.remaining.id] : [item.entryId];
 const cents = (n) => Math.round(n * 100);
 const exactAmount = (n) =>
   typeof n === "number" &&
@@ -91,6 +93,8 @@ export function reviewStatement(library, request) {
           candidates.push({
             ...e,
             exactAmount: cents(e.amount) === cents(r.amount),
+            partialAmount:
+              e.status !== "paid" && cents(r.amount) < cents(e.amount),
           });
       }
     if (r.decision === "skip") return result("left", "Left out by you");
@@ -166,10 +170,17 @@ export function reviewStatement(library, request) {
           e.projectId === r.matchProjectId &&
           e.period === r.matchPeriod,
       );
-      if (!selected || !selected.exactAmount)
+      if (
+        !selected ||
+        (r.decision === "link"
+          ? !selected.exactAmount
+          : !selected.exactAmount && !selected.partialAmount)
+      )
         return result(
           "needs",
-          "The selected entry changed. Choose a same-amount match again.",
+          r.decision === "link"
+            ? "The selected entry changed. Choose a same-amount match again."
+            : "The selected entry changed. Choose a same-amount or partial match again.",
         );
       if (
         r.decision === "match" &&
@@ -200,11 +211,16 @@ export function reviewStatement(library, request) {
           "needs",
           "Two rows point to the same entry. Leave one out or confirm separate purchases.",
         );
+      const statusLabel =
+        selected.status === "planned" ? "Planned" : "Committed";
+      const remaining = (cents(selected.amount) - cents(r.amount)) / 100;
       return result(
         "ready",
         r.decision === "link"
           ? "Link to the existing Paid entry."
-          : `${selected.status === "planned" ? "Planned" : "Committed"} → Paid; no second entry.`,
+          : selected.partialAmount
+            ? `Partial payment (${money(r.amount)} Paid); ${money(remaining)} stays ${statusLabel}.`
+            : `${statusLabel} → Paid; no second entry.`,
       );
     }
     if ((candidates.length || others.length) && !r.separate)
@@ -297,31 +313,64 @@ export function applyStatement(library, request) {
           ),
         )
       : null;
+    const isPartial =
+      r.decision === "match" &&
+      cleanBefore !== null &&
+      cents(r.amount) < cents(cleanBefore.amount);
+    const remaining = isPartial
+      ? {
+          ...cleanBefore,
+          amount: (cents(cleanBefore.amount) - cents(r.amount)) / 100,
+        }
+      : null;
     const after =
       r.decision === "link"
         ? cleanBefore
-        : r.decision === "match"
+        : isPartial
           ? {
-              ...cleanBefore,
+              id: crypto.randomUUID(),
+              description: cleanBefore.description,
+              ...(cleanBefore.payee
+                ? { payee: cleanBefore.payee }
+                : r.payee?.trim()
+                  ? { payee: r.payee.trim() }
+                  : {}),
+              amount: r.amount,
               status: "paid",
-              date: r.date,
               history: [
                 ...cleanBefore.history.filter((s) => s !== "paid"),
                 "paid",
               ],
-            }
-          : {
-              id: crypto.randomUUID(),
-              description: r.description.trim(),
-              ...(r.payee?.trim() ? {payee: r.payee.trim()} : {}),
-              amount: r.amount,
-              status: "paid",
-              history: ["paid"],
               date: r.date,
-              categoryId: r.categoryId,
+              categoryId: cleanBefore.categoryId,
               notes: "",
-            };
-    if (r.decision === "match") {
+            }
+          : r.decision === "match"
+            ? {
+                ...cleanBefore,
+                status: "paid",
+                date: r.date,
+                history: [
+                  ...cleanBefore.history.filter((s) => s !== "paid"),
+                  "paid",
+                ],
+              }
+            : {
+                id: crypto.randomUUID(),
+                description: r.description.trim(),
+                ...(r.payee?.trim() ? { payee: r.payee.trim() } : {}),
+                amount: r.amount,
+                status: "paid",
+                history: ["paid"],
+                date: r.date,
+                categoryId: r.categoryId,
+                notes: "",
+              };
+    if (isPartial) {
+      const i = expenses.findIndex((e) => e.id === remaining.id);
+      expenses[i] = remaining;
+      expenses.push(after);
+    } else if (r.decision === "match") {
       const i = expenses.findIndex((e) => e.id === after.id);
       expenses[i] = after;
     } else if (r.decision === "new") expenses.push(after);
@@ -336,6 +385,7 @@ export function applyStatement(library, request) {
       kind: r.decision,
       before: structuredClone(cleanBefore),
       after: structuredClone(after),
+      ...(remaining ? { remaining: structuredClone(remaining) } : {}),
     });
   }
   const batch = {
@@ -349,9 +399,9 @@ export function applyStatement(library, request) {
         b.items.some((i) =>
           items.some(
             (j) =>
-              j.entryId === i.entryId &&
               j.projectId === i.projectId &&
-              j.period === i.period,
+              j.period === i.period &&
+              itemEntryIds(j).some((id) => itemEntryIds(i).includes(id)),
           ),
         ),
       )
@@ -359,6 +409,10 @@ export function applyStatement(library, request) {
     excluded: review.filter((r) => r.state === "left").length,
     undone: false,
   };
+  const addedCount = items.filter((i) => i.kind === "new").length,
+    matchedCount = items.filter((i) => i.kind === "match" && !i.remaining).length,
+    partialCount = items.filter((i) => i.kind === "match" && !!i.remaining).length,
+    linkedCount = items.filter((i) => i.kind === "link").length;
   const metadata = project.statementImports ?? { accounts: [], batches: [] };
   const next = {
     ...project,
@@ -375,7 +429,9 @@ export function applyStatement(library, request) {
     events: [
       ...project.events,
       {
-        text: `Statement import: ${items.filter((i) => i.kind === "new").length} entries added, ${items.filter((i) => i.kind === "match").length} marked Paid, ${items.filter((i) => i.kind === "link").length} linked to Paid.`,
+        text: partialCount
+          ? `Statement import: ${addedCount} entries added, ${matchedCount} marked Paid, ${partialCount} partially paid, ${linkedCount} linked to Paid.`
+          : `Statement import: ${addedCount} entries added, ${matchedCount} marked Paid, ${linkedCount} linked to Paid.`,
         at: batch.at,
       },
     ],
@@ -393,54 +449,62 @@ export function undoStatement(library, projectId, batchId) {
     // A Paid link adds only provenance. Removing it does not edit the payment,
     // so older imports (or later edits to that payment) cannot block unlinking.
     if (item.kind === "link") continue;
-    const current = entries.find(
-      (e) =>
-        e.id === item.entryId &&
-        e.projectId === item.projectId &&
-        e.period === item.period,
-    );
-    const clean = current
-      ? Object.fromEntries(
-          Object.entries(current).filter(
-            ([k]) => !["projectId", "period"].includes(k),
-          ),
+    const checks = [
+      { id: item.entryId, expected: item.after },
+      ...(item.remaining
+        ? [{ id: item.remaining.id, expected: item.remaining }]
+        : []),
+    ];
+    for (const check of checks) {
+      if (
+        activeBatches(projects).some(
+          (b) =>
+            b.id !== batch.id &&
+            (b.dependsOn === undefined || b.dependsOn.includes(batch.id)) &&
+            b.items.some(
+              (i) =>
+                i.projectId === item.projectId &&
+                i.period === item.period &&
+                itemEntryIds(i).includes(check.id),
+            ),
         )
-      : null;
-    if (!same(clean, item.after))
-      throw new Error(
-        "An imported entry was edited or removed later. Review that entry before undoing; nothing changed.",
-      );
-    if (
-      activeBatches(projects).some(
-        (b) =>
-          b.id !== batch.id &&
-          (b.dependsOn === undefined || b.dependsOn.includes(batch.id)) &&
-          b.items.some(
-            (i) =>
-              i.entryId === item.entryId &&
-              i.projectId === item.projectId &&
-              i.period === item.period,
-          ),
       )
-    )
-      throw new Error(
-        "A later import uses these entries. Undo the later import first; nothing changed.",
+        throw new Error(
+          "A later import uses these entries. Undo the later import first; nothing changed.",
+        );
+      const current = entries.find(
+        (e) =>
+          e.id === check.id &&
+          e.projectId === item.projectId &&
+          e.period === item.period,
       );
+      const clean = current
+        ? Object.fromEntries(
+            Object.entries(current).filter(
+              ([k]) => !["projectId", "period"].includes(k),
+            ),
+          )
+        : null;
+      if (!same(clean, check.expected))
+        throw new Error(
+          "An imported entry was edited or removed later. Review that entry before undoing; nothing changed.",
+        );
+    }
   }
   const update = (period) => ({
     ...period,
     expenses: period.expenses.flatMap((e) => {
       const item = batch.items.find(
         (i) =>
-          i.entryId === e.id &&
           i.projectId === projectId &&
-          i.period === periodId(period),
+          i.period === periodId(period) &&
+          (i.entryId === e.id || i.remaining?.id === e.id),
       );
-      return !item || item.kind === "link"
-        ? [e]
-        : item.before
-          ? [item.before]
-          : [];
+      if (!item || item.kind === "link") return [e];
+      if (item.remaining) {
+        return e.id === item.entryId ? [] : [item.before];
+      }
+      return item.before ? [item.before] : [];
     }),
   });
   const next = {

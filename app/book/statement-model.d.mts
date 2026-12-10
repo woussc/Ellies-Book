@@ -37,6 +37,7 @@ export type StatementItem = {
   kind: "new" | "match" | "link";
   before: Expense | null;
   after: Expense;
+  remaining?: Expense;
 };
 export type StatementBatch = {
   dependsOn?: string[];
@@ -63,6 +64,7 @@ export type StatementCandidate = Expense & {
   projectId: string;
   period: string;
   exactAmount: boolean;
+  partialAmount: boolean;
 };
 export type StatementReview = {
   id: string;
