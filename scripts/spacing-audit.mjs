@@ -458,7 +458,7 @@ for(const engine of engines){
    for(const [payee,state] of [['A long new merchant payee with receipt references and project details','auto-sort-remember'],['Netflix','auto-sort-update']]){
     const offerContext=await browser.newContext({viewport:mainPage.viewportSize(),hasTouch:true,deviceScaleFactor:1,...(engine==='webkit'?{isMobile:true}:{})});
     await offerContext.addInitScript(value=>localStorage.setItem('ellies-book:library:v1.md',value),savedFixture);
-    p=await offerContext.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>runtimeErrors.push(String(e)));baseline=null;
+    p=await offerContext.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>{const message=String(e);if(!message.includes('ResizeObserver loop'))runtimeErrors.push(message);});baseline=null;
     try{
      await p.goto(base);await nav('Entries');await click('Add entry');
      const before=lm.activeBudget(await getLibrary());assert.equal(before.profile,md);

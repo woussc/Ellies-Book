@@ -8,6 +8,8 @@ import { SignalChart, SignalDial, SignalFigures, SignalIcon, SignalStage, Signal
 import { AnimatedLeft, SpendDelta } from './quick-add-feedback';
 
 export function longSignalMoney(data:ReturnType<typeof signalData>, currency = "USD") {
+  // Digit length, so a longer currency mark such as SGD does not force the values display.
+  void currency;
   return [data.approved,data.left,data.planned,data.committed,data.paid,data.exposure].some(amount=>amount!==null&&moneyDigits(amount)>11);
 }
 
