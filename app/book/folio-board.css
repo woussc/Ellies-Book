@@ -233,3 +233,67 @@
 @media(max-width:360px){.folio-project-period .period-controls{grid-template-columns:minmax(0,1fr)}.folio-project-period .period-controls>button{justify-self:end}}
 /* Stacked pull-outs are intentionally full-width, as in the approved phone. */
 @media(max-width:1000px){.folio-window .folio-window-size{display:none}}
+
+/* Width tiers turn resizing into progressive disclosure instead of empty stretching. */
+.folio-density-extra {display:none;gap:4px;margin-top:2px}
+.folio-density-extra>span {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:11px;line-height:1.35;color:#536156}
+.folio-density-extra strong {font-size:11px;white-space:nowrap}
+.folio-density-meter {display:none;height:5px;margin-top:8px;border-radius:999px;background:color-mix(in srgb,var(--signal-track,#d8ddd2) 72%,transparent);overflow:hidden}
+.folio-density-meter>span {display:block;height:100%;border-radius:inherit;background:#536156}
+.folio-density-note {display:none;margin-top:4px;font-size:10px;line-height:1.35;color:#536156}
+@container (width > 240px) {
+  .folio-stack-grid .folio-density-extra {display:grid}
+}
+@container (width > 330px) {
+  .folio-stack-grid .folio-density-meter,
+  .folio-stack-grid .folio-density-note {display:block}
+}
+@container (width < 190px) {
+  .folio-stack-grid .folio-tile-foot {display:none}
+}
+
+.folio-ai-trigger {border-color:var(--accent);color:var(--accent);font-weight:650}
+.folio-ai-dock {
+  position:fixed;
+  right:20px;
+  bottom:20px;
+  z-index:60;
+  display:grid;
+  gap:14px;
+  width:min(340px,calc(100vw - 32px));
+  max-height:min(520px,calc(100dvh - 48px));
+  overflow:auto;
+  padding:18px;
+  border:1px solid var(--folio-line);
+  border-radius:24px;
+  background:var(--folio-paper);
+  box-shadow:0 24px 72px #26312d36;
+}
+.folio-ai-dock>header {display:flex;align-items:start;justify-content:space-between;gap:12px}
+.folio-ai-dock h2 {font-size:18px;letter-spacing:-.02em}
+.folio-ai-dock header p {margin-top:3px;font-size:11px;color:#536156}
+.folio-ai-dock>header .outline-button {width:38px;min-width:38px;height:38px;padding:8px}
+.folio-ai-dock>p {font-size:12px;line-height:1.55;color:#465448}
+.folio-ai-prompts {display:grid;gap:8px}
+.folio-ai-prompts button {
+  min-height:44px;
+  padding:10px 12px;
+  border:1px solid var(--folio-line);
+  border-radius:14px;
+  background:#ffffff66;
+  color:inherit;
+  text-align:left;
+  font:inherit;
+  font-size:12px;
+  line-height:1.4;
+}
+.folio-ai-prompts button:hover {border-color:var(--accent);background:#ffffffa8}
+.folio-ai-actions {display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--folio-line);padding-top:12px}
+.folio-ai-actions .outline-button {font-size:12px}
+.folio-ai-actions span {font-size:10px;color:#536156;text-align:right}
+.folio-ai-message {min-height:18px;margin:0;font-size:11px;line-height:1.4;color:#536156}
+.folio-ai-message:empty {display:none}
+@media(max-width:640px) {
+  .folio-ai-dock {left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;border-radius:22px}
+  .folio-scope-actions .folio-ai-trigger {font-size:12px;padding-inline:10px}
+}

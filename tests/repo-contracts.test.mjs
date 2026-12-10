@@ -77,10 +77,68 @@ test("iOS deployment target stays at 15.4 in SPM manifest and Xcode project", ()
   }
 });
 
+
+test("native iOS capabilities are declared consistently", () => {
+  const plist = fs.readFileSync(path.join(ROOT, "ios/App/App/Info.plist"), "utf8");
+  assert.match(plist, /<key>NSSupportsLiveActivities<\/key>\s*<true\/>/);
+  assert.match(plist, /NSAllowsLocalNetworking/);
+  assert.match(plist, /<string>fenu<\/string>/, "widgets must be able to deep-link into their board card");
+  assert.match(plist, /read-only MCP connector/, "local-network permission copy must describe the MCP connector honestly");
+
+  const pbx = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
+  assert.match(pbx, /name = FenuWidgets;/);
+  assert.match(pbx, /FenuWidgets\.appex in Embed App Extensions/);
+  assert.match(pbx, /com\.woussc\.elliesbook\.widgets/);
+  assert.equal((pbx.match(/CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/g) || []).length, 2, "Debug and Release app builds must both use the shared-app-group entitlements");
+  assert.equal((pbx.match(/CODE_SIGN_ENTITLEMENTS = FenuWidgets\/FenuWidgets\.entitlements;/g) || []).length, 2, "Debug and Release widget builds must both use the shared-app-group entitlements");
+
+  for (const file of ["ios/App/App/App.entitlements", "ios/App/FenuWidgets/FenuWidgets.entitlements"]) {
+    const entitlements = fs.readFileSync(path.join(ROOT, file), "utf8");
+    assert.match(entitlements, /group\.com\.woussc\.elliesbook\.shared/, `${file} must use the shared app group`);
+  }
+
+  const appPrivacy = fs.readFileSync(path.join(ROOT, "ios/App/App/PrivacyInfo.xcprivacy"), "utf8");
+  const widgetPrivacy = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/PrivacyInfo.xcprivacy"), "utf8");
+  assert.match(appPrivacy, /NSPrivacyAccessedAPICategoryUserDefaults/);
+  assert.match(appPrivacy, /1C8F\.1/, "app-group UserDefaults use must be declared for App Store privacy validation");
+  assert.match(widgetPrivacy, /NSPrivacyAccessedAPICategoryUserDefaults/);
+  assert.match(widgetPrivacy, /1C8F\.1/, "widget extension app-group UserDefaults use must be declared");
+  assert.match(pbx, /FenuWidgets\/PrivacyInfo\.xcprivacy|PrivacyInfo\.xcprivacy in Resources/, "widget privacy manifest must be included in the extension bundle");
+
+  const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
+  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus"]) {
+    assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
+  }
+  assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
+  assert.match(plugin, /await activity\.end\(dismissalPolicy: \.immediate\)/, "stale Live Activities must end before starting the current project");
+  assert.match(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "configurable board-block widgets must refresh when the book syncs");
+  assert.match(plugin, /NWListener/, "the native MCP connector must use a real network listener");
+  assert.match(plugin, /authorization.*Bearer/, "MCP connections must require the Keychain-backed bearer token");
+  assert.match(plugin, /resumeIfNeeded/, "the MCP connector must resume after a foreground return");
+  const scene = fs.readFileSync(path.join(ROOT, "ios/App/App/SceneDelegate.swift"), "utf8");
+  assert.match(scene, /sceneDidEnterBackground[\s\S]*pauseForBackground/, "scene lifecycle must pause the MCP listener in background");
+  assert.match(scene, /sceneDidBecomeActive[\s\S]*resumeIfNeeded/, "scene lifecycle must resume the MCP listener in foreground");
+
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  for (const required of ["FenuBlockWidget", "AppIntentConfiguration", "SelectFenuBlockIntent", "systemLarge", "FenuComparisonChart", "FenuHistoryChart", "FenuRingChart", "fenu://board/"]) {
+    assert.ok(widgets.includes(required), `widgets must include ${required}`);
+  }
+});
+
+
+test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
+  const css = fs.readFileSync(path.join(ROOT, "app/book/apple-system.css"), "utf8");
+  assert.match(css, /horizontal-viewport-segments:\s*2/, "dual-screen devices must receive an explicit two-pane layout hook");
+  assert.match(css, /orientation:\s*landscape/, "iPhone landscape must compact chrome while preserving touch targets");
+  assert.match(css, /min-height:\s*44px/, "compact iPhone navigation must preserve 44px touch targets");
+  assert.match(css, /env\(safe-area-inset-bottom/, "adaptive layouts must respect iPhone safe areas");
+  assert.match(css, /padding-inline:\s*max\(40px, env\(safe-area-inset-left/, "iPhone landscape content must stay clear of the horizontal sensor safe area");
+});
+
 test("Fenu Clear Signal tokens and visual guardrails hold across app CSS", () => {
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
   assert.match(globals, /color-scheme:\s*light;/, "App must stay light-mode only");
-  assert.match(globals, /--font:\s*"Manrope"/, "Primary font token must lead with Manrope");
+  assert.match(globals, /--font:\s*-apple-system/, "Primary font token must lead with the Apple system font stack");
 
   const requiredTokens = [
     "--primary-action",

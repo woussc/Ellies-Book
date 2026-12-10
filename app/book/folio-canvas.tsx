@@ -3,9 +3,9 @@ import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type SetS
 import {money,type Budget} from './model.mjs';
 import {folioView,folioCategories,sectionAmount,parentId} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {savedFolioRects,hydrateFolioRects,fitFolioRects,pushFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
+import {savedFolioRects,hydrateFolioRects,fitFolioRects,cascadeFolioRects,restoreFolioRects,mergeFolioPlacement,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioRowLimit,folioBudgetMinSpan,type FolioRect,type FolioEdge} from './folio-layout.mjs';
 import {useFolioDrag} from './use-folio-drag';
-import {categoryKind,displayLabels,plannedCardId,signalData,signalDisplay,signalOptions,signalRects,usableCardColor,type Display} from './signal-model.mjs';
+import {categoryKind,displayAvailability,displayLabels,plannedCardId,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,usableCardColor,type Display} from './signal-model.mjs';
 import {SignalCard,SignalPlanned,longSignalMoney,valuesOnly} from './signal-objects';
 
 const subscribe=(fn:()=>void)=>{const media=['(max-width:640px)','(max-width:1099px)'].map(q=>matchMedia(q));media.forEach(m=>m.addEventListener('change',fn));return()=>media.forEach(m=>m.removeEventListener('change',fn));};
@@ -38,11 +38,16 @@ function intrinsicStageWidth(content:HTMLElement){
  return width;
 }
 type Stack={owner:string;ids:string[];fullWidth:string[];spans?:Record<string,number>;sources?:Record<string,{owner:string;section:string;name:string}>;render:(id:string,display:Display)=>ReactNode};
+function sameMeasurements(a:Record<string,number>,b:Record<string,number>,tolerance=1){
+ const aKeys=Object.keys(a),bKeys=Object.keys(b);
+ return aKeys.length===bKeys.length&&aKeys.every(key=>Math.abs((a[key]??0)-(b[key]??0))<=tolerance);
+}
 function intrinsicContentHeight(content:HTMLElement){
  const folded=content.parentElement?.classList.contains('folded');
  if(!folded&&!content.parentElement?.classList.contains('signal-overview'))return Math.max(content.scrollHeight,content.getBoundingClientRect().height);
  const probe=content.cloneNode(true) as HTMLElement;
  probe.style.cssText=`position:fixed;visibility:hidden;pointer-events:none;display:${folded?'block':'flex'};flex-direction:column;width:${content.getBoundingClientRect().width}px;height:auto;min-height:0;inset:0 auto auto 0;`;
+ probe.querySelectorAll('[data-density-optional]').forEach(node=>node.remove());
  content.after(probe);const height=Math.max(probe.getBoundingClientRect().height,probe.scrollHeight);probe.remove();return height;
 }
 function stackDefaults(stack:Stack,columns:number,heights:Record<string,number>){
@@ -51,7 +56,7 @@ function stackDefaults(stack:Stack,columns:number,heights:Record<string,number>)
 }
 export function cardTint(color?:string,budget=false):CSSProperties {
  if(!usableCardColor(color))return {};
- return budget?{'--signal-chassis':`color-mix(in srgb, ${color} 30%, #26312d)`} as CSSProperties:{backgroundColor:`color-mix(in srgb, ${color} 17%, var(--surface))`};
+ return budget?{'--signal-chassis':`color-mix(in srgb, ${color} 30%, #26312d)`,'--signal-card-tint':`color-mix(in srgb, ${color} 16%, var(--surface))`} as CSSProperties:{backgroundColor:`color-mix(in srgb, ${color} 17%, var(--surface))`};
 }
 export default function FolioCanvas({budget,customization,setBudget,onOpen,onEntry,onEntries,onPlanned,onQuickAdd,editing,stack}:{editing:boolean;budget:Budget;customization?:Budget['customization'];setBudget:(next:SetStateAction<Budget>)=>boolean;onOpen:(id:string)=>void;onEntry:(id:string)=>void;onEntries?:()=>void;onPlanned?:()=>void;onQuickAdd?:(id:string)=>void;stack?:Stack}){
  const screen=useSyncExternalStore(subscribe,viewport,()=> 'web'),phone=screen==='phone',tablet=screen==='tablet',profile=phone?'phone':'web',columns=phone?4:tablet?8:12,row=phone?64:80;
@@ -86,13 +91,22 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  }
  const isFolded=(r:FolioRect)=>!stack&&foldedIds.has(r.id);
  const rowMinimums={...naturalMinimums,...(!stack&&!preview?Object.fromEntries(defaults.filter(r=>unsaved.has(r.id)).map(r=>[r.id,r.h])):{})};
- const measures={minH:rowMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds},contentRects=fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns,preview?undefined:unsaved);
+ const measures={minH:rowMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds};
+ const baseRowMinimums={...naturalMinimums,...(!stack?Object.fromEntries(defaults.filter(r=>unsaved.has(r.id)).map(r=>[r.id,r.h])):{})};
+ const baseMeasures={minH:baseRowMinimums,minW:minWidths,folded:stack?new Set<string>():foldedIds};
+ const baseContentRects=fitFolioRects(candidate.filter(r=>!hidden.includes(r.id)),baseMeasures,columns,unsaved);
+ const contentRects=preview?fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns):baseContentRects;
  const visible=[...contentRects].sort((a,b)=>a.y-b.y||a.x-b.x),pitch=(width+16)/columns;
- const bodyPixels:Record<string,number>=Object.fromEntries(contentRects.map(r=>{const source=authored.find(s=>s.id===r.id);return [r.id,folioCardHeight(contentPixels[r.id]??0,source?.h??0,naturalMinimums[r.id]??1,row,source?.heightEdited)];}));
- const tracks=folioTracks(visible,bodyPixels,row),rowStarts=[0];
- const maxRows=folioRowLimit(contentRects,phone);
+ const pixelsFor=(rects:FolioRect[])=>Object.fromEntries(rects.map(r=>{const source=candidate.find(s=>s.id===r.id)??authored.find(s=>s.id===r.id);return [r.id,folioCardHeight(contentPixels[r.id]??0,source?.h??0,naturalMinimums[r.id]??1,row,source?.heightEdited)];}));
+ const baseBodyPixels:Record<string,number>=pixelsFor(baseContentRects),bodyPixels:Record<string,number>=preview?pixelsFor(contentRects):baseBodyPixels;
+ const tracks=folioTracks(baseContentRects,baseBodyPixels,row),rowStarts=[0];
+ const maxRows=folioRowLimit(baseContentRects,phone);
  if(editing)while(tracks.length<maxRows)tracks.push(row);
  for(const height of tracks)rowStarts.push(rowStarts.at(-1)!+height+16);
+ function renderedHeight(rect:FolioRect){
+  const start=rowStarts[rect.y]??0,end=rowStarts[Math.min(rowStarts.length-1,rect.y+rect.h)]??start;
+  return Math.max(end-start-16,bodyPixels[rect.id]??0);
+ }
  useEffect(()=>{const el=root.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.clientWidth));ro.observe(el);return()=>ro.disconnect();},[]);
  useLayoutEffect(()=>{
   const el=root.current;if(!el)return;let active=true;
@@ -104,19 +118,26 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
     const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);
     const intrinsic=intrinsicMoneyWidth(n);if(intrinsic!==undefined)currency[n.dataset.folioContent!]=intrinsic;
     words[n.dataset.folioContent!]=stack?intrinsicStageWidth(n):intrinsicWordWidth(n,phone);
-    pixels[n.dataset.folioContent!]=intrinsicContentHeight(n)+insets;
+    pixels[n.dataset.folioContent!]=Math.ceil(intrinsicContentHeight(n)+insets);
     const narrowSummary=!stack&&!phone&&Number(n.parentElement?.dataset.folioColumns)<=2;
     natural[n.dataset.folioContent!]=folioMinimumRows(pixels[n.dataset.folioContent!],row,narrowSummary);
    });
-   setNaturalMinimums(previous=>JSON.stringify(previous)===JSON.stringify(natural)?previous:natural);
-   setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);
-   setMoneyWidths(previous=>JSON.stringify(previous)===JSON.stringify(currency)?previous:currency);
-   setWordWidths(previous=>JSON.stringify(previous)===JSON.stringify(words)?previous:words);
+   setNaturalMinimums(previous=>sameMeasurements(previous,natural,0)?previous:natural);
+   setContentPixels(previous=>sameMeasurements(previous,pixels)?previous:pixels);
+   setMoneyWidths(previous=>sameMeasurements(previous,currency)?previous:currency);
+   setWordWidths(previous=>sameMeasurements(previous,words)?previous:words);
   };
-  const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();
+  let frame=0;
+  const measureAgain=()=>{
+   if(!active)return;
+   measure();
+   frame+=1;
+   if(frame<2)requestAnimationFrame(measureAgain);
+  };
+  measureAgain();
   void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);
-  return()=>{active=false;observer.disconnect();document.fonts.removeEventListener('loadingdone',measure);};
- },[budget,phone,row,width,preview,stack]);
+  return()=>{active=false;document.fonts.removeEventListener('loadingdone',measure);};
+ },[budget,phone,row,width,stack,editing]);
  function persist(next:FolioRect[]|null){
   if(!next)return;
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
@@ -153,7 +174,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   target={...target,w:Math.max(target.id==='budget'?minWidths.budget:stack?minWidths[target.id]??2:compactSpan(target.id),target.w)};
   const seen=contentRects.find(r=>r.id===target.id)!;
   if(['x','y','w','h'].every(k=>seen[k as keyof FolioRect]===target[k as keyof FolioRect]))return candidate.filter(r=>!hidden.includes(r.id));
-  const next=pushFolioRects(contentRects,target,columns,maxRows);if(!next)return null;
+  const next=cascadeFolioRects(contentRects,target,columns,maxRows);if(!next)return null;
   return mergeFolioPlacement(candidate.filter(r=>!hidden.includes(r.id)),contentRects,next,target.id);
  }
  const box=(r:FolioRect)=>({x:r.x*pitch,y:rowStarts[r.y]??0,w:r.w*pitch-16,h:bodyPixels[r.id]??row});
@@ -164,24 +185,26 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const displaySource=source&&Object.keys(stack?.sources??{}).find(id=>stack?.sources?.[id]===source);
  const displayName=stack?source?.name:(selected==='budget'?'Budget':cards.find(c=>c.id===selected)?.name);
  const selectedRect=!stack&&visible.find(r=>r.id===selected);
- const displayConstrained=selected===plannedCardId||selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected)));
- const display=displayConstrained?'values':signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
- const displayChoices=displayConstrained?(['values'] as const):signalOptions(displayOwner,source?.section);
+ const plannedOnly=!stack&&selected===plannedCardId,widthLimited=!!(selectedRect&&valuesOnly(selected,selectedRect.w*pitch-16,longSignalMoney(signalData(budget,selected))));
+ const chosenDisplay=signalDisplay(budget,profile,displayOwner,source?.section,displaySource);
+ const display=plannedOnly||widthLimited?'values':safeDisplay(budget,displayOwner,chosenDisplay,source?.section);
+ const displayChoices=plannedOnly?(['values'] as const):signalOptions(displayOwner,source?.section);
+ const displayReason=(choice:Display)=>widthLimited&&choice!=='values'?'Widen the card':displayAvailability(budget,displayOwner,choice,source?.section);
  function saveDisplay(choice:Display) {
   const id=displaySource??parentId(displayOwner);
   const ok=setBudget(b=>{const folio=folioView(b);return {...b,board:{...boardLayout(b),folio:{...folio,displays:{...folio.displays,[profile]:{...folio.displays?.[profile],[id]:choice}}}}};});
   setNotice(ok?'Display saved. Money is unchanged.':'Display is not saved. Download a backup before leaving.');
  }
  function handles(r:FolioRect){return editing&&selected===r.id?<>{(['n','e','s','w','nw','ne','sw','se'] as FolioEdge[]).map(edge=><span key={edge} className={`folio-edge ${edge}`} aria-hidden="true" onPointerDown={e=>drag.start(e,r,edge)} onTouchStart={e=>drag.start(e,r,edge,true)}/>)}{(box(r).w<104||box(r).h<104)&&<span className="folio-body-zone" aria-hidden="true" onPointerDown={e=>drag.start(e,r,'move')} onTouchStart={e=>drag.start(e,r,'move',true)}/>}</>:null;}
- return <section className={`folio-grid-section ${stack?'folio-stack-grid':''}`}><div className="folio-layout-toolbar">{editing?<><p>{phone?'Swipe to scroll. Hold the body to move. Tap a card, then drag a grip to resize.':'Drag the body to move. Drag an edge or corner to resize.'}<span>Neighbours take the nearest free space. No room? The card returns.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move; Shift and arrow keys resize. Escape cancels a drag.</span></p>{displayName&&<label className="signal-display-choice">Display for {displayName}<select value={display} disabled={!!displayConstrained} onChange={e=>saveDisplay(e.target.value as Display)}>{displayChoices.map(choice=><option key={choice} value={choice}>{displayConstrained?'Values — widen for charts':displayLabels[choice]}</option>)}</select></label>}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button>{!stack&&<button className="outline-button" onClick={()=>{setCardDraft(cards.filter(c=>!hidden.includes(c.id)).map(c=>c.id));setCardError('');cardsDialog.current?.showModal();}}>Show cards</button>}</>:null}</div>
+ return <section className={`folio-grid-section ${stack?'folio-stack-grid':''}`}><div className="folio-layout-toolbar">{editing?<><p>{phone?'Swipe to scroll. Hold the body to move. Tap a card, then drag a grip to resize.':'Drag the body to move. Drag an edge or corner to resize.'}<span>Neighbours flow into the next open space. No room? The card returns.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move; Shift and arrow keys resize. Escape cancels a drag.</span></p>{displayName&&<label className="signal-display-choice">Display for {displayName}<select value={display} disabled={plannedOnly} onChange={e=>saveDisplay(e.target.value as Display)}>{displayChoices.map(choice=>{const reason=displayReason(choice);return <option key={choice} value={choice} disabled={!!reason}>{displayLabels[choice]}{reason?` — ${reason}`:''}</option>;})}</select></label>}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button>{!stack&&<button className="outline-button" onClick={()=>{setCardDraft(cards.filter(c=>!hidden.includes(c.id)).map(c=>c.id));setCardError('');cardsDialog.current?.showModal();}}>Show cards</button>}</>:null}</div>
  {!stack&&<dialog ref={cardsDialog} className="folio-cards-dialog" aria-labelledby="folio-cards-title"><div><h2 id="folio-cards-title">Show cards</h2><p>Choose what you see, not what your book contains.</p><label><span>Budget</span><input type="checkbox" checked disabled readOnly/></label>{cards.map(c=><label key={c.id}><span>{c.name}</span><input type="checkbox" checked={cardDraft.includes(c.id)} onChange={e=>setCardDraft(ids=>e.target.checked?[...ids,c.id]:ids.filter(id=>id!==c.id))}/></label>)}{cardError&&<p role="alert">{cardError}</p>}<div className="folio-cards-actions"><button className="outline-button" onClick={()=>cardsDialog.current?.close()}>Cancel</button><button className="outline-button" onClick={saveCards}>Done</button></div></div></dialog>}
  <div ref={root} className={`folio-grid ${editing?'editing':''}`} style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:tracks.map(n=>`${n}px`).join(' ')}} aria-label="Project budget and category map">
  {editing&&<div className="folio-grid-guides" aria-hidden="true" style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:tracks.map(n=>`${n}px`).join(' ')}}>{Array.from({length:columns*tracks.length},(_,i)=><span key={i}/>)}</div>}
  {slot&&<div className={`folio-drop-slot ${slot.valid?'':'invalid'}`} aria-hidden="true" style={{gridColumn:`${slot.rect.x+1} / span ${slot.rect.w}`,gridRow:`${slot.rect.y+1} / span ${slot.rect.h}`}}/>}
- {visible.map(r=>{const c=categories.find(c=>c.id===r.id),folded=isFolded(r),cardWidth=r.w*pitch-16,b=held?.id===r.id?held.box:null;return <FolioCard data-folio-columns={r.w} key={r.id} held={!!b} className={`folio-grid-node ${r.id==='budget'?'budget-grid-node':r.id===plannedCardId?'signal-planned-node':'category-grid-node'} ${folded?'folded':''} ${stack?'':'signal-overview'} ${c?'signal-category-'+categoryKind(c.name):''} ${selected===r.id?'selected':''} ${b?'held':''} ${b&&slot&&!slot.valid?'invalid':''}`} style={{...(stack?{}:cardTint(customization?.[parentId(r.id)]?.color,r.id==='budget')),gridColumn:`${r.x+1} / span ${r.w}`,gridRow:`${r.y+1} / span ${r.h}`,minHeight:b?.h??bodyPixels[r.id],...(b?{position:'absolute',gridColumn:'auto',gridRow:'auto',left:0,top:0,width:b.w,transform:`translate(${b.x}px,${b.y}px)`}:{})}} tabIndex={editing?0:undefined} onClickCapture={e=>{if(editing){e.preventDefault();e.stopPropagation();if(drag.suppressClick.current){drag.suppressClick.current=false;return;}setSelected(r.id);}}} onClick={e=>{if(editing||stack||!onQuickAdd||!c||r.id==='budget'||r.id===plannedCardId)return;const target=e.target;if(!(target instanceof Element)||target.closest('button,a,input,select,textarea,label'))return;onQuickAdd(r.id);}} onPointerDown={e=>{if(!editing)return;const b=e.currentTarget.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;drag.start(e,r,((y<14?'n':y>b.height-14?'s':'')+(x<14?'w':x>b.width-14?'e':'')) as FolioEdge||'move');}} onTouchStart={e=>drag.start(e,r,'move',true)} onKeyDown={e=>{if(!editing||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();setSelected(r.id);const target={...r};if(e.shiftKey){if(e.key==='ArrowLeft')target.w=Math.max(r.id==='budget'?minWidths.budget:stack?minWidths[r.id]??2:1,r.w-1);if(e.key==='ArrowRight')target.w=Math.min(columns-r.x,r.w+1);if(e.key==='ArrowUp')target.h=Math.max(naturalMinimums[r.id]??1,r.h-1);if(e.key==='ArrowDown')target.h++;}else{if(e.key==='ArrowLeft')target.x=Math.max(0,r.x-1);if(e.key==='ArrowRight')target.x=Math.min(columns-r.w,r.x+1);if(e.key==='ArrowUp')target.y=Math.max(0,r.y-1);if(e.key==='ArrowDown')target.y++;}persist(place(target));}}>
+ {visible.map(r=>{const c=categories.find(c=>c.id===r.id),folded=isFolded(r),cardWidth=r.w*pitch-16,b=held?.id===r.id?held.box:null;return <FolioCard data-folio-columns={r.w} key={r.id} held={!!b} className={`folio-grid-node ${r.id==='budget'?'budget-grid-node':r.id===plannedCardId?'signal-planned-node':'category-grid-node'} ${folded?'folded':''} ${stack?'':'signal-overview'} ${c?'signal-category-'+categoryKind(c.name):''} ${selected===r.id?'selected':''} ${b?'held':''} ${b&&slot&&!slot.valid?'invalid':''}`} style={{...(stack?{}:cardTint(customization?.[parentId(r.id)]?.color,r.id==='budget')),gridColumn:`${r.x+1} / span ${r.w}`,gridRow:`${r.y+1} / span ${r.h}`,minHeight:b?.h??bodyPixels[r.id],...(b?{position:'absolute',gridColumn:'auto',gridRow:'auto',left:0,top:0,width:b.w,transform:`translate(${b.x}px,${b.y}px)`}:{})}} tabIndex={editing?0:undefined} onClickCapture={e=>{if(editing){e.preventDefault();e.stopPropagation();if(drag.suppressClick.current){drag.suppressClick.current=false;return;}setSelected(r.id);}}} onClick={e=>{if(editing||stack||!onQuickAdd||!c||r.id==='budget'||r.id===plannedCardId)return;const target=e.target;if(!(target instanceof Element)||target.closest('button,a,input,select,textarea,label,.signal-quicklook-panel'))return;e.currentTarget.tabIndex=-1;e.currentTarget.focus({preventScroll:true});onQuickAdd(r.id);}} onPointerDown={e=>{if(!editing)return;const b=e.currentTarget.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;drag.start(e,r,((y<14?'n':y>b.height-14?'s':'')+(x<14?'w':x>b.width-14?'e':'')) as FolioEdge||'move');}} onTouchStart={e=>drag.start(e,r,'move',true)} onKeyDown={e=>{if(!editing||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();setSelected(r.id);const target={...r};if(e.shiftKey){if(e.key==='ArrowLeft')target.w=Math.max(r.id==='budget'?minWidths.budget:stack?minWidths[r.id]??2:1,r.w-1);if(e.key==='ArrowRight')target.w=Math.min(columns-r.x,r.w+1);if(e.key==='ArrowUp')target.h=Math.max(naturalMinimums[r.id]??1,r.h-1);if(e.key==='ArrowDown')target.h++;}else{if(e.key==='ArrowLeft')target.x=Math.max(0,r.x-1);if(e.key==='ArrowRight')target.x=Math.min(columns-r.w,r.x+1);if(e.key==='ArrowUp')target.y=Math.max(0,r.y-1);if(e.key==='ArrowDown')target.y++;}persist(place(target));}}>
  <div data-folio-content={r.id}>
  {!stack&&r.id!=='budget'&&folded&&<span className="folio-measure-money money" aria-hidden="true">{money(r.id===plannedCardId?sectionAmount(budget,'budget','planned'):Math.max(sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)))}</span>}
- {stack?stack.render(r.id,signalDisplay(budget,profile,stack.sources?.[r.id]?.owner??stack.owner,stack.sources?.[r.id]?.section,r.id)):r.id===plannedCardId?<SignalPlanned budget={budget} folded={folded} onOpen={()=>editing?setSelected(r.id):onPlanned?.()}/>:<SignalCard budget={budget} id={r.id} name={c?.name} profile={profile} folded={folded} width={cardWidth} onOpen={()=>editing?setSelected(r.id):onOpen(r.id)} onLogSpend={!editing&&!stack&&c&&onQuickAdd?()=>onQuickAdd(r.id):undefined} onEntry={id=>editing?setSelected(r.id):onEntry(id)} onEntries={onEntries}/>}
+ {stack?stack.render(r.id,signalDisplay(budget,profile,stack.sources?.[r.id]?.owner??stack.owner,stack.sources?.[r.id]?.section,r.id)):r.id===plannedCardId?<SignalPlanned budget={budget} folded={folded} onOpen={()=>editing?setSelected(r.id):onPlanned?.()} onEntry={id=>editing?setSelected(r.id):onEntry(id)}/>:<SignalCard budget={budget} id={r.id} name={c?.name} profile={profile} folded={folded} width={cardWidth} height={renderedHeight(r)} baseHeight={contentPixels[r.id]??0} onOpen={()=>editing?setSelected(r.id):onOpen(r.id)} onLogSpend={!editing&&!stack&&c&&onQuickAdd?()=>onQuickAdd(r.id):undefined} onEntry={id=>editing?setSelected(r.id):onEntry(id)} onEntries={onEntries}/>}
  </div>{handles(r)}</FolioCard>;})}
  </div><p className="folio-grid-notice" role="status">{notice}</p></section>;
 }

@@ -28,7 +28,7 @@ test("stdio connector initializes, lists and calls tools without writing the bac
     const responses = run(file, [request(1, "initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1" } }), { jsonrpc: "2.0", method: "notifications/initialized" }, request(2, "tools/list"), request(3, "tools/call", { name: "get_book_summary", arguments: {} }), request(4, "ping")]);
     assert.equal(responses.length, 4);
     assert.equal(responses[0].result.protocolVersion, "2024-11-05");
-    assert.deepEqual(responses[0].result.capabilities, { tools: { listChanged: false } });
+    assert.deepEqual(responses[0].result.capabilities, { tools: { listChanged: false }, resources: { subscribe: false, listChanged: false } });
     assert.equal(responses[1].result.tools.length, 5);
     assert.equal(responses[2].result.structuredContent.remaining, totals(book).left);
     assert.equal(responses[2].result.content[0].type, "text");

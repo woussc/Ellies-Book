@@ -52,8 +52,14 @@ async function openProjectTool(page,name) {
   await button.click();
 }
 
+async function visibleNavigation(page) {
+  const mobile = page.getByRole("navigation", { name: "Mobile navigation", exact: true });
+  if (await mobile.isVisible()) return mobile;
+  return page.getByRole("navigation", { name: "Main navigation", exact: true });
+}
+
 async function navigate(page, desktop, mobile) {
-  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?page.getByRole('navigation',{name:page.viewportSize().width<=640?'Mobile navigation':'Main navigation',exact:true}):page;
+  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?await visibleNavigation(page):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button
@@ -181,6 +187,48 @@ async function checkNoteModes(page) {
   await page.getByRole('button',{name:'Back to project',exact:true}).click();
 }
 
+
+async function checkEntriesTimeline(page, viewport) {
+  const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
+  await navigate(page, "Entries", "Entries");
+  const before = await stored();
+  const timeline = page.locator('.spending-timeline');
+  await timeline.waitFor();
+  assert.equal(await page.getByLabel('Viewing period',{exact:true}).inputValue(),'2026-11','The example period picker and spending timeline must describe the same period');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),'Entries timeline must not create horizontal page overflow');
+  await timeline.getByRole('button',{name:/Nov 1, 2026: 1 entry/}).click();
+  assert.equal(await page.locator('.expense-row').count(),1,'Timeline day selection filters the accessible entry list');
+  assert.match(await page.locator('.expense-row').first().innerText(),/November rent/);
+  assert.match(await page.locator('.section-heading span').innerText(),/^1 of 4 entries/);
+  await timeline.getByRole('button',{name:/Clear Nov 1/}).click();
+  assert.equal(await page.locator('.expense-row').count(),4,'Clearing the timeline date restores every entry');
+  await timeline.getByRole('button',{name:'Calendar',exact:true}).click();
+  await page.locator('.timeline-calendar-grid').waitFor();
+  await timeline.getByRole('button',{name:/Nov 20, 2026: 1 entry/}).click();
+  assert.equal(await page.locator('.expense-row').count(),1,'Calendar day selection filters the same entry list');
+  assert.match(await page.locator('.expense-row').first().innerText(),/Internet bill/);
+  await page.waitForFunction(() => {
+    const selected = document.querySelector('.timeline-calendar-cell.selected');
+    return selected && getComputedStyle(selected).backgroundColor !== 'rgb(255, 255, 255)';
+  });
+  await page.screenshot({ path: `${OUT_DIR}/${viewport.label}-entries-calendar.png`, fullPage: true });
+  await timeline.getByRole('button',{name:/Clear Nov 20/}).click();
+
+  await page.getByRole('button',{name:'Add entry',exact:true}).click();
+  await page.waitForFunction(() => document.activeElement === document.querySelector('.spending-form input'));
+  await page.getByRole('textbox',{name:'What’s it for?',exact:true}).fill('Internet bill copy');
+  await page.getByRole('spinbutton',{name:'Spending amount',exact:true}).fill('65');
+  await page.getByRole('textbox',{name:'Date',exact:true}).fill('2026-11-21');
+  await page.locator('.reconciliation-notice').waitFor();
+  await page.getByRole('button',{name:/Review “Internet bill”/}).click();
+  await page.getByRole('heading',{name:'Edit entry',exact:true}).waitFor();
+  await page.locator('.spending-form').getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.getByRole('heading',{name:'Add entry',exact:true}).waitFor();
+  assert.equal(await page.getByRole('textbox',{name:'What’s it for?',exact:true}).inputValue(),'Internet bill copy','Reviewing a possible match must preserve the unfinished entry draft');
+  await page.locator('.spending-form').getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.deepEqual(await stored(),before,'Timeline, calendar and reconciliation review must not change records or money');
+}
+
 async function checkRemovedCategory(page, viewport) {
   await page.locator('[data-folio-content="category-4"] .folio-grid-open').click();
   await page.getByRole("heading", { name: "A little extra", exact: true }).waitFor();
@@ -226,10 +274,11 @@ async function checkReportAndAudit(page) {
   }
   await page.emulateMedia({media:"screen"});
   await navigate(page,"Activity","Activity");
-  if(page.viewportSize().width<=640) {
+  const mobileNav=page.locator(".mobile-nav");
+  if(await mobileNav.isVisible()) {
     await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
-    const event=await page.locator(".activity-timeline li").last().boundingBox(),nav=await page.locator(".mobile-nav").boundingBox();
-    assert.ok(event.y+event.height<=nav.y,"The latest visible audit content must clear fixed phone navigation");
+    const event=await page.locator(".activity-timeline li").last().boundingBox(),nav=await mobileNav.boundingBox();
+    assert.ok(event&&nav&&event.y+event.height<=nav.y+1,"The latest visible audit content must clear the fixed navigation");
   }
 }
 
@@ -288,6 +337,16 @@ async function checkBoardLayout(page, viewport) {
   await page.getByRole('button',{name:'Finish editing sections',exact:true}).click();
   await page.getByRole('button',{name:'Pull out Planned from Budget',exact:true}).click();
   assert.equal(await page.locator('.folio-window').count(),1);
+  await page.getByRole('button',{name:'Arrange Budget sections',exact:true}).click();
+  await page.locator('.folio-window h2').click();
+  const liftedDisplay=page.getByRole('combobox',{name:/^Display for /});
+  assert.equal(await liftedDisplay.count(),1,'A selected pulled-out section has one display picker');
+  assert.equal(await liftedDisplay.isDisabled(),false,'A pulled-out Planned section can change displays');
+  const comparison=liftedDisplay.locator('option[value="comparison"]');
+  assert.equal(await comparison.isDisabled(),false,'Planned estimates support Comparison without paid entries');
+  await liftedDisplay.selectOption('comparison');
+  await page.locator('.folio-window .signal-comparison').waitFor();
+  await page.getByRole('button',{name:'Finish editing sections',exact:true}).click();
   await page.getByRole('button',{name:'Return Planned to Budget',exact:true}).click();
   assert.equal(await page.locator('.folio-window').count(),0);
   await page.getByRole('button',{name:'Back to project',exact:true}).click();
@@ -314,6 +373,8 @@ async function checkBoardLayout(page, viewport) {
   assert.ok(Math.abs(endLabel.x+endLabel.width-plot.x-plot.width)<1,'The end date must align with the end of the plot');
   assert.ok(zero.x+zero.width<plot.x,'Zero belongs on the vertical axis');
   await history.screenshot({path:`${OUT_DIR}/${viewport.label}-paid-history.png`});
+  await display.selectOption('ring');
+  await budgetCard.locator('.signal-left-dial').waitFor();
   await display.selectOption('allocation');
   await budgetCard.locator('.signal-allocation').waitFor();
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
@@ -467,6 +528,7 @@ async function main() {
       await checkBoardLayout(page, vp);
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
+      await checkEntriesTimeline(page, vp);
       await checkReportAndAudit(page);
       await navigate(page, "Your board", "Board");
       await checkRemovedCategory(page, vp);

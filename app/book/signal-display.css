@@ -91,14 +91,21 @@
   .signal-history:not(.signal-history-pulled) time:has(.signal-history-medium) .signal-history-short {display:none}
   .signal-history:not(.signal-history-pulled) .signal-history-medium {display:inline}
 }
+@container (width < 230px){
+  .signal-history figcaption {grid-template-columns:minmax(0,1fr)}
+  .signal-history-dates {grid-column:1}
+}
+
 @container (width >= 230px){
   .signal-history-short {display:none}
   .signal-history-full {display:inline}
 }
 .signal-history svg {display:block;width:100%;height:auto;max-height:105px;overflow:visible;margin:6px 0}
-.signal-history svg path {fill:none;vector-effect:non-scaling-stroke}
+.signal-history svg path:not(.signal-history-area) {fill:none;vector-effect:non-scaling-stroke}
 .signal-history-axis {stroke:var(--signal-left)}
+.signal-history-area {fill:var(--signal-paid);opacity:.07;stroke:none}
 .signal-history-line {stroke:var(--signal-paid);stroke-width:2}
+.signal-history-point {fill:var(--signal-paid);stroke:var(--surface);stroke-width:1.5}
 .signal-headline .money,.signal-figures .money,.signal-meta .money,.signal-ring .money,.signal-comparison .money,.signal-history .money {white-space:normal;overflow-wrap:anywhere}
 .signal-history .signal-history-zero {white-space:nowrap}
 @media (min-width:1001px) {

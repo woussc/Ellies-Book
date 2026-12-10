@@ -56,6 +56,29 @@ export function pushFolioRects(rects,target,columns,maxRows){
  }
  return rects.map(r=>placed.find(p=>p.id===r.id));
 }
+// Collision cascades use a dense reading-order flow. A nearest-slot push is
+// fine for one small collision, but larger moves and resizes otherwise leave
+// narrow columns stranded in deep vertical holes.
+export function flowFolioRects(rects,target,columns,maxRows){
+ if(target.x<0||target.y<0||target.x+target.w>columns||target.y+target.h>maxRows)return null;
+ const placed=[target],order=rects.filter(r=>r.id!==target.id).sort((a,b)=>a.y-b.y||a.x-b.x);
+ for(const r of order){
+  let slot=null;
+  for(let y=0;y<=maxRows-r.h&&!slot;y++)for(let x=0;x<=columns-r.w;x++){
+   const p={...r,x,y};
+   if(!placed.some(a=>overlaps(a,p))){slot=p;break;}
+  }
+  if(!slot)return null;
+  placed.push(slot);
+ }
+ return rects.map(r=>placed.find(p=>p.id===r.id));
+}
+export function cascadeFolioRects(rects,target,columns,maxRows){
+ const pushed=pushFolioRects(rects,target,columns,maxRows);
+ if(!pushed)return null;
+ const cascade=rects.some((r,i)=>r.id!==target.id&&['x','y','w','h'].some(k=>pushed[i][k]!==r[k]));
+ return cascade?flowFolioRects(rects,target,columns,maxRows)??pushed:pushed;
+}
 export function restoreFolioRects(rects,wanted,previouslyHidden,columns,maxRows){
  let visible=rects.filter(r=>wanted.has(r.id)&&!previouslyHidden.has(r.id));
  for(const remembered of rects.filter(r=>wanted.has(r.id)&&previouslyHidden.has(r.id))){
@@ -73,9 +96,11 @@ export function restoreFolioRects(rects,wanted,previouslyHidden,columns,maxRows)
 }
 // Only deliberate changes cross from responsive content space into storage.
 // In particular, an untouched peer must return to its authored slot later.
+// A displaced peer is saved as one coherent content-space coordinate; mixing
+// a displayed column with an older authored row can overlap the edited card.
 export function mergeFolioPlacement(authored,before,after,editedId){
  // Automatic h is a last-measured hint for restoration while unmounted, not an authored size.
- return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;const edited=source.id===editedId,heightChanged=edited&&a.h!==b.h;return {...source,x:edited||a.x!==b.x?b.x:source.x,y:edited||a.y!==b.y?b.y:source.y,w:edited&&a.w!==b.w?b.w:source.w,h:heightChanged||source.heightEdited===false?b.h:source.h,...(heightChanged?{heightEdited:true}:{})};});
+ return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;const edited=source.id===editedId,moved=a.x!==b.x||a.y!==b.y,heightChanged=edited&&a.h!==b.h;return {...source,x:edited||moved?b.x:source.x,y:edited||moved?b.y:source.y,w:edited&&a.w!==b.w?b.w:source.w,h:heightChanged||source.heightEdited===false?b.h:source.h,...(heightChanged?{heightEdited:true}:{})};});
 }
 export function folioDragTarget(rect,edge,dx,dy,{pitch,rows,rowPitch,columns,maxRows,minW=1,minH=1}){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),r={...rect};
