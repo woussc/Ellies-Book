@@ -634,9 +634,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     >
       {toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}
       {toast.text}
-      <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
-        <Icon name="close" size={16} />
-      </button>
+      {toast.kind === "error" && (
+        <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
+          <Icon name="close" size={16} />
+        </button>
+      )}
     </div>
   );
   function saveAccount(action: LibraryAction, success: string) {
