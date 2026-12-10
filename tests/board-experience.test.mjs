@@ -36,7 +36,7 @@ test("resizing cards unlocks density tiers instead of only stretching whitespace
   assert.match(objects, /display!=='values'&&entries\.length>0&&densityRowCount>0/);
   assert.match(objects, /data-density-optional/);
   assert.match(objects, /setInterval/);
-  assert.match(objects, /width<120/);
+  assert.match(objects, /width<160/);
 });
 
 

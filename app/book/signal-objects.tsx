@@ -14,7 +14,7 @@ export function longSignalMoney(data:ReturnType<typeof signalData>) {
 
 export function valuesOnly(id:string,width:number,long:boolean) {
   if(id==='budget')return width<180;
-  return width<120||(width<440&&long);
+  return width<160||(width<440&&long);
 }
 
 type QuickLookProps={title:string;value:string;valueLabel:string;entries:Expense[];folded:boolean;onOpen:()=>void;onEntry?:(id:string)=>void};
