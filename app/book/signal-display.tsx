@@ -65,15 +65,11 @@ function SignalAllocation({ data, project }: { data:SignalData; project:boolean 
 
 export function SignalDial({ amount, basis, project = false }: { amount:number; basis:number; project?:boolean }) {
   const ratio = Math.max(0,Math.min(1,amount / basis)), label = project ? 'left' : 'paid';
-  const ticks=project?40:60, radius=project?46:61, center=project?60:90;
-  const circumference=2*Math.PI*radius;
+  const center=64, radius=48, circumference=2*Math.PI*radius;
   return <div className={`signal-instrument-dial${project?' signal-left-dial':' signal-paid-dial'}`} role="img" aria-label={`${percent(amount,basis)} ${label} of ${money(basis)} ${project?'Approved':'paid plus committed'}`}>
     <svg viewBox={`0 0 ${center*2} ${center*2}`} aria-hidden="true">
-      {!project&&<circle cx={center} cy={center} r="88" className="signal-dial-face"/>}
-      {Array.from({length:ticks},(_,i)=>{const angle=(i*360/ticks-90)*Math.PI/180,inner=project?55:i%5===0?72:77,outer=project?58:82;return <line key={i} x1={center+Math.cos(angle)*inner} y1={center+Math.sin(angle)*inner} x2={center+Math.cos(angle)*outer} y2={center+Math.sin(angle)*outer} className={i%5===0?'signal-dial-tick major':'signal-dial-tick'}/>;})}
       <circle cx={center} cy={center} r={radius} className="signal-dial-track"/>
-      <circle cx={center} cy={center} r={radius} className="signal-dial-value" strokeDasharray={`${ratio*circumference} ${circumference}`} transform={`rotate(-90 ${center} ${center})`}/>
-      {!project&&<path d="M87 31 90 15 93 31Z" className="signal-dial-pointer" transform={`rotate(${ratio*360} 90 90)`}/>}
+      <circle cx={center} cy={center} r={radius} className="signal-dial-value" strokeLinecap="round" strokeDasharray={`${ratio*circumference} ${circumference}`} transform={`rotate(-90 ${center} ${center})`}/>
     </svg>
     <div aria-hidden="true"><strong>{(amount/basis*100).toFixed(1)}<small>%</small></strong><span>{label}</span></div>
   </div>;
@@ -117,7 +113,9 @@ function History({ budget, owner, showPeriod }: { budget:Budget; owner:string; s
     <span className="signal-history-zero money">{money(0)}</span>
     <svg viewBox="0 0 320 92" preserveAspectRatio="none" role="img" aria-label={points.map(point => `${displayDate(point.date)}: ${money(point.amount)}`).join('; ')}>
       <path className="signal-history-axis" d="M0 0V90H320"/>
+      <path className="signal-history-area" d={`${path} V 90 Z`}/>
       <path className="signal-history-line" d={path}/>
+      {points.map(point=><circle key={point.date} className="signal-history-point" cx={x(point.date)} cy={y(point.amount)} r="2.5"/>)}
     </svg>
     <figcaption>
       <div className="signal-history-dates">{[start,end].map(date => <time key={date} dateTime={date} title={displayDate(date)}>

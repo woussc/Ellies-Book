@@ -153,3 +153,12 @@
   .activity-filters > select:first-child { flex-basis: 100%; }
   .activity-filters > .wrapping-select { flex: 1 1 100%; }
 }
+
+.native-status-card {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 18px;
+}
+.native-status-card h3 { margin: 0 0 8px; }
+.native-status-card p { font-size: 13px; line-height: 1.55; }
+.native-status-card [role="status"]:empty { display: none; }

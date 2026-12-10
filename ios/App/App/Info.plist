@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Ellie's Book</string>
+        <string>Fenu</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,6 +22,17 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.woussc.elliesbook</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fenu</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -68,6 +79,15 @@
 	<true/>
     <key>UIUserInterfaceStyle</key>
     <string>Light</string>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Let AI apps you choose connect to the read-only MCP connector on this device or your local network.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+      <key>NSAllowsLocalNetworking</key>
+      <true/>
+    </dict>
     <key>NSCameraUsageDescription</key>
     <string>Take a receipt photo to keep with an entry on this device. Nothing is uploaded or shared.</string>
     <key>NSPhotoLibraryUsageDescription</key>

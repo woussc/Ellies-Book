@@ -4,6 +4,7 @@ import UIKit
 class NativeBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NativePrintPlugin())
+        bridge?.registerPluginInstance(FenuNativePlugin())
     }
 }
 
@@ -26,7 +27,7 @@ public class NativePrintPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             let controller = UIPrintInteractionController.shared
             let info = UIPrintInfo(dictionary: nil)
-            info.jobName = "Ellie's Book report"
+            info.jobName = "Fenu report"
             info.outputType = .general
             controller.printInfo = info
             controller.printFormatter = webView.viewPrintFormatter()
