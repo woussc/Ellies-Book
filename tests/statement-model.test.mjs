@@ -586,3 +586,96 @@ test("overpayment and partial Paid-link are still rejected", () => {
   assert.equal(linkRev.candidates[0].partialAmount, false);
   assert.throws(() => applyStatement(l, partialLinkReq));
 });
+
+test("multiple installments in one statement can settle or partially pay one bill, reject excess, and undo cleanly", () => {
+  const l = setup("Household"),
+    b = project(l);
+  b.expenses = [
+    {
+      id: "electric",
+      categoryId: "bills",
+      description: "Electric bill",
+      amount: 30,
+      status: "committed",
+      history: ["committed"],
+      date: "2026-11-05",
+      notes: "Installment bill",
+    },
+  ];
+  const before = totals(b);
+
+  // Two installments summing to $30 settle the bill in one batch.
+  const settleReq = request(
+    [
+      row({
+        id: "r1",
+        sourceId: "a".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 10,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+      row({
+        id: "r2",
+        sourceId: "a".repeat(64) + ":2",
+        description: "Electric bill",
+        amount: 20,
+        date: "2026-11-08",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+    ],
+    { id: "settle-batch" },
+  );
+  assert.deepEqual(
+    reviewStatement(l, settleReq).map((r) => r.state),
+    ["ready", "ready"],
+  );
+  const settled = parseLibrary(serializeLibrary(applyStatement(l, settleReq)));
+  assert.equal(project(settled).expenses.length, 2);
+  assert.equal(totals(project(settled)).spent, 30);
+  assert.equal(totals(project(settled)).committed, 0);
+  assert.equal(totals(project(settled)).left, before.left);
+  const undoneSettled = undoStatement(settled, b.id, "settle-batch");
+  assert.deepEqual(project(undoneSettled).expenses, b.expenses);
+  assert.deepEqual(totals(project(undoneSettled)), before);
+
+  // Two installments exceeding $30 are rejected.
+  const excessReq = request(
+    [
+      row({
+        id: "e1",
+        sourceId: "c".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 20,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+      row({
+        id: "e2",
+        sourceId: "c".repeat(64) + ":2",
+        description: "Electric bill",
+        amount: 20,
+        date: "2026-11-06",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+    ],
+    { id: "excess-batch" },
+  );
+  assert.deepEqual(
+    reviewStatement(l, excessReq).map((r) => r.state),
+    ["needs", "needs"],
+  );
+  assert.throws(() => applyStatement(l, excessReq));
+});

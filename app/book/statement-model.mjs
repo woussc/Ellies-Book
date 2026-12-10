@@ -197,20 +197,39 @@ export function reviewStatement(library, request) {
           "needs",
           "Choose a Paid entry, or match an open bill in this period.",
         );
-      if (
-        request.rows.some(
-          (o) =>
-            o.id !== r.id &&
-            o.decision !== "skip" &&
-            o.matchId === r.matchId &&
-            o.matchProjectId === r.matchProjectId &&
-            o.matchPeriod === r.matchPeriod,
-        )
-      )
-        return result(
-          "needs",
-          "Two rows point to the same entry. Leave one out or confirm separate purchases.",
+      const sameTarget = request.rows.filter(
+        (o) =>
+          o.decision !== "skip" &&
+          o.matchId === r.matchId &&
+          o.matchProjectId === r.matchProjectId &&
+          o.matchPeriod === r.matchPeriod,
+      );
+      if (sameTarget.length > 1) {
+        if (r.decision === "link")
+          return result(
+            "needs",
+            "Two rows point to the same entry. Leave one out or confirm separate purchases.",
+          );
+        const totalMatchedCents = sameTarget.reduce(
+          (sum, o) => sum + (exactAmount(o.amount) ? cents(o.amount) : 0),
+          0,
         );
+        if (totalMatchedCents > cents(selected.amount))
+          return result(
+            "needs",
+            "Matched payments exceed this bill's amount. Leave one out or confirm separate purchases.",
+          );
+        const statusLabel =
+          selected.status === "planned" ? "Planned" : "Committed";
+        const remainingAfterAll =
+          (cents(selected.amount) - totalMatchedCents) / 100;
+        return result(
+          "ready",
+          remainingAfterAll === 0
+            ? `Partial payment (${money(r.amount)} Paid); settles bill with other matched rows.`
+            : `Partial payment (${money(r.amount)} Paid); ${money(remainingAfterAll)} stays ${statusLabel} after matched rows.`,
+        );
+      }
       const statusLabel =
         selected.status === "planned" ? "Planned" : "Committed";
       const remaining = (cents(selected.amount) - cents(r.amount)) / 100;
@@ -300,12 +319,19 @@ export function applyStatement(library, request) {
     const before =
       r.decision === "new"
         ? null
-        : entries.find(
-            (e) =>
-              e.id === r.matchId &&
-              e.projectId === r.matchProjectId &&
-              e.period === r.matchPeriod,
-          );
+        : r.decision === "match"
+          ? (() => {
+              const current = expenses.find((e) => e.id === r.matchId);
+              return current
+                ? { ...current, projectId: project.id, period: request.period }
+                : null;
+            })()
+          : entries.find(
+              (e) =>
+                e.id === r.matchId &&
+                e.projectId === r.matchProjectId &&
+                e.period === r.matchPeriod,
+            );
     const cleanBefore = before
       ? Object.fromEntries(
           Object.entries(before).filter(
@@ -445,7 +471,15 @@ export function undoStatement(library, projectId, batchId) {
   if (!batch || batch.undone)
     throw new Error("This import was already undone or is not available.");
   const entries = pool(projects);
-  for (const item of batch.items) {
+  const working = new Map(
+    [
+      project,
+      ...(project.periods ?? []).filter(
+        (v) => periodId(v) !== periodId(project),
+      ),
+    ].map((v) => [periodId(v), [...v.expenses]]),
+  );
+  for (const item of [...batch.items].reverse()) {
     // A Paid link adds only provenance. Removing it does not edit the payment,
     // so older imports (or later edits to that payment) cannot block unlinking.
     if (item.kind === "link") continue;
@@ -472,12 +506,16 @@ export function undoStatement(library, projectId, batchId) {
         throw new Error(
           "A later import uses these entries. Undo the later import first; nothing changed.",
         );
-      const current = entries.find(
-        (e) =>
-          e.id === check.id &&
-          e.projectId === item.projectId &&
-          e.period === item.period,
-      );
+      const list =
+        item.projectId === projectId ? working.get(item.period) : null;
+      const current = list
+        ? list.find((e) => e.id === check.id)
+        : entries.find(
+            (e) =>
+              e.id === check.id &&
+              e.projectId === item.projectId &&
+              e.period === item.period,
+          );
       const clean = current
         ? Object.fromEntries(
             Object.entries(current).filter(
@@ -490,22 +528,24 @@ export function undoStatement(library, projectId, batchId) {
           "An imported entry was edited or removed later. Review that entry before undoing; nothing changed.",
         );
     }
+    if (item.projectId === projectId && working.has(item.period)) {
+      working.set(
+        item.period,
+        working.get(item.period).flatMap((e) => {
+          if (item.remaining) {
+            if (e.id === item.entryId) return [];
+            if (e.id === item.remaining.id) return [item.before];
+            return [e];
+          }
+          if (e.id === item.entryId) return item.before ? [item.before] : [];
+          return [e];
+        }),
+      );
+    }
   }
   const update = (period) => ({
     ...period,
-    expenses: period.expenses.flatMap((e) => {
-      const item = batch.items.find(
-        (i) =>
-          i.projectId === projectId &&
-          i.period === periodId(period) &&
-          (i.entryId === e.id || i.remaining?.id === e.id),
-      );
-      if (!item || item.kind === "link") return [e];
-      if (item.remaining) {
-        return e.id === item.entryId ? [] : [item.before];
-      }
-      return item.before ? [item.before] : [];
-    }),
+    expenses: working.get(periodId(period)) ?? period.expenses,
   });
   const next = {
     ...update(project),
