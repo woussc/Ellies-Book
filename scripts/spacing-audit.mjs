@@ -105,7 +105,7 @@ for(const engine of engines){
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
-  else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
+  else await p.locator('.mobile-nav:visible, .product-topbar nav:visible').getByRole('button',{name:n,exact:true}).click();
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
