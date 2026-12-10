@@ -54,8 +54,11 @@ async function openProjectTool(page,name) {
 
 async function visibleNavigation(page) {
   const mobile = page.getByRole("navigation", { name: "Mobile navigation", exact: true });
+  const main = page.getByRole("navigation", { name: "Main navigation", exact: true });
+  // A reload can be read before hydration replaces the first-run shell, which hides both bars.
+  await page.locator('nav[aria-label="Mobile navigation"]:visible, nav[aria-label="Main navigation"]:visible').first().waitFor();
   if (await mobile.isVisible()) return mobile;
-  return page.getByRole("navigation", { name: "Main navigation", exact: true });
+  return main;
 }
 
 async function navigate(page, desktop, mobile) {
@@ -379,8 +382,7 @@ async function checkBoardLayout(page, viewport) {
   assert.ok(Math.abs(endLabel.x+endLabel.width-plot.x-plot.width)<1,'The end date must align with the end of the plot');
   assert.ok(zero.x+zero.width<plot.x,'Zero belongs on the vertical axis');
   await history.screenshot({path:`${OUT_DIR}/${viewport.label}-paid-history.png`});
-  await display.selectOption('ring');
-  await budgetCard.locator('.signal-left-dial').waitFor();
+  assert.equal(await display.locator('option[value="ring"]').count(),0,'The glance hides the Budget ring, so the picker does not offer it');
   await display.selectOption('allocation');
   await budgetCard.locator('.signal-allocation').waitFor();
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
