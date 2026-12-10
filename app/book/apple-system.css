@@ -604,3 +604,376 @@ textarea:focus,
     padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* iOS-native signal-object alignment: compact grouped cards, accessory
+   alignment, inset icon chips, and consistent numeric hierarchy. */
+:root {
+  --signal-home: #eee9fb;
+  --signal-everyday: #e2f5f8;
+  --signal-travel: #f6eeda;
+  --signal-together: #f9e6f0;
+}
+
+.folio-board .signal-overview {
+  border-color: rgb(60 60 67 / 9%);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 3%), 0 10px 24px rgb(0 0 0 / 5%);
+}
+
+.folio-board .signal-card-heading-row {
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.folio-board .signal-card-heading {
+  min-width: 0;
+}
+
+.folio-board .signal-card-heading h2 {
+  align-items: center;
+  font-size: 17px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.folio-board .signal-card-heading h2 > svg,
+.folio-board .signal-planned-node .signal-card-heading h2 > svg {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--signal-category-ink, var(--text)) 10%, #ffffff);
+  color: var(--signal-category-ink, var(--text));
+}
+
+.folio-board .signal-heading-tail {
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.folio-board .signal-display-name {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.folio-board .signal-quicklook-button {
+  width: 36px;
+  height: 36px;
+  border-color: rgb(60 60 67 / 14%);
+  background: rgb(255 255 255 / 72%);
+  box-shadow: none;
+}
+
+.folio-board .signal-quicklook-button:hover {
+  background: #ffffff;
+}
+
+.folio-board .signal-stage {
+  min-height: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.folio-board .signal-stage svg {
+  width: 12px;
+  height: 12px;
+}
+
+.folio-board .signal-headline {
+  margin-top: 10px;
+}
+
+.folio-board .signal-headline .signal-meta {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.folio-board .category-grid-node .signal-headline strong {
+  font-size: 28px;
+  line-height: 1.16;
+  font-weight: 650;
+}
+
+.folio-board .budget-grid-node .signal-headline strong {
+  font-weight: 650;
+}
+
+.folio-board .category-grid-node .signal-figures {
+  gap: 0;
+}
+
+.folio-board .category-grid-node .signal-figures > div {
+  align-items: center;
+  min-height: 36px;
+  padding-top: 8px;
+}
+
+.folio-board .category-grid-node .signal-figures dd {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600;
+}
+
+.folio-board .folio-preview {
+  border-top: 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 52%);
+  padding: 8px 10px;
+}
+
+.folio-board .folio-preview small {
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .folio-board .signal-card-heading h2 {
+    font-size: 16px;
+  }
+
+  .folio-board .signal-card-heading h2 > svg {
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+  }
+
+  .folio-board .category-grid-node .signal-headline strong {
+    font-size: 24px;
+  }
+}
+
+/* iOS-native data visualization: simple rounded progress rings, capsule
+   bars, quiet axes, and labels aligned to grouped-list baselines. */
+.signal-instrument-dial {
+  width: 128px;
+  height: 128px;
+  color: var(--signal-category-ink, var(--text));
+}
+
+.folio-board .category-grid-node:not(.folded) .signal-paid-dial {
+  width: min(160px, 68%);
+}
+
+.signal-left-dial {
+  width: 116px;
+  height: 116px;
+}
+
+.signal-dial-track,
+.signal-left-dial .signal-dial-track,
+.signal-dial-value,
+.signal-left-dial .signal-dial-value {
+  fill: none;
+  stroke-width: 11px;
+}
+
+.signal-dial-track {
+  stroke: color-mix(in srgb, currentColor 14%, transparent);
+  stroke-opacity: 1;
+}
+
+.signal-dial-value {
+  stroke: currentColor;
+}
+
+.signal-instrument-dial strong {
+  font-size: 23px !important;
+  line-height: 1.05 !important;
+  font-weight: 650;
+  letter-spacing: -0.025em !important;
+}
+
+.signal-instrument-dial small {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.signal-instrument-dial span {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.folio-board .signal-ring {
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.folio-board .signal-ring p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.folio-board .signal-ring p .money {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.folio-board .signal-comparison {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.folio-board .signal-comparison > div {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.folio-board .signal-comparison > div > div:first-child {
+  align-items: baseline;
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.folio-board .signal-comparison .money {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.folio-board .signal-comparison-track,
+.folio-board .signal-allocation-track {
+  min-height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--signal-category-ink, var(--text)) 10%, #ffffff);
+  overflow: hidden;
+}
+
+.folio-board .signal-comparison-track > span,
+.folio-board .signal-allocation-track > span {
+  border-radius: 999px;
+}
+
+.folio-board .signal-comparison-track > span + span,
+.folio-board .signal-allocation-track > span + span {
+  border-inline-start: 2px solid rgb(255 255 255 / 72%);
+}
+
+.folio-board .signal-comparison figcaption,
+.folio-board .signal-history figcaption {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.folio-board .signal-allocation {
+  margin-top: 12px;
+}
+
+.folio-board .signal-allocation-key {
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.folio-board .signal-allocation-key > span {
+  justify-items: start;
+  font-size: 11px;
+}
+
+.folio-board .signal-history {
+  --history-columns: 30px minmax(0, 1fr);
+  --history-gap: 8px;
+  margin-top: 12px;
+}
+
+.folio-board .signal-history-scale {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.folio-board .signal-history-scale .money {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.folio-board .signal-history svg {
+  margin: 4px 0;
+}
+
+.folio-board .signal-history-axis {
+  stroke: color-mix(in srgb, var(--muted) 34%, transparent);
+  stroke-width: 1;
+}
+
+.folio-board .signal-history-area {
+  opacity: 0.12;
+}
+
+.folio-board .signal-history-line {
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.folio-board .signal-history-point {
+  stroke-width: 1.5;
+}
+
+.folio-board .signal-history-zero,
+.folio-board .signal-history-dates {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+@media (max-width: 640px) {
+  .signal-instrument-dial {
+    width: 104px;
+    height: 104px;
+  }
+
+  .folio-board .category-grid-node:not(.folded) .signal-paid-dial {
+    width: min(132px, 68%);
+  }
+
+  .signal-left-dial {
+    width: 88px;
+    height: 88px;
+  }
+
+  .signal-dial-track,
+  .signal-left-dial .signal-dial-track,
+  .signal-dial-value,
+  .signal-left-dial .signal-dial-value {
+    stroke-width: 10px;
+  }
+
+  .signal-instrument-dial strong {
+    font-size: 19px !important;
+  }
+
+  .folio-board .signal-comparison {
+    gap: 10px;
+  }
+
+  .folio-board .signal-comparison-track,
+  .folio-board .signal-allocation-track {
+    min-height: 7px;
+  }
+}
+
+/* Keep tall signal cards top-led like iOS grouped content rather than
+   floating the visualization in the vertical center. */
+.folio-board .category-grid-node:not(.folded) .signal-chart:not(:empty) {
+  justify-content: flex-start;
+}
+
+/* In narrow card containers the entry count is secondary metadata; hiding it
+   preserves a single-line iOS-style title while keeping quick actions visible. */
+@container (width < 360px) {
+  .category-grid-node .signal-card-heading .signal-display-name {
+    display: none;
+  }
+}

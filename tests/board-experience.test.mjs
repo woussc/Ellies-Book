@@ -39,6 +39,16 @@ test("resizing cards unlocks density tiers instead of only stretching whitespace
   assert.match(objects, /width<180/);
 });
 
+
+test("folio measurement is bounded and input-driven so resize cannot feedback-loop", () => {
+  const canvas = read("app/book/folio-canvas.tsx");
+  assert.match(canvas, /sameMeasurements/);
+  assert.match(canvas, /Math\.ceil\(intrinsicContentHeight/);
+  assert.match(canvas, /frame<2/);
+  assert.match(canvas, /document\.fonts\.addEventListener\('loadingdone',measure\)/);
+  assert.doesNotMatch(canvas, /new ResizeObserver\(measure\)/);
+});
+
 test("AI connector is prominent on the board and uses read-only local context", () => {
   const board = read("app/book/folio-board.tsx");
   const garden = read("app/book/project-garden.tsx");

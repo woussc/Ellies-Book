@@ -369,7 +369,7 @@
   .signal-hover-peek {transition:none}
 }
 .folio-board .signal-planned-node {container-type:inline-size}
-@container (width < 180px) {
+@container (width < 260px) {
   .signal-quicklook-button,.signal-hover-peek {display:none}
   .category-grid-node .signal-card-heading-row {position:relative;display:block}
   .category-grid-node .signal-card-log.signal-card-heading {padding-right:28px}

@@ -38,6 +38,10 @@ function intrinsicStageWidth(content:HTMLElement){
  return width;
 }
 type Stack={owner:string;ids:string[];fullWidth:string[];spans?:Record<string,number>;sources?:Record<string,{owner:string;section:string;name:string}>;render:(id:string,display:Display)=>ReactNode};
+function sameMeasurements(a:Record<string,number>,b:Record<string,number>,tolerance=1){
+ const aKeys=Object.keys(a),bKeys=Object.keys(b);
+ return aKeys.length===bKeys.length&&aKeys.every(key=>Math.abs((a[key]??0)-(b[key]??0))<=tolerance);
+}
 function intrinsicContentHeight(content:HTMLElement){
  const folded=content.parentElement?.classList.contains('folded');
  if(!folded&&!content.parentElement?.classList.contains('signal-overview'))return Math.max(content.scrollHeight,content.getBoundingClientRect().height);
@@ -114,18 +118,25 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
     const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);
     const intrinsic=intrinsicMoneyWidth(n);if(intrinsic!==undefined)currency[n.dataset.folioContent!]=intrinsic;
     words[n.dataset.folioContent!]=stack?intrinsicStageWidth(n):intrinsicWordWidth(n,phone);
-    pixels[n.dataset.folioContent!]=intrinsicContentHeight(n)+insets;
+    pixels[n.dataset.folioContent!]=Math.ceil(intrinsicContentHeight(n)+insets);
     const narrowSummary=!stack&&!phone&&Number(n.parentElement?.dataset.folioColumns)<=2;
     natural[n.dataset.folioContent!]=folioMinimumRows(pixels[n.dataset.folioContent!],row,narrowSummary);
    });
-   setNaturalMinimums(previous=>JSON.stringify(previous)===JSON.stringify(natural)?previous:natural);
-   setContentPixels(previous=>JSON.stringify(previous)===JSON.stringify(pixels)?previous:pixels);
-   setMoneyWidths(previous=>JSON.stringify(previous)===JSON.stringify(currency)?previous:currency);
-   setWordWidths(previous=>JSON.stringify(previous)===JSON.stringify(words)?previous:words);
+   setNaturalMinimums(previous=>sameMeasurements(previous,natural,0)?previous:natural);
+   setContentPixels(previous=>sameMeasurements(previous,pixels)?previous:pixels);
+   setMoneyWidths(previous=>sameMeasurements(previous,currency)?previous:currency);
+   setWordWidths(previous=>sameMeasurements(previous,words)?previous:words);
   };
-  const observer=new ResizeObserver(measure);el.querySelectorAll('[data-folio-content]').forEach(n=>observer.observe(n));measure();
+  let frame=0;
+  const measureAgain=()=>{
+   if(!active)return;
+   measure();
+   frame+=1;
+   if(frame<2)requestAnimationFrame(measureAgain);
+  };
+  measureAgain();
   void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);
-  return()=>{active=false;observer.disconnect();document.fonts.removeEventListener('loadingdone',measure);};
+  return()=>{active=false;document.fonts.removeEventListener('loadingdone',measure);};
  },[budget,phone,row,width,stack,editing]);
  function persist(next:FolioRect[]|null){
   if(!next)return;
