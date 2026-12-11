@@ -29,6 +29,7 @@ export function compactAgentContext(budget,scope='summary'){
  if(scope==='notes'){
   context.projectNotes=(budget.notes??'').slice(0,4000)+((budget.notes??'').length>4000?'\n…[truncated]':'');
   context.entryNotes=Object.fromEntries(budget.expenses.filter(entry=>entry.notes).slice(-10).map(entry=>[entry.id,entry.notes.slice(0,500)]));
+  context.incomeNotes=Object.fromEntries((budget.incomeEntries??[]).filter(entry=>entry.notes).slice(-10).map(entry=>[entry.id,entry.notes.slice(0,500)]));
   context.notesTruncated=true;
   context.entryReferences=Object.fromEntries(budget.expenses.slice(-20).map(entry=>[entry.id,entry.description]));
   context.incomeReferences=Object.fromEntries((budget.incomeEntries??[]).slice(-20).map(entry=>[entry.id,entry.description]));

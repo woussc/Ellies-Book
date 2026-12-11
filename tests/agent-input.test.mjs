@@ -84,3 +84,10 @@ test('provider responses are size-bounded and notes context is explicitly trunca
  assert.ok(notes.projectNotes.length<4100);
  assert.equal(notes.notesTruncated,true);
 });
+
+test('notes scope includes truncated income notes for income AI assist',()=>{
+ const budget={...exampleBudget(),incomeEntries:[{id:'IN0001',description:'Invoice',amount:500,date:'2026-11-20',status:'received',source:'Client',stream:'Freelance',notes:'x'.repeat(700)}]};
+ const notes=compactAgentContext(budget,'notes');
+ assert.equal(notes.incomeNotes.IN0001.length,500);
+ assert.equal(compactAgentContext(budget,'entries').incomeNotes,undefined);
+});
