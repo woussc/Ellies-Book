@@ -13,8 +13,10 @@ const entrySummary = (entry, category) => entry
     entry.receiptIds?.length ? `${entry.receiptIds.length} receipt photo(s)` : ""].filter(Boolean).join(" · ")
   : "";
 
+const compactActivityId=()=>`AC${String(parseInt(crypto.randomUUID().replaceAll("-","").slice(0,12),16)%10_000_000_000).padStart(10,"0")}`;
+
 export function makeActivity(actor, event) {
-  return { ...event, id: crypto.randomUUID(), at: new Date().toISOString(), actor: actor || "Local owner" };
+  return { ...event, id: compactActivityId(), at: new Date().toISOString(), actor: actor || "Local owner" };
 }
 
 export function newProjectActivity(actor, name) {

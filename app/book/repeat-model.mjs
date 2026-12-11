@@ -1,6 +1,7 @@
 // A repeat is a template, never a financial line. Only dated occurrences enter
 // the existing lifecycle engine. Inactive periods retain their own budget data.
 import {editExpense, removeExpense, validateBudget} from './model.mjs';
+import {nextLedgerId, observedLedgerIds} from './finance-id-model.mjs';
 
 const frequencies=['weekly','monthly','yearly'];
 const periodFields=['periodId','period','startDate','endDate','total','categories','expenses','incomeEntries','board','budgetSet','periodConfirmed','budgetOrigins'];
@@ -59,7 +60,7 @@ export function repeatTiming(budget,entry) {
   const next=date<'9999-12-31'?series.flatMap(r=>repeatDates(r,dayAfter(date),'9999-12-31',1)).sort()[0]??null:null;
   return {frequency:rule.frequency,startDate:rule.startDate,nextDate:next,endDate:series.some(r=>!r.endDate)?null:series.map(r=>r.endDate).sort().at(-1)};
 }
-function materialize(budget,period) {
+function materialize(budget,period,generatedIds=observedLedgerIds('expense',budget)) {
   const range=bounds(period);if(!range)return period;
   const expenses=[...period.expenses],categories=[...period.categories],rules=budget.repeatRules??[];
   const identities=new Set(expenses.filter(e=>e.repeatId).map(e=>{
@@ -78,7 +79,9 @@ function materialize(budget,period) {
         if(!category)throw new Error('A repeating bill needs its category. Restore the category before opening this period.');
         categories.push({...category,amount:0});
       }
-      expenses.push({id:`repeat:${key}`,repeatId:rule.id,occurrenceDate:date,categoryId:rule.categoryId,
+      const occurrenceId=nextLedgerId('expense',generatedIds,budget.idAlignment,period.period);
+      generatedIds.push(occurrenceId);
+      expenses.push({id:occurrenceId,repeatId:rule.id,occurrenceDate:date,categoryId:rule.categoryId,
         description:rule.description,amount:rule.amount,status:'planned',history:['planned'],date,notes:''});
       identities.add(key);
     }
@@ -87,10 +90,11 @@ function materialize(budget,period) {
 }
 export function prepareRepeats(budget) {
   if(!budget.repeatRules?.length)return budget;
-  let next={...budget,...materialize(budget,snapshot(budget)),periods:[...(budget.periods??[])]};
+  const generatedIds=observedLedgerIds('expense',budget);
+  let next={...budget,...materialize(budget,snapshot(budget),generatedIds),periods:[...(budget.periods??[])]};
   const id=nextPeriodId(next);
   if(!next.periods.some(p=>periodId(p)===id))next.periods.push(freshPeriod(next,id));
-  next.periods=next.periods.map(p=>materialize(next,p));
+  next.periods=next.periods.map(p=>materialize(next,p,generatedIds));
   return validateBudget(next);
 }
 export function openPeriod(budget,id,dates) {

@@ -12,6 +12,7 @@ import {
 import { validActivityEvent } from "./activity-model.mjs";
 import { exportCustomization, reportCustomization, validateCustomization } from "./customization-model.mjs";
 import { parentId } from "./folio-model.mjs";
+import { normalizeIdAlignment, validateIdAlignment } from "./finance-id-model.mjs";
 
 export const STORAGE_KEY = "ellies-book:book:v1.md";
 export const SAMPLE_STORAGE_KEY = "ellies-book:example:v1.md";
@@ -127,6 +128,7 @@ export function validateBudget(b) {
   }
   const categoryIds = new Set(b.categories.map((c) => c.id));
   if (b.customization !== undefined) validateCustomization(b.customization);
+  if (b.idAlignment !== undefined && !validateIdAlignment(b.idAlignment)) throw new Error("Could not read the ID alignment in this backup.");
   if (b.activity !== undefined && (!object(b.activity) || !Number.isSafeInteger(b.activity.legacyCount) ||
     b.activity.legacyCount < 0 || b.activity.legacyCount > b.events.length || !Array.isArray(b.activity.events) ||
     (b.activity.legacyActor !== undefined && (!text(b.activity.legacyActor) || !b.activity.legacyActor.trim())) ||
@@ -537,6 +539,24 @@ export function editBudgetDetails(budget, details) {
   };
   return validateBudget(next);
 }
+export function editIdAlignment(budget, idAlignment) {
+  if (!validateIdAlignment(idAlignment)) throw new Error("Use only letters, numbers, hyphens or underscores in ID prefixes, with padding from 2 to 8.");
+  const nextAlignment=normalizeIdAlignment(idAlignment);
+  const before=budget.idAlignment?normalizeIdAlignment(budget.idAlignment):undefined;
+  if(JSON.stringify(before)===JSON.stringify(nextAlignment))return budget;
+  const next={
+    ...budget,
+    idAlignment:nextAlignment,
+    events:[...budget.events,{
+      text:`Updated entry ID alignment. Existing IDs stay unchanged; new entries use the updated pattern.`,
+      at:new Date().toISOString(),
+      before:before??null,
+      after:nextAlignment,
+    }],
+  };
+  return validateBudget(next);
+}
+
 export function editCategory(budget, id, patch) {
   const before = budget.categories.find((c) => c.id === id);
   if (!before) return budget;
