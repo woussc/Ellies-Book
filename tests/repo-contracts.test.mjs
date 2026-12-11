@@ -211,3 +211,16 @@ test("pruned agent scratch and vendored skill directories do not creep back into
   }
 });
 
+
+test('native MCP connector enforces scoped expiring tokens revocation and rate limits',()=>{
+ const swift=fs.readFileSync(path.join(ROOT,'ios/App/App/FenuNativePlugin.swift'),'utf8');
+ assert.match(swift,/connectorToken\(scope: String\)/);
+ assert.match(swift,/expiresAt = Date\(\)\.addingTimeInterval\(12 \* 60 \* 60\)/);
+ assert.match(swift,/FenuKeychain\.delete\(account: "mcp-connector"\)/);
+ assert.match(swift,/consumeRateAllowance\(\)/);
+ assert.match(swift,/requestTimes\.count < 60/);
+ assert.match(swift,/bodyRequestsProposalCapability/);
+ assert.match(swift,/!tokenScope\.contains\("propose"\)/);
+ assert.match(swift,/allowNotes: call\.getBool\("allowNotes"\)/);
+ assert.match(swift,/window\.fenuMcpHandle\(\\\(literal\),\\\(scopeLiteral\)\)/);
+});

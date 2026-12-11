@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 test("Ask AI leads with the open MCP connector and keeps the exact copy collapsed", () => {
   const sheet = readFileSync(new URL("../app/book/ask-ai-sheet.tsx", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
-  for (const text of ["Ask AI", "Open MCP connector", "Model Context Protocol", "read-only tools and resources", "does not expose a write tool", "This iPhone only", "Devices on this network", "Start MCP connector", "Copy connection details", "While Fenu is open, plus a short iOS-granted app-switching window", "What AI can read", "Budget totals", "Project notes", "Project notes (none added yet)", "Try asking through your AI app", "Where am I overspending?", "What’s left for the rest of the month?", "Write a short update for my partner.", "Share to AI app", "Copy for AI", "Download AI copy", "Only share with an app you trust.", "See exactly what’s shared"]) assert.ok(sheet.includes(text), text);
-  assert.match(sheet, /startNativeMcpConnector\(scope === "network"\)/);
+  for (const text of ["Ask AI", "Open MCP connector", "Model Context Protocol", "Financial record access is read-only", "optional proposal access can create review drafts only", "never exposes a write or apply tool", "Read and propose", "Include private notes", "Off by default", "This iPhone only", "Devices on this network", "Start MCP connector", "Copy connection details", "While Fenu is open, plus a short iOS-granted app-switching window", "What AI can read", "Budget totals", "Project notes", "Project notes (none added yet)", "Try asking through your AI app", "Where am I overspending?", "What’s left for the rest of the month?", "Write a short update for my partner.", "Share to AI app", "Copy for AI", "Download AI copy", "Only share with an app you trust.", "See exactly what’s shared"]) assert.ok(sheet.includes(text), text);
+  assert.match(sheet, /startNativeMcpConnector\(scope === "network", access === "propose", includeNotes\)/);
   assert.match(sheet, /stopNativeMcpConnector\(\)/);
   assert.match(sheet, /Authorization: `Bearer \$\{status\.token\}`/);
   assert.match(sheet, /book\.categories\.length/);
@@ -30,6 +30,7 @@ test("MCP scope radios remain compact and expose accessible names", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(sheet, /htmlFor="mcp-scope-device"/);
   assert.match(sheet, /htmlFor="mcp-scope-network"/);
+  assert.match(sheet, /htmlFor="mcp-access-propose"/);
   assert.match(css, /\.ai-scope-choice input\[type="radio"\][^}]*flex:\s*0 0 20px[^}]*width:\s*20px[^}]*min-height:\s*20px/, "connector scope radios must not stretch across the row");
   assert.match(css, /\.ai-scope-choice label[^}]*flex:\s*1/, "connector scope copy must receive the remaining row width");
 });
@@ -40,7 +41,7 @@ test("agentic input exposes provider setup, exact context, detailed review and e
   const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
   const setup = readFileSync(new URL("../app/book/library-pages.tsx", import.meta.url), "utf8");
   const income = readFileSync(new URL("../app/book/income-page.tsx", import.meta.url), "utf8");
-  for (const text of ["Create with AI", "Connected provider", "Provider key", "Context scope", "See exactly what will be sent", "Generate proposal", "Proposal review", "Approve proposal", "Apply proposal", "Reject proposal", "AI cannot write, delete, mark paid or mark received directly", "Nothing was saved", "Token use"]) assert.ok(sheet.includes(text), text);
+  for (const text of ["Create with AI", "Connected provider", "Connector proposals", "External MCP agents can store proposals here only", "Provider key", "Context scope", "See exactly what will be sent", "Generate proposal", "Proposal review", "Approve proposal", "Apply proposal", "Reject proposal", "AI cannot write, delete, mark paid or mark received directly", "Nothing was saved", "Token use"]) assert.ok(sheet.includes(text), text);
   for (const text of ["operationDetails", "Before", "After", "Receipt confidence", "agent-operation-details"]) assert.ok(sheet.includes(text), text);
   assert.match(sheet, /applyApprovedAgentProposal\(budget, generated\.proposal\)/);
   assert.match(sheet, /reviewAgentProposal\(generated\.proposal, "approved"/);

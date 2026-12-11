@@ -9,7 +9,9 @@ const call = (book, name, args) => createMcpAdapter(book).callTool(name, args).s
 test("every read-only tool has a descriptor and returns text plus JSON", () => {
   const book = sample();
   const adapter = createMcpAdapter(book);
-  assert.deepEqual(adapter.listTools().map((t) => t.name), ["get_book_summary", "list_categories", "list_spending", "list_income", "get_balance_profile", "where_i_stand", "get_report"]);
+  assert.deepEqual(adapter.listTools().map((t) => t.name), ["get_book_summary", "list_categories", "list_spending", "list_income", "get_balance_profile", "where_i_stand", "get_report", "get_compact_book_context"]);
+  const compact=adapter.listTools().find((tool)=>tool.name==="get_compact_book_context");
+  assert.ok(compact?.title&&compact.description);
   for (const tool of createAiPortal(book)) {
     assert.ok(tool.title && tool.description);
     assert.equal(tool.inputSchema.type, "object");

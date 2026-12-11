@@ -3106,6 +3106,30 @@ body::before {
   cursor: pointer;
 }
 .ai-scope-choice input[type="radio"] { flex: 0 0 20px; width: 20px; min-width: 20px; height: 20px; min-height: 20px; margin-top: 2px; padding: 0; accent-color: var(--accent); }
+
+.ai-notes-choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 10px 0;
+}
+
+.ai-notes-choice input[type="checkbox"] {
+  flex: 0 0 20px;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  accent-color: var(--accent);
+}
+
+.ai-notes-choice span {
+  display: grid;
+  gap: 2px;
+}
+
 .ai-scope-choice label { flex: 1; min-width: 0; cursor: pointer; }
 .ai-scope span { display: grid; flex: 1; min-width: 0; }
 .ai-scope small { color: var(--muted); line-height: 1.4; }
@@ -3141,6 +3165,29 @@ body::before {
 .agent-proposal-meta div { min-width: 0; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 82%, var(--surface)); }
 .agent-proposal-meta dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .agent-proposal-meta dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 13px; }
+
+
+.agent-connector-proposals {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+}
+
+.agent-connector-proposals ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.agent-connector-proposals li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 
 .agent-operation-details {
   display: grid;

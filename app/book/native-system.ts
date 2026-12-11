@@ -87,6 +87,10 @@ export type NativeMcpStatus = {
   host: string;
   url: string;
   token: string;
+  tokenScope: "read" | "propose";
+  allowProposals: boolean;
+  allowNotes: boolean;
+  tokenExpiresAt: string;
 };
 
 export async function nativeMcpStatus(): Promise<NativeMcpStatus | null> {
@@ -94,9 +98,9 @@ export async function nativeMcpStatus(): Promise<NativeMcpStatus | null> {
   return FenuNative.getMcpStatus();
 }
 
-export async function startNativeMcpConnector(allowLan: boolean) {
+export async function startNativeMcpConnector(allowLan: boolean, allowProposals = false, allowNotes = false) {
   if (!nativeSystemAvailable()) throw new Error("The MCP connector is only available in the native iPhone app.");
-  return FenuNative.startMcp({ allowLan });
+  return FenuNative.startMcp({ allowLan, allowProposals, allowNotes });
 }
 
 export async function stopNativeMcpConnector() {

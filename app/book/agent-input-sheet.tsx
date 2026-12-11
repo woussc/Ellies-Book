@@ -6,7 +6,8 @@ import type { AgentProposal } from "./agent-proposal-model.mjs";
 import type { AiProviderProfile } from "./ai-provider-model.mjs";
 import { aiProviderRequest, normalizeAiProviderProfile, validateAiProviderProfile } from "./ai-provider-model.mjs";
 import { buildAgentInputRequest, generateAgentProposal } from "./agent-input-model.mjs";
-import { agentProposalApplicationPlan, applyApprovedAgentProposal, reviewAgentProposal } from "./agent-proposal-model.mjs";
+import { agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, reviewAgentProposal, validateAgentProposal } from "./agent-proposal-model.mjs";
+import { getAgentProposal, listAgentProposals, saveAgentProposal } from "./agent-proposal-store.mjs";
 import { deleteNativeSecret, nativeAiFetch, nativeSystemAvailable, readNativeSecret, saveNativeSecret } from "./native-system";
 
 const profilesKey = "ellies-book:ai-profiles:v1";
@@ -15,7 +16,7 @@ const webKey = (id: string) => `ellies-book:ai-provider-key:${id}`;
 const memoryProviderKeys = new Map<string, string>();
 type Generated = {
   proposal: AgentProposal;
-  request: ReturnType<typeof buildAgentInputRequest>;
+  request?: ReturnType<typeof buildAgentInputRequest>;
   responseMetrics: Record<string, number>;
 };
 type ProviderDraft = {
@@ -77,6 +78,11 @@ async function removeProviderKey(profile: AiProviderProfile) {
     sessionStorage.removeItem(webKey(profile.id));
     localStorage.removeItem(webKey(profile.id));
   } catch { /* Cleanup is best effort. */ }
+}
+function loadConnectorProposals(projectId: string): AgentProposal[] {
+  if (typeof window === "undefined") return [];
+  try { return listAgentProposals(undefined, projectId); }
+  catch { return []; }
 }
 function operationSummary(operation: Record<string, unknown>) {
   const type = String(operation.type || "operation");
@@ -145,6 +151,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
   const [selectedId, setSelectedId] = useState(() => loadProfiles()[0]?.id ?? "");
   const selected = profiles.find((profile) => profile.id === selectedId) ?? profiles[0];
   const [providerDraft, setProviderDraft] = useState<ProviderDraft>(blankProvider);
+  const [connectorProposals, setConnectorProposals] = useState<AgentProposal[]>(() => loadConnectorProposals(budget.id));
   const [showProviderForm, setShowProviderForm] = useState(() => loadProfiles().length === 0);
   const [keyInput, setKeyInput] = useState("");
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -156,6 +163,11 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
   const native = nativeSystemAvailable();
 
   useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    const refresh = () => setConnectorProposals(loadConnectorProposals(budget.id));
+    const interval = window.setInterval(refresh, 1500);
+    return () => window.clearInterval(interval);
+  }, [budget.id]);
   useEffect(() => {
     if (generated) proposalRef.current?.scrollIntoView({ block: "start" });
   }, [generated]);
@@ -194,6 +206,25 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
     setProfiles(next); setSelectedId(next[0]?.id ?? ""); setGenerated(null);
     setMessage("Provider removed from this device.");
   }
+  function persistProposal(proposal: AgentProposal) {
+    try {
+      saveAgentProposal(undefined, budget.id, proposal);
+      setConnectorProposals(loadConnectorProposals(budget.id));
+    } catch { /* Review persistence is helpful but must not block the local apply flow. */ }
+  }
+  function openConnectorProposal(id: string) {
+    setError(""); setMessage("");
+    try {
+      const stored = getAgentProposal(undefined, budget.id, id);
+      if (!stored) throw new Error("That connector proposal is no longer stored on this device.");
+      const validation = validateAgentProposal(budget, stored);
+      setGenerated({
+        proposal: { ...stored, operations: validation.operations, validation: { valid: validation.valid, errors: validation.errors, warnings: validation.warnings } },
+        responseMetrics: { approxInputTokens: 0, approxOutputTokens: 0 },
+      });
+      setMessage("Connector proposal loaded for review. Nothing is saved until you approve and apply it.");
+    } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not open this connector proposal."); }
+  }
   async function generate() {
     if (!selected) { setError("Add a provider before generating a proposal."); return; }
     setBusy(true); setError(""); setMessage(""); setGenerated(null);
@@ -212,14 +243,18 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
   function rejectProposal() {
     if (!generated) return;
     try {
-      setGenerated({ ...generated, proposal: reviewAgentProposal(generated.proposal, "rejected", "Local owner") });
+      const reviewed = reviewAgentProposal(generated.proposal, "rejected", "Local owner");
+      persistProposal(reviewed);
+      setGenerated({ ...generated, proposal: reviewed });
       setMessage("Proposal rejected. Nothing was saved.");
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not reject this proposal."); }
   }
   function approveProposal() {
     if (!generated) return;
     try {
-      setGenerated({ ...generated, proposal: reviewAgentProposal(generated.proposal, "approved", "Local owner") });
+      const reviewed = reviewAgentProposal(generated.proposal, "approved", "Local owner");
+      persistProposal(reviewed);
+      setGenerated({ ...generated, proposal: reviewed });
       setMessage("Proposal approved for one explicit application. Review the final diff below.");
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not approve this proposal."); }
   }
@@ -228,6 +263,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
     setBusy(true); setError("");
     try {
       const result = applyApprovedAgentProposal(budget, generated.proposal);
+      persistProposal({ ...generated.proposal, reviewState: "applied", audit: [...generated.proposal.audit, { at: new Date().toISOString(), actor: "Local owner", event: "proposal-applied" }] });
       setGenerated(null);
       dialog.current?.close();
       onApply(result.budget, result.applied, result.skipped);
@@ -246,6 +282,15 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       <button className="text-button" onClick={() => dialog.current?.close()}>Close</button>
     </div>
     <p>Fenu uses your provider to create a reviewed proposal. AI cannot write, delete, mark paid or mark received directly.</p>
+
+    {connectorProposals.length > 0 && <section className="agent-connector-proposals" aria-labelledby="connector-proposals-title">
+      <div className="agent-section-head"><h3 id="connector-proposals-title">Connector proposals</h3><span>{connectorProposals.length} stored</span></div>
+      <ul>{connectorProposals.map((proposal) => {
+        const expired = agentProposalExpired(proposal);
+        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} operations · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => openConnectorProposal(proposal.id)}>Review</button></li>;
+      })}</ul>
+      <p className="hint">External MCP agents can store proposals here only. They cannot apply, overwrite or delete financial records.</p>
+    </section>}
 
     <section className="agent-provider" aria-labelledby="agent-provider-title">
       <div className="agent-section-head">
