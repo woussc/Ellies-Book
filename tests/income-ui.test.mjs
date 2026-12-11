@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
+
+test('income is a primary destination while activity stays visible and quick add floats on compact screens',()=>{
+ const app=read('app/book/budget-app.tsx'),css=read('app/book/quick-add.css');
+ assert.match(app,/\{ id: "income", label: "Income"/);
+ assert.match(app,/\{ id: "activity", label: "Activity"/);
+ assert.match(app,/\{pages\.map\(phoneNav\)\}/);
+ assert.match(app,/launchSpend\(true\)/);
+ assert.match(app,/quick-add-floating/);
+ assert.match(css,/@media \(max-width: 1024px\)[\s\S]*\.quick-add-floating[\s\S]*position: fixed/);
+ assert.match(css,/grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+});
+
+test('income page renders balance semantics and explicit audited actions',()=>{
+ const page=read('app/book/income-page.tsx');
+ for(const text of ['Full balance profile','Received income','Expected income','Paid expenditure','Cash position','Projected position','Budget room','Income stream','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);
+ assert.match(page,/Cash position = received income − paid expenditure/);
+ assert.doesNotMatch(page,/editExpense|advanceExpense|removeExpense/);
+});

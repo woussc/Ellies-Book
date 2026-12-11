@@ -66,6 +66,22 @@ journeys.push(await runJourney(browser,'export-audit-markdown',async({page,click
  const download=await downloadPromise;
  return {downloaded:download.suggestedFilename()};
 }));
+journeys.push(await runJourney(browser,'add-expected-income',async({page,click})=>{
+ await click(page.getByRole('button',{name:'Income',exact:true}).first(),{tab:true});
+ await click(page.getByRole('button',{name:'Add income',exact:true}).first());
+ await page.getByPlaceholder('e.g. Employer or client').fill('Client');
+ await page.getByPlaceholder('e.g. November salary').fill('December invoice');
+ await page.getByLabel('Income amount').fill('800');
+ await page.getByPlaceholder('e.g. Salary or freelance').fill('Freelance');
+ await click(page.getByRole('radio',{name:/Expected/}));
+ await click(page.getByRole('button',{name:'Add income',exact:true}).last());
+ await page.waitForSelector('text=December invoice',{timeout:5000});
+}));
+journeys.push(await runJourney(browser,'balance-profile-from-board',async({page,click})=>{
+ await click(page.getByRole('button',{name:'Income',exact:true}).first(),{tab:true});
+ await page.waitForSelector('.income-metrics',{timeout:5000});
+ return {profile:'visible'};
+}));
 journeys.push(await runJourney(browser,'switch-period-open',async({page,click})=>{
  await click(page.getByRole('button',{name:/Next period/i}).first());
  await page.waitForTimeout(400);

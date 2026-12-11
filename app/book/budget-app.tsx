@@ -51,6 +51,7 @@ import SpendingTimeline, {ReconciliationNotice} from "./spending-timeline";
 import {statementEntryProvenance,timelineFilterEntries} from "./spending-timeline-model.mjs";
 import { BookSetup, BooksPage } from "./library-pages";
 import { ActivityPage, ProfilePage, initials } from "./account-pages";
+import IncomePage from "./income-page";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
 import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "./folio-export.mjs";
 import ReceiptEditor, {ReceiptCount, emptyReceiptDraft, type ReceiptDraft} from './receipt-photos';
@@ -62,11 +63,12 @@ import "./signal-objects.css";
 import "./apple-system.css";
 import { renderMarkdownDocument } from "../markdown-render";
 import type { Budget, Category, Expense } from "./model.mjs";
-type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement";
+type Page = "start" | "settings" | "plan" | "spend" | "income" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement";
 type ToastKind = "success" | "error" | "info";
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
   { id: "home", label: "Your board", short: "Board", icon: "flow" },
   { id: "spend", label: "Entries", short: "Entries", icon: "plan" },
+  { id: "income", label: "Income", short: "Income", icon: "income" },
   { id: "books", label: "Your books", short: "Books", icon: "book" },
   { id: "activity", label: "Activity", short: "Activity", icon: "activity" },
 ];
@@ -76,6 +78,7 @@ function BrandMark({ size = 28 }: { size?: number }) {
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
     activity: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+    income: <><path d="M12 3v18" /><path d="m7 8 5-5 5 5" /><path d="M5 21h14" /></>,
     book: <path d="M3 4h6a3 3 0 0 1 3 3v14a5 5 0 0 0-5-2H3ZM12 7a3 3 0 0 1 3-3h6v15h-4a5 5 0 0 0-5 2" />,
     home: (
       <>
@@ -658,7 +661,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
     }
   }
-  const launchSpend = () => budget.created ? <button type="button" className="quick-add-launch" onClick={() => openQuickAdd()}><Icon name="plus" size={26} /><span className="sr-only">Add a spend</span></button> : null;
+  const launchSpend = (floating = false) => budget.created ? <button type="button" className={`quick-add-launch${floating ? " quick-add-floating" : ""}`} onClick={() => openQuickAdd()}><Icon name="plus" size={26} /><span className="sr-only">Add a spend</span></button> : null;
   const desktopNav = (p: (typeof pages)[number]) => (
     <button key={p.id} className={navigationPage === p.id ? "nav-item active" : "nav-item"} aria-current={navigationPage === p.id ? "page" : undefined} onClick={() => go(p.id)}>
       <Icon name={p.icon} /><span>{p.short}</span>
@@ -1059,6 +1062,15 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </button>
                     </aside>
                   </div>
+                </>
+              )}
+              {page === "income" && (
+                <>
+                  {header(
+                    "Income",
+                    `${budget.name} · Income, budget and expenditure in one balance profile.`,
+                  )}
+                  <IncomePage budget={budget} setBudget={next => setBudget(next)} notify={notify}/>
                 </>
               )}
               {page === 'statement' && <StatementImport key={budget.id+periodId(budget)} book={book} onClose={()=>go('spend')}/>}
@@ -1532,11 +1544,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           )}
         </main>
       </div>
-      <nav className={`mobile-nav${budget.created ? " has-quick-add" : ""}`} aria-label="Mobile navigation">
-        {pages.slice(0, 2).map(phoneNav)}
-        {launchSpend()}
-        {pages.slice(2).map(phoneNav)}
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        {pages.map(phoneNav)}
       </nav>
+      {launchSpend(true)}
       {quickAdd && (
         <QuickAddSheet
           key={quickAdd.key}
