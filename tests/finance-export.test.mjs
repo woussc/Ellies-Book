@@ -154,3 +154,19 @@ test('statement reconciliation follows entries linked from another project expor
  assert.equal(snapshot.Reconciliation[0].entryPeriod,'2026-11');
  assert.ok(folioMarkdown(snapshot).includes('PAYROLL MATCH'));
 });
+
+test('oversized workbook text is preserved through chunked LongText rows',()=>{
+ let budget=exampleBudget();
+ const note=`START${'x'.repeat(40000)}END`;
+ budget=addIncome(budget,{source:'Employer',stream:'Salary',description:'November salary',amount:4200,status:'received',date:'2026-11-30',notes:note});
+ const text=Buffer.from(folioWorkbook(folioSnapshot(budget))).toString('utf8');
+ assert.ok(text.includes('See LongText Income:2:note'));
+ assert.ok(text.includes('<sheet name="LongText"'),'workbook includes a LongText sheet');
+ assert.equal((text.match(/Income:2:note/g)||[]).length,3,'reference plus two preserved chunks');
+ assert.ok(text.includes('STARTxxxx'),'first chunk starts the note');
+ assert.ok(text.includes('xxxxEND'),'last chunk ends the note');
+ const decodeXml=value=>value.replaceAll('&quot;','"').replaceAll('&apos;',"'").replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
+ const cells=[...text.matchAll(/<t xml:space="preserve">([\s\S]*?)<\/t>/g)].map(match=>decodeXml(match[1]).length);
+ assert.ok(Math.max(...cells)<=32767,'no inline cell exceeds the Excel character limit');
+});
+

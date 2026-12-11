@@ -218,10 +218,24 @@ export function zipFiles(files){
 }
 export function folioTables(snapshot){const controlled=controlledSnapshot(snapshot);return zipFiles(Object.fromEntries(Object.entries(controlled).map(([name,rows])=>[name+'.csv',folioCsv(rows,columns(controlled,name))])));}
 export function folioWorkbook(snapshot){
-  const controlled=controlledSnapshot(snapshot),names=Object.keys(controlled),files={};
+  const controlled=controlledSnapshot(snapshot),excelCellLimit=32767,longText=[];
+  const sheetRows=Object.fromEntries(Object.entries(controlled).map(([name,sourceRows])=>{
+    const keys=columns(controlled,name);
+    return [name,[keys,...sourceRows.map((source,rowIndex)=>keys.map(key=>{
+      const value=source[key]??'';
+      if(typeof value!=='string'||value.length<=excelCellLimit)return value;
+      const id=`${name}:${rowIndex+2}:${key}`;
+      for(let offset=0;offset<value.length;offset+=excelCellLimit)longText.push({id,sheet:name,row:rowIndex+2,field:key,part:Math.floor(offset/excelCellLimit)+1,text:value.slice(offset,offset+excelCellLimit)});
+      return `See LongText ${id}`;
+    }))]];
+  }));
+  const longKeys=['id','sheet','row','field','part','text'];
+  sheetRows.LongText=[longKeys,...longText.map(row=>longKeys.map(key=>row[key]))];
+  const names=Object.keys(sheetRows),files={};
   files['[Content_Types].xml']=`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${names.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`;
   files['_rels/.rels']='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
   files['xl/workbook.xml']=`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((name,i)=>`<sheet name="${name}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`;
   files['xl/_rels/workbook.xml.rels']=`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`;
-  names.forEach((name,i)=>{const keys=columns(controlled,name),rows=[keys,...controlled[name].map(r=>keys.map(k=>r[k]??''))];files[`xl/worksheets/sheet${i+1}.xml`]=`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map((row,j)=>`<row r="${j+1}">${row.map((v,k)=>`<c r="${String.fromCharCode(65+k)}${j+1}"${typeof v==='number'?'':' t="inlineStr"'}>${typeof v==='number'?`<v>${v}</v>`:`<is><t xml:space="preserve">${xml(v)}</t></is>`}</c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;});return zipFiles(files);
+  names.forEach((name,i)=>{const rows=sheetRows[name];files[`xl/worksheets/sheet${i+1}.xml`]=`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map((row,j)=>`<row r="${j+1}">${row.map((v,k)=>`<c r="${String.fromCharCode(65+k)}${j+1}"${typeof v==='number'?'':' t="inlineStr"'}>${typeof v==='number'?`<v>${v}</v>`:`<is><t xml:space="preserve">${xml(v)}</t></is>`}</c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;});
+  return zipFiles(files);
 }
