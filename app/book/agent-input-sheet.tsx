@@ -85,6 +85,31 @@ function operationSummary(operation: Record<string, unknown>) {
   return `${type.replace(/([A-Z])/g, " $1").toLowerCase()}${subject ? `: ${subject}` : ""}${amount}`;
 }
 
+function resolveOperationCategory(categories: Budget["categories"], operation: Record<string, unknown>) {
+  if (typeof operation.categoryId === "string") {
+    const byId = categories.find((item) => item.id === operation.categoryId);
+    if (byId) return byId;
+  }
+  const categoryName = operation.categoryName;
+  if (typeof categoryName === "string") {
+    const matches = categories.filter((item) => item.name.trim().toLowerCase() === categoryName.trim().toLowerCase());
+    if (matches.length === 1) return matches[0];
+  }
+  return undefined;
+}
+function operationStateSnapshots(budget: Budget, operations: Record<string, unknown>[]) {
+  const working = { ...budget, categories: budget.categories.map((category) => ({ ...category })) };
+  return operations.map((operation, index) => {
+    const snapshot = { ...working, categories: working.categories.map((category) => ({ ...category })) };
+    if (operation.type === "createProjectShell") Object.assign(working, { total: typeof operation.total === "number" ? operation.total : working.total, budgetSet: true });
+    if (operation.type === "createCategory") working.categories.push({ id: `proposed-category-${index + 1}`, name: String(operation.name ?? ""), amount: typeof operation.amount === "number" ? operation.amount : 0, owner: String(operation.owner ?? ""), glCode: String(operation.glCode ?? "") });
+    if (operation.type === "assignAllocation" && typeof operation.amount === "number") {
+      const category = resolveOperationCategory(working.categories, operation);
+      if (category) category.amount = operation.amount;
+    }
+    return snapshot;
+  });
+}
 function operationDetails(operation: Record<string, unknown>, budget?: Budget) {
   const rows: [string, string][] = [];
   const add = (label: string, value: unknown) => {
@@ -92,15 +117,13 @@ function operationDetails(operation: Record<string, unknown>, budget?: Budget) {
   };
   if (typeof operation.amount === "number") add("Amount", `$${operation.amount.toFixed(2)}`);
   if (typeof operation.total === "number") add("Total", `$${operation.total.toFixed(2)}`);
-  if (operation.type === "assignAllocation" && budget) {
-    const category = budget.categories.find((item) => item.id === operation.categoryId || item.name.trim().toLowerCase() === String(operation.categoryName ?? "").trim().toLowerCase());
-    if (category) add("Before", `${category.name}: $${category.amount.toFixed(2)}`);
-    if (typeof operation.amount === "number") add("After", `$${operation.amount.toFixed(2)}`);
-  }
+  const category = budget ? resolveOperationCategory(budget.categories, operation) : undefined;
+  if (operation.type === "assignAllocation" && category) add("Before", `${category.name}: $${category.amount.toFixed(2)}`);
+  if (operation.type === "assignAllocation" && typeof operation.amount === "number") add("After", `$${operation.amount.toFixed(2)}`);
   add("Date", operation.date);
   add("Start", operation.startDate);
   add("End", operation.endDate);
-  add("Category", operation.categoryName ?? operation.categoryId);
+  add("Category", category ? `${category.name} · ${category.id}` : operation.categoryName ?? operation.categoryId);
   add("Payee", operation.payee);
   add("Source", operation.source);
   add("Stream", operation.stream);
@@ -289,8 +312,8 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
         <div><dt>Token use</dt><dd>≈{generated.responseMetrics.approxInputTokens} in · ≈{generated.responseMetrics.approxOutputTokens} out</dd></div>
       </dl>
       <ol className="agent-operation-list">
-        {generated.proposal.operations.map((operation) => {
-          const details = operationDetails(operation, budget);
+        {generated.proposal.operations.map((operation, operationIndex) => {
+          const details = operationDetails(operation, operationStateSnapshots(budget, generated.proposal.operations)[operationIndex]);
           return <li key={String(operation.id)}><strong>{String(operation.id)}</strong> {operationSummary(operation)}{details.length ? <dl className="agent-operation-details">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null}</li>;
         })}
       </ol>
@@ -299,7 +322,8 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       {generated.proposal.reviewState === "approved" && approvedPlan && <div className="agent-apply-plan"><h4>Final application check</h4>{approvedPlan.error ? <p role="alert">{approvedPlan.error}</p> : <><p>Fenu will apply only the operations listed below. Draft-only operations remain visible but unsaved.</p><ol>{approvedPlan.items.map((item) => {
             const planItem = item as Record<string, unknown>;
             const operation = generated.proposal.operations.find((candidate) => String((candidate as Record<string, unknown>).id) === String(planItem.operationId)) as Record<string, unknown> | undefined;
-            const details = operation ? operationDetails(operation, budget) : [];
+            const operationIndex = operation ? generated.proposal.operations.indexOf(operation) : -1;
+            const details = operation ? operationDetails(operation, operationStateSnapshots(budget, generated.proposal.operations)[operationIndex]) : [];
             return <li key={String(planItem.operationId)}>{String(planItem.summary)} · {String(planItem.mutatesFinancialRecords) === "true" ? "financial draft" : "no automatic write"}{details.length ? <dl className="agent-operation-details">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null}</li>;
           })}</ol></>}</div>}
       <div className="ai-sheet-actions">
