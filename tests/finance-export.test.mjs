@@ -63,6 +63,8 @@ test('sha256 checksum implementation matches platform vectors and changes with e
  const budget=exampleBudget(),one=folioSnapshot(budget),two=folioSnapshot({...budget,total:budget.total+1});
  assert.equal(exportChecksum(one),exportChecksum(structuredClone(one)));
  assert.notEqual(exportChecksum(one),exportChecksum(two));
+ const reordered={...budget,expenses:[...budget.expenses].reverse()};
+ assert.equal(exportChecksum(one),exportChecksum(folioSnapshot(reordered)),'ledger input order does not change the canonical checksum');
 });
 
 

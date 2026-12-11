@@ -18,7 +18,7 @@ const compact=value=>{
  return JSON.stringify(copy);
 };
 const canonical=value=>{
- if(Array.isArray(value))return value.map(canonical);
+ if(Array.isArray(value))return value.map(canonical).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
  return value;
 };
