@@ -11,7 +11,7 @@ import {
 
 import { validActivityEvent } from "./activity-model.mjs";
 import { exportCustomization, reportCustomization, validateCustomization } from "./customization-model.mjs";
-import { parentId } from "./folio-model.mjs";
+import { categoryOverage, parentId } from "./folio-model.mjs";
 
 export const STORAGE_KEY = "ellies-book:book:v1.md";
 export const SAMPLE_STORAGE_KEY = "ellies-book:example:v1.md";
@@ -288,6 +288,10 @@ export const money = (v) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(v);
+export function overBudgetDisplay(approved, left) {
+  if (approved === null || left === null || left >= 0) return null;
+  return { label: approved === 0 ? "Unbudgeted" : "Over by", amount: money(Math.abs(left)) };
+}
 export function blankBudget(profile = "Household", initial = {}) {
   return {
     id: initial.id ?? crypto.randomUUID(),
@@ -557,6 +561,12 @@ export function editCategory(budget, id, patch) {
 }
 export function reportText(budget, plan) {
   const t = totals(budget);
+  const overage = overBudgetDisplay(budget.budgetSet === false ? null : budget.total, t.left);
+  const roomLeft = budget.budgetSet === false
+    ? "Set a budget before using Room left."
+    : overage
+      ? `${overage.label} ${overage.amount} after those commitments.`
+      : `That leaves ${money(t.left)} available after those commitments.`;
   const origin=carryoverStatus(budget);
   const custom=reportCustomization(budget, plan);
   const customSection = custom.length ? "\n\n## Custom IDs and colors\n" + custom.map(({ label, code, color }) =>
@@ -564,10 +574,12 @@ export function reportText(budget, plan) {
   const repeats=budget.expenses.filter(e=>e.repeatId).map(e=>{const r=repeatTiming(budget,e);return r?`- ${e.description}: ${money(e.amount)} · ${e.status} · ${e.date}. Repeats ${r.frequency}. Amount starts ${r.startDate}; next bill ${r.nextDate??'No further bills'}; ends ${r.endDate??'No end date'}.`:'';}).filter(Boolean);
   const income=incomeTotals(budget),balance=balanceProfile(budget);
   const incomeSection=income.count?`\n\n## Income and balance\nReceived income is ${money(income.received)}; expected income is ${money(income.expected)}. Cash position is ${money(balance.cashPosition)} after paid spending. Projected position is ${money(balance.projectedPosition)} after expected income, commitments and planned spending. Cash and projected position are separate from approved budget room.`:'';
-  return `# ${budget.name}\n${budget.period}${budget.startDate ? ` · ${budget.startDate} — ${budget.endDate}` : ''}\n\n${budget.budgetSet===false?'This period’s approved budget and allocations are not set.':`Our approved budget is ${money(budget.total)}. We've allocated ${money(t.plan)} by category.`}\n\nWe've paid ${money(t.spent)}, with ${money(t.committed)} still to pay. ${budget.budgetSet===false?'Set a budget before using Room left.':`That leaves ${money(t.left)} available after those commitments.`}\n\n## By category\n${budget.categories
+  return `# ${budget.name}\n${budget.period}${budget.startDate ? ` · ${budget.startDate} — ${budget.endDate}` : ''}\n\n${budget.budgetSet===false?'This period’s approved budget and allocations are not set.':`Our approved budget is ${money(budget.total)}. We've allocated ${money(t.plan)} by category.`}\n\nWe've paid ${money(t.spent)}, with ${money(t.committed)} still to pay. ${roomLeft}\n\n## By category\n${budget.categories
     .map((c) => {
       const s = totals(budget, c.id);
-      return `- ${c.name}: ${budget.budgetSet===false?'not set':money(c.amount)} allocated, ${money(s.spent)} paid, ${money(s.committed)} still to pay, ${budget.budgetSet===false?'not set':money(s.left)} left.`;
+      const overage = categoryOverage(budget, c.id);
+      const categoryBalance = overage > 0 ? `over by ${money(overage)}` : `${budget.budgetSet===false?'not set':money(s.left)} left`;
+      return `- ${c.name}: ${budget.budgetSet===false?'not set':money(c.amount)} allocated, ${money(s.spent)} paid, ${money(s.committed)} still to pay, ${categoryBalance}.`;
     })
     .join(
       "\n",
