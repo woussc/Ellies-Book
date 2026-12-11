@@ -22,10 +22,10 @@ const blankDraft = (budget: Budget): IncomeDraft => ({ source: '', stream: '', d
 const draftFrom = (entry: IncomeEntry): IncomeDraft => ({ source: entry.source ?? '', stream: entry.stream ?? '', description: entry.description, amount: String(entry.amount), status: entry.status, date: entry.date, notes: entry.notes ?? '' });
 const statusLabel = (status: IncomeEntry['status']) => status === 'received' ? 'Received' : 'Expected';
 
-function BalanceMetric({ label, value, hint, tone = '' }: { label: string; value: number; hint: string; tone?: string }) {
-  return <div className={`income-metric ${tone}${value < 0 ? ' negative' : ''}`}>
+function BalanceMetric({ label, value, hint, tone = '' }: { label: string; value: number | null; hint: string; tone?: string }) {
+  return <div className={`income-metric ${tone}${value !== null && value < 0 ? ' negative' : ''}`}>
     <span>{label}</span>
-    <strong className="money">{money(value)}</strong>
+    <strong className="money">{value === null ? 'Not set' : money(value)}</strong>
     <small>{hint}</small>
   </div>;
 }
