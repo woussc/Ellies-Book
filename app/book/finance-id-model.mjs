@@ -54,15 +54,14 @@ export function formatLedgerId(type,sequence,alignment,period=''){
  return parts.join(align.separator).replaceAll('--','-').replaceAll('__','_');
 }
 export function observedLedgerIds(type,record){
- const prefix=typePrefix(type),pattern=new RegExp(`(?:^|[-_])${prefix}\\d+$`),ids=[];
- const visit=value=>{
+ const prefix=typePrefix(type),pattern=new RegExp(`${prefix}\\d+$`),ids=[],identityKeys=new Set(['id','entryId']);
+ const visit=(value,key='')=>{
   if(typeof value==='string'){
-   const upper=value.toUpperCase();
-   if(validLedgerId(upper)&&(pattern.test(upper)||new RegExp(`^${prefix}\\d+$`).test(upper)))ids.push(value);
+   if(identityKeys.has(key)&&pattern.test(value.toUpperCase()))ids.push(value);
    return;
   }
-  if(Array.isArray(value)){value.forEach(visit);return;}
-  if(value&&typeof value==='object')Object.values(value).forEach(visit);
+  if(Array.isArray(value)){value.forEach(item=>visit(item,key));return;}
+  if(value&&typeof value==='object')for(const [childKey,child] of Object.entries(value))visit(child,childKey);
  };
  visit(record);
  return [...new Set(ids)];
@@ -73,7 +72,7 @@ export function nextLedgerId(type,existingIds,alignment,period=''){
   const text=String(id??'').toUpperCase();
   if(!validLedgerId(text))continue;
   const match=new RegExp(`${prefix}(\\d+)$`).exec(text);
-  if(match)max=Math.max(max,Number(match[1]));
+  if(match&&match[1].length<=12)max=Math.max(max,Number(match[1]));
  }
  return formatLedgerId(type,max+1,alignment,period);
 }

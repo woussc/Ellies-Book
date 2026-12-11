@@ -29,6 +29,13 @@ test('deleted entry IDs are never reused because audit evidence remains in seque
  assert.equal(nextLedgerId('expense',observedLedgerIds('expense',budget)),'EX0004');
 });
 
+test('notes mentioning ID-like text cannot poison or freeze expense sequence generation',()=>{
+ const budget={expenses:[{id:'EX0001',notes:'EX12345678901234567890'}],events:[]};
+ assert.deepEqual(observedLedgerIds('expense',budget),['EX0001']);
+ assert.equal(nextLedgerId('expense',observedLedgerIds('expense',budget)),'EX0002');
+ assert.equal(nextLedgerId('expense',['EX12345678901234567890','EX0001']),'EX0002','unsafe precision-length text is not treated as a sequence');
+});
+
 test('ID alignment validates strict portable patterns and round-trips without changing money',()=>{
  const budget=exampleBudget(),before=totals(budget);
  const alignment={expensePrefix:'HOME',incomePrefix:'WORK',includePeriod:true,padding:5,separator:'_'};
