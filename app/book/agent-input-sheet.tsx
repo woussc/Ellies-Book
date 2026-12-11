@@ -12,6 +12,7 @@ import { deleteNativeSecret, nativeAiFetch, nativeSystemAvailable, readNativeSec
 const profilesKey = "ellies-book:ai-profiles:v1";
 const keyAccount = (id: string) => `ai-provider:${id}`;
 const webKey = (id: string) => `ellies-book:ai-provider-key:${id}`;
+const memoryProviderKeys = new Map<string, string>();
 type Generated = {
   proposal: AgentProposal;
   request: ReturnType<typeof buildAgentInputRequest>;
@@ -52,7 +53,7 @@ function saveProfiles(profiles: AiProviderProfile[]) {
 async function readProviderKey(profile: AiProviderProfile, memoryKey: string) {
   if (memoryKey) return memoryKey;
   try {
-    if (nativeSystemAvailable()) return profile.persistKey ? await readNativeSecret(keyAccount(profile.id)) : "";
+    if (nativeSystemAvailable()) return profile.persistKey ? await readNativeSecret(keyAccount(profile.id)) : memoryProviderKeys.get(profile.id) || "";
     return sessionStorage.getItem(webKey(profile.id)) || (profile.persistKey ? localStorage.getItem(webKey(profile.id)) : "") || "";
   } catch { return ""; }
 }
@@ -60,6 +61,7 @@ async function storeProviderKey(profile: AiProviderProfile, key: string) {
   if (!key) return;
   if (nativeSystemAvailable()) {
     if (profile.persistKey) await saveNativeSecret(keyAccount(profile.id), key);
+    else memoryProviderKeys.set(profile.id, key);
     return;
   }
   try {
@@ -70,6 +72,7 @@ async function storeProviderKey(profile: AiProviderProfile, key: string) {
 }
 async function removeProviderKey(profile: AiProviderProfile) {
   try {
+    memoryProviderKeys.delete(profile.id);
     if (nativeSystemAvailable()) await deleteNativeSecret(keyAccount(profile.id));
     sessionStorage.removeItem(webKey(profile.id));
     localStorage.removeItem(webKey(profile.id));
