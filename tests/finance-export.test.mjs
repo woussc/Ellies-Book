@@ -98,3 +98,16 @@ test('saved activity exports actor before and after values',()=>{
  assert.ok(md.includes('## Saved activity audit'));
  assert.match(md,/\| Activity ID \| At \| Actor \| Category \| Subject \| Verb \| Before \| After \| Detail \|/);
 });
+
+test('statement reconciliation follows entries linked from another project export',()=>{
+ const target=exampleBudget();target.id='target-project';
+ const entry=target.expenses[0];
+ const other={...exampleBudget(),id:'other-project',statementImports:{accounts:[{id:'account-1',label:'Everyday account'}],batches:[{id:'batch-cross',accountId:'account-1',period:'2026-11',at:'2026-11-30T12:00:00.000Z',excluded:0,undone:false,items:[{bankDescription:'PAYROLL MATCH',entryId:entry.id,projectId:target.id,period:'2026-11',sourceId:'source-cross',bankId:'bank-cross',key:'key',kind:'match',before:null,after:entry}]}]}};
+ target.statementImports={accounts:[],batches:[]};
+ const snapshot=folioSnapshot(target,{id:'book-one',name:'Household book',projects:[target,other]});
+ assert.equal(snapshot.Reconciliation.length,1);
+ assert.equal(snapshot.Reconciliation[0].batchProjectId,'other-project');
+ assert.equal(snapshot.Reconciliation[0].entryProjectId,target.id);
+ assert.equal(snapshot.Reconciliation[0].entryPeriod,'2026-11');
+ assert.ok(folioMarkdown(snapshot).includes('PAYROLL MATCH'));
+});
