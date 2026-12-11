@@ -431,12 +431,12 @@ export function balanceProfile(budget) {
   return {
     expectedIncome: income.expected,
     receivedIncome: income.received,
-    approvedBudget: budget.total,
+    approvedBudget: budget.budgetSet === false ? null : budget.total,
     allocatedBudget: spending.plan,
     plannedSpend,
     committedSpend: spending.committed,
     paidSpend: spending.spent,
-    budgetRoom: spending.left,
+    budgetRoom: budget.budgetSet === false ? null : spending.left,
     cashPosition: round(income.received - spending.spent),
     projectedPosition: round(income.received + income.expected - spending.spent - spending.committed - plannedSpend),
   };

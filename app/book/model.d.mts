@@ -134,12 +134,12 @@ export function balanceProfile(
 ): {
   expectedIncome: number;
   receivedIncome: number;
-  approvedBudget: number;
+  approvedBudget: number | null;
   allocatedBudget: number;
   plannedSpend: number;
   committedSpend: number;
   paidSpend: number;
-  budgetRoom: number;
+  budgetRoom: number | null;
   cashPosition: number;
   projectedPosition: number;
 };

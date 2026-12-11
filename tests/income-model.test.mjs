@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {balanceProfile,exampleBudget,incomeTotals,parseBook,serializeBook,totals,validateBudget} from '../app/book/model.mjs';
+import {balanceProfile,blankBudget,exampleBudget,incomeTotals,parseBook,serializeBook,totals,validateBudget} from '../app/book/model.mjs';
+import {openPeriod} from '../app/book/repeat-model.mjs';
 import {addIncome,advanceIncome,editIncome,removeIncome} from '../app/book/income-model.mjs';
 
 test('income entries are an explicit audited ledger separate from expenses',()=>{
@@ -63,4 +64,20 @@ test('income validation rejects malformed money dates duplicate ids and expense 
  assert.throws(()=>serializeBook({...budget,incomeEntries:[...budget.incomeEntries,{...budget.incomeEntries[0]}]}),/income history/);
  assert.throws(()=>serializeBook({...budget,incomeEntries:[{...budget.incomeEntries[0],id:budget.expenses[0].id}]}),/income history/);
  assert.throws(()=>serializeBook({...budget,incomeEntries:[{...budget.incomeEntries[0],history:['received','expected']}]}),/income history/);
+});
+test('balance profile keeps approved budget and room unknown until budget approval',()=>{
+ const budget={...blankBudget('Household'),created:true,budgetSet:false};
+ const balance=balanceProfile(budget);
+ assert.equal(balance.approvedBudget,null);
+ assert.equal(balance.budgetRoom,null);
+ assert.equal(balance.cashPosition,0);
+ assert.equal(balance.projectedPosition,0);
+});
+test('income entries remain period-scoped when navigating budget periods',()=>{
+ let budget=addIncome({...exampleBudget(),startDate:'2026-11-01',endDate:'2026-11-30'},{id:'salary-nov',description:'November salary',amount:4200,status:'received',date:'2026-11-15'});
+ const december=openPeriod(budget,'2026-12');
+ assert.equal(december.incomeEntries.length,0);
+ const back=openPeriod(december,'2026-11');
+ assert.equal(back.incomeEntries.length,1);
+ assert.equal(back.incomeEntries[0].id,'salary-nov');
 });
