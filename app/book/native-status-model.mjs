@@ -1,4 +1,4 @@
-import { round, totals } from "./model.mjs";
+import { round, totals, incomeTotals, balanceProfile } from "./model.mjs";
 import { folioView, sectionAmount, sectionEntries, sectionLabel } from "./folio-model.mjs";
 import { categoryKind, comparisonRows, paidHistory, safeDisplay, signalData, signalDisplay, signalRing, usableCardColor } from "./signal-model.mjs";
 
@@ -105,6 +105,8 @@ export function nativeWidgetBlocks(budget) {
 
 export function nativeBudgetSnapshot(budget, now = Date.now()) {
   const total = totals(budget);
+  const income = incomeTotals(budget);
+  const balance = balanceProfile(budget);
   return {
     bookId: budget.id || "",
     bookName: budget.name || "Fenu budget",
@@ -116,6 +118,10 @@ export function nativeBudgetSnapshot(budget, now = Date.now()) {
     committed: round(total.committed),
     planned: round(budget.expenses.filter((entry) => entry.status === "planned").reduce((sum, entry) => sum + entry.amount, 0)),
     committedCount: budget.expenses.filter((entry) => entry.status === "committed").length,
+    expectedIncome: income.expected,
+    receivedIncome: income.received,
+    cashPosition: balance.cashPosition,
+    projectedPosition: balance.projectedPosition,
     updatedAt: Math.floor(now / 1000),
     blocks: nativeWidgetBlocks(budget),
   };

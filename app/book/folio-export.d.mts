@@ -1,6 +1,6 @@
 import type {Budget} from './model.mjs';
 import type {Plan} from './library-model.mjs';
-export type Snapshot=Record<'Nodes'|'Entries'|'Relationships'|'Totals'|'Windows'|'Audit'|'Reconciliation'|'Carryover',Record<string,string|number>[]>;
+export type Snapshot=Record<'Nodes'|'Entries'|'Income'|'Relationships'|'Totals'|'Balance'|'Windows'|'Audit'|'Reconciliation'|'Carryover',Record<string,string|number>[]>;
 export const financeExportSchema:string;
 export function sha256Hex(text:string):string;
 export function exportChecksum(snapshot:Snapshot):string;

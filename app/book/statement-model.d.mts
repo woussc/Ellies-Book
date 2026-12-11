@@ -1,4 +1,4 @@
-import type { Expense } from "./model.mjs";
+import type { Expense, IncomeEntry } from "./model.mjs";
 import type { Library } from "./library-model.mjs";
 export type StatementAccount = { id: string; label: string };
 export type StatementRow = {
@@ -16,7 +16,7 @@ export type StatementRow = {
   direction: "out" | "in" | "transfer" | "unknown";
   checked: boolean;
   categoryId: string;
-  decision: "new" | "match" | "link" | "skip";
+  decision: "new" | "match" | "link" | "skip" | "income";
   separate?: boolean;
   matchId?: string;
   matchProjectId?: string;
@@ -34,9 +34,9 @@ export type StatementItem = {
   sourceId: string;
   bankId?: string;
   key: string;
-  kind: "new" | "match" | "link";
-  before: Expense | null;
-  after: Expense;
+  kind: "new" | "match" | "link" | "income";
+  before: Expense | IncomeEntry | null;
+  after: Expense | IncomeEntry;
 };
 export type StatementBatch = {
   dependsOn?: string[];
@@ -64,11 +64,17 @@ export type StatementCandidate = Expense & {
   period: string;
   exactAmount: boolean;
 };
+export type IncomeStatementCandidate = IncomeEntry & {
+  projectId: string;
+  period: string;
+  exactAmount: boolean;
+};
 export type StatementReview = {
   id: string;
   state: "ready" | "needs" | "already" | "left";
   reason: string;
   candidates: StatementCandidate[];
+  incomeCandidates: IncomeStatementCandidate[];
 };
 export function reviewStatement(
   library: Library,

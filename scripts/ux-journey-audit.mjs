@@ -73,7 +73,7 @@ journeys.push(await runJourney(browser,'add-expected-income',async({page,click})
  await page.getByPlaceholder('e.g. November salary').fill('December invoice');
  await page.getByLabel('Income amount').fill('800');
  await page.getByPlaceholder('e.g. Salary or freelance').fill('Freelance');
- await click(page.getByRole('radio',{name:/Expected/}));
+ // Expected is the default status; selecting it again is not a decision click.
  await click(page.getByRole('button',{name:'Add income',exact:true}).last());
  await page.waitForSelector('text=December invoice',{timeout:5000});
 }));

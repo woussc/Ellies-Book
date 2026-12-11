@@ -50,6 +50,10 @@ export interface NativeBudgetSnapshot {
   committed: number;
   planned: number;
   committedCount: number;
+  expectedIncome: number;
+  receivedIncome: number;
+  cashPosition: number;
+  projectedPosition: number;
   updatedAt: number;
   blocks: NativeWidgetBlock[];
 }

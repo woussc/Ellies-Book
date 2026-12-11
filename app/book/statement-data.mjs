@@ -48,11 +48,11 @@ export function validateStatementData(budget) {
         !statementText(i.period) ||
         !statementText(i.sourceId, 150) ||
         !statementText(i.key, 400) ||
-        !["new", "match", "link"].includes(i.kind) ||
+        !["new", "match", "link", "income"].includes(i.kind) ||
         !i.after ||
         i.after.id !== i.entryId ||
-        (i.kind !== "new" && !i.before) ||
-        (i.kind === "new" && i.before !== null)
+        (!["new", "income"].includes(i.kind) && !i.before) ||
+        (["new", "income"].includes(i.kind) && i.before !== null)
       )
         fail();
   }

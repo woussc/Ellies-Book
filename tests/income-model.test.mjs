@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {balanceProfile,blankBudget,exampleBudget,incomeTotals,parseBook,serializeBook,totals,validateBudget} from '../app/book/model.mjs';
-import {openPeriod} from '../app/book/repeat-model.mjs';
 import {addIncome,advanceIncome,editIncome,removeIncome} from '../app/book/income-model.mjs';
+import {openPeriod} from '../app/book/repeat-model.mjs';
+import {recordProjectActivity} from '../app/book/activity-model.mjs';
 
 test('income entries are an explicit audited ledger separate from expenses',()=>{
  const original=exampleBudget(),expenseFacts=JSON.stringify(original.expenses),expenseTotals=totals(original);
@@ -80,4 +81,16 @@ test('income entries remain period-scoped when navigating budget periods',()=>{
  const back=openPeriod(december,'2026-11');
  assert.equal(back.incomeEntries.length,1);
  assert.equal(back.incomeEntries[0].id,'salary-nov');
+});
+test('income edits produce visible Income activity rather than only project events',()=>{
+ const beforeBook=exampleBudget();
+ const afterBook=addIncome(beforeBook,{id:'salary-nov',source:'Employer',description:'November salary',amount:4200,status:'received',date:'2026-11-01'});
+ const activity=recordProjectActivity(beforeBook,afterBook,'Avery').activity.events.at(-1);
+ assert.equal(activity.category,'Income');
+ assert.equal(activity.verb,'added');
+ assert.match(activity.after,/November salary · Received · \$4,200\.00 · Employer/);
+ const received=advanceIncome(addIncome(beforeBook,{id:'invoice',description:'Invoice',amount:800,status:'expected',date:'2026-11-02'}),'invoice');
+ const changed=recordProjectActivity(beforeBook,received,'Avery').activity.events.at(-1);
+ assert.equal(changed.category,'Income');
+ assert.match(changed.after,/Received · \$800\.00/);
 });

@@ -80,6 +80,11 @@ export default function IncomePage({ budget, setBudget, notify }: Props) {
     };
     try {
       const next = editingId ? editIncome(budget, editingId, input) : addIncome(budget, input);
+      if (next === budget) {
+        notify('No income changes to save.', 'info');
+        closeForm();
+        return;
+      }
       const saved = setBudget(next);
       notify(saved ? `Income ${editingId ? 'updated' : 'saved'}.` : 'Income changed on this page only. Download a book backup before leaving.', saved ? 'success' : 'error');
       closeForm();
@@ -121,6 +126,8 @@ export default function IncomePage({ budget, setBudget, notify }: Props) {
       <div className="income-metrics">
         <BalanceMetric label="Received income" value={balance.receivedIncome} hint="Cash in" tone="received"/>
         <BalanceMetric label="Expected income" value={balance.expectedIncome} hint="Not cash yet" tone="expected"/>
+        <BalanceMetric label="Approved budget" value={balance.approvedBudget} hint="Spending authority" tone="budget"/>
+        <BalanceMetric label="Allocated budget" value={balance.allocatedBudget} hint="Assigned to categories" tone="budget"/>
         <BalanceMetric label="Paid expenditure" value={balance.paidSpend} hint="Money out" tone="paid"/>
         <BalanceMetric label="Committed" value={balance.committedSpend} hint="Still to pay" tone="committed"/>
         <BalanceMetric label="Planned" value={balance.plannedSpend} hint="Estimates only" tone="planned"/>

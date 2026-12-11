@@ -45,6 +45,18 @@ export function recordProjectActivity(previous, next, actor) {
         verb: old ? entry ? "changed" : "removed" : "added",
         before: entrySummary(old, was), after: entrySummary(entry, now) });
     }
+    const oldIncome = byId(before.incomeEntries ?? []);
+    const incomeEntries = byId(current.incomeEntries ?? []);
+    const incomeSummary = (entry) => entry
+      ? [entry.description, titleCase(entry.status), money(entry.amount), entry.source, entry.stream, entry.date, entry.notes ? "Note" : ""].filter(Boolean).join(" · ")
+      : "";
+    for (const key of new Set([...oldIncome.keys(), ...incomeEntries.keys()])) {
+      const old = oldIncome.get(key), entry = incomeEntries.get(key);
+      if (same(old, entry)) continue;
+      add({ category: "Income", subject: entry?.description ?? old.description,
+        verb: old ? entry ? "changed" : "removed" : "added",
+        before: incomeSummary(old), after: incomeSummary(entry) });
+    }
     for (const key of new Set([...oldCategories.keys(), ...categories.keys()])) {
       const old = oldCategories.get(key), category = categories.get(key);
       if (same(old, category)) continue;

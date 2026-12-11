@@ -228,7 +228,7 @@ test("a mixed statement import records the Paid link alongside the new entry", (
   ], { id: "mixed" }));
   const saved = project(next);
   assert.ok(saved.activity.events.some(e => e.verb === "added" && e.subject === "Water"));
-  assert.ok(saved.activity.events.some(e => e.detail === "Statement import: 1 entries added, 0 marked Paid, 1 linked to Paid."));
+  assert.ok(saved.activity.events.some(e => e.detail === "Statement import: 1 expenses added, 0 income entries added, 0 marked Paid, 1 linked to Paid."));
   assert.ok(!saved.activity.events.some(e => e.verb === "recorded"));
 });
 
@@ -430,4 +430,40 @@ test("a repeating match changes the imported occurrence only, including after pe
     "committed",
   );
   assert.equal(project(undone).expenses[0].status, "planned");
+});
+test('reviewed money-in rows import as received income and undo removes only that income', () => {
+  const incomeRow = row({
+    id: "income-row",
+    direction: "in",
+    decision: "income",
+    description: "ACME PAYROLL",
+    payee: "Acme",
+    amount: 1200,
+    categoryId: "",
+    sourceId: "d".repeat(64) + ":1",
+  });
+  const req = request([incomeRow]);
+  const l = setup();
+  const review = reviewStatement(l, req)[0];
+  assert.equal(review.state, "ready");
+  assert.equal(review.reason, "New Received income entry.");
+  const next = applyStatement(l, req);
+  assert.equal(project(next).expenses.length, 0);
+  assert.equal(project(next).incomeEntries.length, 1);
+  assert.equal(project(next).incomeEntries[0].status, "received");
+  assert.equal(project(next).incomeEntries[0].amount, 1200);
+  assert.equal(project(next).incomeEntries[0].source, "Acme");
+  assert.equal(project(next).statementImports.batches[0].items[0].kind, "income");
+  assert.deepEqual(parseBook(serializeBook(project(next))), project(next));
+  const undone = undoStatement(next, "project", "batch-1");
+  assert.equal(project(undone).incomeEntries.length, 0);
+  assert.equal(reviewStatement(undone, request([incomeRow], { id: "again" }))[0].state, "ready");
+});
+test('money-in rows require an explicit income choice and duplicate-looking income requires confirmation', () => {
+  const base = row({ direction: "in", sourceId: "e".repeat(64) + ":1", categoryId: "" });
+  assert.equal(reviewStatement(setup(), request([base]))[0].state, "left");
+  let imported = applyStatement(setup(), request([{ ...base, decision: "income" }]));
+  const duplicate = { ...base, id: "duplicate", sourceId: "e".repeat(64) + ":2", decision: "income" };
+  assert.equal(reviewStatement(imported, request([duplicate], { id: "second" }))[0].state, "needs");
+  assert.equal(reviewStatement(imported, request([{ ...duplicate, separate: true }], { id: "second" }))[0].state, "ready");
 });
