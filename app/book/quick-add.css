@@ -393,7 +393,7 @@
 }
 
 @media print {
-  .quick-add-snackbar, .quick-add-dialog { display: none !important; }
+  .quick-add-snackbar, .quick-add-dialog, .quick-add-floating { display: none !important; }
 }
 
 .quick-add-floating {

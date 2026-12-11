@@ -13,6 +13,7 @@ test('income is a primary destination while activity stays visible and quick add
  assert.match(app,/quick-add-floating/);
  assert.match(css,/@media \(max-width: 1024px\)[\s\S]*\.quick-add-floating[\s\S]*position: fixed/);
  assert.match(css,/grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+ assert.match(css,/@media print[\s\S]*\.quick-add-floating[\s\S]*display: none/);
 });
 
 test('income page renders balance semantics and explicit audited actions',()=>{
