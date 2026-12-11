@@ -160,3 +160,17 @@ test('policy enforces project dates, allocation room, note append and one-time a
  assert.match(applied.budget.expenses.find(item=>item.id===entry.id).notes,/Existing note/);
  assert.throws(()=>applyApprovedAgentProposal(applied.budget,approved),/already been applied/);
 });
+
+test('operations cannot claim unsaved notes on categories allocations or shells',()=>{
+ const budget=blankBudget('Household');
+ for(const operation of [
+  {type:'createProjectShell',name:'Shell',total:100,period:'2027-01',startDate:'2027-01-01',endDate:'2027-01-31',note:'not saved'},
+  {type:'createCategory',name:'Pets',note:'not saved'},
+  {type:'assignAllocation',categoryId:'category-1',amount:10,note:'not saved'},
+  {type:'createRepeatRuleDraft',description:'Rent',amount:100,categoryId:'category-1',frequency:'monthly',note:'not saved'},
+ ]){
+  const proposal=validateAndNormalizeAgentProposal(operation.type==='createProjectShell'?budget:exampleBudget(),{...validInput(),operations:[operation]},'2026-11-20T12:00:00.000Z');
+  assert.equal(proposal.validation.valid,false,operation.type);
+  assert.match(JSON.stringify(proposal.validation.errors),/not allowed/);
+ }
+});

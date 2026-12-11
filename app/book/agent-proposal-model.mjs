@@ -20,12 +20,12 @@ const compactId=prefix=>`${prefix}${String(parseInt(crypto.randomUUID().replaceA
 const clone=value=>JSON.parse(JSON.stringify(value));
 const secretKey=key=>/secret|token|api[-_ ]?key|authorization|password/i.test(key);
 const operationKeys={
- createProjectShell:['name','profile','period','total','startDate','endDate','note'],
- createCategory:['name','amount','owner','glCode','note'],
- assignAllocation:['categoryId','categoryName','amount','note'],
+ createProjectShell:['name','profile','period','total','startDate','endDate'],
+ createCategory:['name','amount','owner','glCode'],
+ assignAllocation:['categoryId','categoryName','amount'],
  createPlannedExpense:['description','amount','date','categoryId','categoryName','payee','notes','status'],
  createExpectedIncome:['description','amount','date','source','stream','notes','status'],
- createRepeatRuleDraft:['description','amount','categoryId','categoryName','frequency','startDate','endDate','note'],
+ createRepeatRuleDraft:['description','amount','categoryId','categoryName','frequency','startDate','endDate'],
  suggestBoardLayout:['layout','reason'],
  attachNote:['targetType','targetId','note'],
  createReceiptExtractionDraft:['vendor','date','total','currency','tax','lineItems','paymentStatus','confidence','evidenceSpans','notes'],
@@ -80,7 +80,7 @@ function validateOperation(budget,operation,index){
   if(!text(operation.name,100))errors.push(schemaError(`${path}.name`,'Enter a category name up to 100 characters.'));
   if(budget.categories.some(item=>item.name.trim().toLowerCase()===String(operation.name??'').trim().toLowerCase()))errors.push(schemaError(`${path}.name`,'This category already exists.'));
   if(operation.amount!==undefined&&!moneyValue(operation.amount))errors.push(schemaError(`${path}.amount`,'Enter a valid exact-cent allocation.'));
-  if(!optionalText(operation.owner,100)||!optionalText(operation.glCode,50)||!optionalText(operation.note,500))errors.push(schemaError(path,'Keep category text fields within their portable length limits.'));
+  if(!optionalText(operation.owner,100)||!optionalText(operation.glCode,50))errors.push(schemaError(path,'Keep category text fields within their portable length limits.'));
  } else if(type==='assignAllocation'){
   category(budget,operation,path,errors);
   if(!moneyValue(operation.amount))errors.push(schemaError(`${path}.amount`,'Enter a valid exact-cent allocation.'));
