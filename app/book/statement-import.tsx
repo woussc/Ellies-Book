@@ -33,15 +33,17 @@ const plural = (n: number, one: string, many: string) =>
 function PaidSummary({
   added,
   matched,
+  partial = 0,
   linked,
   amount,
 }: {
   added: number;
   matched: number;
+  partial?: number;
   linked: number;
   amount: number;
 }) {
-  if (!added && !matched && !linked) return null;
+  if (!added && !matched && !partial && !linked) return null;
   return (
     <>
       <p>
@@ -50,6 +52,17 @@ function PaidSummary({
           matched,
           "existing bill marked Paid",
           "existing bills marked Paid",
+        )}
+        {partial > 0 && (
+          <>
+            {" "}
+            ·{" "}
+            {plural(
+              partial,
+              "partial payment matched",
+              "partial payments matched",
+            )}
+          </>
         )}{" "}
         · {linked} linked to Paid
       </p>
@@ -1125,48 +1138,74 @@ export default function StatementImport({
                     <div className="statement-matches">
                       <h3>Could one of these be this payment?</h3>
                       <p className="hint">
-                        A match marks an open bill Paid. An existing Paid
+                        A full match marks an open bill Paid; a smaller payment
+                        keeps the remaining balance open. An existing Paid
                         payment is linked, never added again.
                       </p>
-                      {checked.candidates.slice(0, 12).map((c) => (
-                        <div
-                          className="statement-match"
-                          key={c.projectId + c.period + c.id}
-                        >
-                          <span>
-                            <strong>{c.description}</strong>
-                            <br />
-                            {money(c.amount)} · {c.status} · {c.date} ·{" "}
-                            {c.period}
-                          </span>
-                          <button
-                            className="secondary"
-                            disabled={
-                              !c.exactAmount ||
-                              (c.status !== "paid" &&
-                                (c.projectId !== budget.id ||
-                                  c.period !== periodId(budget)))
-                            }
-                            onClick={() =>
-                              patch({
-                                decision:
-                                  c.status === "paid" ? "link" : "match",
-                                matchId: c.id,
-                                matchProjectId: c.projectId,
-                                matchPeriod: c.period,
-                              })
-                            }
+                      {checked.candidates.slice(0, 12).map((c) => {
+                        const isSelected =
+                          selected.matchId === c.id &&
+                          selected.matchProjectId === c.projectId &&
+                          selected.matchPeriod === c.period;
+                        const inDestination =
+                          c.projectId === budget.id &&
+                          c.period === periodId(budget);
+                        const remainingAmount =
+                          (Math.round(c.amount * 100) -
+                            Math.round(selected.amount * 100)) /
+                          100;
+                        return (
+                          <div
+                            className="statement-match"
+                            key={c.projectId + c.period + c.id}
                           >
-                            {!c.exactAmount
-                              ? "Amount differs"
-                              : selected.matchId === c.id
-                                ? "Selected"
-                                : c.status === "paid"
-                                  ? "Same Paid payment"
-                                  : "Mark this bill Paid"}
-                          </button>
-                        </div>
-                      ))}
+                            <span>
+                              <strong>{c.description}</strong>
+                              <br />
+                              {money(c.amount)} · {c.status} · {c.date} ·{" "}
+                              {c.period}
+                              {c.partialAmount && inDestination && (
+                                <>
+                                  <br />
+                                  <small>
+                                    Keeps {money(remainingAmount)} open as{" "}
+                                    {c.status === "planned"
+                                      ? "Planned"
+                                      : "Committed"}
+                                  </small>
+                                </>
+                              )}
+                            </span>
+                            <button
+                              className="secondary"
+                              aria-pressed={isSelected}
+                              disabled={
+                                (!c.exactAmount && !c.partialAmount) ||
+                                (c.status !== "paid" && !inDestination)
+                              }
+                              onClick={() =>
+                                patch({
+                                  decision:
+                                    c.status === "paid" ? "link" : "match",
+                                  matchId: c.id,
+                                  matchProjectId: c.projectId,
+                                  matchPeriod: c.period,
+                                })
+                              }
+                            >
+                              {!c.exactAmount && !c.partialAmount
+                                ? "Amount differs"
+                                : isSelected
+                                  ? "Selected"
+                                  : c.status === "paid"
+                                    ? "Same Paid payment"
+                                    : c.partialAmount
+                                      ? "Match partial payment"
+                                      : "Mark this bill Paid"}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                   <label className="statement-check">
@@ -1327,7 +1366,27 @@ export default function StatementImport({
               matched={
                 rows.filter(
                   (r, i) =>
-                    review[i].state === "ready" && r.decision === "match",
+                    review[i].state === "ready" &&
+                    r.decision === "match" &&
+                    !review[i].candidates.find(
+                      (c) =>
+                        c.id === r.matchId &&
+                        c.projectId === r.matchProjectId &&
+                        c.period === r.matchPeriod,
+                    )?.partialAmount,
+                ).length
+              }
+              partial={
+                rows.filter(
+                  (r, i) =>
+                    review[i].state === "ready" &&
+                    r.decision === "match" &&
+                    !!review[i].candidates.find(
+                      (c) =>
+                        c.id === r.matchId &&
+                        c.projectId === r.matchProjectId &&
+                        c.period === r.matchPeriod,
+                    )?.partialAmount,
                 ).length
               }
               linked={
@@ -1391,7 +1450,14 @@ export default function StatementImport({
           <h2>Your transactions are in place.</h2>
           <PaidSummary
             added={result.items.filter((i) => i.kind === "new").length}
-            matched={result.items.filter((i) => i.kind === "match").length}
+            matched={
+              result.items.filter((i) => i.kind === "match" && !i.remaining)
+                .length
+            }
+            partial={
+              result.items.filter((i) => i.kind === "match" && !!i.remaining)
+                .length
+            }
             linked={result.items.filter((i) => i.kind === "link").length}
             amount={
               result.items
