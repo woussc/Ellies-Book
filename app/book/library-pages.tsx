@@ -311,6 +311,7 @@ export function BookSetup({
       </div>
       {aiOpen && <AgentInputSheet
         budget={blankBudget(profile)}
+        requireProjectShell
         initialPrompt={`Create a complete ${profile.toLowerCase()} project shell for ${book?.name ?? name}. Include createProjectShell first, then concise category allocations, planned spending and expected income drafts appropriate for an average user. Use exact USD amounts and dates in the next monthly period.`}
         onClose={() => setAiOpen(false)}
         onApply={(project) => {

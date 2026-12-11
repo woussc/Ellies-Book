@@ -106,7 +106,7 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(pbx, /FenuWidgets\/PrivacyInfo\.xcprivacy|PrivacyInfo\.xcprivacy in Resources/, "widget privacy manifest must be included in the extension bundle");
 
   const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
-  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus"]) {
+  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "saveSecret", "readSecret", "deleteSecret", "aiRequest"]) {
     assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
   }
   assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
@@ -114,6 +114,9 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "configurable board-block widgets must refresh when the book syncs");
   assert.match(plugin, /NWListener/, "the native MCP connector must use a real network listener");
   assert.match(plugin, /authorization.*Bearer/, "MCP connections must require the Keychain-backed bearer token");
+  assert.match(plugin, /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/, "provider secrets must stay in this-device-only Keychain storage");
+  assert.match(plugin, /URLSession\.shared\.dataTask/, "native AI provider requests must use local URLSession networking without a server proxy");
+  assert.doesNotMatch(plugin, /print\(.*secret|NSLog\(.*secret/i, "native provider secrets must not be logged");
   assert.match(plugin, /resumeIfNeeded/, "the MCP connector must resume after a foreground return");
   const scene = fs.readFileSync(path.join(ROOT, "ios/App/App/SceneDelegate.swift"), "utf8");
   assert.match(scene, /sceneDidEnterBackground[\s\S]*pauseForBackground/, "scene lifecycle must pause the MCP listener in background");

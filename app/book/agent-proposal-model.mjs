@@ -203,7 +203,7 @@ export function agentProposalApplicationPlan(budget,proposal){
 }
 
 const nextCategoryId=categories=>{
- let index=categories.length+1;
+ let index=0;
  while(categories.some(category=>category.id===`category-${index}`))index++;
  return `category-${index}`;
 };

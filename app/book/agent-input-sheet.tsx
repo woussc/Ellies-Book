@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Budget } from "./model.mjs";
 import type { AgentProposal } from "./agent-proposal-model.mjs";
 import type { AiProviderProfile } from "./ai-provider-model.mjs";
-import { normalizeAiProviderProfile, validateAiProviderProfile } from "./ai-provider-model.mjs";
+import { aiProviderRequest, normalizeAiProviderProfile, validateAiProviderProfile } from "./ai-provider-model.mjs";
 import { buildAgentInputRequest, generateAgentProposal } from "./agent-input-model.mjs";
 import { agentProposalApplicationPlan, applyApprovedAgentProposal, reviewAgentProposal } from "./agent-proposal-model.mjs";
 import { deleteNativeSecret, nativeAiFetch, nativeSystemAvailable, readNativeSecret, saveNativeSecret } from "./native-system";
@@ -25,8 +25,19 @@ type ProviderDraft = {
   visionEnabled: boolean;
   persistKey: boolean;
   key: string;
+  headersText: string;
 };
-const blankProvider = (): ProviderDraft => ({ name: "", kind: "openai-compatible", endpoint: "", model: "", visionEnabled: false, persistKey: false, key: "" });
+const blankProvider = (): ProviderDraft => ({ name: "", kind: "openai-compatible", endpoint: "", model: "", visionEnabled: false, persistKey: false, key: "", headersText: "" });
+function parseHeaders(text: string) {
+  const headers: Record<string, string> = {};
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    const split = line.indexOf(":");
+    if (split < 1) throw new Error("Use one custom header per line as Name: value.");
+    headers[line.slice(0, split).trim()] = line.slice(split + 1).trim();
+  }
+  return headers;
+}
 
 function loadProfiles(): AiProviderProfile[] {
   if (typeof window === "undefined") return [];
@@ -72,8 +83,9 @@ function operationSummary(operation: Record<string, unknown>) {
   return `${type.replace(/([A-Z])/g, " $1").toLowerCase()}${subject ? `: ${subject}` : ""}${amount}`;
 }
 
-export default function AgentInputSheet({ budget, onClose, onApply, initialPrompt = "" }: { budget: Budget; onClose: () => void; onApply: (budget: Budget, applied: string[], skipped: unknown[]) => void; initialPrompt?: string }) {
+export default function AgentInputSheet({ budget, onClose, onApply, initialPrompt = "", requireProjectShell = false }: { budget: Budget; onClose: () => void; onApply: (budget: Budget, applied: string[], skipped: unknown[]) => void; initialPrompt?: string; requireProjectShell?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const proposalRef = useRef<HTMLElement>(null);
   const [profiles, setProfiles] = useState<AiProviderProfile[]>(loadProfiles);
   const [selectedId, setSelectedId] = useState(() => loadProfiles()[0]?.id ?? "");
   const selected = profiles.find((profile) => profile.id === selectedId) ?? profiles[0];
@@ -96,17 +108,29 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
     return () => { live = false; clearTimeout(clear); };
   }, [selected]);
 
+  useEffect(() => {
+    if (generated) proposalRef.current?.scrollIntoView({ block: "start" });
+  }, [generated]);
+
   const preview = (() => {
     try { return buildAgentInputRequest(budget, prompt || "Describe the board you want.", scope); }
+    catch { return null; }
+  })();
+  const exactPayload = (() => {
+    if (!preview || !selected) return null;
+    try { return aiProviderRequest(selected, "", preview.messages, { json: true, maxTokens: 1800 }); }
     catch { return null; }
   })();
 
   async function addProvider() {
     setError(""); setMessage("");
-    const validation = validateAiProviderProfile(providerDraft);
+    let customHeaders: Record<string, string> = {};
+    try { customHeaders = parseHeaders(providerDraft.headersText); }
+    catch (problem) { setError(problem instanceof Error ? problem.message : "Custom headers are invalid."); return; }
+    const validation = validateAiProviderProfile({ ...providerDraft, customHeaders });
     if (!validation.valid) { setError(validation.errors[0]); return; }
     try {
-      const profile = normalizeAiProviderProfile({ ...providerDraft, key: undefined });
+      const profile = normalizeAiProviderProfile({ ...providerDraft, customHeaders, key: undefined });
       const next = [...profiles.filter((item) => item.id !== profile.id), profile];
       saveProfiles(next);
       if (providerDraft.key) await storeProviderKey(profile, providerDraft.key);
@@ -129,7 +153,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       const key = await readProviderKey(selected, keyInput);
       if (!key && selected.kind !== "local-http") throw new Error("Enter the provider key. It is used only for this device’s provider request.");
       if (keyInput) await storeProviderKey(selected, keyInput);
-      const result = await generateAgentProposal({ budget, prompt, scope, provider: selected, key, fetcher: nativeAiFetch as typeof fetch });
+      const result = await generateAgentProposal({ budget, prompt, scope, provider: selected, key, fetcher: nativeAiFetch as typeof fetch, requireProjectShell });
       setGenerated(result);
       setMessage(result.proposal.validation?.valid
         ? `Proposal ready. About ${result.responseMetrics.approxInputTokens} input tokens were sent.`
@@ -156,10 +180,17 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
     setBusy(true); setError("");
     try {
       const result = applyApprovedAgentProposal(budget, generated.proposal);
-      onApply(result.budget, result.applied, result.skipped);
+      setGenerated(null);
       dialog.current?.close();
+      onApply(result.budget, result.applied, result.skipped);
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not apply this proposal."); setBusy(false); }
   }
+
+  const approvedPlan = (() => {
+    if (!generated || generated.proposal.reviewState !== "approved") return null;
+    try { return { items: agentProposalApplicationPlan(budget, generated.proposal), error: "" }; }
+    catch (problem) { return { items: [], error: problem instanceof Error ? problem.message : "This proposal no longer matches the current book." }; }
+  })();
 
   return <dialog ref={dialog} className="ai-sheet agent-input-sheet" aria-labelledby="agent-input-title" onClose={onClose}>
     <div className="ai-sheet-heading">
@@ -195,6 +226,8 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
           <label className="field">Model<input maxLength={120} value={providerDraft.model} onChange={(event) => setProviderDraft({ ...providerDraft, model: event.target.value })} placeholder="e.g. gpt-4.1-mini"/></label>
           <label className="field">Provider key<input type="password" autoComplete="off" value={providerDraft.key} onChange={(event) => setProviderDraft({ ...providerDraft, key: event.target.value })} placeholder="Optional for local models"/></label>
         </div>
+        <label className="field">Custom headers (optional)<textarea rows={2} maxLength={1000} value={providerDraft.headersText} onChange={(event) => setProviderDraft({ ...providerDraft, headersText: event.target.value })} placeholder={"OpenAI-Organization: org-example\nX-Provider-Region: local"}/></label>
+        <p className="hint">Do not put Authorization, API keys or tokens here; use the provider key field.</p>
         <div className="agent-checks">
           <label><input type="checkbox" checked={providerDraft.visionEnabled} onChange={(event) => setProviderDraft({ ...providerDraft, visionEnabled: event.target.checked })}/> Vision-capable receipts</label>
           <label><input type="checkbox" checked={providerDraft.persistKey} onChange={(event) => setProviderDraft({ ...providerDraft, persistKey: event.target.checked })}/> Remember key on this device</label>
@@ -212,14 +245,14 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
           <option value="entries">Summary + recent entries</option>
           <option value="notes">Summary + entries + notes</option>
         </select></label>
-        <div className="agent-payload"><span>Payload preview</span><strong>{preview ? `${preview.payloadBytes.toLocaleString()} bytes` : "Not ready"}</strong><small>{preview ? `≈${Math.ceil(preview.payloadBytes / 4).toLocaleString()} tokens before the provider answer` : "Enter a request"}</small></div>
+        <div className="agent-payload"><span>Payload preview</span><strong>{exactPayload ? `${exactPayload.bytes.toLocaleString()} bytes` : "Not ready"}</strong><small>{exactPayload ? `≈${Math.ceil(exactPayload.bytes / 4).toLocaleString()} tokens before the provider answer` : "Enter a request"}</small></div>
       </div>
-      {preview && <details className="agent-context-preview"><summary>See exactly what will be sent</summary><textarea readOnly rows={10} value={`${preview.system}\n\n${preview.user}`}/></details>}
+      {exactPayload && <details className="agent-context-preview"><summary>See exactly what will be sent</summary><textarea readOnly rows={10} value={typeof exactPayload.init.body === "string" ? exactPayload.init.body : ""}/></details>}
       <p className="hint">Policy: proposals only; no delete, overwrite, direct write, paid/received transitions or auto-approval.</p>
       <button type="button" className="primary" disabled={busy || !selected || !prompt.trim()} onClick={() => void generate()}>{busy ? "Generating…" : "Generate proposal"}</button>
     </section>
 
-    {generated && <section className="agent-proposal" aria-labelledby="agent-proposal-title">
+    {generated && <section ref={proposalRef} className="agent-proposal" aria-labelledby="agent-proposal-title">
       <div className="agent-section-head">
         <h3 id="agent-proposal-title">Proposal review</h3>
         <span>{generated.proposal.id} · expires {new Date(generated.proposal.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
@@ -235,7 +268,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       </ol>
       {generated.proposal.validation?.warnings?.length ? <div className="agent-warnings"><h4>Warnings</h4><ul>{generated.proposal.validation.warnings.map((warning, index) => <li key={index}>{typeof warning === "object" && warning && "message" in warning ? String(warning.message) : String(warning)}</li>)}</ul></div> : null}
       {generated.proposal.validation?.errors?.length ? <div className="error" role="alert"><h4>Policy errors</h4><ul>{generated.proposal.validation.errors.map((validationError, index) => <li key={index}>{typeof validationError === "object" && validationError && "message" in validationError ? String(validationError.message) : String(validationError)}</li>)}</ul><p>Nothing can be applied while these errors remain.</p></div> : null}
-      {generated.proposal.reviewState === "approved" && <div className="agent-apply-plan"><h4>Final application check</h4><p>Fenu will apply only the operations listed below. Draft-only operations remain visible but unsaved.</p><ol>{agentProposalApplicationPlan(budget, generated.proposal).map((item) => <li key={String((item as Record<string, unknown>).operationId)}>{String((item as Record<string, unknown>).summary)} · {String((item as Record<string, unknown>).mutatesFinancialRecords) === "true" ? "financial draft" : "no automatic write"}</li>)}</ol></div>}
+      {generated.proposal.reviewState === "approved" && approvedPlan && <div className="agent-apply-plan"><h4>Final application check</h4>{approvedPlan.error ? <p role="alert">{approvedPlan.error}</p> : <><p>Fenu will apply only the operations listed below. Draft-only operations remain visible but unsaved.</p><ol>{approvedPlan.items.map((item) => <li key={String((item as Record<string, unknown>).operationId)}>{String((item as Record<string, unknown>).summary)} · {String((item as Record<string, unknown>).mutatesFinancialRecords) === "true" ? "financial draft" : "no automatic write"}</li>)}</ol></>}</div>}
       <div className="ai-sheet-actions">
         {generated.proposal.reviewState === "proposed" && generated.proposal.validation?.valid && <button type="button" className="primary" onClick={approveProposal}>Approve proposal</button>}
         {generated.proposal.reviewState === "approved" && <button type="button" className="primary" disabled={busy} onClick={applyProposal}>{busy ? "Applying…" : "Apply proposal"}</button>}

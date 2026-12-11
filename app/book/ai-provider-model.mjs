@@ -4,6 +4,7 @@ const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const text=(value,length)=>typeof value==='string'&&value.trim().length>0&&value.length<=length;
 const cleanHeaderName=value=>/^[A-Za-z0-9-]{1,80}$/.test(value);
 const cleanHeaderValue=value=>typeof value==='string'&&value.length<=500&&!/[\r\n]/.test(value);
+const secretHeader=value=>/authorization|api[-_]?key|secret|token|password/i.test(value);
 const privateHost=host=>{
  const lower=host.toLowerCase();
  if(['localhost','127.0.0.1','::1','[::1]'].includes(lower)||lower.endsWith('.local'))return true;
@@ -32,7 +33,7 @@ export function validateAiProviderProfile(input){
  if(!endpoint.valid)errors.push(endpoint.error);
  if(!text(input?.model,120))errors.push('Enter the model name.');
  if(input?.visionEnabled!==undefined&&typeof input.visionEnabled!=='boolean')errors.push('Vision support must be yes or no.');
- if(input?.customHeaders!==undefined&&(!object(input.customHeaders)||Object.entries(input.customHeaders).some(([key,value])=>!cleanHeaderName(key)||!cleanHeaderValue(value))))errors.push('Custom headers must be short header names and values without line breaks.');
+ if(input?.customHeaders!==undefined&&(!object(input.customHeaders)||Object.entries(input.customHeaders).some(([key,value])=>!cleanHeaderName(key)||!cleanHeaderValue(value)||secretHeader(key))))errors.push('Custom headers must be short non-secret header names and values without line breaks. Provider keys belong in the key field.');
  if(input?.persistKey!==undefined&&typeof input.persistKey!=='boolean')errors.push('Key persistence must be explicit yes or no.');
  return {valid:!errors.length,errors};
 }
@@ -81,8 +82,29 @@ export function aiProviderResponseText(profile,payload){
  throw new Error('The provider response did not contain text. Check the endpoint and model compatibility.');
 }
 export async function callAiProvider(profile,key,messages,options={},fetcher=fetch){
- const request=aiProviderRequest(profile,key,messages,options),response=await fetcher(request.url,request.init);
- const textBody=await response.text();
+ const request=aiProviderRequest(profile,key,messages,options),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),options.timeoutMs??45000);
+ let response;
+ try{response=await fetcher(request.url,{...request.init,signal:controller.signal});}
+ catch(error){clearTimeout(timeout);throw error instanceof Error&&error.name==='AbortError'?new Error('The AI provider did not answer within 45 seconds.'):error;}
+ clearTimeout(timeout);
+ const maxResponseBytes=options.maxResponseBytes??200000,declared=Number(response.headers?.get?.('content-length')??0);
+ if(declared>maxResponseBytes)throw new Error('The provider response is too large for a bounded budget proposal.');
+ let textBody;
+ if(response.body?.getReader){
+  const reader=response.body.getReader(),chunks=[];let size=0;
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.byteLength;chunks.push(value);
+   if(size>maxResponseBytes){await reader.cancel().catch(()=>{});throw new Error('The provider response is too large for a bounded budget proposal.');}
+  }
+  const combined=new Uint8Array(size);let offset=0;
+  for(const chunk of chunks){combined.set(chunk,offset);offset+=chunk.byteLength;}
+  textBody=new TextDecoder().decode(combined);
+ }else{
+  textBody=await response.text();
+  if(new TextEncoder().encode(textBody).length>maxResponseBytes)throw new Error('The provider response is too large for a bounded budget proposal.');
+ }
  let payload;
  try{payload=JSON.parse(textBody);}catch{throw new Error(`The provider returned a non-JSON response (${response.status}).`);}
  if(!response.ok)throw new Error(payload?.error?.message??payload?.message??`The provider request failed (${response.status}).`);

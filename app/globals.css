@@ -3155,3 +3155,13 @@ body::before {
   .agent-section-head { align-items: flex-start; }
   .income-heading-actions { flex-wrap: wrap; }
 }
+.agent-checks input[type="checkbox"] {
+  flex: 0 0 20px;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  accent-color: var(--accent);
+}

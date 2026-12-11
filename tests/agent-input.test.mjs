@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {exampleBudget} from '../app/book/model.mjs';
-import {normalizeAiProviderProfile, validateAiEndpoint, validateAiProviderProfile, aiProviderRequest, aiProviderResponseText} from '../app/book/ai-provider-model.mjs';
+import {normalizeAiProviderProfile, validateAiEndpoint, validateAiProviderProfile, aiProviderRequest, aiProviderResponseText, callAiProvider} from '../app/book/ai-provider-model.mjs';
 import {buildAgentInputRequest, compactAgentContext, generateAgentProposal, parseAgentOperations} from '../app/book/agent-input-model.mjs';
 
 const profileInput={name:'Local model',kind:'local-http',endpoint:'http://127.0.0.1:11434',model:'test-model',visionEnabled:true};
@@ -15,6 +15,8 @@ test('provider profiles validate endpoints and never store secrets in profile da
  assert.equal(validateAiEndpoint('https://example.com','openai-compatible').valid,true);
  assert.equal(validateAiEndpoint('https://user:pass@example.com','openai-compatible').valid,false);
  assert.equal(validateAiProviderProfile({...profileInput,customHeaders:{'bad\nname':'x'}}).valid,false);
+ assert.equal(validateAiProviderProfile({...profileInput,customHeaders:{authorization:'Bearer hidden'}}).valid,false);
+ assert.equal(validateAiProviderProfile({...profileInput,customHeaders:{'OpenAI-Organization':'org-example'}}).valid,true);
 });
 
 test('provider requests normalize OpenAI-compatible v1 endpoints and parse responses',()=>{
@@ -63,4 +65,22 @@ test('mock provider generation returns a validated proposal and token metrics wi
 test('proposal JSON parsing accepts fenced JSON but rejects prose',()=>{
  assert.deepEqual(parseAgentOperations('```json\n{"operations":[{"type":"createCategory","name":"Pets"}]}\n```'),[{type:'createCategory',name:'Pets'}]);
  assert.throws(()=>parseAgentOperations('I cannot help'),/not valid proposal JSON/);
+});
+
+test('new-board generation requires an explicit project shell operation',async()=>{
+ const operations=[{type:'createCategory',name:'Pets',amount:20}];
+ const fetcher=async()=>({ok:true,status:200,text:async()=>JSON.stringify({choices:[{message:{content:JSON.stringify({operations})}}]})});
+ const provider=normalizeAiProviderProfile(profileInput,'2026-11-20T00:00:00.000Z');
+ const result=await generateAgentProposal({budget:exampleBudget(),prompt:'new board',provider,key:'',fetcher,requireProjectShell:true});
+ assert.equal(result.proposal.validation.valid,false);
+ assert.match(JSON.stringify(result.proposal.validation.errors),/createProjectShell/);
+});
+
+test('provider responses are size-bounded and notes context is explicitly truncated',async()=>{
+ const provider=normalizeAiProviderProfile(profileInput,'2026-11-20T00:00:00.000Z');
+ await assert.rejects(()=>callAiProvider(provider,'',[{role:'user',content:'x'}],{},async()=>({ok:true,status:200,headers:new Headers({'content-length':'300000'}),text:async()=>'{}'})),/too large/);
+ const budget={...exampleBudget(),notes:'x'.repeat(5000)};
+ const notes=compactAgentContext(budget,'notes');
+ assert.ok(notes.projectNotes.length<4100);
+ assert.equal(notes.notesTruncated,true);
 });
