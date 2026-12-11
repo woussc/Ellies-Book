@@ -39,6 +39,7 @@ import { registerNativeMcpBook } from "./native-mcp";
 import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
 import AskAiSheet from "./ask-ai-sheet";
+import AgentInputSheet from "./agent-input-sheet";
 import { registerNativeShare } from "./ai-share";
 import ProjectGarden, {Stage} from "./project-garden";
 import PeriodSwitcher from './period-switcher';
@@ -60,6 +61,7 @@ import IncomePage from "./income-page";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
 import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "./folio-export.mjs";
 import ReceiptEditor, {ReceiptCount, emptyReceiptDraft, type ReceiptDraft} from './receipt-photos';
+import type {ReceiptExtraction} from './receipt-ai-model.mjs';
 import {setEntryReceipts} from './receipt-model.mjs';
 import {createReceiptBackup, parseReceiptBackup} from './receipt-files.mjs';
 import {readReceipt, receiptAssetsForSave} from './receipt-storage';
@@ -258,6 +260,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     }
   }
   const [aiPack, setAiPack] = useState<string | null>(null);
+  const [agentInput, setAgentInput] = useState<{ prompt: string } | null>(null);
   const storageError = status === "error";
   const [newCategory, setNewCategory] = useState("");
   const [draft, setDraft] = useState({
@@ -610,6 +613,18 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       }
     }
   }
+  function applyReceiptScan(scan: ReceiptExtraction) {
+    setDraft(current => ({
+      ...current,
+      payee: current.payee.trim() ? current.payee : scan.vendor,
+      description: current.description.trim() ? current.description : scan.vendor,
+      amount: current.amount.trim() ? current.amount : scan.total.toFixed(2),
+      date: scan.date,
+      notes: current.notes.includes('AI receipt scan') ? current.notes : [current.notes.trim(), `AI receipt scan · confidence ${scan.confidence.toFixed(2)}. Verify before saving.`].filter(Boolean).join('\n\n'),
+    }));
+    notify('Receipt scan added to this unsaved draft. Check duplicates, category and stage before saving.', 'info');
+  }
+
   const periodControls = (budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
       if((editingId||draft.description.trim()||draft.amount||draft.notes.trim()||receiptDraft.ids.length||receiptDraft.assets.length||photoBusy||savingReceipt)&&!window.confirm('Switch periods and discard these unsaved edits?'))return false;
       try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
@@ -1084,7 +1099,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     "Income",
                     `${budget.name} · Income, budget and expenditure in one balance profile.`,
                   )}
-                  <IncomePage budget={budget} setBudget={next => setBudget(next)} notify={notify}/>
+                  <IncomePage budget={budget} setBudget={next => setBudget(next)} notify={notify} onAiAssist={() => setAgentInput({ prompt: "Create expected income entries and explanatory notes for this project’s income stream." })}/>
                 </>
               )}
               {page === 'statement' && <StatementImport key={budget.id+periodId(budget)} book={book} onClose={()=>go('spend')}/>}
@@ -1224,7 +1239,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <label className="field">Entry note (Markdown)
                         <textarea maxLength={50000} rows={5} value={draft.notes} onChange={e=>setDraft({...draft, notes:e.target.value})} placeholder="Details, receipt reference or [[related entry]]" />
                       </label>
-                      <ReceiptEditor key={editingId ?? 'new'} budget={budget} entryId={editingId ?? undefined} value={receiptDraft} onChange={value => {setReceiptDraft(value);setReceiptSaveError('');}} onBusy={setPhotoBusy}/>
+                      <ReceiptEditor key={editingId ?? 'new'} budget={budget} entryId={editingId ?? undefined} value={receiptDraft} onChange={value => {setReceiptDraft(value);setReceiptSaveError('');}} onBusy={setPhotoBusy} onAutofill={applyReceiptScan}/>
                       <RepeatEditor value={repeatDraft} onChange={setRepeatDraft} date={draft.date} rule={editingRule}/>
                       {editingRule&&<>
                         <div className="repeat-actions">
@@ -1380,6 +1395,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onAskAi={() => setAiPack(buildAiReadyPack(budget))}
+                    onCreateAi={() => setAgentInput({ prompt: "" })}
                     onExport={() => void exportProject(budget, currentBook ?? {id:'example-book',name:'Example book'}, 'md')}
                   />
                 </section>
@@ -1598,6 +1614,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
         {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
       </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
+      {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onApply={(next, applied, skipped) => {
+        const saved = setBudget(() => next);
+        notify(saved ? `AI proposal applied: ${applied.length} operation${applied.length === 1 ? "" : "s"} saved${skipped.length ? `; ${skipped.length} draft-only item${skipped.length === 1 ? "" : "s"} left unsaved` : ""}.` : "AI proposal changed this page only. Download a book backup before leaving.", saved ? "success" : "error");
+      }}/>}
       {page !== "start" && notification}
     </div>
     </SpendPulseProvider>

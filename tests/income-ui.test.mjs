@@ -20,7 +20,7 @@ test('income is a primary destination while activity stays visible and quick add
 
 test('income page renders balance semantics and explicit audited actions',()=>{
  const page=read('app/book/income-page.tsx');
- for(const text of ['Full balance profile','Received income','Expected income','Approved budget','Allocated budget','Paid expenditure','Cash position','Projected position','Budget room','Income stream','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);
+ for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Full balance profile','Received income','Expected income','Approved budget','Allocated budget','Paid expenditure','Cash position','Projected position','Budget room','Income stream','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);
  assert.match(page,/Cash position = received income − paid expenditure/);
  assert.match(page,/value: number \| null/);
  assert.match(page,/value === null \? 'Not set' : money\(value\)/);

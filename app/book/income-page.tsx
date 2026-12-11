@@ -16,6 +16,7 @@ type Props = {
   budget: Budget;
   setBudget: (next: Budget) => boolean;
   notify: (text: string, kind?: 'success' | 'error' | 'info') => void;
+  onAiAssist: () => void;
 };
 const initialDate = (budget: Budget) => budget.startDate && localDate() < budget.startDate ? budget.startDate : budget.endDate && localDate() > budget.endDate ? budget.endDate : localDate();
 const blankDraft = (budget: Budget): IncomeDraft => ({ source: '', stream: '', description: '', amount: '', status: 'received', date: initialDate(budget), notes: '' });
@@ -30,12 +31,13 @@ function BalanceMetric({ label, value, hint, tone = '' }: { label: string; value
   </div>;
 }
 
-export default function IncomePage({ budget, setBudget, notify }: Props) {
+export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Props) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [draft, setDraft] = useState<IncomeDraft>(() => blankDraft(budget));
   const form = useRef<HTMLFormElement>(null);
+  const editNotesBaseline = useRef<string | null>(null);
   const entries = [...(budget.incomeEntries ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
   const balance = balanceProfile(budget);
   const editing = entries.find(entry => entry.id === editingId);
@@ -50,6 +52,7 @@ export default function IncomePage({ budget, setBudget, notify }: Props) {
   function openNew() {
     setDraft(blankDraft(budget));
     setEditingId(null);
+    editNotesBaseline.current = null;
     setConfirmRemove(false);
     setAdding(true);
     focusForm();
@@ -59,11 +62,13 @@ export default function IncomePage({ budget, setBudget, notify }: Props) {
     setAdding(false);
     setConfirmRemove(false);
     setEditingId(entry.id);
+    editNotesBaseline.current = entry.notes ?? '';
     focusForm();
   }
   function closeForm() {
     setAdding(false);
     setEditingId(null);
+    editNotesBaseline.current = null;
     setConfirmRemove(false);
     setDraft(blankDraft(budget));
   }
@@ -76,7 +81,7 @@ export default function IncomePage({ budget, setBudget, notify }: Props) {
       amount: Number(draft.amount),
       status: draft.status,
       date: draft.date,
-      notes: draft.notes,
+      notes: editing && editNotesBaseline.current === draft.notes ? editing.notes ?? '' : draft.notes,
     };
     try {
       const next = editingId ? editIncome(budget, editingId, input) : addIncome(budget, input);
@@ -121,7 +126,7 @@ export default function IncomePage({ budget, setBudget, notify }: Props) {
           <h2 id="income-balance-title">Full balance profile</h2>
           <p>Income, approved budget and expenditure stay separate so cash and permission to spend are not confused.</p>
         </div>
-        <button className="primary" type="button" onClick={openNew}>Add income</button>
+        <div className="income-heading-actions"><button className="secondary" type="button" onClick={onAiAssist}>AI assist</button><button className="primary" type="button" onClick={openNew}>Add income</button></div>
       </div>
       <div className="income-metrics">
         <BalanceMetric label="Received income" value={balance.receivedIncome} hint="Cash in" tone="received"/>

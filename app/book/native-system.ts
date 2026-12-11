@@ -51,6 +51,35 @@ export async function stopNativeLiveActivity() {
   return result.stopped;
 }
 
+
+
+export async function nativeAiFetch(url: string, init: RequestInit): Promise<Response> {
+  if (!nativeSystemAvailable()) return fetch(url, init);
+  const result = await FenuNative.aiRequest({
+    url,
+    method: init.method || "POST",
+    headers: (init.headers || {}) as Record<string, string>,
+    body: typeof init.body === "string" ? init.body : "",
+  });
+  return new Response(result.body || "", { status: result.status || 0 });
+}
+
+export async function saveNativeSecret(account: string, secret: string) {
+  if (!nativeSystemAvailable()) throw new Error("Secure secret storage is only available in the native iPhone app.");
+  await FenuNative.saveSecret({ account, secret });
+}
+
+export async function readNativeSecret(account: string) {
+  if (!nativeSystemAvailable()) return "";
+  const result = await FenuNative.readSecret({ account });
+  return result.secret || "";
+}
+
+export async function deleteNativeSecret(account: string) {
+  if (!nativeSystemAvailable()) return;
+  await FenuNative.deleteSecret({ account });
+}
+
 export type NativeMcpStatus = {
   running: boolean;
   allowLan: boolean;
@@ -58,6 +87,10 @@ export type NativeMcpStatus = {
   host: string;
   url: string;
   token: string;
+  tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
+  allowProposals: boolean;
+  allowNotes: boolean;
+  tokenExpiresAt: string;
 };
 
 export async function nativeMcpStatus(): Promise<NativeMcpStatus | null> {
@@ -65,9 +98,9 @@ export async function nativeMcpStatus(): Promise<NativeMcpStatus | null> {
   return FenuNative.getMcpStatus();
 }
 
-export async function startNativeMcpConnector(allowLan: boolean) {
+export async function startNativeMcpConnector(allowLan: boolean, allowProposals = false, allowNotes = false) {
   if (!nativeSystemAvailable()) throw new Error("The MCP connector is only available in the native iPhone app.");
-  return FenuNative.startMcp({ allowLan });
+  return FenuNative.startMcp({ allowLan, allowProposals, allowNotes });
 }
 
 export async function stopNativeMcpConnector() {

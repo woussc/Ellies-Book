@@ -100,6 +100,7 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
     if (event.key && !event.key.startsWith("ellies-book:")) return;
+    if (event.key?.startsWith("ellies-book:agent-proposals:v1:") || event.key?.startsWith("ellies-book:ai-provider") || event.key === "ellies-book:ai-profiles:v1") return;
     // Do not replace unsaved edits when the browser cannot persist them.
     if (current?.status === "error") return;
     current = undefined;

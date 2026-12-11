@@ -106,7 +106,7 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(pbx, /FenuWidgets\/PrivacyInfo\.xcprivacy|PrivacyInfo\.xcprivacy in Resources/, "widget privacy manifest must be included in the extension bundle");
 
   const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
-  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus"]) {
+  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "saveSecret", "readSecret", "deleteSecret", "aiRequest"]) {
     assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
   }
   assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
@@ -114,6 +114,11 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "configurable board-block widgets must refresh when the book syncs");
   assert.match(plugin, /NWListener/, "the native MCP connector must use a real network listener");
   assert.match(plugin, /authorization.*Bearer/, "MCP connections must require the Keychain-backed bearer token");
+  assert.match(plugin, /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/, "provider secrets must stay in this-device-only Keychain storage");
+  assert.match(plugin, /URLSessionConfiguration\.ephemeral/, "native AI provider requests must avoid ambient cookies and response caches");
+  assert.match(plugin, /session\.bytes/, "native AI provider requests must use local streaming URLSession networking without a server proxy");
+  assert.match(plugin, /256 \* 1024/, "native AI provider responses must stay byte-bounded before reaching JavaScript");
+  assert.doesNotMatch(plugin, /print\(.*secret|NSLog\(.*secret/i, "native provider secrets must not be logged");
   assert.match(plugin, /resumeIfNeeded/, "the MCP connector must resume after a foreground return");
   const scene = fs.readFileSync(path.join(ROOT, "ios/App/App/SceneDelegate.swift"), "utf8");
   assert.match(scene, /sceneDidEnterBackground[\s\S]*pauseForBackground/, "scene lifecycle must pause the MCP listener in background");
@@ -208,3 +213,16 @@ test("pruned agent scratch and vendored skill directories do not creep back into
   }
 });
 
+
+test('native MCP connector enforces scoped expiring tokens revocation and rate limits',()=>{
+ const swift=fs.readFileSync(path.join(ROOT,'ios/App/App/FenuNativePlugin.swift'),'utf8');
+ assert.match(swift,/connectorToken\(scope: String\)/);
+ assert.match(swift,/expiresAt = Date\(\)\.addingTimeInterval\(12 \* 60 \* 60\)/);
+ assert.match(swift,/FenuKeychain\.delete\(account: "mcp-connector"\)/);
+ assert.match(swift,/consumeRateAllowance\(\)/);
+ assert.match(swift,/requestTimes\.count < 60/);
+ assert.match(swift,/bodyRequestsProposalCapability/);
+ assert.match(swift,/!tokenScope\.contains\("propose"\)/);
+ assert.match(swift,/allowNotes: call\.getBool\("allowNotes"\)/);
+ assert.match(swift,/window\.fenuMcpHandle\(\\\(literal\),\\\(scopeLiteral\)\)/);
+});
