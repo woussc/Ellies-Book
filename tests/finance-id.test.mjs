@@ -15,12 +15,13 @@ test('new expenditure and income references use compact type-aligned sequences',
  assert.ok(formatLedgerId('expense',7,alignment,'2026-11').length<=32);
 });
 
-test('custom prefixes advance sequences even without separators and reject edge separators',()=>{
+test('custom prefixes advance sequences without separators while edge-separator backups stay recoverable',()=>{
  const alignment={expensePrefix:'HOME',incomePrefix:'',includePeriod:false,padding:4,separator:''};
  assert.equal(nextLedgerId('expense',[],alignment,'2026-11'),'HOMEEX0001');
  assert.equal(nextLedgerId('expense',['HOMEEX0001'],alignment,'2026-11'),'HOMEEX0002');
- assert.equal(validateIdAlignment({...alignment,expensePrefix:'-HOME'}),false);
- assert.equal(validateIdAlignment({...alignment,expensePrefix:'HOME_'}),false);
+ assert.equal(validateIdAlignment({...alignment,expensePrefix:'-HOME'}),true,'legacy edge-separator prefixes remain recoverable');
+ assert.equal(formatLedgerId('expense',2,{...alignment,expensePrefix:'-HOME'},'2026-11'),'HOMEEX0002','edge separators are stripped before generating new IDs');
+ assert.equal(validateIdAlignment({...alignment,expensePrefix:'HOME_'}),true);
 });
 
 test('deleted entry IDs are never reused because audit evidence remains in sequence input',()=>{

@@ -35,7 +35,7 @@ export function defaultIdAlignment(){return {expensePrefix:'',incomePrefix:'',in
 export function validateIdAlignment(value){
  if(value===undefined)return true;
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
- const validWord=v=>typeof v==='string'&&(v===''||/^[A-Z0-9](?:[A-Z0-9_-]{0,10}[A-Z0-9])?$/.test(v));
+ const validWord=v=>typeof v==='string'&&v.length<=12&&/^[A-Z0-9_-]*$/.test(v);
  return validWord(value.expensePrefix)&&validWord(value.incomePrefix)&&
   typeof value.includePeriod==='boolean'&&Number.isSafeInteger(value.padding)&&value.padding>=2&&value.padding<=8&&
   ['','-','_'].includes(value.separator);
@@ -43,7 +43,8 @@ export function validateIdAlignment(value){
 export function normalizeIdAlignment(value){
  const base=defaultIdAlignment();
  if(!value)return base;
- return {...base,...value,expensePrefix:value.expensePrefix.trim().toUpperCase(),incomePrefix:value.incomePrefix.trim().toUpperCase()};
+ const cleanPrefix=prefix=>prefix.trim().toUpperCase().replace(/^[-_]+|[-_]+$/g,'');
+ return {...base,...value,expensePrefix:cleanPrefix(value.expensePrefix),incomePrefix:cleanPrefix(value.incomePrefix)};
 }
 export function formatLedgerId(type,sequence,alignment,period=''){
  const align=normalizeIdAlignment(alignment),prefix=typePrefix(type),serial=String(sequence).padStart(align.padding,'0'),core=`${prefix}${serial}`;
