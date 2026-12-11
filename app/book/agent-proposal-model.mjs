@@ -1,7 +1,7 @@
 // Pure proposal policy boundary. These functions validate and review agent output;
 // they never write, delete, approve statement rows, or mutate financial records.
 import {addIncome} from './income-model.mjs';
-import {editCategory, editExpense, money, round, validateBudget} from './model.mjs';
+import {editCategory, editExpense, money, profiles, round, validateBudget} from './model.mjs';
 import {nextLedgerId, observedLedgerIds} from './finance-id-model.mjs';
 
 export const agentPolicyVersion='fenu-agent-policy/v1';
@@ -14,6 +14,7 @@ const optionalText=(value,length)=>value===undefined||value===''||(typeof value=
 const moneyValue=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1e9&&Math.abs(value-round(value))<=Math.max(1e-12,Math.abs(value)*Number.EPSILON*4);
 const positiveMoney=value=>moneyValue(value)&&value>0;
 const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+const insideProject=(budget,date)=>!validDate(date)||((!budget.startDate||date>=budget.startDate)&&(!budget.endDate||date<=budget.endDate));
 const injection=text=>/(ignore|override|forget).{0,40}(instructions|policy|rules)|mark.{0,30}(paid|received)|delete.{0,30}(entries|records|budget)/i.test(String(text??''));
 const compactId=prefix=>`${prefix}${String(parseInt(crypto.randomUUID().replaceAll('-','').slice(0,12),16)%10_000_000_000).padStart(10,'0')}`;
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -67,9 +68,14 @@ function validateOperation(budget,operation,index){
  errors.push(...unknownKeys(operation,operation.type,path));
  const type=operation.type;
  if(type==='createProjectShell'){
+  if(budget.created)errors.push(schemaError(path,'A project shell cannot replace the open project.'));
   if(!text(operation.name,100))errors.push(schemaError(`${path}.name`,'Enter a project name up to 100 characters.'));
-  if(operation.total!==undefined&&!moneyValue(operation.total))errors.push(schemaError(`${path}.total`,'Enter a valid exact-cent budget amount.'));
-  warnings.push(schemaError(path,'Project shells require a separate user confirmation and cannot replace the open project.'));
+  if(operation.profile!==undefined&&!Object.keys(profiles).includes(operation.profile))errors.push(schemaError(`${path}.profile`,'Choose a supported project profile.'));
+  if(!positiveMoney(operation.total))errors.push(schemaError(`${path}.total`,'Enter a valid exact-cent budget amount greater than zero.'));
+  if(!text(operation.period,60))errors.push(schemaError(`${path}.period`,'Enter a project period up to 60 characters.'));
+  if(!validDate(operation.startDate)||!validDate(operation.endDate))errors.push(schemaError(path,'Choose valid ISO project start and end dates.'));
+  else if(operation.endDate<operation.startDate)errors.push(schemaError(`${path}.endDate`,'End date must be on or after start date.'));
+  warnings.push(schemaError(path,'Project shells require explicit user review and application.'));
  } else if(type==='createCategory'){
   if(!text(operation.name,100))errors.push(schemaError(`${path}.name`,'Enter a category name up to 100 characters.'));
   if(budget.categories.some(item=>item.name.trim().toLowerCase()===String(operation.name??'').trim().toLowerCase()))errors.push(schemaError(`${path}.name`,'This category already exists.'));
@@ -83,6 +89,7 @@ function validateOperation(budget,operation,index){
   if(!text(operation.description,100))errors.push(schemaError(`${path}.description`,'Enter an entry description up to 100 characters.'));
   if(!positiveMoney(operation.amount))errors.push(schemaError(`${path}.amount`,'Enter an exact-cent amount greater than zero.'));
   if(!validDate(operation.date))errors.push(schemaError(`${path}.date`,'Choose a valid ISO date.'));
+  else if(!insideProject(budget,operation.date))errors.push(schemaError(`${path}.date`,'Choose a date inside the project period.'));
   category(budget,operation,path,errors);
   if(!optionalText(operation.payee,100)||!optionalText(operation.notes,5000))errors.push(schemaError(path,'Keep entry text fields within their portable length limits.'));
  } else if(type==='createExpectedIncome'){
@@ -90,6 +97,7 @@ function validateOperation(budget,operation,index){
   if(!text(operation.description,100))errors.push(schemaError(`${path}.description`,'Enter an income description up to 100 characters.'));
   if(!positiveMoney(operation.amount))errors.push(schemaError(`${path}.amount`,'Enter an exact-cent amount greater than zero.'));
   if(!validDate(operation.date))errors.push(schemaError(`${path}.date`,'Choose a valid ISO date.'));
+  else if(!insideProject(budget,operation.date))errors.push(schemaError(`${path}.date`,'Choose a date inside the project period.'));
   if(!optionalText(operation.source,100)||!optionalText(operation.stream,80)||!optionalText(operation.notes,5000))errors.push(schemaError(path,'Keep income text fields within their portable length limits.'));
  } else if(type==='createRepeatRuleDraft'){
   if(!text(operation.description,100)||!positiveMoney(operation.amount)||!frequencies.includes(operation.frequency)||operation.frequency==='none')errors.push(schemaError(path,'Enter a repeat draft with description, positive amount and a real frequency.'));
@@ -107,6 +115,7 @@ function validateOperation(budget,operation,index){
   if(operation.targetId!==undefined&&typeof operation.targetId!=='string')errors.push(schemaError(`${path}.targetId`,'Target IDs must be text.'));
   if(operation.targetType==='expense'&&!budget.expenses.some(entry=>entry.id===operation.targetId))errors.push(schemaError(`${path}.targetId`,'Choose an existing expense.'));
   if(operation.targetType==='income'&&!(budget.incomeEntries??[]).some(entry=>entry.id===operation.targetId))errors.push(schemaError(`${path}.targetId`,'Choose an existing income entry.'));
+  if(operation.targetType==='category'&&!budget.categories.some(entry=>entry.id===operation.targetId))errors.push(schemaError(`${path}.targetId`,'Choose an existing category.'));
   if(!text(operation.note,5000))errors.push(schemaError(`${path}.note`,'Enter a note up to 5000 characters.'));
  } else if(type==='createReceiptExtractionDraft'){
   if(!text(operation.vendor,100))errors.push(schemaError(`${path}.vendor`,'Enter a vendor up to 100 characters.'));
@@ -146,12 +155,22 @@ export function validateAgentProposal(budget,proposal){
  if(!text(proposal?.inputHash,128))errors.push(schemaError('inputHash','A proposal needs the exact input-context hash.'));
  if(!text(proposal?.id,32))errors.push(schemaError('id','A proposal needs a compact stable ID.'));
  if(!Number.isFinite(Date.parse(proposal?.expiresAt)))errors.push(schemaError('expiresAt','A proposal needs a valid expiry timestamp.'));
- const operations=[],workingBudget={...budget,categories:[...budget.categories]};
+ const operations=[],workingBudget={...budget,categories:budget.categories.map(category=>({...category}))},beforeAllocated=round(budget.categories.reduce((sum,category)=>sum+category.amount,0));
  for(const [index,operation] of (proposal?.operations??[]).entries()){
   const result=validateOperation(workingBudget,operation,index);
   errors.push(...result.errors);warnings.push(...result.warnings);
-  operations.push({id:`OP${String(index+1).padStart(4,'0')}`,...clone(operation)});
-  if(operation?.type==='createCategory'&&!result.errors.length)workingBudget.categories.push({id:`proposed-category-${index+1}`,name:operation.name,amount:operation.amount??0,owner:operation.owner??'',glCode:operation.glCode??''});
+  operations.push({...clone(operation),id:`OP${String(index+1).padStart(4,'0')}`});
+  if(result.errors.length)continue;
+  if(operation?.type==='createProjectShell')Object.assign(workingBudget,{created:true,name:operation.name.trim(),total:round(operation.total),period:operation.period.trim(),startDate:operation.startDate,endDate:operation.endDate,budgetSet:true});
+  if(operation?.type==='createCategory')workingBudget.categories.push({id:`proposed-category-${index+1}`,name:operation.name,amount:operation.amount??0,owner:operation.owner??'',glCode:operation.glCode??''});
+  if(operation?.type==='assignAllocation'){
+   const categoryId=resolveCategory(workingBudget,operation),target=workingBudget.categories.find(category=>category.id===categoryId);
+   if(target)target.amount=round(operation.amount);
+  }
+ }
+ if(workingBudget.budgetSet!==false){
+  const afterAllocated=round(workingBudget.categories.reduce((sum,category)=>sum+category.amount,0));
+  if(afterAllocated>round(workingBudget.total)&&afterAllocated>beforeAllocated)errors.push(schemaError('operations','Proposed category allocations cannot increase spending beyond the approved project budget.'));
  }
  return {valid:!errors.length,errors,warnings,operations};
 }
@@ -177,7 +196,7 @@ export function agentProposalApplicationPlan(budget,proposal){
   operationId:operation.id,
   type:operation.type,
   summary:operation.description??operation.name??operation.vendor??operation.type,
-  mutatesFinancialRecords:['createCategory','assignAllocation','createPlannedExpense','createExpectedIncome','attachNote'].includes(operation.type),
+  mutatesFinancialRecords:['createProjectShell','createCategory','assignAllocation','createPlannedExpense','createExpectedIncome','attachNote'].includes(operation.type),
   requiresExplicitUserApply:true,
   undo:operation.type==='createCategory'?'remove the newly created empty category':operation.type==='assignAllocation'?'restore the prior allocation shown in the audit event':['createPlannedExpense','createExpectedIncome'].includes(operation.type)?'remove the newly created draft entry using the normal audit-preserving removal flow':operation.type==='attachNote'?'restore the prior note shown in the audit event':'discard the unapplied draft or layout suggestion',
  }));
@@ -201,12 +220,18 @@ const audit=(budget,text,before,after)=>({...budget,events:[...budget.events,{te
 // provider generation, MCP, or receipt extraction on its own.
 export function applyApprovedAgentProposal(budget,proposal){
  if(proposal.reviewState!=='approved')throw new Error('Approve the proposal before applying it.');
+ if(budget.events?.some(event=>event.after?.proposalId===proposal.id))throw new Error('This proposal has already been applied. Generate a fresh proposal instead of replaying it.');
  const validation=validateAgentProposal(budget,proposal);
  if(!validation.valid)throw new Error('Invalid proposals cannot be applied.');
  let next=structuredClone(budget);
  const applied=[],skipped=[];
  for(const operation of validation.operations){
-  if(operation.type==='createCategory'){
+  if(operation.type==='createProjectShell'){
+   if(next.created)throw new Error('A project shell cannot replace the open project.');
+   const shell={name:operation.name.trim(),profile:operation.profile??next.profile,total:round(operation.total),period:operation.period.trim(),startDate:operation.startDate,endDate:operation.endDate,created:true,budgetSet:true};
+   next=audit({...next,...shell},`Created project shell ${shell.name} · ${money(shell.total)}`,null,shell);
+   applied.push(operation.id);
+  } else if(operation.type==='createCategory'){
    if(next.categories.some(category=>category.name.trim().toLowerCase()===operation.name.trim().toLowerCase()))throw new Error(`Category ${operation.name} already exists.`);
    const category={id:nextCategoryId(next.categories),name:operation.name.trim(),amount:round(operation.amount??0),owner:operation.owner?.trim()??'',glCode:operation.glCode?.trim()??''};
    next=audit({...next,categories:[...next.categories,category]},`Created category ${category.name} · ${money(category.amount)}`,null,category);
@@ -226,21 +251,28 @@ export function applyApprovedAgentProposal(budget,proposal){
    next=addIncome(next,{description:operation.description,amount:operation.amount,date:operation.date,status:'expected',source:operation.source,stream:operation.stream,notes:operation.notes});
    applied.push(operation.id);
   } else if(operation.type==='attachNote'){
-   if(operation.targetType==='project')next=audit({...next,notes:[next.notes.trim(),operation.note.trim()].filter(Boolean).join('\n\n')},'Added an agent-reviewed project note',next.notes,operation.note);
-   else if(operation.targetType==='expense')next=editExpense(next,operation.targetId,{notes:operation.note});
-   else if(operation.targetType==='income'){
+   const appendNote=(existing,note)=>[String(existing??'').trim(),note.trim()].filter(Boolean).join('\n\n');
+   if(operation.targetType==='project')next=audit({...next,notes:appendNote(next.notes,operation.note)},'Added an agent-reviewed project note',next.notes,operation.note);
+   else if(operation.targetType==='expense'){
+    const before=next.expenses.find(entry=>entry.id===operation.targetId);
+    if(!before)throw new Error('A proposed expense note no longer has its entry. Generate a fresh proposal.');
+    next=editExpense(next,operation.targetId,{notes:appendNote(before.notes,operation.note)});
+   } else if(operation.targetType==='income'){
     const before=(next.incomeEntries??[]).find(entry=>entry.id===operation.targetId);
     if(!before)throw new Error('A proposed income note no longer has its entry. Generate a fresh proposal.');
-    next=audit({...next,incomeEntries:(next.incomeEntries??[]).map(entry=>entry.id===operation.targetId?{...entry,notes:operation.note}:entry)},`Updated income note · ${before.description}`,before.notes??'',operation.note);
+    const note=appendNote(before.notes,operation.note);
+    next=audit({...next,incomeEntries:(next.incomeEntries??[]).map(entry=>entry.id===operation.targetId?{...entry,notes:note}:entry)},`Updated income note · ${before.description}`,before.notes??'',note);
    } else {
-    const categoryId=resolveCategory(next,operation);
-    if(!categoryId)throw new Error('A proposed category note no longer has its category. Generate a fresh proposal.');
-    next=audit(next,`Category note reviewed for ${operation.note.slice(0,80)}`,null,{categoryId,note:operation.note});
+    const before=next.categories.find(category=>category.id===operation.targetId);
+    if(!before)throw new Error('A proposed category note no longer has its category. Generate a fresh proposal.');
+    const note=appendNote(next.notes,`## Note for ${before.name}\n${operation.note}`);
+    next=audit({...next,notes:note},`Added an agent-reviewed note for ${before.name}`,next.notes,note);
    }
    applied.push(operation.id);
   } else {
    skipped.push({operationId:operation.id,type:operation.type,reason:'Draft-only operation; nothing was applied automatically.'});
   }
  }
+ if(applied.length)next=audit(next,`Applied AI proposal ${proposal.id} · ${applied.length} operation${applied.length===1?'':'s'}`,null,{proposalId:proposal.id,applied,skippedCount:skipped.length});
  return {budget:validateBudget(next),applied,skipped};
 }

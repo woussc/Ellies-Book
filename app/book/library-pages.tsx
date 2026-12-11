@@ -13,6 +13,7 @@ import type { Budget, Profile } from "./model.mjs";
 import type { Library, LocalBook, MemberRole } from "./library-model.mjs";
 import { MemberEditor, MemberRows, initials } from "./account-pages";
 import { newProjectActivity } from "./activity-model.mjs";
+import AgentInputSheet from "./agent-input-sheet";
 
 type CategoryDraft = { name: string; amount: string };
 
@@ -40,6 +41,7 @@ export function BookSetup({
   const [categoryDrafts, setCategoryDrafts] = useState<Partial<Record<Profile, CategoryDraft[]>>>({});
   const categories = categoryDrafts[profile] ?? profiles[profile].map((name) => ({ name, amount: "" }));
   const [error, setError] = useState("");
+  const [aiOpen, setAiOpen] = useState(false);
   const allocated = round(
     categories.reduce((sum, c) => sum + Number(c.amount || 0), 0),
   );
@@ -163,6 +165,10 @@ export function BookSetup({
                 </div>
                 <p className="hint">This sets the first categories. You can edit them in the Categories step.</p>
               </fieldset>
+              <button type="button" className="secondary" disabled={!book && !name.trim()} onClick={() => setAiOpen(true)}>
+                Generate board with AI
+              </button>
+              <p className="hint">AI prepares a reviewed project shell, categories, allocations and draft income/spending. Nothing saves until you apply the proposal.</p>
             </>
           )}
           {step === 1 && (
@@ -303,6 +309,19 @@ export function BookSetup({
           </div>
         </form>
       </div>
+      {aiOpen && <AgentInputSheet
+        budget={blankBudget(profile)}
+        initialPrompt={`Create a complete ${profile.toLowerCase()} project shell for ${book?.name ?? name}. Include createProjectShell first, then concise category allocations, planned spending and expected income drafts appropriate for an average user. Use exact USD amounts and dates in the next monthly period.`}
+        onClose={() => setAiOpen(false)}
+        onApply={(project) => {
+          const created = newProjectActivity(actor, project.name);
+          onCreate(book?.name ?? name.trim(), {
+            ...project,
+            events: [...project.events, ...created.events],
+            activity: created.activity,
+          });
+        }}
+      />}
     </div>
   );
 }

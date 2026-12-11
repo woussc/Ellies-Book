@@ -338,6 +338,10 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stopMcp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getMcpStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getCapabilities", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deleteSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "aiRequest", returnType: CAPPluginReturnPromise),
     ]
 
     @objc func setBadge(_ call: CAPPluginCall) {
@@ -516,6 +520,66 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func getMcpStatus(_ call: CAPPluginCall) {
         call.resolve(mcpStatus())
+    }
+
+    @objc func aiRequest(_ call: CAPPluginCall) {
+        guard let urlString = call.getString("url"), let url = URL(string: urlString),
+              let method = call.getString("method"), !method.isEmpty else {
+            call.reject("A valid AI request URL and method are required.")
+            return
+        }
+        var request = URLRequest(url: url, timeoutInterval: 45)
+        request.httpMethod = method
+        if let body = call.getString("body") { request.httpBody = Data(body.utf8) }
+        if let headers = call.getObject("headers") as? [String: String] {
+            for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        }
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            if let error {
+                call.reject("The AI provider could not be reached.", nil, error)
+                return
+            }
+            let http = response as? HTTPURLResponse
+            call.resolve([
+                "status": http?.statusCode ?? 0,
+                "body": String(data: data ?? Data(), encoding: .utf8) ?? "",
+            ])
+        }.resume()
+    }
+
+    @objc func saveSecret(_ call: CAPPluginCall) {
+        guard let account = call.getString("account"), !account.isEmpty,
+              let secret = call.getString("secret"), !secret.isEmpty else {
+            call.reject("An account and secret are required.")
+            return
+        }
+        do {
+            try FenuKeychain.save(secret, account: account)
+            call.resolve()
+        } catch {
+            call.reject("Could not save the secret in Keychain.", nil, error)
+        }
+    }
+
+    @objc func readSecret(_ call: CAPPluginCall) {
+        guard let account = call.getString("account"), !account.isEmpty else {
+            call.reject("An account is required.")
+            return
+        }
+        do {
+            call.resolve(["secret": try FenuKeychain.read(account: account) ?? ""])
+        } catch {
+            call.reject("Could not read the secret from Keychain.", nil, error)
+        }
+    }
+
+    @objc func deleteSecret(_ call: CAPPluginCall) {
+        guard let account = call.getString("account"), !account.isEmpty else {
+            call.reject("An account is required.")
+            return
+        }
+        FenuKeychain.delete(account: account)
+        call.resolve()
     }
 
     @objc func getCapabilities(_ call: CAPPluginCall) {

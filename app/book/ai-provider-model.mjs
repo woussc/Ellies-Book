@@ -1,0 +1,90 @@
+// User-owned AI provider profiles. Profiles never include provider secrets.
+const kinds=['openai-compatible','anthropic-compatible','local-http'];
+const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
+const text=(value,length)=>typeof value==='string'&&value.trim().length>0&&value.length<=length;
+const cleanHeaderName=value=>/^[A-Za-z0-9-]{1,80}$/.test(value);
+const cleanHeaderValue=value=>typeof value==='string'&&value.length<=500&&!/[\r\n]/.test(value);
+const privateHost=host=>{
+ const lower=host.toLowerCase();
+ if(['localhost','127.0.0.1','::1','[::1]'].includes(lower)||lower.endsWith('.local'))return true;
+ if(/^\d+\.\d+\.\d+\.\d+$/.test(lower)){
+  const parts=lower.split('.').map(Number);
+  return parts[0]===10||parts[0]===127||(parts[0]===172&&parts[1]>=16&&parts[1]<=31)||(parts[0]===192&&parts[1]===168);
+ }
+ return false;
+};
+export function validateAiEndpoint(endpoint,kind='openai-compatible'){
+ if(!text(endpoint,500))return {valid:false,error:'Enter the provider endpoint.'};
+ try{
+  const url=new URL(endpoint);
+  if(url.username||url.password)return {valid:false,error:'Do not put credentials in the endpoint URL.'};
+  if(url.protocol==='https:')return {valid:true,url};
+  if(url.protocol==='http:'&&(kind==='local-http'||privateHost(url.hostname))&&privateHost(url.hostname))return {valid:true,url};
+  return {valid:false,error:'Use HTTPS for remote providers. HTTP is limited to localhost or private-network models.'};
+ }catch{return {valid:false,error:'Enter a valid endpoint URL.'};
+ }
+}
+export function validateAiProviderProfile(input){
+ const errors=[];
+ if(!text(input?.name,80))errors.push('Enter a provider name.');
+ if(!kinds.includes(input?.kind))errors.push('Choose a supported provider type.');
+ const endpoint=validateAiEndpoint(input?.endpoint??'',input?.kind);
+ if(!endpoint.valid)errors.push(endpoint.error);
+ if(!text(input?.model,120))errors.push('Enter the model name.');
+ if(input?.visionEnabled!==undefined&&typeof input.visionEnabled!=='boolean')errors.push('Vision support must be yes or no.');
+ if(input?.customHeaders!==undefined&&(!object(input.customHeaders)||Object.entries(input.customHeaders).some(([key,value])=>!cleanHeaderName(key)||!cleanHeaderValue(value))))errors.push('Custom headers must be short header names and values without line breaks.');
+ if(input?.persistKey!==undefined&&typeof input.persistKey!=='boolean')errors.push('Key persistence must be explicit yes or no.');
+ return {valid:!errors.length,errors};
+}
+export function normalizeAiProviderProfile(input,now=new Date().toISOString()){
+ const validation=validateAiProviderProfile(input);
+ if(!validation.valid)throw new Error(validation.errors[0]);
+ return {
+  id:text(input.id,80)?input.id:`provider-${crypto.randomUUID().replaceAll('-','').slice(0,10)}`,
+  name:input.name.trim(),kind:input.kind,endpoint:input.endpoint.trim().replace(/\/+$/,''),model:input.model.trim(),
+  visionEnabled:Boolean(input.visionEnabled),persistKey:Boolean(input.persistKey),customHeaders:{...(input.customHeaders??{})},
+  createdAt:input.createdAt??now,updatedAt:now,
+ };
+}
+const joinUrl=(base,path)=>{
+ const url=new URL(base);
+ if(url.pathname.endsWith(path))return url.toString();
+ const basePath=url.pathname.replace(/\/+$/,'');
+ const suffix=basePath.endsWith('/v1')?path.replace(/^\/v1/,''):path;
+ url.pathname=`${basePath}${suffix}`;
+ return url.toString();
+};
+export function aiProviderRequest(profile,key,messages,options={}){
+ if(!Array.isArray(messages)||!messages.length||messages.some(message=>!text(message?.role,20)||typeof message?.content!=='string'||message.content.length>200000))throw new Error('The AI request messages are invalid.');
+ const headers={ 'content-type':'application/json',...(profile.customHeaders??{}) };
+ let body,url;
+ if(profile.kind==='anthropic-compatible'){
+  if(key)headers['x-api-key']=key;
+  headers['anthropic-version']=headers['anthropic-version']??'2023-06-01';
+  url=joinUrl(profile.endpoint,'/v1/messages');
+  body={model:profile.model,max_tokens:options.maxTokens??1800,temperature:options.temperature??0,system:messages.find(message=>message.role==='system')?.content??'',messages:messages.filter(message=>message.role!=='system').map(message=>({role:message.role==='assistant'?'assistant':'user',content:message.content}))};
+ }else{
+  if(key)headers.authorization=`Bearer ${key}`;
+  url=joinUrl(profile.endpoint,'/v1/chat/completions');
+  body={model:profile.model,temperature:options.temperature??0,messages,...(options.json?{response_format:{type:'json_object'}}:{})};
+ }
+ return {url,init:{method:'POST',headers,body:JSON.stringify(body)},bytes:new TextEncoder().encode(JSON.stringify(body)).length};
+}
+export function aiProviderResponseText(profile,payload){
+ if(profile.kind==='anthropic-compatible'){
+  const parts=Array.isArray(payload?.content)?payload.content.filter(part=>part?.type==='text'&&typeof part.text==='string'):[];
+  if(parts.length)return parts.map(part=>part.text).join('\n');
+ }else{
+  const text=payload?.choices?.[0]?.message?.content;
+  if(typeof text==='string')return text;
+ }
+ throw new Error('The provider response did not contain text. Check the endpoint and model compatibility.');
+}
+export async function callAiProvider(profile,key,messages,options={},fetcher=fetch){
+ const request=aiProviderRequest(profile,key,messages,options),response=await fetcher(request.url,request.init);
+ const textBody=await response.text();
+ let payload;
+ try{payload=JSON.parse(textBody);}catch{throw new Error(`The provider returned a non-JSON response (${response.status}).`);}
+ if(!response.ok)throw new Error(payload?.error?.message??payload?.message??`The provider request failed (${response.status}).`);
+ return {text:aiProviderResponseText(profile,payload),requestBytes:request.bytes,responseBytes:new TextEncoder().encode(textBody).length,raw:payload};
+}

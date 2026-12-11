@@ -14,8 +14,8 @@ import {nativeMcpStatus,nativeSystemAvailable} from './native-system';
 function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'add'}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M6 18 18 6M6 6h12v12',back:'M19 12H5m6-6-6 6 6 6',arrange:'m4 17 12-12 4 4L8 21H4ZM14 7l4 4',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
-type Props={periodControls:ReactNode;tools:ReactNode;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onAskAi:()=>void;onExport:()=>void};
-export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onAskAi,onExport,periodControls,tools}:Props){
+type Props={periodControls:ReactNode;tools:ReactNode;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onAskAi:()=>void;onCreateAi:()=>void;onExport:()=>void};
+export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onAskAi,onCreateAi,onExport,periodControls,tools}:Props){
   const [editingLayout,setEditingLayout]=useState(false),[toolsOpen,setToolsOpen]=useState(false),[owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
   const [aiDockOpen,setAiDockOpen]=useState(false),[aiMessage,setAiMessage]=useState(''),[mcpState,setMcpState]=useState<'web'|'ready'|'running'>('web'),[mcpPort,setMcpPort]=useState(0);
@@ -163,7 +163,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       <header><div><h2>AI connector</h2><p>{mcpState==='running'?`MCP running${mcpPort?` · localhost:${mcpPort}`:''}`:mcpState==='ready'?'MCP ready on this iPhone':'Manual copy or local connector'}</p></div><button className="outline-button" aria-label="Close AI connector" onClick={()=>setAiDockOpen(false)}><Glyph kind="close"/></button></header>
       <p>Connect your own AI app through the open MCP connector. Fenu keeps this book local and read-only for AI access.</p>
       <div className="folio-ai-prompts" role="group" aria-label="Suggested AI prompts">{aiPrompts.map(prompt=><button key={prompt} onClick={()=>void copyAiPrompt(prompt)}>{prompt}</button>)}</div>
-      <div className="folio-ai-actions"><button className="outline-button" onClick={onAskAi}>Open connector</button><span>Board · live book context</span></div>
+      <div className="folio-ai-actions"><button className="primary" onClick={onCreateAi}>Create with AI</button><button className="outline-button" onClick={onAskAi}>Open connector</button><span>Board · live book context</span></div>
       <p className="folio-ai-message" role="status">{aiMessage}</p>
     </aside>}
     <p className="folio-notice" role="status">{notice}</p>

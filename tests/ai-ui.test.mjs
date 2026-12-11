@@ -33,3 +33,21 @@ test("MCP scope radios remain compact and expose accessible names", () => {
   assert.match(css, /\.ai-scope-choice input\[type="radio"\][^}]*flex:\s*0 0 20px[^}]*width:\s*20px[^}]*min-height:\s*20px/, "connector scope radios must not stretch across the row");
   assert.match(css, /\.ai-scope-choice label[^}]*flex:\s*1/, "connector scope copy must receive the remaining row width");
 });
+
+test("agentic input exposes provider setup, exact context, review and explicit apply boundaries", () => {
+  const sheet = readFileSync(new URL("../app/book/agent-input-sheet.tsx", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
+  const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
+  const setup = readFileSync(new URL("../app/book/library-pages.tsx", import.meta.url), "utf8");
+  const income = readFileSync(new URL("../app/book/income-page.tsx", import.meta.url), "utf8");
+  for (const text of ["Create with AI", "Connected provider", "Provider key", "Context scope", "See exactly what will be sent", "Generate proposal", "Proposal review", "Approve proposal", "Apply proposal", "Reject proposal", "AI cannot write, delete, mark paid or mark received directly", "Nothing was saved", "Token use"]) assert.ok(sheet.includes(text), text);
+  assert.match(sheet, /applyApprovedAgentProposal\(budget, generated\.proposal\)/);
+  assert.match(sheet, /reviewAgentProposal\(generated\.proposal, "approved"/);
+  assert.match(sheet, /sessionStorage\.setItem/);
+  assert.match(sheet, /saveNativeSecret/);
+  assert.doesNotMatch(sheet, /applyApprovedAgentProposal\(budget, generated\.proposal\)[\s\S]{0,120}reviewAgentProposal/, "apply must not precede explicit approval");
+  assert.ok(board.includes("Create with AI"));
+  assert.ok(setup.includes("Generate board with AI"));
+  assert.ok(income.includes("AI assist"));
+  assert.match(app, /<AgentInputSheet budget=\{budget\}/);
+});

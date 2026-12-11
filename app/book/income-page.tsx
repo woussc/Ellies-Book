@@ -16,6 +16,7 @@ type Props = {
   budget: Budget;
   setBudget: (next: Budget) => boolean;
   notify: (text: string, kind?: 'success' | 'error' | 'info') => void;
+  onAiAssist: () => void;
 };
 const initialDate = (budget: Budget) => budget.startDate && localDate() < budget.startDate ? budget.startDate : budget.endDate && localDate() > budget.endDate ? budget.endDate : localDate();
 const blankDraft = (budget: Budget): IncomeDraft => ({ source: '', stream: '', description: '', amount: '', status: 'received', date: initialDate(budget), notes: '' });
@@ -30,7 +31,7 @@ function BalanceMetric({ label, value, hint, tone = '' }: { label: string; value
   </div>;
 }
 
-export default function IncomePage({ budget, setBudget, notify }: Props) {
+export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Props) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -121,7 +122,7 @@ export default function IncomePage({ budget, setBudget, notify }: Props) {
           <h2 id="income-balance-title">Full balance profile</h2>
           <p>Income, approved budget and expenditure stay separate so cash and permission to spend are not confused.</p>
         </div>
-        <button className="primary" type="button" onClick={openNew}>Add income</button>
+        <div className="income-heading-actions"><button className="secondary" type="button" onClick={onAiAssist}>AI assist</button><button className="primary" type="button" onClick={openNew}>Add income</button></div>
       </div>
       <div className="income-metrics">
         <BalanceMetric label="Received income" value={balance.receivedIncome} hint="Cash in" tone="received"/>

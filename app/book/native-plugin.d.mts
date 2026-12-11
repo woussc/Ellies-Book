@@ -27,6 +27,10 @@ export declare const FenuNative: {
     url: string;
     token: string;
   }>;
+  aiRequest(options: { url: string; method: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: string }>;
+  saveSecret(options: { account: string; secret: string }): Promise<void>;
+  readSecret(options: { account: string }): Promise<{ secret: string }>;
+  deleteSecret(options: { account: string }): Promise<void>;
   getCapabilities(): Promise<{
     secureKeychain: boolean;
     widgets: boolean;
