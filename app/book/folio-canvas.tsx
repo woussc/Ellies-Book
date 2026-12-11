@@ -77,12 +77,17 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  // Nominal PlexMono advance is only a first-render fallback. Actual widths
  // include tracking and the active browser font, including after fonts load.
  for(const r of candidate){
-  let currencyWidth=moneyWidths[r.id]??0;
-  if(!stack&&moneyWidths[r.id]===undefined){
+  let currencyWidth=moneyWidths[r.id]??0,estimatedCurrencyWidth=0;
+  if(!stack){
    const data=signalData(budget,r.id===plannedCardId?'budget':r.id);
    const amounts=r.id==='budget'?[budget.total,data.left??0,data.planned,data.committed,data.paid]:[data.exposure,...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,4).map(e=>e.amount)];
    const advance=(r.id==='budget'?(phone?32:40):phone?18:24)*.6;
-   currencyWidth=Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance);
+   estimatedCurrencyWidth=Math.ceil(Math.max(...amounts.map(n=>money(n).length))*advance);
+   if(moneyWidths[r.id]===undefined)currencyWidth=estimatedCurrencyWidth;
+   // Phone category money scales with the card itself. Use the stable estimate
+   // for minimum width so font loading cannot expand a fitting half-width card
+   // and then keep it wide by measuring the larger type.
+   if(phone&&r.id!=='budget')currencyWidth=estimatedCurrencyWidth;
   }
   const moneyWidth=34+(stack?Math.max(currencyWidth+(currencyWidth&&!stack.sources?18:0),wordWidths[r.id]??0):currencyWidth);
   let minWidth=Math.min(columns,Math.ceil((moneyWidth+16)/((width+16)/columns)));if(phone&&minWidth>2)minWidth=4;
