@@ -1413,25 +1413,24 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         </span>
                       </div>
                       {income.count > 0 && <>
-                        <h3>Income and balance</h3>
-                        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard access to the scrollable table. */}
-                        <div className="report-table-wrap" role="region" aria-label="Income and balance profile" tabIndex={0}>
-                          <table>
-                            <thead>
-                              <tr>
-                                <th>Measure</th>
-                                <th>Amount</th>
-                                <th>Meaning</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr><th scope="row">Received income</th><td>{money(income.received)}</td><td>Cash actually received.</td></tr>
-                              <tr><th scope="row">Expected income</th><td>{money(income.expected)}</td><td>Anticipated, but not cash yet.</td></tr>
-                              <tr><th scope="row">Cash position</th><td className={balance.cashPosition < 0 ? "negative" : ""}>{money(balance.cashPosition)}</td><td>Received income after paid expenditure.</td></tr>
-                              <tr><th scope="row">Projected position</th><td className={balance.projectedPosition < 0 ? "negative" : ""}>{money(balance.projectedPosition)}</td><td>After expected income, commitments and planned spending.</td></tr>
-                            </tbody>
-                          </table>
-                        </div>
+                        <h3 id="report-income-title">Income and balance</h3>
+                        {/* eslint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- Preserve table semantics when the rows use CSS grid. */}
+                        <table className="report-income" role="table" aria-labelledby="report-income-title">
+                          <thead role="rowgroup">
+                            <tr role="row">
+                              <th scope="col" role="columnheader">Measure</th>
+                              <th scope="col" role="columnheader">Amount</th>
+                              <th scope="col" role="columnheader">Meaning</th>
+                            </tr>
+                          </thead>
+                          <tbody role="rowgroup">
+                            <tr role="row"><th scope="row" role="rowheader">Received income</th><td role="cell" className="money">{money(income.received)}</td><td role="cell">Cash actually received.</td></tr>
+                            <tr role="row"><th scope="row" role="rowheader">Expected income</th><td role="cell" className="money">{money(income.expected)}</td><td role="cell">Anticipated, but not cash yet.</td></tr>
+                            <tr role="row"><th scope="row" role="rowheader">Cash position</th><td role="cell" className={balance.cashPosition < 0 ? "money negative" : "money"}>{money(balance.cashPosition)}</td><td role="cell">Received income after paid expenditure.</td></tr>
+                            <tr role="row"><th scope="row" role="rowheader">Projected position</th><td role="cell" className={balance.projectedPosition < 0 ? "money negative" : "money"}>{money(balance.projectedPosition)}</td><td role="cell">After expected income, commitments and planned spending.</td></tr>
+                          </tbody>
+                        </table>
+                        {/* eslint-enable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role */}
                         <p className="report-footnote">Cash and projected position are separate from approved budget room.</p>
                       </>}
                       <h3>Here’s how it breaks down</h3>
