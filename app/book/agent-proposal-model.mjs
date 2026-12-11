@@ -185,7 +185,7 @@ export function reviewAgentProposal(proposal,decision,actor='Local owner',now=ne
  if(!['approved','rejected'].includes(decision))throw new Error('Choose approved or rejected.');
  if(agentProposalExpired(proposal,now))throw new Error('This proposal has expired. Generate a fresh proposal.');
  if(proposal.reviewState!=='proposed')throw new Error('This proposal has already been reviewed.');
- if(!proposal.validation?.valid)throw new Error('Invalid proposals cannot be approved.');
+ if(!proposal.validation?.valid&&decision==='approved')throw new Error('Invalid proposals cannot be approved.');
  return {...proposal,reviewState:decision,audit:[...proposal.audit,{at:now,actor,event:`proposal-${decision}`}]};
 }
 export function agentProposalApplicationPlan(budget,proposal){

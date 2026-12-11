@@ -287,7 +287,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       <div className="agent-section-head"><h3 id="connector-proposals-title">Connector proposals</h3><span>{connectorProposals.length} stored</span></div>
       <ul>{connectorProposals.map((proposal) => {
         const expired = agentProposalExpired(proposal);
-        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} operations · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => openConnectorProposal(proposal.id)}>Review</button></li>;
+        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => openConnectorProposal(proposal.id)}>Review</button></li>;
       })}</ul>
       <p className="hint">External MCP agents can store proposals here only. They cannot apply, overwrite or delete financial records.</p>
     </section>}

@@ -174,3 +174,13 @@ test('operations cannot claim unsaved notes on categories allocations or shells'
   assert.match(JSON.stringify(proposal.validation.errors),/not allowed/);
  }
 });
+
+test('invalid proposals can be rejected but never approved',()=>{
+ const budget=exampleBudget();
+ const base={provider:'test',model:'test',inputHash:'x'.repeat(64),operations:[{type:'createPlannedExpense',description:'bad',amount:1,date:'2026-11-20',categoryId:'missing'}]};
+ const proposal=validateAndNormalizeAgentProposal(budget,base);
+ assert.equal(proposal.validation.valid,false);
+ assert.throws(()=>reviewAgentProposal(proposal,'approved'),/cannot be approved/);
+ const rejected=reviewAgentProposal(proposal,'rejected');
+ assert.equal(rejected.reviewState,'rejected');
+});
