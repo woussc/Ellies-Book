@@ -12,7 +12,6 @@ const section=(md,title)=>{
  return body?.split('\n## ')[0]??'';
 };
 const tableRows=text=>text.split('\n').filter(line=>line.startsWith('| ')).slice(2).map(line=>line.slice(2,-2).split(' | '));
-
 test('finance markdown exports audit-ready tables with exact control totals',()=>{
  const budget=advanceExpense(exampleBudget(),'internet');
  const before=structuredClone(budget),snapshot=folioSnapshot(budget,{id:'book-one',name:'Household book'}),md=folioMarkdown(snapshot);
@@ -65,6 +64,10 @@ test('sha256 checksum implementation matches platform vectors and changes with e
  assert.notEqual(exportChecksum(one),exportChecksum(two));
  const reordered={...budget,expenses:[...budget.expenses].reverse()};
  assert.equal(exportChecksum(one),exportChecksum(folioSnapshot(reordered)),'ledger input order does not change the canonical checksum');
+ const originalLocaleCompare=String.prototype.localeCompare;
+ String.prototype.localeCompare=()=>1;
+ try{assert.equal(exportChecksum(one),exportChecksum(folioSnapshot(reordered)),'canonical ordering does not depend on locale');}
+ finally{String.prototype.localeCompare=originalLocaleCompare;}
 });
 
 
@@ -169,4 +172,6 @@ test('oversized workbook text is preserved through chunked LongText rows',()=>{
  const cells=[...text.matchAll(/<t xml:space="preserve">([\s\S]*?)<\/t>/g)].map(match=>decodeXml(match[1]).length);
  assert.ok(Math.max(...cells)<=32767,'no inline cell exceeds the Excel character limit');
 });
+
+
 
