@@ -198,7 +198,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       </div>
       {selected && !showProviderForm && <>
         <div className="form-pair">
-          <label className="field">Connected provider<select value={selected.id} onChange={(event) => setSelectedId(event.target.value)}>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name} · {profile.model}</option>)}</select></label>
+          <label className="field">Connected provider<select value={selected.id} onChange={(event) => { setSelectedId(event.target.value); setKeyInput(""); }}>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name} · {profile.model}</option>)}</select></label>
           <label className="field">Provider key<input type="password" autoComplete="off" value={keyInput} onChange={(event) => setKeyInput(event.target.value)} placeholder="Leave blank to use a saved or session key" /></label>
         </div>
         <p className="hint">{native ? "On iPhone, saved keys use Keychain. Session keys stay in memory." : selected.persistKey ? "You explicitly chose browser persistence. Session use is the safer default." : "The key is session-only on this browser."}</p>
