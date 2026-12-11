@@ -35,7 +35,7 @@ export function defaultIdAlignment(){return {expensePrefix:'',incomePrefix:'',in
 export function validateIdAlignment(value){
  if(value===undefined)return true;
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
- const validWord=v=>typeof v==='string'&&v.length<=12&&/^[A-Z0-9_-]*$/.test(v);
+ const validWord=v=>typeof v==='string'&&(v===''||/^[A-Z0-9](?:[A-Z0-9_-]{0,10}[A-Z0-9])?$/.test(v));
  return validWord(value.expensePrefix)&&validWord(value.incomePrefix)&&
   typeof value.includePeriod==='boolean'&&Number.isSafeInteger(value.padding)&&value.padding>=2&&value.padding<=8&&
   ['','-','_'].includes(value.separator);
@@ -72,7 +72,7 @@ export function nextLedgerId(type,existingIds,alignment,period=''){
  for(const id of existingIds){
   const text=String(id??'').toUpperCase();
   if(!validLedgerId(text))continue;
-  const match=new RegExp(`(?:^|[-_])${prefix}(\\d+)$`).exec(text)??new RegExp(`^${prefix}(\\d+)$`).exec(text);
+  const match=new RegExp(`${prefix}(\\d+)$`).exec(text);
   if(match)max=Math.max(max,Number(match[1]));
  }
  return formatLedgerId(type,max+1,alignment,period);
