@@ -91,6 +91,7 @@ export default function IncomePage({ budget, setBudget, notify }: Props) {
     try {
       const next = advanceIncome(budget, entry.id);
       const saved = setBudget(next);
+      if (editingId === entry.id) setDraft(current => ({ ...current, status: 'received' }));
       notify(saved ? `${entry.description} marked received.` : 'Income changed on this page only. Download a book backup before leaving.', saved ? 'success' : 'error');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Could not update this income.', 'error');

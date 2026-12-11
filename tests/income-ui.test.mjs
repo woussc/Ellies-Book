@@ -21,5 +21,6 @@ test('income page renders balance semantics and explicit audited actions',()=>{
  assert.match(page,/Cash position = received income − paid expenditure/);
  assert.match(page,/value: number \| null/);
  assert.match(page,/value === null \? 'Not set' : money\(value\)/);
+ assert.match(page,/setDraft\(current => \(\{ \.\.\.current, status: 'received' \}\)\)/);
  assert.doesNotMatch(page,/editExpense|advanceExpense|removeExpense/);
 });
