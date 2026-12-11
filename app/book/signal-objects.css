@@ -199,7 +199,7 @@
   .folio-board .budget-grid-node .signal-readout .signal-stage {font-size:11px;gap:3px}
   .signal-readout .signal-stage svg {width:12px;height:12px}
   .folio-board .budget-grid-node .signal-figures dd {font-size:15px;margin:9px 0 0}
-  .folio-board .category-grid-node .signal-headline strong {font-size:clamp(18px,17cqw,25px)}
+  .folio-board .category-grid-node .signal-headline strong {font-size:clamp(18px,15cqw,25px)}
   .folio-board .signal-headline {margin:12px 0 4px}
   .signal-headline .signal-meta,.signal-headline .signal-stage {font-size:11px}
   .folio-board .category-grid-node .signal-figures .signal-stage {font-size:11px}
