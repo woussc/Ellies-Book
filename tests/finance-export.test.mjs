@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {advanceExpense,exampleBudget,totals,balanceProfile} from '../app/book/model.mjs';
 import {addIncome} from '../app/book/income-model.mjs';
+import {recordProjectActivity} from '../app/book/activity-model.mjs';
 import {exportChecksum,folioMarkdown,folioSnapshot,folioTables,folioWorkbook,sha256Hex} from '../app/book/folio-export.mjs';
 
 const cents=value=>Math.round(value*100);
@@ -121,4 +122,33 @@ test('income statement provenance reconciles to income records rather than expen
  assert.equal(snapshot.Reconciliation[0].entryId,`project:${budget.id}/income:income-1`);
  assert.equal(snapshot.Reconciliation[0].kind,'income');
  assert.ok(snapshot.Income.some(row=>row.id.endsWith('/income:income-1')));
+});
+
+
+test('saved activity exports actor before and after values',()=>{
+ const before=exampleBudget();
+ const changed={...before,categories:before.categories.map((category,index)=>index===0?{...category,amount:category.amount+25}:category)};
+ const audited=recordProjectActivity(before,changed,'Shuai');
+ const snapshot=folioSnapshot(audited),md=folioMarkdown(snapshot);
+ assert.ok(snapshot.Activity.length>=1);
+ assert.ok(snapshot.Activity.some(row=>row.actor==='Shuai'&&row.after));
+ assert.ok(md.includes('## Saved activity audit'));
+ assert.match(md,/\| Activity ID \| At \| Actor \| Category \| Subject \| Verb \| Before \| After \| Detail \|/);
+});
+
+test('statement reconciliation follows entries linked from another project export',()=>{
+ const target=exampleBudget();target.id='target-project';
+ const entry=target.expenses[0];
+ const other={...exampleBudget(),id:'other-project',statementImports:{accounts:[{id:'account-1',label:'Everyday account'}],batches:[{id:'batch-cross',accountId:'account-1',period:'2026-11',at:'2026-11-30T12:00:00.000Z',excluded:0,undone:false,items:[{bankDescription:'PAYROLL MATCH',entryId:entry.id,projectId:target.id,period:'2026-11',sourceId:'source-cross',bankId:'bank-cross',key:'key',kind:'match',before:null,after:entry}]}]}};
+ target.statementImports={accounts:[],batches:[]};
+ const book={id:'book-one',name:'Household book',projects:[target,other]};
+ const snapshot=folioSnapshot(target,book),originSnapshot=folioSnapshot(other,book);
+ assert.equal(snapshot.Reconciliation.length,1);
+ assert.equal(originSnapshot.Reconciliation.length,1);
+ assert.equal(snapshot.Reconciliation[0].id,originSnapshot.Reconciliation[0].id);
+ assert.equal(snapshot.Reconciliation[0].id,'project:other-project/statement:batch-cross/0');
+ assert.equal(snapshot.Reconciliation[0].batchProjectId,'other-project');
+ assert.equal(snapshot.Reconciliation[0].entryProjectId,target.id);
+ assert.equal(snapshot.Reconciliation[0].entryPeriod,'2026-11');
+ assert.ok(folioMarkdown(snapshot).includes('PAYROLL MATCH'));
 });

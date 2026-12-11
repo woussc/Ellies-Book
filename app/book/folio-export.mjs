@@ -2,6 +2,7 @@ import {totals, round, balanceProfile} from './model.mjs';
 import {folioView, sections, sectionAmount, sectionLabel, parentId, sourceId} from './folio-model.mjs';
 import {safeSpreadsheetText} from '../budget-domain.mjs';
 import {exportCustomization} from './customization-model.mjs';
+import {projectActivity} from './activity-model.mjs';
 
 const cents=value=>value===''||value===null||value===undefined?'':Math.round(round(value)*100);
 const xml=value=>Array.from(String(value??'')).filter(c=>c.charCodeAt(0)>=32||[9,10,13].includes(c.charCodeAt(0))).join('').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'})[c]);
@@ -84,10 +85,26 @@ export function folioSnapshot(budget, book={id:'example-book',name:'Example book
    const record=event.after??event.before;
    return {id:`${project}/event:${index}`,at:event.at,recordId:auditRecordId(record),event:event.text,before:compact(event.before),after:compact(event.after)};
   });
-  const accounts=new Map((budget.statementImports?.accounts??[]).map(account=>[account.id,account.label]));
-  const reconciliation=(budget.statementImports?.batches??[]).flatMap(batch=>batch.items.map((item,index)=>({
-   id:`${project}/statement:${batch.id}/${index}`,batchId:batch.id,at:batch.at,accountId:batch.accountId,accountLabel:accounts.get(batch.accountId)??'',kind:item.kind,entryId:`project:${item.projectId}/${item.kind==='income'?'income':'entry'}:${item.entryId}`,sourceId:item.sourceId,bankId:item.bankId??'',bankDescription:item.bankDescription??'',beforeStage:item.before?.status??'',afterStage:item.after?.status??'',amountCents:cents(item.after?.amount),undone:batch.undone?'yes':'no'
-  })));
+  const activity=projectActivity(budget).map(event=>({
+   id:`${project}/activity:${event.id}`,at:event.at,actor:event.actor,category:event.category,subject:event.subject,verb:event.verb,before:event.before??'',after:event.after??'',detail:event.detail??''
+  }));
+  const bookProjects=Array.isArray(book.projects)?book.projects.filter(projectRecord=>projectRecord?.id):[];
+  const importOwners=bookProjects.some(projectRecord=>projectRecord.id===budget.id)?bookProjects:[budget,...bookProjects];
+  const accounts=new Map(importOwners.flatMap(owner=>owner.statementImports?.accounts??[]).map(account=>[account.id,account.label]));
+  const reconciliation=[],seenBatches=new Set();
+  for(const owner of importOwners){
+   for(const batch of owner.statementImports?.batches??[]){
+    batch.items.forEach((item,index)=>{
+     if(owner.id!==budget.id&&item.projectId!==budget.id)return;
+     const batchKey=`${batch.id}/${index}`;
+     if(seenBatches.has(batchKey))return;
+     seenBatches.add(batchKey);
+     reconciliation.push({
+      id:`project:${owner.id}/statement:${batch.id}/${index}`,batchId:batch.id,at:batch.at,accountId:batch.accountId,accountLabel:accounts.get(batch.accountId)??'',batchProjectId:owner.id,batchPeriod:batch.period,kind:item.kind,entryProjectId:item.projectId,entryPeriod:item.period,entryId:`project:${item.projectId}/${item.kind==='income'?'income':'entry'}:${item.entryId}`,sourceId:item.sourceId,bankId:item.bankId??'',bankDescription:item.bankDescription??'',beforeStage:item.before?.status??'',afterStage:item.after?.status??'',amountCents:cents(item.after?.amount),undone:batch.undone?'yes':'no'
+     });
+    });
+   }
+  }
   const carryover=(budget.budgetOrigins??[]).flatMap(approval=>approval.rows.map(row=>({
    id:`${project}/carryover:${approval.id}/${row.categoryId}`,approvalId:approval.id,at:approval.at,sourcePeriodId:approval.source.periodId,sourcePeriod:approval.source.period,categoryId:row.categoryId,category:row.name,sourceAllocationCents:cents(row.sourceAllocation),paidCents:cents(row.paid),committedCents:cents(row.committed),roomCents:cents(row.room),baseCents:cents(row.base),selected:row.selected?'yes':'no',carryoverCents:cents(row.carryover),approvedTotalCents:cents(approval.total)
   })));
@@ -104,7 +121,7 @@ export function folioSnapshot(budget, book={id:'example-book',name:'Example book
    {metric:'Cash position',valueCents:cents(balance.cashPosition),currency:'USD',control:'received income − paid expenditure'},
    {metric:'Projected position',valueCents:cents(balance.projectedPosition),currency:'USD',control:'received + expected income − paid − committed − planned expenditure'},
   ];
-  return {Nodes:nodes,Entries:entries,Income:incomeEntries,Relationships:relationships,Totals:totalsRows,Balance:balanceRows,Windows:windows,Audit:audit,Reconciliation:reconciliation,Carryover:carryover};
+  return {Nodes:nodes,Entries:entries,Income:incomeEntries,Relationships:relationships,Totals:totalsRows,Balance:balanceRows,Windows:windows,Audit:audit,Activity:activity,Reconciliation:reconciliation,Carryover:carryover};
 }
 const headers={
  Nodes:['id','parentId','kind','name','code','owner','startDate','endDate','period','currency'],
@@ -115,7 +132,8 @@ const headers={
  Balance:['metric','valueCents','currency','control'],
  Windows:['sourceNodeId','parentId','order','webSpan'],
  Audit:['id','at','recordId','event','before','after'],
- Reconciliation:['id','batchId','at','accountId','accountLabel','kind','entryId','sourceId','bankId','bankDescription','beforeStage','afterStage','amountCents','undone'],
+ Activity:['id','at','actor','category','subject','verb','before','after','detail'],
+ Reconciliation:['id','batchId','at','accountId','accountLabel','batchProjectId','batchPeriod','kind','entryProjectId','entryPeriod','entryId','sourceId','bankId','bankDescription','beforeStage','afterStage','amountCents','undone'],
  Carryover:['id','approvalId','at','sourcePeriodId','sourcePeriod','categoryId','category','sourceAllocationCents','paidCents','committedCents','roomCents','baseCents','selected','carryoverCents','approvedTotalCents'],
  Control:['field','value'],
 };
@@ -176,7 +194,7 @@ function exceptions(snapshot){
 }
 export function folioMarkdown(snapshot) {
   const book=snapshot.Nodes.find(n=>n.kind==='Book'),project=snapshot.Nodes.find(n=>n.kind==='Project');
-  const lines=['# '+book.name,'','## Document control','',...table(['field','value'],controlRows(snapshot),['Field','Value']),'','## Budget control totals','',...table(['metric','valueCents','amount','control'],budgetControls(snapshot),['Metric','Amount cents','Amount','Control']),'','## Category control totals','',...table(['categoryId','category','owner','financeCode','customCode','customColor','allocationCents','plannedCents','committedCents','paidCents','roomLeftCents','varianceCents'],categoryControls(snapshot),['Category ID','Category','Owner','Finance code','Custom ID','Custom color','Allocation cents','Planned cents','Committed cents','Paid cents','Room left cents','Variance cents']),'','## Entry ledger','','Entries are stored once. Section and board relationships below are references, not additional spending.','',...table(['entryId','date','categoryId','category','payee','description','stage','amountCents','currency','repeatId','receiptCount','note'],entryRows(snapshot),['Entry ID','Date','Category ID','Category','Payee','Description','Stage','Amount cents','Currency','Repeat ID','Receipts','Note']),'','## Lifecycle audit trail','',...table(headers.Audit,snapshot.Audit,['Event ID','At','Record ID','Event','Before','After']),'','## Statement reconciliation','',...table(headers.Reconciliation,snapshot.Reconciliation,['Reference ID','Batch','At','Account ID','Account','Kind','Entry ID','Source ID','Bank ID','Bank description','Before stage','After stage','Amount cents','Undone']),'','## Budget carryover','','Carryover is a budget approval adjustment, not income or spending.','',...table(headers.Carryover,snapshot.Carryover,['Reference ID','Approval','At','Source period ID','Source period','Category ID','Category','Source allocation cents','Paid cents','Committed cents','Room cents','Base cents','Selected','Carryover cents','Approved total cents']),'','## Income ledger','','Income entries are positive amounts in their own audited ledger. They are never negative expenses and do not change approved budget authority.','',...table(['id','date','source','stream','description','status','amountCents','currency','repeatId','note'],[...snapshot.Income].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)),['Income ID','Date','Source','Stream','Description','Status','Amount cents','Currency','Repeat ID','Note']),'','## Balance control totals','','Cash position measures money actually received minus money actually paid. Projected position is a forecast and includes expected income, committed obligations and planned spending.','',...table(headers.Balance,snapshot.Balance,['Metric','Amount cents','Currency','Control']),'','## Nodes','',...table(columns(snapshot,'Nodes'),snapshot.Nodes),'','## Relationships (IDs, not extra entries)','',...table(headers.Relationships,snapshot.Relationships),'','## Open cards (view references only)','',...table(headers.Windows,snapshot.Windows),'','## Exceptions and notes','',...table(['area','exception'],exceptions(snapshot)),'','Project notes are not part of calculated totals. Left = approved budget − paid − committed. Planned entries are estimates, not payments.'];
+  const lines=['# '+book.name,'','## Document control','',...table(['field','value'],controlRows(snapshot),['Field','Value']),'','## Budget control totals','',...table(['metric','valueCents','amount','control'],budgetControls(snapshot),['Metric','Amount cents','Amount','Control']),'','## Category control totals','',...table(['categoryId','category','owner','financeCode','customCode','customColor','allocationCents','plannedCents','committedCents','paidCents','roomLeftCents','varianceCents'],categoryControls(snapshot),['Category ID','Category','Owner','Finance code','Custom ID','Custom color','Allocation cents','Planned cents','Committed cents','Paid cents','Room left cents','Variance cents']),'','## Entry ledger','','Entries are stored once. Section and board relationships below are references, not additional spending.','',...table(['entryId','date','categoryId','category','payee','description','stage','amountCents','currency','repeatId','receiptCount','note'],entryRows(snapshot),['Entry ID','Date','Category ID','Category','Payee','Description','Stage','Amount cents','Currency','Repeat ID','Receipts','Note']),'','## Lifecycle audit trail','',...table(headers.Audit,snapshot.Audit,['Event ID','At','Record ID','Event','Before','After']),'','## Saved activity audit','',...table(headers.Activity,snapshot.Activity,['Activity ID','At','Actor','Category','Subject','Verb','Before','After','Detail']),'','## Statement reconciliation','',...table(headers.Reconciliation,snapshot.Reconciliation,['Reference ID','Batch','At','Account ID','Account','Batch project ID','Batch period','Kind','Entry project ID','Entry period','Entry ID','Source ID','Bank ID','Bank description','Before stage','After stage','Amount cents','Undone']),'','## Budget carryover','','Carryover is a budget approval adjustment, not income or spending.','',...table(headers.Carryover,snapshot.Carryover,['Reference ID','Approval','At','Source period ID','Source period','Category ID','Category','Source allocation cents','Paid cents','Committed cents','Room cents','Base cents','Selected','Carryover cents','Approved total cents']),'','## Income ledger','','Income entries are positive amounts in their own audited ledger. They are never negative expenses and do not change approved budget authority.','',...table(['id','date','source','stream','description','status','amountCents','currency','repeatId','note'],[...snapshot.Income].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)),['Income ID','Date','Source','Stream','Description','Status','Amount cents','Currency','Repeat ID','Note']),'','## Balance control totals','','Cash position measures money actually received minus money actually paid. Projected position is a forecast and includes expected income, committed obligations and planned spending.','',...table(headers.Balance,snapshot.Balance,['Metric','Amount cents','Currency','Control']),'','## Nodes','',...table(columns(snapshot,'Nodes'),snapshot.Nodes),'','## Relationships (IDs, not extra entries)','',...table(headers.Relationships,snapshot.Relationships),'','## Open cards (view references only)','',...table(headers.Windows,snapshot.Windows),'','## Exceptions and notes','',...table(['area','exception'],exceptions(snapshot)),'','Project notes are not part of calculated totals. Left = approved budget − paid − committed. Planned entries are estimates, not payments.'];
   if(project)lines.splice(1,0,`Project: ${project.name}`);
   return lines.join('\n');
 }
