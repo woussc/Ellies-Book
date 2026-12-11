@@ -1176,7 +1176,7 @@ export default function StatementImport({
                       onChange={(e) =>
                         patch({
                           separate: e.target.checked,
-                          decision: selected.direction === "in" ? "income" : "new",
+                          decision: selected.direction === "in" ? selected.decision : "new",
                           matchId: undefined,
                           matchProjectId: undefined,
                           matchPeriod: undefined,

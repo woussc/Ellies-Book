@@ -30,6 +30,7 @@ test('statement money-in requires an explicit income choice and summaries do not
  const ui=read('app/book/statement-import.tsx'),model=read('app/book/statement-model.mjs');
  assert.match(ui,/Count as received income/);
  assert.match(ui,/aria-pressed=\{selected\.decision === "income"\}/);
+ assert.match(ui,/decision: selected\.direction === "in" \? selected\.decision : "new"/);
  assert.match(ui,/if \(!added && !matched && !linked\) return null/);
  assert.match(ui,/r\.decision !== "link" && r\.decision !== "income"/);
  assert.match(model,/r\.direction === "in" && r\.decision !== "income"/);
