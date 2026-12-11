@@ -37,6 +37,7 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [draft, setDraft] = useState<IncomeDraft>(() => blankDraft(budget));
   const form = useRef<HTMLFormElement>(null);
+  const editNotesBaseline = useRef<string | null>(null);
   const entries = [...(budget.incomeEntries ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
   const balance = balanceProfile(budget);
   const editing = entries.find(entry => entry.id === editingId);
@@ -51,6 +52,7 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
   function openNew() {
     setDraft(blankDraft(budget));
     setEditingId(null);
+    editNotesBaseline.current = null;
     setConfirmRemove(false);
     setAdding(true);
     focusForm();
@@ -60,11 +62,13 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
     setAdding(false);
     setConfirmRemove(false);
     setEditingId(entry.id);
+    editNotesBaseline.current = entry.notes ?? '';
     focusForm();
   }
   function closeForm() {
     setAdding(false);
     setEditingId(null);
+    editNotesBaseline.current = null;
     setConfirmRemove(false);
     setDraft(blankDraft(budget));
   }
@@ -77,7 +81,7 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
       amount: Number(draft.amount),
       status: draft.status,
       date: draft.date,
-      notes: draft.notes,
+      notes: editing && editNotesBaseline.current === draft.notes ? editing.notes ?? '' : draft.notes,
     };
     try {
       const next = editingId ? editIncome(budget, editingId, input) : addIncome(budget, input);
