@@ -60,9 +60,9 @@ export function repeatTiming(budget,entry) {
   const next=date<'9999-12-31'?series.flatMap(r=>repeatDates(r,dayAfter(date),'9999-12-31',1)).sort()[0]??null:null;
   return {frequency:rule.frequency,startDate:rule.startDate,nextDate:next,endDate:series.some(r=>!r.endDate)?null:series.map(r=>r.endDate).sort().at(-1)};
 }
-function materialize(budget,period) {
+function materialize(budget,period,generatedIds=observedLedgerIds('expense',budget)) {
   const range=bounds(period);if(!range)return period;
-  const expenses=[...period.expenses],categories=[...period.categories],rules=budget.repeatRules??[],generatedIds=observedLedgerIds('expense',budget);
+  const expenses=[...period.expenses],categories=[...period.categories],rules=budget.repeatRules??[];
   const identities=new Set(expenses.filter(e=>e.repeatId).map(e=>{
     const rule=rules.find(r=>r.id===e.repeatId);return `${rule?.seriesId??rule?.id}:${e.occurrenceDate}`;
   }));
@@ -90,10 +90,11 @@ function materialize(budget,period) {
 }
 export function prepareRepeats(budget) {
   if(!budget.repeatRules?.length)return budget;
-  let next={...budget,...materialize(budget,snapshot(budget)),periods:[...(budget.periods??[])]};
+  const generatedIds=observedLedgerIds('expense',budget);
+  let next={...budget,...materialize(budget,snapshot(budget),generatedIds),periods:[...(budget.periods??[])]};
   const id=nextPeriodId(next);
   if(!next.periods.some(p=>periodId(p)===id))next.periods.push(freshPeriod(next,id));
-  next.periods=next.periods.map(p=>materialize(next,p));
+  next.periods=next.periods.map(p=>materialize(next,p,generatedIds));
   return validateBudget(next);
 }
 export function openPeriod(budget,id,dates) {

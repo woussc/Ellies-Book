@@ -61,6 +61,18 @@ test('generated repeat occurrences use the same compact expenditure ontology',()
  assert.ok(!december.expenses[0].id.startsWith('repeat:'),'occurrence IDs do not concatenate series keys and dates');
 });
 
+test('repeat occurrences receive distinct ledger IDs across saved future periods',()=>{
+ const budget=blankBudget('Household');
+ Object.assign(budget,{created:true,period:'2026-11',startDate:'2026-11-01',endDate:'2026-11-30',total:2000});
+ budget.categories[0].amount=2000;
+ const entry={id:'rent-template',description:'Rent',amount:1450,categoryId:budget.categories[0].id,status:'paid',date:'2026-11-01',history:['paid']};
+ const january=openPeriod(openPeriod(saveRepeatingEntry(budget,entry,{frequency:'monthly',startDate:'2026-11-01'}),'2026-12'),'2027-01');
+ const december=(january.periods??[]).find(period=>period.periodId==='2026-12');
+ assert.ok(december?.expenses.length);
+ assert.ok(january.expenses.length);
+ assert.notEqual(january.expenses[0].id,december.expenses[0].id);
+});
+
 test('audit references to deleted legacy entries reuse one stable compact alias',()=>{
  const budget=exampleBudget();
  const removed={id:'legacy-deleted-entry',status:'paid',categoryId:'category-0'};
