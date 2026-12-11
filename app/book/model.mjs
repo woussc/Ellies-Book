@@ -83,6 +83,7 @@ export function validateBudget(b) {
   const text = (v) => typeof v === "string";
   const amount = (v) =>
     typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1e9;
+  const centAmount = (v) => amount(v) && Math.abs(v - round(v)) <= Math.max(1e-12, Math.abs(v) * Number.EPSILON * 4);
   const object = (v) => v && typeof v === "object" && !Array.isArray(v);
   const unique = (rows) => new Set(rows.map((r) => r.id)).size === rows.length;
   const states = ["planned", "committed", "paid"];
@@ -200,6 +201,41 @@ export function validateBudget(b) {
   ) {
     throw new Error("Could not read the spending history in this backup.");
   }
+  if (b.incomeEntries !== undefined) {
+    const incomeStates = ["expected", "received"];
+    if (!Array.isArray(b.incomeEntries) || b.incomeEntries.length > 10000)
+      throw new Error("Could not read the income history in this backup.");
+    const incomeIds = new Set(), expenseIds = new Set(b.expenses.map(e => e.id));
+    if (!b.incomeEntries.every(
+      (e) =>
+        object(e) &&
+        text(e.id) &&
+        e.id &&
+        !expenseIds.has(e.id) &&
+        text(e.description) &&
+        e.description.length <= 100 &&
+        (e.source === undefined || (text(e.source) && e.source.length <= 100)) &&
+        (e.stream === undefined || (text(e.stream) && e.stream.length <= 80)) &&
+        (e.notes === undefined || (text(e.notes) && e.notes.length <= 50000)) &&
+        (e.repeatId === undefined || text(e.repeatId)) &&
+        centAmount(e.amount) &&
+        e.amount > 0 &&
+        incomeStates.includes(e.status) &&
+        validDate(e.date) &&
+        Array.isArray(e.history) &&
+        e.history.length > 0 &&
+        e.history.at(-1) === e.status &&
+        e.history.every(
+          (status, i) =>
+            incomeStates.includes(status) &&
+            (i === 0 || incomeStates.indexOf(status) > incomeStates.indexOf(e.history[i - 1])),
+        ),
+    ) || !unique(b.incomeEntries)) throw new Error("Could not read the income history in this backup.");
+    for (const entry of b.incomeEntries) {
+      if (incomeIds.has(entry.id)) throw new Error("Could not read the income history in this backup.");
+      incomeIds.add(entry.id);
+    }
+  }
   if (
     !b.events.every(
       (e) =>
@@ -272,6 +308,7 @@ export function blankBudget(profile = "Household", initial = {}) {
       glCode: "",
     })),
     expenses: [],
+    incomeEntries: [],
     notes: "",
     events: [],
   };
@@ -378,6 +415,30 @@ export function totals(budget, categoryId) {
     committed: round(lineage.openCommitmentTotal),
     left: round(lineage.availableToCommit),
     forecast: round(lineage.forecastSpend),
+  };
+}
+export function incomeTotals(budget) {
+  const entries = budget.incomeEntries ?? [];
+  return {
+    expected: round(entries.filter(e => e.status === "expected").reduce((sum, e) => sum + e.amount, 0)),
+    received: round(entries.filter(e => e.status === "received").reduce((sum, e) => sum + e.amount, 0)),
+    count: entries.length,
+  };
+}
+export function balanceProfile(budget) {
+  const spending = totals(budget), income = incomeTotals(budget);
+  const plannedSpend = round(budget.expenses.filter(e => e.status === "planned").reduce((sum, e) => sum + e.amount, 0));
+  return {
+    expectedIncome: income.expected,
+    receivedIncome: income.received,
+    approvedBudget: budget.budgetSet === false ? null : budget.total,
+    allocatedBudget: spending.plan,
+    plannedSpend,
+    committedSpend: spending.committed,
+    paidSpend: spending.spent,
+    budgetRoom: budget.budgetSet === false ? null : spending.left,
+    cashPosition: round(income.received - spending.spent),
+    projectedPosition: round(income.received + income.expected - spending.spent - spending.committed - plannedSpend),
   };
 }
 export function advanceExpense(budget, id) {
@@ -501,6 +562,8 @@ export function reportText(budget, plan) {
   const customSection = custom.length ? "\n\n## Custom IDs and colors\n" + custom.map(({ label, code, color }) =>
     `- ${label}: ${[code && `Custom ID: ${code}`, color && `Color: ${color}`].filter(Boolean).join(" · ")}`).join("\n") : "";
   const repeats=budget.expenses.filter(e=>e.repeatId).map(e=>{const r=repeatTiming(budget,e);return r?`- ${e.description}: ${money(e.amount)} · ${e.status} · ${e.date}. Repeats ${r.frequency}. Amount starts ${r.startDate}; next bill ${r.nextDate??'No further bills'}; ends ${r.endDate??'No end date'}.`:'';}).filter(Boolean);
+  const income=incomeTotals(budget),balance=balanceProfile(budget);
+  const incomeSection=income.count?`\n\n## Income and balance\nReceived income is ${money(income.received)}; expected income is ${money(income.expected)}. Cash position is ${money(balance.cashPosition)} after paid spending. Projected position is ${money(balance.projectedPosition)} after expected income, commitments and planned spending. Cash and projected position are separate from approved budget room.`:'';
   return `# ${budget.name}\n${budget.period}${budget.startDate ? ` · ${budget.startDate} — ${budget.endDate}` : ''}\n\n${budget.budgetSet===false?'This period’s approved budget and allocations are not set.':`Our approved budget is ${money(budget.total)}. We've allocated ${money(t.plan)} by category.`}\n\nWe've paid ${money(t.spent)}, with ${money(t.committed)} still to pay. ${budget.budgetSet===false?'Set a budget before using Room left.':`That leaves ${money(t.left)} available after those commitments.`}\n\n## By category\n${budget.categories
     .map((c) => {
       const s = totals(budget, c.id);
@@ -508,7 +571,7 @@ export function reportText(budget, plan) {
     })
     .join(
       "\n",
-    )}${customSection}${origin?`\n\n## Budget carryover\nApproved Budget includes ${money(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.${origin.changed?' The previous month changed — review carryover; approved amounts stay unchanged.':''}`:''}${repeats.length?`\n\n## Repeating entries\n${repeats.join('\n')}`:''}\n\n## Entry notes\n${budget.expenses.filter(e=>e.notes).map(e=>`### ${e.description}\n${e.notes}`).join('\n\n') || 'No entry notes yet.'}\n\n## Notes\n${budget.notes || "No notes yet."}\n\nLeft = budget − paid − still to pay. Planned entries are ideas, not payments.\n`;
+    )}${customSection}${origin?`\n\n## Budget carryover\nApproved Budget includes ${money(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.${origin.changed?' The previous month changed — review carryover; approved amounts stay unchanged.':''}`:''}${repeats.length?`\n\n## Repeating entries\n${repeats.join('\n')}`:''}${incomeSection}\n\n## Entry notes\n${budget.expenses.filter(e=>e.notes).map(e=>`### ${e.description}\n${e.notes}`).join('\n\n') || 'No entry notes yet.'}\n\n## Notes\n${budget.notes || "No notes yet."}\n\nLeft = budget − paid − still to pay. Planned entries are ideas, not payments.\n`;
 }
 export function csvText(budget, plan) {
   const cell = (v) => {

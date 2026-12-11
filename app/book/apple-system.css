@@ -744,7 +744,7 @@ textarea:focus,
   }
 
   .folio-board .category-grid-node .signal-headline strong {
-    font-size: 24px;
+    font-size: clamp(18px, 15cqw, 24px);
   }
 }
 

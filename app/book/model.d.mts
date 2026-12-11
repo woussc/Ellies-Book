@@ -20,6 +20,18 @@ export type Expense = {
   history: string[];
   notes?: string;
 };
+export type IncomeEntry = {
+  id: string;
+  source?: string;
+  stream?: string;
+  description: string;
+  amount: number;
+  status: "expected" | "received";
+  date: string;
+  history: string[];
+  notes?: string;
+  repeatId?: string;
+};
 export type Budget = {
   activity?: import('./activity-model.mjs').ProjectActivity;
   customization?: Record<string, import('./customization-model.mjs').NodeCustomization>;
@@ -44,6 +56,7 @@ export type Budget = {
   sample: boolean;
   categories: Category[];
   expenses: Expense[];
+  incomeEntries?: IncomeEntry[];
   notes: string;
   events: { text: string; at: string; before?: unknown; after?: unknown }[];
 };
@@ -108,6 +121,27 @@ export function totals(
   committed: number;
   left: number;
   forecast: number;
+};
+export function incomeTotals(
+  budget: Budget,
+): {
+  expected: number;
+  received: number;
+  count: number;
+};
+export function balanceProfile(
+  budget: Budget,
+): {
+  expectedIncome: number;
+  receivedIncome: number;
+  approvedBudget: number | null;
+  allocatedBudget: number;
+  plannedSpend: number;
+  committedSpend: number;
+  paidSpend: number;
+  budgetRoom: number | null;
+  cashPosition: number;
+  projectedPosition: number;
 };
 export function reportText(budget: Budget, plan?: "Free" | "Pro"): string;
 export function csvText(budget: Budget, plan?: "Free" | "Pro"): string;

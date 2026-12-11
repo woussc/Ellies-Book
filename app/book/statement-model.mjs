@@ -44,6 +44,16 @@ function pool(projects) {
     ),
   );
 }
+function incomePool(projects) {
+  return projects.flatMap((p) =>
+    [
+      p,
+      ...(p.periods ?? []).filter((v) => periodId(v) !== periodId(p)),
+    ].flatMap((v) =>
+      (v.incomeEntries ?? []).map((e) => ({ ...e, projectId: p.id, period: periodId(v) })),
+    ),
+  );
+}
 function activeBatches(projects) {
   return projects.flatMap((p) =>
     (p.statementImports?.batches ?? []).filter((b) => !b.undone),
@@ -65,6 +75,7 @@ export function statementAccounts(library, projectId) {
 export function reviewStatement(library, request) {
   const { projects, project } = scope(library, request.projectId),
     entries = pool(projects),
+    incomeEntries = incomePool(projects),
     batches = activeBatches(projects),
     refs = batches.flatMap((b) =>
       b.items.map((i) => ({ ...i, accountId: b.accountId })),
@@ -77,40 +88,56 @@ export function reviewStatement(library, request) {
         : null;
   return request.rows.map((r) => {
     const candidates = [];
-    const result = (state, reason) => ({ id: r.id, state, reason, candidates });
+    const incomeCandidates = [];
+    const result = (state, reason) => ({ id: r.id, state, reason, candidates, incomeCandidates });
     if (
       validRepeatDate(r.date) &&
       exactAmount(r.amount) &&
       text(r.description, 100)
-    )
-      for (const e of entries) {
-        const near = validRepeatDate(e.date) && days(e.date, r.date) <= 7;
-        if (
-          near &&
-          (cents(e.amount) === cents(r.amount) ||
-            normalize(e.description) === normalize(r.description))
-        )
-          candidates.push({
-            ...e,
-            exactAmount: cents(e.amount) === cents(r.amount),
-            partialAmount:
-              e.status !== "paid" && cents(r.amount) < cents(e.amount),
-          });
-      }
+    ) {
+      if (r.direction !== "in")
+        for (const e of entries) {
+          const near = validRepeatDate(e.date) && days(e.date, r.date) <= 7;
+          if (
+            near &&
+            (cents(e.amount) === cents(r.amount) ||
+              normalize(e.description) === normalize(r.description))
+          )
+            candidates.push({
+              ...e,
+              exactAmount: cents(e.amount) === cents(r.amount),
+              partialAmount:
+                e.status !== "paid" && cents(r.amount) < cents(e.amount),
+            });
+        }
+      if (r.direction === "in")
+        for (const e of incomeEntries) {
+          const near = validRepeatDate(e.date) && days(e.date, r.date) <= 7;
+          if (
+            near &&
+            (cents(e.amount) === cents(r.amount) ||
+              normalize(e.description) === normalize(r.description))
+          )
+            incomeCandidates.push({
+              ...e,
+              exactAmount: cents(e.amount) === cents(r.amount),
+            });
+        }
+    }
     if (r.decision === "skip") return result("left", "Left out by you");
     if (!r.checked)
       return result("needs", "Check this row against the statement.");
-    if (r.direction === "in")
-      return result("left", "Income or refund; spending only.");
+    if (r.direction === "in" && r.decision !== "income")
+      return result("left", "Money in left out. Count it as income only after checking that it is not a refund or transfer.");
     if (r.direction === "transfer")
-      return result("left", "Transfer; not spending.");
+      return result("left", "Transfer; not income or spending.");
     if (
       !validRepeatDate(r.date) ||
       !exactAmount(r.amount) ||
       !text(r.description, 100) ||
       (r.payee !== undefined && (typeof r.payee !== 'string' || r.payee.length > 100)) ||
       r.currency !== "USD" ||
-      r.direction !== "out"
+      (r.direction !== "out" && !(r.direction === "in" && r.decision === "income"))
     )
       return result(
         "needs",
@@ -134,11 +161,15 @@ export function reviewStatement(library, request) {
         );
       return result("already", "Already imported from this account.");
     }
+    const countsAsImport = (o) =>
+      o.decision !== "skip" &&
+      !(o.direction === "in" && o.decision !== "income") &&
+      o.direction !== "transfer";
     const others = request.rows.filter(
       (o) =>
         o.id !== r.id &&
-        o.decision !== "skip" &&
-        o.direction === "out" &&
+        countsAsImport(o) &&
+        o.direction === r.direction &&
         validRepeatDate(o.date) &&
         exactAmount(o.amount) &&
         key(o) === key(r),
@@ -146,7 +177,7 @@ export function reviewStatement(library, request) {
     if (
       r.bankId &&
       request.rows.some(
-        (o) => o.id !== r.id && o.decision !== "skip" && o.bankId === r.bankId,
+        (o) => o.id !== r.id && countsAsImport(o) && o.bankId === r.bankId,
       )
     )
       return result(
@@ -156,13 +187,23 @@ export function reviewStatement(library, request) {
     if (
       request.rows.some(
         (o) =>
-          o.id !== r.id && o.decision !== "skip" && o.sourceId === r.sourceId,
+          o.id !== r.id && countsAsImport(o) && o.sourceId === r.sourceId,
       )
     )
       return result(
         "needs",
         "This source row was selected more than once. Leave one copy out.",
       );
+    if (r.direction === "in") {
+      if ((incomeCandidates.length || others.length) && !r.separate)
+        return result(
+          "needs",
+          others.length
+            ? "These money-in rows look alike. Same income or separate transactions?"
+            : "This may be income already in your book.",
+        );
+      return result("ready", "New Received income entry.");
+    }
     if (r.decision === "match" || r.decision === "link") {
       const selected = candidates.find(
         (e) =>
@@ -251,7 +292,7 @@ export function reviewStatement(library, request) {
       return result(
         "needs",
         others.length
-          ? "These rows look alike. Same payment or separate purchases?"
+          ? "These rows look alike. Same transaction or separate transactions?"
           : "This may be a payment already in your book.",
       );
     if (!project.categories.some((c) => c.id === r.categoryId))
@@ -319,6 +360,7 @@ export function applyStatement(library, request) {
     throw new Error("A source reference is missing. Read the statement again.");
   const entries = pool(projects),
     expenses = [...project.expenses],
+    incomeEntries = [...(project.incomeEntries ?? [])],
     items = [];
   for (const r of ready) {
     const before =
@@ -355,49 +397,61 @@ export function applyStatement(library, request) {
         }
       : null;
     const after =
-      r.decision === "link"
-        ? cleanBefore
-        : isPartial
-          ? {
-              id: crypto.randomUUID(),
-              description: cleanBefore.description,
-              ...(cleanBefore.payee
-                ? { payee: cleanBefore.payee }
-                : r.payee?.trim()
-                  ? { payee: r.payee.trim() }
-                  : {}),
-              amount: r.amount,
-              status: "paid",
-              history: [
-                ...cleanBefore.history.filter((s) => s !== "paid"),
-                "paid",
-              ],
-              date: r.date,
-              categoryId: cleanBefore.categoryId,
-              notes: "",
-            }
-          : r.decision === "match"
+      r.direction === "in"
+        ? {
+            id: crypto.randomUUID(),
+            description: r.description.trim(),
+            source: r.payee?.trim() || r.description.trim(),
+            amount: r.amount,
+            status: "received",
+            history: ["received"],
+            date: r.date,
+            notes: "",
+          }
+        : r.decision === "link"
+          ? cleanBefore
+          : isPartial
             ? {
-                ...cleanBefore,
+                id: crypto.randomUUID(),
+                description: cleanBefore.description,
+                ...(cleanBefore.payee
+                  ? { payee: cleanBefore.payee }
+                  : r.payee?.trim()
+                    ? { payee: r.payee.trim() }
+                    : {}),
+                amount: r.amount,
                 status: "paid",
-                date: r.date,
                 history: [
                   ...cleanBefore.history.filter((s) => s !== "paid"),
                   "paid",
                 ],
-              }
-            : {
-                id: crypto.randomUUID(),
-                description: r.description.trim(),
-                ...(r.payee?.trim() ? { payee: r.payee.trim() } : {}),
-                amount: r.amount,
-                status: "paid",
-                history: ["paid"],
                 date: r.date,
-                categoryId: r.categoryId,
+                categoryId: cleanBefore.categoryId,
                 notes: "",
-              };
-    if (isPartial) {
+              }
+            : r.decision === "match"
+              ? {
+                  ...cleanBefore,
+                  status: "paid",
+                  date: r.date,
+                  history: [
+                    ...cleanBefore.history.filter((status) => status !== "paid"),
+                    "paid",
+                  ],
+                }
+              : {
+                  id: crypto.randomUUID(),
+                  description: r.description.trim(),
+                  ...(r.payee?.trim() ? { payee: r.payee.trim() } : {}),
+                  amount: r.amount,
+                  status: "paid",
+                  history: ["paid"],
+                  date: r.date,
+                  categoryId: r.categoryId,
+                  notes: "",
+                };
+    if (r.direction === "in") incomeEntries.push(after);
+    else if (isPartial) {
       const i = expenses.findIndex((e) => e.id === remaining.id);
       expenses[i] = remaining;
       expenses.push(after);
@@ -413,7 +467,7 @@ export function applyStatement(library, request) {
       ...(r.bankId ? { bankId: r.bankId } : {}),
       key: key(r),
       bankDescription: r.originalDescription ?? r.description,
-      kind: r.decision,
+      kind: r.direction === "in" ? "income" : r.decision,
       before: structuredClone(cleanBefore),
       after: structuredClone(after),
       ...(remaining ? { remaining: structuredClone(remaining) } : {}),
@@ -451,6 +505,7 @@ export function applyStatement(library, request) {
     // Anchor it before storing references so later label edits stay harmless.
     periodId: periodId(project),
     expenses,
+    ...(incomeEntries.length || project.incomeEntries ? { incomeEntries } : {}),
     statementImports: {
       accounts: metadata.accounts.some((a) => a.id === request.account.id)
         ? metadata.accounts
@@ -461,8 +516,8 @@ export function applyStatement(library, request) {
       ...project.events,
       {
         text: partialCount
-          ? `Statement import: ${addedCount} entries added, ${matchedCount} marked Paid, ${partialCount} partially paid, ${linkedCount} linked to Paid.`
-          : `Statement import: ${addedCount} entries added, ${matchedCount} marked Paid, ${linkedCount} linked to Paid.`,
+          ? `Statement import: ${addedCount} expenses added, ${items.filter((i) => i.kind === "income").length} income entries added, ${matchedCount} marked Paid, ${partialCount} partially paid, ${linkedCount} linked to Paid.`
+          : `Statement import: ${addedCount} expenses added, ${items.filter((i) => i.kind === "income").length} income entries added, ${matchedCount} marked Paid, ${linkedCount} linked to Paid.`,
         at: batch.at,
       },
     ],
@@ -475,7 +530,8 @@ export function undoStatement(library, projectId, batchId) {
     batch = project.statementImports?.batches.find((b) => b.id === batchId);
   if (!batch || batch.undone)
     throw new Error("This import was already undone or is not available.");
-  const entries = pool(projects);
+  const entries = pool(projects),
+    undoIncomeEntries = incomePool(projects);
   const working = new Map(
     [
       project,
@@ -512,10 +568,12 @@ export function undoStatement(library, projectId, batchId) {
           "A later import uses these entries. Undo the later import first; nothing changed.",
         );
       const list =
-        item.projectId === projectId ? working.get(item.period) : null;
+        item.kind !== "income" && item.projectId === projectId
+          ? working.get(item.period)
+          : null;
       const current = list
         ? list.find((e) => e.id === check.id)
-        : entries.find(
+        : (item.kind === "income" ? undoIncomeEntries : entries).find(
             (e) =>
               e.id === check.id &&
               e.projectId === item.projectId &&
@@ -533,7 +591,11 @@ export function undoStatement(library, projectId, batchId) {
           "An imported entry was edited or removed later. Review that entry before undoing; nothing changed.",
         );
     }
-    if (item.projectId === projectId && working.has(item.period)) {
+    if (
+      item.kind !== "income" &&
+      item.projectId === projectId &&
+      working.has(item.period)
+    ) {
       working.set(
         item.period,
         working.get(item.period).flatMap((e) => {
@@ -551,6 +613,20 @@ export function undoStatement(library, projectId, batchId) {
   const update = (period) => ({
     ...period,
     expenses: working.get(periodId(period)) ?? period.expenses,
+    ...(period.incomeEntries
+      ? {
+          incomeEntries: period.incomeEntries.filter(
+            (e) =>
+              !batch.items.some(
+                (i) =>
+                  i.kind === "income" &&
+                  i.entryId === e.id &&
+                  i.projectId === projectId &&
+                  i.period === periodId(period),
+              ),
+          ),
+        }
+      : {}),
   });
   const next = {
     ...update(project),
