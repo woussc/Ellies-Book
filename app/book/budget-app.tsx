@@ -61,6 +61,7 @@ import IncomePage from "./income-page";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
 import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "./folio-export.mjs";
 import ReceiptEditor, {ReceiptCount, emptyReceiptDraft, type ReceiptDraft} from './receipt-photos';
+import type {ReceiptExtraction} from './receipt-ai-model.mjs';
 import {setEntryReceipts} from './receipt-model.mjs';
 import {createReceiptBackup, parseReceiptBackup} from './receipt-files.mjs';
 import {readReceipt, receiptAssetsForSave} from './receipt-storage';
@@ -612,6 +613,18 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       }
     }
   }
+  function applyReceiptScan(scan: ReceiptExtraction) {
+    setDraft(current => ({
+      ...current,
+      payee: current.payee.trim() ? current.payee : scan.vendor,
+      description: current.description.trim() ? current.description : scan.vendor,
+      amount: current.amount.trim() ? current.amount : scan.total.toFixed(2),
+      date: scan.date,
+      notes: current.notes.includes('AI receipt scan') ? current.notes : [current.notes.trim(), `AI receipt scan · confidence ${scan.confidence.toFixed(2)}. Verify before saving.`].filter(Boolean).join('\n\n'),
+    }));
+    notify('Receipt scan added to this unsaved draft. Check duplicates, category and stage before saving.', 'info');
+  }
+
   const periodControls = (budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
       if((editingId||draft.description.trim()||draft.amount||draft.notes.trim()||receiptDraft.ids.length||receiptDraft.assets.length||photoBusy||savingReceipt)&&!window.confirm('Switch periods and discard these unsaved edits?'))return false;
       try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
@@ -1226,7 +1239,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <label className="field">Entry note (Markdown)
                         <textarea maxLength={50000} rows={5} value={draft.notes} onChange={e=>setDraft({...draft, notes:e.target.value})} placeholder="Details, receipt reference or [[related entry]]" />
                       </label>
-                      <ReceiptEditor key={editingId ?? 'new'} budget={budget} entryId={editingId ?? undefined} value={receiptDraft} onChange={value => {setReceiptDraft(value);setReceiptSaveError('');}} onBusy={setPhotoBusy}/>
+                      <ReceiptEditor key={editingId ?? 'new'} budget={budget} entryId={editingId ?? undefined} value={receiptDraft} onChange={value => {setReceiptDraft(value);setReceiptSaveError('');}} onBusy={setPhotoBusy} onAutofill={applyReceiptScan}/>
                       <RepeatEditor value={repeatDraft} onChange={setRepeatDraft} date={draft.date} rule={editingRule}/>
                       {editingRule&&<>
                         <div className="repeat-actions">

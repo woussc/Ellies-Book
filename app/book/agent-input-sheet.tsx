@@ -8,12 +8,9 @@ import { aiProviderRequest, normalizeAiProviderProfile, validateAiProviderProfil
 import { buildAgentInputRequest, generateAgentProposal } from "./agent-input-model.mjs";
 import { agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, reviewAgentProposal, validateAgentProposal } from "./agent-proposal-model.mjs";
 import { getAgentProposal, listAgentProposals, saveAgentProposal } from "./agent-proposal-store.mjs";
-import { deleteNativeSecret, nativeAiFetch, nativeSystemAvailable, readNativeSecret, saveNativeSecret } from "./native-system";
+import { nativeAiFetch, nativeSystemAvailable } from "./native-system";
+import { loadAiProviderProfiles as loadProfiles, removeAiProviderKey as removeProviderKey, saveAiProviderProfiles as saveProfiles, storeAiProviderKey as storeProviderKey, readAiProviderKey as readProviderKey } from "./ai-provider-profiles";
 
-const profilesKey = "ellies-book:ai-profiles:v1";
-const keyAccount = (id: string) => `ai-provider:${id}`;
-const webKey = (id: string) => `ellies-book:ai-provider-key:${id}`;
-const memoryProviderKeys = new Map<string, string>();
 type Generated = {
   proposal: AgentProposal;
   request?: ReturnType<typeof buildAgentInputRequest>;
@@ -41,44 +38,6 @@ function parseHeaders(text: string) {
   return headers;
 }
 
-function loadProfiles(): AiProviderProfile[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const parsed = JSON.parse(localStorage.getItem(profilesKey) || "[]");
-    return Array.isArray(parsed) ? parsed.filter((profile) => validateAiProviderProfile(profile).valid) : [];
-  } catch { return []; }
-}
-function saveProfiles(profiles: AiProviderProfile[]) {
-  try { localStorage.setItem(profilesKey, JSON.stringify(profiles)); } catch { throw new Error("Could not save the provider profile on this device."); }
-}
-async function readProviderKey(profile: AiProviderProfile, memoryKey: string) {
-  if (memoryKey) return memoryKey;
-  try {
-    if (nativeSystemAvailable()) return profile.persistKey ? await readNativeSecret(keyAccount(profile.id)) : memoryProviderKeys.get(profile.id) || "";
-    return sessionStorage.getItem(webKey(profile.id)) || (profile.persistKey ? localStorage.getItem(webKey(profile.id)) : "") || "";
-  } catch { return ""; }
-}
-async function storeProviderKey(profile: AiProviderProfile, key: string) {
-  if (!key) return;
-  if (nativeSystemAvailable()) {
-    if (profile.persistKey) await saveNativeSecret(keyAccount(profile.id), key);
-    else memoryProviderKeys.set(profile.id, key);
-    return;
-  }
-  try {
-    sessionStorage.setItem(webKey(profile.id), key);
-    if (profile.persistKey) localStorage.setItem(webKey(profile.id), key);
-    else localStorage.removeItem(webKey(profile.id));
-  } catch { throw new Error("Could not store the provider key on this device."); }
-}
-async function removeProviderKey(profile: AiProviderProfile) {
-  try {
-    memoryProviderKeys.delete(profile.id);
-    if (nativeSystemAvailable()) await deleteNativeSecret(keyAccount(profile.id));
-    sessionStorage.removeItem(webKey(profile.id));
-    localStorage.removeItem(webKey(profile.id));
-  } catch { /* Cleanup is best effort. */ }
-}
 function loadConnectorProposals(projectId: string): AgentProposal[] {
   if (typeof window === "undefined") return [];
   try { return listAgentProposals(undefined, projectId); }
