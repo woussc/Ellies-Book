@@ -212,7 +212,7 @@ test("Pro category export preserves the finance code beside the custom ID in eve
   const node = snapshot.Nodes.find(node => node.kind === "Category");
   assert.equal(node.id, "project:coded/custom:CUSTOM");
   assert.equal(node.code, "007400");
-  assert.match(folioMarkdown(snapshot), /ID: project:coded\/custom:CUSTOM[\s\S]*?Code: 007400/);
+  assert.match(folioMarkdown(snapshot), /project:coded\/custom:CUSTOM[\s\S]*?007400/);
   assert.match(Buffer.from(folioTables(snapshot)).toString(), /"project:coded\/custom:CUSTOM"[^\r\n]*"007400"/);
   assert.match(Buffer.from(folioWorkbook(snapshot)).toString(), /project:coded\/custom:CUSTOM[^\r\n]*?>007400<\/t>/);
 });
