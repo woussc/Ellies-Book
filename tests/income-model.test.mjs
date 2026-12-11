@@ -118,3 +118,12 @@ test('income outside narrowed dates can still change status when its date is unc
  assert.equal(updated.incomeEntries.find(entry=>entry.id==='late-invoice').status,'received');
  assert.throws(()=>editIncome(narrowed,'late-invoice',{date:'2026-11-25'}),/inside the open budget period/);
 });
+
+test('income outside the implicit budget month is rejected when no explicit dates exist',()=>{
+ const budget=exampleBudget();
+ delete budget.startDate;
+ delete budget.endDate;
+ assert.throws(()=>addIncome(budget,{description:'December invoice',amount:800,status:'expected',date:'2026-12-05'}),/inside the open budget period/);
+ assert.equal(addIncome(budget,{description:'November invoice',amount:800,status:'expected',date:'2026-11-05'}).incomeEntries.length,1);
+});
+

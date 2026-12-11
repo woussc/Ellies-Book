@@ -25,7 +25,10 @@ const entryInput = input => {
     notes: input.notes === undefined || input.notes === '' ? undefined : cleanText(input.notes, 50000, 'an income note', true),
   };
 };
-const insideOpenPeriod = (budget, date) => (!budget.startDate || date >= budget.startDate) && (!budget.endDate || date <= budget.endDate);
+const insideOpenPeriod = (budget, date) => {
+  if (budget.startDate || budget.endDate) return (!budget.startDate || date >= budget.startDate) && (!budget.endDate || date <= budget.endDate);
+  return !/^\d{4}-\d{2}$/.test(budget.period) || date.startsWith(`${budget.period}-`);
+};
 const periodInput = (budget, input, current) => {
   const clean = entryInput(input);
   if (clean.date !== current?.date && !insideOpenPeriod(budget, clean.date)) throw new Error('Choose an income date inside the open budget period. Open that period first, then save the income there.');
