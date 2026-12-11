@@ -157,12 +157,14 @@ export function reviewStatement(library, request) {
         );
       return result("already", "Already imported from this account.");
     }
+    const countsAsImport = (o) =>
+      o.decision !== "skip" &&
+      !(o.direction === "in" && o.decision !== "income") &&
+      o.direction !== "transfer";
     const others = request.rows.filter(
       (o) =>
         o.id !== r.id &&
-        o.decision !== "skip" &&
-        !(o.direction === "in" && o.decision !== "income") &&
-        o.direction !== "transfer" &&
+        countsAsImport(o) &&
         o.direction === r.direction &&
         validRepeatDate(o.date) &&
         exactAmount(o.amount) &&
@@ -171,7 +173,7 @@ export function reviewStatement(library, request) {
     if (
       r.bankId &&
       request.rows.some(
-        (o) => o.id !== r.id && o.decision !== "skip" && o.bankId === r.bankId,
+        (o) => o.id !== r.id && countsAsImport(o) && o.bankId === r.bankId,
       )
     )
       return result(
@@ -181,7 +183,7 @@ export function reviewStatement(library, request) {
     if (
       request.rows.some(
         (o) =>
-          o.id !== r.id && o.decision !== "skip" && o.sourceId === r.sourceId,
+          o.id !== r.id && countsAsImport(o) && o.sourceId === r.sourceId,
       )
     )
       return result(
