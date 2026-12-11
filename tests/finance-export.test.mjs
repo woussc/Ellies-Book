@@ -12,6 +12,18 @@ const section=(md,title)=>{
  return body?.split('\n## ')[0]??'';
 };
 const tableRows=text=>text.split('\n').filter(line=>line.startsWith('| ')).slice(2).map(line=>line.slice(2,-2).split(' | '));
+const unzipStored=bytes=>{
+ const zip=Buffer.from(bytes),files={};
+ for(let offset=0;zip.readUInt32LE(offset)===0x04034b50;){
+  const nameLength=zip.readUInt16LE(offset+26),extraLength=zip.readUInt16LE(offset+28),size=zip.readUInt32LE(offset+18);
+  const name=zip.subarray(offset+30,offset+30+nameLength).toString('utf8'),start=offset+30+nameLength+extraLength;
+  files[name]=zip.subarray(start,start+size).toString('utf8');
+  offset=start+size;
+ }
+ return files;
+};
+
+
 test('finance markdown exports audit-ready tables with exact control totals',()=>{
  const budget=advanceExpense(exampleBudget(),'internet');
  const before=structuredClone(budget),snapshot=folioSnapshot(budget,{id:'book-one',name:'Household book'}),md=folioMarkdown(snapshot);
@@ -173,5 +185,12 @@ test('oversized workbook text is preserved through chunked LongText rows',()=>{
  assert.ok(Math.max(...cells)<=32767,'no inline cell exceeds the Excel character limit');
 });
 
-
+test('workbook chunks do not split Unicode surrogate pairs',()=>{
+ let budget=exampleBudget();
+ const note=`${'x'.repeat(32766)}😀${'y'.repeat(100)}`;
+ budget=addIncome(budget,{source:'Employer',stream:'Salary',description:'Unicode salary note',amount:4200,status:'received',date:'2026-11-30',notes:note});
+ const files=unzipStored(folioWorkbook(folioSnapshot(budget))),xml=Object.values(files).filter(file=>file.includes('<worksheet')).join('\n');
+ assert.ok(xml.includes('😀'),'the emoji remains intact');
+ assert.ok(!xml.includes('\ufffd'),'no replacement characters are emitted');
+});
 

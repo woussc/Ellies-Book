@@ -228,7 +228,12 @@ export function folioWorkbook(snapshot){
       const value=source[key]??'';
       if(typeof value!=='string'||value.length<=excelCellLimit)return value;
       const id=`${name}:${rowIndex+2}:${key}`;
-      for(let offset=0;offset<value.length;offset+=excelCellLimit)longText.push({id,sheet:name,row:rowIndex+2,field:key,part:Math.floor(offset/excelCellLimit)+1,text:value.slice(offset,offset+excelCellLimit)});
+      for(let offset=0,part=1;offset<value.length;part++){
+        let end=Math.min(value.length,offset+excelCellLimit);
+        if(end<value.length&&value.charCodeAt(end-1)>=0xd800&&value.charCodeAt(end-1)<=0xdbff)end--;
+        longText.push({id,sheet:name,row:rowIndex+2,field:key,part,text:value.slice(offset,end)});
+        offset=end;
+      }
       return `See LongText ${id}`;
     }))]];
   }));
