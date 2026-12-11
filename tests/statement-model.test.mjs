@@ -72,6 +72,14 @@ test("a corrected duplicate source row cannot create two payments", () => {
   assert.throws(() => applyStatement(l, q));
   assert.equal(project(l).expenses.length, 0);
 });
+test('money-in left out as non-income does not duplicate-block an income copy',()=>{
+ const l=setup(),first=row({id:'credit-a',direction:'in',decision:'new',amount:500,description:'PAYROLL'}),second=row({id:'credit-b',sourceId:'b'.repeat(64)+':2',direction:'in',decision:'income',amount:500,description:'PAYROLL'});
+ assert.deepEqual(reviewStatement(l,request([first,second])).map(r=>[r.state,r.reason]),[
+  ['left','Money in left out. Count it as income only after checking that it is not a refund or transfer.'],
+  ['ready','New Received income entry.'],
+ ]);
+});
+
 test("renaming a legacy period after import does not orphan undo references", () => {
   const original = setup(),
     imported = applyStatement(original, request());

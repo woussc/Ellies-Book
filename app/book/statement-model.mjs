@@ -161,6 +161,8 @@ export function reviewStatement(library, request) {
       (o) =>
         o.id !== r.id &&
         o.decision !== "skip" &&
+        !(o.direction === "in" && o.decision !== "income") &&
+        o.direction !== "transfer" &&
         o.direction === r.direction &&
         validRepeatDate(o.date) &&
         exactAmount(o.amount) &&
