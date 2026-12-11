@@ -48,13 +48,13 @@ type Props = {
   budget: Budget; book: {id:string;name:string}; onBooks:()=>void; onEntries:()=>void; storageError: boolean;
   setBudget: (next: SetStateAction<Budget>)=>boolean;
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
-  onExpense:(entry:Expense)=>void; onAskAi:()=>void; plan:import('./library-model.mjs').Plan;
+  onExpense:(entry:Expense)=>void; onAskAi:()=>void; onExport:()=>void; plan:import('./library-model.mjs').Plan;
 };
-export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,onPlan,onSettings,onSpend,onExpense,onAskAi,plan,storageError,onCarryover,periodControls}:Props) {
+export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,onPlan,onSettings,onSpend,onExpense,onAskAi,onExport,plan,storageError,onCarryover,periodControls}:Props) {
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
   return <div className="project-garden">
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onAskAi={onAskAi} periodControls={periodControls} tools={<>
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onAskAi={onAskAi} onExport={onExport} periodControls={periodControls} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
     </>}/>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}

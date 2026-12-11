@@ -1354,6 +1354,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onAskAi={() => setAiPack(buildAiReadyPack(budget))}
+                    onExport={() => void exportProject(budget, currentBook ?? {id:'example-book',name:'Example book'}, 'md')}
                   />
                 </section>
               )}

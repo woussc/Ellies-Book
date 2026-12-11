@@ -32,12 +32,13 @@ function TimelineStrip({ timeline, selectedDate, onSelectDate }: { timeline: Tim
   return <div className="timeline-strip-scroll" aria-label="Period timeline">
     <div className="timeline-strip">
       {timeline.map(day => {
-        const selected = selectedDate === day.date;
-        return <button type="button" key={day.date} className={`timeline-day${selected ? ' selected' : ''}${day.count ? ' has-entries' : ''}${day.date === today ? ' today' : ''}`} aria-pressed={selected} aria-label={dayDescription(day)} onClick={() => onSelectDate(selected ? null : day.date)}>
+        const selected = selectedDate === day.date, content = <>
           <span className="timeline-weekday">{weekday.format(parseDay(day.date))}</span>
           <strong>{Number(day.date.slice(8))}</strong>
           <span className="timeline-dots" aria-hidden="true">{stages.map(stage => day.amounts[stage] > 0 && <i key={stage} className={`timeline-dot timeline-${stage}`}/>)}{day.repeatCount > 0 && <em title="Repeating entry">↻</em>}</span>
-        </button>;
+        </>;
+        if (!day.count) return <span key={day.date} aria-hidden="true" className={`timeline-day timeline-empty-day${day.date === today ? ' today' : ''}`}>{content}</span>;
+        return <button type="button" key={day.date} className={`timeline-day${selected ? ' selected' : ''} has-entries${day.date === today ? ' today' : ''}`} aria-pressed={selected} aria-label={dayDescription(day)} onClick={() => onSelectDate(selected ? null : day.date)}>{content}</button>;
       })}
     </div>
   </div>;
