@@ -32,6 +32,15 @@ test('fractional-cent income is rejected when restoring a backup',()=>{
  broken.incomeEntries=[{id:'fractional-income',description:'Broken income',amount:100.001,status:'expected',history:['expected'],date:'2026-11-01'}];
  assert.throws(()=>serializeBook(broken),/income history/);
  assert.throws(()=>validateBudget(broken),/income history/);
+ broken.incomeEntries[0].amount=1.0000000001;
+ assert.throws(()=>validateBudget(broken),/income history/);
+});
+
+test('large valid income cents restore without floating-point false rejection',()=>{
+ const budget=exampleBudget();
+ budget.incomeEntries=[{id:'large-income',description:'Large income',amount:10000000.03,status:'received',history:['received'],date:'2026-11-01'}];
+ assert.equal(validateBudget(budget),budget);
+ assert.throws(()=>addIncome(exampleBudget(),{description:'Dust',amount:1.0000000001,status:'expected',date:'2026-11-01'}),/income amount/);
 });
 
 test('balance profile keeps budget authority cash position and projection distinct',()=>{

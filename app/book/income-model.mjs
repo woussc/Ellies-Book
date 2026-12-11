@@ -2,7 +2,7 @@ import { money, round, validateBudget } from './model.mjs';
 
 const states = ['expected', 'received'];
 const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
-const validAmount = value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1e9 && Math.abs(value - round(value)) < 1e-7;
+const validAmount = value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1e9 && Math.abs(value - round(value)) <= Math.max(1e-12, Math.abs(value) * Number.EPSILON * 4);
 const cleanText = (value, length, label, optional = false) => {
   if (value === undefined || value === '' || (optional && typeof value === 'string' && !value.trim())) {
     if (optional) return undefined;
