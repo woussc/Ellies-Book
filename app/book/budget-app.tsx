@@ -1414,6 +1414,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       </div>
                       {income.count > 0 && <>
                         <h3>Income and balance</h3>
+                        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard access to the scrollable table. */}
                         <div className="report-table-wrap" role="region" aria-label="Income and balance profile" tabIndex={0}>
                           <table>
                             <thead>
