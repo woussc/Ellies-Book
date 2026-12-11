@@ -611,11 +611,12 @@ for(const engine of engines){
    assert.equal(await incomeTable.getByRole('rowheader').count(),4);
    assert.ok(await incomeTable.evaluate(table=>{
     const bounds=table.getBoundingClientRect();
-    return table.scrollWidth<=table.clientWidth&&bounds.right<=document.documentElement.clientWidth&&
+    const roundingTolerance=0.5;
+    return table.scrollWidth<=table.clientWidth&&bounds.right<=document.documentElement.clientWidth+roundingTolerance&&
      [...table.tBodies[0].rows].every(row=>{
       const [label,amount,meaning]=[...row.cells].map(cell=>cell.getBoundingClientRect());
-      return [label,amount,meaning].every(cell=>cell.width>0&&cell.left>=bounds.left&&cell.right<=bounds.right)&&
-       (matchMedia('(max-width: 760px)').matches ? meaning.top>=amount.bottom : meaning.top===amount.top);
+      return [label,amount,meaning].every(cell=>cell.width>0&&cell.left>=bounds.left-roundingTolerance&&cell.right<=bounds.right+roundingTolerance)&&
+       (matchMedia('(max-width: 760px)').matches ? meaning.top>=amount.bottom : Math.abs(meaning.top-amount.top)<=roundingTolerance);
      });
    }), 'Income figures and explanations must fit together in their report rows');
    assert.doesNotMatch(await p.locator('.report-period').innerText(),/Household|Just me|Team/);
