@@ -83,6 +83,7 @@ export function validateBudget(b) {
   const text = (v) => typeof v === "string";
   const amount = (v) =>
     typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1e9;
+  const centAmount = (v) => amount(v) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-7;
   const object = (v) => v && typeof v === "object" && !Array.isArray(v);
   const unique = (rows) => new Set(rows.map((r) => r.id)).size === rows.length;
   const states = ["planned", "committed", "paid"];
@@ -217,7 +218,7 @@ export function validateBudget(b) {
         (e.stream === undefined || (text(e.stream) && e.stream.length <= 80)) &&
         (e.notes === undefined || (text(e.notes) && e.notes.length <= 50000)) &&
         (e.repeatId === undefined || text(e.repeatId)) &&
-        amount(e.amount) &&
+        centAmount(e.amount) &&
         e.amount > 0 &&
         incomeStates.includes(e.status) &&
         validDate(e.date) &&

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {balanceProfile,exampleBudget,incomeTotals,parseBook,serializeBook,totals} from '../app/book/model.mjs';
+import {balanceProfile,exampleBudget,incomeTotals,parseBook,serializeBook,totals,validateBudget} from '../app/book/model.mjs';
 import {addIncome,advanceIncome,editIncome,removeIncome} from '../app/book/income-model.mjs';
 
 test('income entries are an explicit audited ledger separate from expenses',()=>{
@@ -23,6 +23,13 @@ test('income entries are an explicit audited ledger separate from expenses',()=>
  assert.equal(incomeTotals(budget).count,1);
  assert.equal(budget.events.at(-1).after,null);
  assert.equal(budget.events.at(-1).before.id,'invoice-nov');
+});
+
+test('fractional-cent income is rejected when restoring a backup',()=>{
+ const broken=exampleBudget();
+ broken.incomeEntries=[{id:'fractional-income',description:'Broken income',amount:100.001,status:'expected',history:['expected'],date:'2026-11-01'}];
+ assert.throws(()=>serializeBook(broken),/income history/);
+ assert.throws(()=>validateBudget(broken),/income history/);
 });
 
 test('balance profile keeps budget authority cash position and projection distinct',()=>{
