@@ -4,6 +4,7 @@
   border: 1px solid var(--border);
   border-radius: 20px;
   background: var(--surface);
+  overflow: hidden;
 }
 .spending-timeline-head {
   display: flex;
@@ -53,6 +54,7 @@
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
   border-radius: 14px;
+  contain: layout inline-size paint;
 }
 .timeline-strip-scroll:focus-visible,
 .timeline-day:focus-visible,
@@ -83,6 +85,9 @@
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .timeline-day:hover { background: var(--soft); }
 
