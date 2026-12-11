@@ -1,6 +1,8 @@
 // Pure proposal policy boundary. These functions validate and review agent output;
 // they never write, delete, approve statement rows, or mutate financial records.
-import {round} from './model.mjs';
+import {addIncome} from './income-model.mjs';
+import {editCategory, editExpense, money, round, validateBudget} from './model.mjs';
+import {nextLedgerId, observedLedgerIds} from './finance-id-model.mjs';
 
 export const agentPolicyVersion='fenu-agent-policy/v1';
 export const allowedAgentOperations=['createProjectShell','createCategory','assignAllocation','createPlannedExpense','createExpectedIncome','createRepeatRuleDraft','suggestBoardLayout','attachNote','createReceiptExtractionDraft'];
@@ -144,11 +146,12 @@ export function validateAgentProposal(budget,proposal){
  if(!text(proposal?.inputHash,128))errors.push(schemaError('inputHash','A proposal needs the exact input-context hash.'));
  if(!text(proposal?.id,32))errors.push(schemaError('id','A proposal needs a compact stable ID.'));
  if(!Number.isFinite(Date.parse(proposal?.expiresAt)))errors.push(schemaError('expiresAt','A proposal needs a valid expiry timestamp.'));
- const operations=[];
+ const operations=[],workingBudget={...budget,categories:[...budget.categories]};
  for(const [index,operation] of (proposal?.operations??[]).entries()){
-  const result=validateOperation(budget,operation,index);
+  const result=validateOperation(workingBudget,operation,index);
   errors.push(...result.errors);warnings.push(...result.warnings);
   operations.push({id:`OP${String(index+1).padStart(4,'0')}`,...clone(operation)});
+  if(operation?.type==='createCategory'&&!result.errors.length)workingBudget.categories.push({id:`proposed-category-${index+1}`,name:operation.name,amount:operation.amount??0,owner:operation.owner??'',glCode:operation.glCode??''});
  }
  return {valid:!errors.length,errors,warnings,operations};
 }
@@ -178,4 +181,66 @@ export function agentProposalApplicationPlan(budget,proposal){
   requiresExplicitUserApply:true,
   undo:operation.type==='createCategory'?'remove the newly created empty category':operation.type==='assignAllocation'?'restore the prior allocation shown in the audit event':['createPlannedExpense','createExpectedIncome'].includes(operation.type)?'remove the newly created draft entry using the normal audit-preserving removal flow':operation.type==='attachNote'?'restore the prior note shown in the audit event':'discard the unapplied draft or layout suggestion',
  }));
+}
+
+const nextCategoryId=categories=>{
+ let index=categories.length+1;
+ while(categories.some(category=>category.id===`category-${index}`))index++;
+ return `category-${index}`;
+};
+const resolveCategory=(budget,operation)=>{
+ if(operation.categoryId&&budget.categories.some(category=>category.id===operation.categoryId))return operation.categoryId;
+ if(operation.categoryName){
+  const matches=budget.categories.filter(category=>category.name.trim().toLowerCase()===operation.categoryName.trim().toLowerCase());
+  if(matches.length===1)return matches[0].id;
+ }
+ return operation.categoryId??'';
+};
+const audit=(budget,text,before,after)=>({...budget,events:[...budget.events,{text,at:new Date().toISOString(),before,after}]});
+// This is the explicit user-apply boundary. It is never called by validation,
+// provider generation, MCP, or receipt extraction on its own.
+export function applyApprovedAgentProposal(budget,proposal){
+ if(proposal.reviewState!=='approved')throw new Error('Approve the proposal before applying it.');
+ const validation=validateAgentProposal(budget,proposal);
+ if(!validation.valid)throw new Error('Invalid proposals cannot be applied.');
+ let next=structuredClone(budget);
+ const applied=[],skipped=[];
+ for(const operation of validation.operations){
+  if(operation.type==='createCategory'){
+   if(next.categories.some(category=>category.name.trim().toLowerCase()===operation.name.trim().toLowerCase()))throw new Error(`Category ${operation.name} already exists.`);
+   const category={id:nextCategoryId(next.categories),name:operation.name.trim(),amount:round(operation.amount??0),owner:operation.owner?.trim()??'',glCode:operation.glCode?.trim()??''};
+   next=audit({...next,categories:[...next.categories,category]},`Created category ${category.name} · ${money(category.amount)}`,null,category);
+   applied.push(operation.id);
+  } else if(operation.type==='assignAllocation'){
+   const categoryId=resolveCategory(next,operation),before=next.categories.find(category=>category.id===categoryId);
+   if(!before)throw new Error('A proposed allocation no longer has its category. Generate a fresh proposal.');
+   next=editCategory(next,categoryId,{amount:round(operation.amount)});
+   applied.push(operation.id);
+  } else if(operation.type==='createPlannedExpense'){
+   const categoryId=resolveCategory(next,operation);
+   if(!next.categories.some(category=>category.id===categoryId))throw new Error('A proposed expense no longer has its category. Generate a fresh proposal.');
+   const entry={id:nextLedgerId('expense',observedLedgerIds('expense',next),next.idAlignment,next.period),categoryId,description:operation.description.trim(),payee:operation.payee?.trim()??'',amount:round(operation.amount),status:'planned',date:operation.date,history:['planned'],...(operation.notes?{notes:operation.notes}:{})};
+   next=audit({...next,expenses:[...next.expenses,entry]},`Added ${entry.description} · planned`,null,entry);
+   applied.push(operation.id);
+  } else if(operation.type==='createExpectedIncome'){
+   next=addIncome(next,{description:operation.description,amount:operation.amount,date:operation.date,status:'expected',source:operation.source,stream:operation.stream,notes:operation.notes});
+   applied.push(operation.id);
+  } else if(operation.type==='attachNote'){
+   if(operation.targetType==='project')next=audit({...next,notes:[next.notes.trim(),operation.note.trim()].filter(Boolean).join('\n\n')},'Added an agent-reviewed project note',next.notes,operation.note);
+   else if(operation.targetType==='expense')next=editExpense(next,operation.targetId,{notes:operation.note});
+   else if(operation.targetType==='income'){
+    const before=(next.incomeEntries??[]).find(entry=>entry.id===operation.targetId);
+    if(!before)throw new Error('A proposed income note no longer has its entry. Generate a fresh proposal.');
+    next=audit({...next,incomeEntries:(next.incomeEntries??[]).map(entry=>entry.id===operation.targetId?{...entry,notes:operation.note}:entry)},`Updated income note · ${before.description}`,before.notes??'',operation.note);
+   } else {
+    const categoryId=resolveCategory(next,operation);
+    if(!categoryId)throw new Error('A proposed category note no longer has its category. Generate a fresh proposal.');
+    next=audit(next,`Category note reviewed for ${operation.note.slice(0,80)}`,null,{categoryId,note:operation.note});
+   }
+   applied.push(operation.id);
+  } else {
+   skipped.push({operationId:operation.id,type:operation.type,reason:'Draft-only operation; nothing was applied automatically.'});
+  }
+ }
+ return {budget:validateBudget(next),applied,skipped};
 }

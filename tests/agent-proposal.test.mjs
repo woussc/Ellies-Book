@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {exampleBudget, totals} from '../app/book/model.mjs';
-import {agentPolicyVersion, agentProposalApplicationPlan, agentProposalExpired, reviewAgentProposal, validateAgentProposal, validateAndNormalizeAgentProposal} from '../app/book/agent-proposal-model.mjs';
+import {agentPolicyVersion, agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, reviewAgentProposal, validateAgentProposal, validateAndNormalizeAgentProposal} from '../app/book/agent-proposal-model.mjs';
 
 const budget=exampleBudget();
 const validInput=()=>({
@@ -79,4 +79,42 @@ test('policy blocks direct paid income receipt creation and unbounded layout fin
  const messages=validation.errors.map(error=>error.message).join('\n');
  assert.match(messages,/must remain Expected/);
  assert.match(messages,/cannot carry financial record fields/);
+});
+
+test('explicit user apply materializes only approved draft operations atomically',()=>{
+ const input=validInput();
+ input.operations=[
+  {type:'createCategory',name:'Pet care',amount:120,owner:'Ari'},
+  {type:'createPlannedExpense',description:'Vet check',amount:85,date:'2026-11-21',categoryName:'Pet care'},
+  {type:'createExpectedIncome',description:'December invoice',amount:800,date:'2026-11-28',source:'Client',stream:'Freelance'},
+  {type:'createReceiptExtractionDraft',vendor:'Vet',date:'2026-11-21',total:85,currency:'USD',paymentStatus:'unknown',confidence:.8,evidenceSpans:[]},
+ ];
+ const before=structuredClone(budget);
+ const proposal=reviewAgentProposal(validateAndNormalizeAgentProposal(budget,input,'2026-11-20T12:00:00.000Z'),'approved','Shuai','2026-11-20T12:05:00.000Z');
+ const result=applyApprovedAgentProposal(budget,proposal);
+ assert.deepEqual(result.applied,['OP0001','OP0002','OP0003']);
+ assert.equal(result.skipped.length,1);
+ const category=result.budget.categories.find(item=>item.name==='Pet care');
+ assert.ok(category);
+ const expense=result.budget.expenses.find(item=>item.description==='Vet check');
+ assert.equal(expense.categoryId,category.id);
+ assert.equal(expense.status,'planned');
+ assert.match(expense.id,/^EX\d{4}$/);
+ const income=result.budget.incomeEntries.find(item=>item.description==='December invoice');
+ assert.equal(income.status,'expected');
+ assert.match(income.id,/^IN\d{4}$/);
+ assert.deepEqual(budget,before,'apply returns a new budget and never mutates the input in place');
+ assert.throws(()=>applyApprovedAgentProposal(budget,{...proposal,reviewState:'proposed'}),/Approve/);
+});
+
+test('a proposal can reference categories created earlier in the same operation list',()=>{
+ const input=validInput();
+ input.operations=[
+  {type:'createCategory',name:'Garden',amount:50},
+  {type:'assignAllocation',categoryName:'Garden',amount:75},
+ ];
+ const proposal=validateAndNormalizeAgentProposal(budget,input,'2026-11-20T12:00:00.000Z');
+ assert.equal(proposal.validation.valid,true,JSON.stringify(proposal.validation.errors));
+ const result=applyApprovedAgentProposal(budget,reviewAgentProposal(proposal,'approved','Shuai','2026-11-20T12:05:00.000Z'));
+ assert.equal(result.budget.categories.find(category=>category.name==='Garden').amount,75);
 });
