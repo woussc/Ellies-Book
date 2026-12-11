@@ -35,6 +35,10 @@ for(const [i,profile] of modes.entries()){
  b.categories=b.categories.map(c=>({...c,owner:profile==='Team'?'SHUAI':'',glCode:profile==='Team'?'001230':''}));
  b.expenses=b.expenses.map((e,j)=>{const status=['planned','committed','paid','paid','paid'][j];return {...e,status,history:[status]};});
  b.period='2026-11';b.startDate='2026-11-01';b.endDate='2026-11-30';
+ b.incomeEntries=[
+  {id:'spacing-income-received',description:'Payment received',amount:1500,status:'received',date:b.startDate,history:['received']},
+  {id:'spacing-income-expected',description:'Payment expected',amount:850,status:'expected',date:b.startDate,history:['expected']},
+ ];
  const repeatEntry=b.expenses.at(-1),repeatId='spacing-repeat-'+i;
  repeatEntry.repeatId=repeatId;repeatEntry.occurrenceDate='2026-11-01';repeatEntry.date='2026-11-01';
  b.repeatRules=[{id:repeatId,frequency:'monthly',startDate:'2026-11-01',description:repeatEntry.description,amount:repeatEntry.amount,categoryId:repeatEntry.categoryId,skipped:[]}];
@@ -603,6 +607,17 @@ for(const engine of engines){
    await click('Edit category allocations');await snap('allocations',md,w,{shot:shots});
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
    await openReport();await snap('report',md,w,{shot:shots});
+   const incomeTable=p.getByRole('table',{name:'Income and balance',exact:true});
+   assert.equal(await incomeTable.getByRole('rowheader').count(),4);
+   assert.ok(await incomeTable.evaluate(table=>{
+    const bounds=table.getBoundingClientRect();
+    return table.scrollWidth<=table.clientWidth&&bounds.right<=document.documentElement.clientWidth&&
+     [...table.tBodies[0].rows].every(row=>{
+      const [label,amount,meaning]=[...row.cells].map(cell=>cell.getBoundingClientRect());
+      return [label,amount,meaning].every(cell=>cell.width>0&&cell.left>=bounds.left&&cell.right<=bounds.right)&&
+       (matchMedia('(max-width: 760px)').matches ? meaning.top>=amount.bottom : meaning.top===amount.top);
+     });
+   }), 'Income figures and explanations must fit together in their report rows');
    assert.doesNotMatch(await p.locator('.report-period').innerText(),/Household|Just me|Team/);
    assert.equal(await p.getByRole('heading',{name:'Custom IDs and colors'}).count(),0);
    if(w===390||w===1440){
