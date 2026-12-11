@@ -1912,8 +1912,11 @@ tbody th {
   z-index: 80;
   box-shadow: 0 8px 25px #0002;
   animation: toast-in 0.25s ease-out;
+  min-height: 48px;
+  pointer-events: none;
 }
 .toast > .icon-button {
+  pointer-events: auto;
   color: var(--surface);
   min-width: 44px;
   min-height: 44px;

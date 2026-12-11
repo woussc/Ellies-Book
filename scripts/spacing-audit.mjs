@@ -103,6 +103,7 @@ for(const engine of engines){
  p.on('pageerror',e=>runtimeErrors.push(String(e)));
  const settle=()=>p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
+ const dismissToast=async()=>{const dismiss=p.getByRole('button',{name:'Dismiss notification',exact:true});if(await dismiss.count())await dismiss.click();else if(await p.locator('.toast').count())await p.locator('.toast').waitFor({state:'detached'});};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
   else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
@@ -356,7 +357,7 @@ for(const engine of engines){
  await p.getByRole('button',{name:'Select book: Household book (restored)',exact:true})
   .getByText('2 members · 4 projects',{exact:true}).waitFor();
  await openProject(selectedModes[0]+' November project');
- if(await p.getByRole('button',{name:'Dismiss notification',exact:true}).count())await click('Dismiss notification');
+ await dismissToast();
  baseline=finances(await getLibrary());
  for(const md of selectedModes){
   await openProject(md+' November project');
@@ -521,7 +522,7 @@ for(const engine of engines){
    if(w===390)await nextSetup.tap();
    else await nextSetup.click();
    await snap('setup-project',md,w,{shot:shots});
-   if(await p.locator('.setup-toast').count())await click('Dismiss notification');
+   await dismissToast();
    await p.getByRole('textbox',{name:'Project name',exact:true}).fill('Spacing review project');await p.getByRole('spinbutton',{name:'Project budget ($)',exact:true}).fill('1200');
    await p.getByRole('button',{name:/^Continue/}).click();await snap('setup-categories',md,w,{shot:shots});
    const categoryNames=p.getByRole('textbox',{name:/^Category \d+$/});
@@ -567,7 +568,7 @@ for(const engine of engines){
    await p.getByLabel('Activity person').selectOption('Avery Reynolds');await snap('activity-filter',md,w,{shot:shots});
    await nav('Profile');await snap('profile-free',md,w,{shot:shots});
    await click('Pro');await snap('profile-pro',md,w,{shot:shots});
-   if(await p.locator('.toast').count())await click('Dismiss notification');
+   await dismissToast();
    await click('Customize codes & colors');await snap('profile-pro-customization',md,w,{shot:shots});
    const picker=p.locator('.customization-panel > label select');
    await picker.selectOption({label:`${activityBook.name} · Audit example`});
@@ -607,7 +608,7 @@ for(const engine of engines){
    assert.equal(await p.getByRole('heading',{name:'Custom IDs and colors'}).count(),0);
    if(w===390||w===1440){
     await nav('Profile');await click('Pro');await openReport();
-    if(await p.locator('.toast').count())await click('Dismiss notification');
+    await dismissToast();
     await p.getByText(`${categoryLabel}: Custom ID: HOME · Color: #112233`,{exact:true}).waitFor();
     await snap('report-pro-customization',md,w,{shot:shots});
     for(const [name,extension,pattern] of [['Download report','.md',/Custom ID: HOME · Color: #112233/],['Export for finance','.csv',/"HOME","#112233"/]]){
