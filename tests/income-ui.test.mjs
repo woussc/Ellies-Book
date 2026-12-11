@@ -11,6 +11,8 @@ test('income is a primary destination while activity stays visible and quick add
  assert.match(app,/\{pages\.map\(phoneNav\)\}/);
  assert.match(app,/launchSpend\(true\)/);
  assert.match(app,/quick-add-floating/);
+ assert.match(app,/Income and balance/);
+ assert.match(app,/balanceProfile\(budget\)/);
  assert.match(css,/@media \(max-width: 1024px\)[\s\S]*\.quick-add-floating[\s\S]*position: fixed/);
  assert.match(css,/grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
  assert.match(css,/@media print[\s\S]*\.quick-add-floating[\s\S]*display: none/);

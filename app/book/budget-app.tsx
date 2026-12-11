@@ -13,10 +13,12 @@ import { App as CapacitorApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import {
   advanceExpense,
+  balanceProfile,
   csvText,
   editCategory,
   editBudgetDetails,
   exampleBudget,
+  incomeTotals,
   localDate,
   money,
   reportText,
@@ -300,6 +302,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const removeTrigger = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const t = totals(budget);
+  const income = incomeTotals(budget);
+  const balance = balanceProfile(budget);
   const visibleExpenses = timelineFilterEntries([...budget.expenses].reverse(), entryFilter, selectedEntryDate);
   const entryProvenance = statementEntryProvenance(budget, library);
   const origin=carryoverStatus(budget),sourcePeriod=previousBudgetPeriod(budget);
@@ -1408,6 +1412,27 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                             : "after existing commitments."}
                         </span>
                       </div>
+                      {income.count > 0 && <>
+                        <h3>Income and balance</h3>
+                        <div className="report-table-wrap" role="region" aria-label="Income and balance profile" tabIndex={0}>
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Measure</th>
+                                <th>Amount</th>
+                                <th>Meaning</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr><th scope="row">Received income</th><td>{money(income.received)}</td><td>Cash actually received.</td></tr>
+                              <tr><th scope="row">Expected income</th><td>{money(income.expected)}</td><td>Anticipated, but not cash yet.</td></tr>
+                              <tr><th scope="row">Cash position</th><td className={balance.cashPosition < 0 ? "negative" : ""}>{money(balance.cashPosition)}</td><td>Received income after paid expenditure.</td></tr>
+                              <tr><th scope="row">Projected position</th><td className={balance.projectedPosition < 0 ? "negative" : ""}>{money(balance.projectedPosition)}</td><td>After expected income, commitments and planned spending.</td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="report-footnote">Cash and projected position are separate from approved budget room.</p>
+                      </>}
                       <h3>Here’s how it breaks down</h3>
                       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard access to the scrollable table. */}
                       <div className="report-table-wrap" role="region" aria-label="Category budget breakdown" tabIndex={0}>
