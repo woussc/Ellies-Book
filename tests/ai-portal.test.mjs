@@ -9,7 +9,7 @@ const call = (book, name, args) => createMcpAdapter(book).callTool(name, args).s
 test("every read-only tool has a descriptor and returns text plus JSON", () => {
   const book = sample();
   const adapter = createMcpAdapter(book);
-  assert.deepEqual(adapter.listTools().map((t) => t.name), ["get_book_summary", "list_categories", "list_spending", "where_i_stand", "get_report"]);
+  assert.deepEqual(adapter.listTools().map((t) => t.name), ["get_book_summary", "list_categories", "list_spending", "list_income", "get_balance_profile", "where_i_stand", "get_report"]);
   for (const tool of createAiPortal(book)) {
     assert.ok(tool.title && tool.description);
     assert.equal(tool.inputSchema.type, "object");
@@ -27,7 +27,7 @@ test("summary and category money match the existing domain-backed calculation", 
   const t = totals(book);
   assert.deepEqual(call(book, "get_book_summary"), {
     name: book.name, profile: book.profile, period: book.period, currency: "USD", budget: book.total,
-    allocated: t.plan, planned: 180, committed: t.committed, paid: t.spent, remaining: t.left,
+    allocated: t.plan, planned: 180, committed: t.committed, paid: t.spent, remaining: t.left, expectedIncome: 0, receivedIncome: 0, cashPosition: -t.spent, projectedPosition: -(t.spent+t.committed+180),
   });
   assert.equal(t.spent, 1726.5);
   assert.equal(t.left, 3208.5);
@@ -57,6 +57,24 @@ test("spending filters combine, use inclusive dates and preserve book order", ()
   assert.deepEqual(call(book, "list_spending", { category: "No such category" }).spending, []);
   assert.deepEqual(call(book, "list_spending", { dateFrom: "2099-01-01" }).spending, []);
   assert.deepEqual(call(book, "list_spending", { dateTo: "1900-01-01" }).spending, []);
+});
+
+test("income and balance tools expose separate read-only cash measures with filters", () => {
+  const book = sample();
+  book.incomeEntries = [
+    { id: "income-1", source: "Employer", stream: "Salary", description: "November salary", amount: 4200, status: "received", date: "2026-11-15", history: ["received"] },
+    { id: "income-2", source: "Client", stream: "Freelance", description: "December invoice", amount: 800, status: "expected", date: "2026-11-28", history: ["expected"] },
+  ];
+  assert.deepEqual(call(book, "list_income").income.map((row) => row.description), ["November salary", "December invoice"]);
+  assert.deepEqual(call(book, "list_income", { status: "received", source: "Employer", stream: "Salary", dateFrom: "2026-11-15", dateTo: "2026-11-15" }).income, [{ source: "Employer", stream: "Salary", description: "November salary", amount: 4200, status: "received", date: "2026-11-15" }]);
+  const balance = call(book, "get_balance_profile");
+  assert.equal(balance.receivedIncome, 4200);
+  assert.equal(balance.expectedIncome, 800);
+  assert.equal(balance.cashPosition, 4200 - totals(book).spent);
+  assert.equal(balance.projectedPosition, 4200 + 800 - totals(book).spent - totals(book).committed - 180);
+  assert.match(buildAiReadyPack(book), /## Income/);
+  assert.match(buildAiReadyPack(book), /## Balance profile/);
+  assert.throws(() => createMcpAdapter(book).callTool("list_income", { status: "paid" }), TypeError);
 });
 
 test("status and Share report use the app's current money and report", () => {

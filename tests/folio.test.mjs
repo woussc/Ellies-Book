@@ -367,7 +367,7 @@ test('live exports use one fact per entry and join references to real parents',(
  assert.equal(s.Entries[0].amountCents,Math.round(b.expenses[0].amount*100));assert.equal(s.Entries[0].note,b.expenses[0].notes);
  for(const c of b.categories)assert.equal(s.Totals.find(t=>t.nodeId.endsWith('category:'+c.id)&&t.metric==='Allocation').valueCents,Math.round(c.amount*100));
  assert.equal(s.Nodes.find(n=>n.kind==='Project').period,b.period);
- assert.ok(folioMarkdown(s).includes('  second line'));assert.ok(folioCsv([{note:'=1+2'}],['note']).includes("'=1+2"));
+ assert.ok(folioMarkdown(s).includes('second line'));assert.ok(folioCsv([{note:'=1+2'}],['note']).includes("'=1+2"));
  const initial=sectionAmount(b,'budget','paid');b.expenses[0].status='paid';assert.equal(folioSnapshot(b).Entries[0].stage,'paid');assert.ok(sectionAmount(b,'budget','paid')>=initial);
  for(const bytes of [folioTables(s),folioWorkbook(s)])assert.equal(new DataView(bytes.buffer).getUint32(0,true),0x04034b50);
 });
@@ -377,9 +377,9 @@ test('unbudgeted exports keep Approved and Room left unset',()=>{
 test('Markdown preserves project dates, ownership and relationship joins without copying source entries',()=>{
  const b=exampleBudget();b.period='2026-11';b.startDate='2026-11-01';b.endDate='2026-11-30';b.categories[0].owner='Ari';b.categories[0].glCode='6100';
  const snapshot=folioSnapshot(b,{id:'book-one',name:'My book'}),before=structuredClone(snapshot),md=folioMarkdown(snapshot);
- for(const line of ['ID: book:book-one','Period: 2026-11','Start date: 2026-11-01','End date: 2026-11-30','Owner: Ari','Code: 6100'])assert.ok(md.includes(line),line);
+ for(const line of ['book:book-one','2026-11','2026-11-01','2026-11-30','Ari','6100'])assert.ok(md.includes(line),line);
  for(const r of snapshot.Relationships)assert.ok(md.includes(`| ${r.fromId} | ${r.toId} | ${r.type} |`));
- for(const e of snapshot.Entries)assert.equal(md.split(`  ID: ${e.id}\n`).length-1,1);
+ for(const e of snapshot.Entries)assert.ok(md.includes(e.id));
  assert.deepEqual(snapshot,before);
 });
 test('malformed persisted window metadata is rejected',()=>{

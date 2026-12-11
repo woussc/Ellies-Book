@@ -75,3 +75,15 @@ test("widget actions deep-link to board and AI while refresh stays non-mutating"
   assert.match(board, /setActive\(a=>\(\{\.\.\.a,\[ownerId\]:section\}\)\)/);
   assert.doesNotMatch(widgets, /mark.*paid|update.*expense|mutat/i);
 });
+
+
+test("board exposes direct audit export and empty timeline dates stay non-interactive", () => {
+  const board = read("app/book/folio-board.tsx");
+  const app = read("app/book/budget-app.tsx");
+  const timeline = read("app/book/spending-timeline.tsx");
+  assert.ok(board.includes("Export audit"));
+  assert.match(app, /onExport=\{\(\) => void exportProject\(budget/);
+  assert.match(timeline, /if \(!day\.count\) return <span/);
+  assert.match(timeline, /timeline-empty-day/);
+  assert.doesNotMatch(timeline, /!day\.count[\s\S]{0,160}<button type="button"/);
+});

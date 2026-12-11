@@ -46,15 +46,14 @@
     left: 0;
     right: 0;
     z-index: 60;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
     background: var(--surface);
     border-top: 1px solid var(--control-boundary);
     padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     min-height: 72px;
   }
-  .app-shell.project-app-shell .mobile-nav.has-quick-add { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .app-shell.project-app-shell main { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+  .app-shell.project-app-shell main { padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
 }
 
 .folio-board .signal-card-heading-row {
@@ -394,5 +393,38 @@
 }
 
 @media print {
-  .quick-add-snackbar, .quick-add-dialog { display: none !important; }
+  .quick-add-snackbar, .quick-add-dialog, .quick-add-floating { display: none !important; }
+}
+
+.quick-add-floating {
+  display: none;
+}
+@media (max-width: 1024px) {
+  .app-shell.project-app-shell .quick-add-floating {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    z-index: 70;
+    width: 58px;
+    height: 58px;
+    min-width: 58px;
+    min-height: 58px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--primary-action);
+    color: var(--primary-action-fg);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 20%);
+  }
+  .app-shell.project-app-shell .quick-add-floating:active {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .app-shell.project-app-shell .quick-add-floating:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
 }

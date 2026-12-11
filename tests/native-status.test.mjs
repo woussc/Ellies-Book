@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { exampleBudget, totals } from "../app/book/model.mjs";
+import { exampleBudget, totals, balanceProfile } from "../app/book/model.mjs";
 import { changeFolio } from "../app/book/folio-model.mjs";
 import { nativeBudgetSnapshot } from "../app/book/native-status-model.mjs";
 
@@ -18,6 +18,11 @@ test("native budget snapshot mirrors exact totals without mutating the book", ()
   assert.equal(snapshot.planned, budget.expenses.filter((entry) => entry.status === "planned").reduce((sum, entry) => sum + entry.amount, 0));
   assert.notEqual(snapshot.planned, expected.plan, "widget Planned must not reuse category allocations when they differ");
   assert.equal(snapshot.committedCount, budget.expenses.filter((entry) => entry.status === "committed").length);
+  const balance = balanceProfile(budget);
+  assert.equal(snapshot.expectedIncome, balance.expectedIncome);
+  assert.equal(snapshot.receivedIncome, balance.receivedIncome);
+  assert.equal(snapshot.cashPosition, balance.cashPosition);
+  assert.equal(snapshot.projectedPosition, balance.projectedPosition);
   assert.equal(snapshot.updatedAt, 1796800000);
   assert.deepEqual(budget, before);
   assert.ok(snapshot.blocks.length >= 1);

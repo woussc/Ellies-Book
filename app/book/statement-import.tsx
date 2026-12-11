@@ -41,6 +41,7 @@ function PaidSummary({
   linked: number;
   amount: number;
 }) {
+  if (!added && !matched && !linked) return null;
   return (
     <>
       <p>
@@ -57,6 +58,15 @@ function PaidSummary({
         <span className="statement-money">{money(amount)}</span>
       </p>
     </>
+  );
+}
+function IncomeSummary({ count, amount }: { count: number; amount: number }) {
+  if (!count) return null;
+  return (
+    <p>
+      {plural(count, "new Received income entry", "new Received income entries")} ·{" "}
+      <span className="statement-money">{money(amount)}</span>
+    </p>
   );
 }
 function CropControls({
@@ -538,7 +548,7 @@ export default function StatementImport({
                 : step === "rows"
                   ? "Check the reading"
                   : step === "review"
-                    ? "Review payments"
+                    ? "Review transactions"
                     : "Import statement"}
           </h1>
           <p className="hint">
@@ -678,9 +688,9 @@ export default function StatementImport({
             {budget.endDate ?? budget.period}. To change the destination, cancel
             and open it in Books first. Read on this device only. No bank login,
             cloud reading, or saved passwords. Source pages are discarded when
-            you leave. Only reviewed spending and its duplicate-check history
-            are saved. USD spending only; income, refunds and transfers stay
-            out.
+            you leave. Only reviewed transactions and their duplicate-check history
+            are saved. Money in is never counted automatically; you choose
+            income explicitly, while refunds and transfers stay out.
           </p>
         </>
       )}
@@ -1064,30 +1074,52 @@ export default function StatementImport({
                           patch({
                             direction: e.target
                               .value as StatementRow["direction"],
+                            decision: "new",
+                            matchId: undefined,
+                            matchProjectId: undefined,
+                            matchPeriod: undefined,
                           })
                         }
                       >
                         <option value="unknown">Choose money direction</option>
                         <option value="out">Spending — money out</option>
-                        <option value="in">Income or refund — leave out</option>
+                        <option value="in">Money in — choose whether it is income</option>
                         <option value="transfer">Transfer — leave out</option>
                       </select>
                     </label>
-                    <label className="field">
-                      Category
-                      <select
-                        value={selected.categoryId}
-                        onChange={(e) => patch({ categoryId: e.target.value })}
-                      >
-                        <option value="">Choose a category</option>
-                        {budget.categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    {selected.direction === "out" && (
+                      <label className="field">
+                        Category
+                        <select
+                          value={selected.categoryId}
+                          onChange={(e) => patch({ categoryId: e.target.value })}
+                        >
+                          <option value="">Choose a category</option>
+                          {budget.categories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                   </div>
+                  {selected.direction === "in" && (
+                    <div className="statement-income-choice">
+                      <h3>Is this money income?</h3>
+                      <p className="hint">
+                        Count it only when it is truly income. Refunds, transfers and money moving between your own accounts stay out.
+                      </p>
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-pressed={selected.decision === "income"}
+                        onClick={() => patch({ decision: "income", categoryId: "" })}
+                      >
+                        {selected.decision === "income" ? "Counted as received income" : "Count as received income"}
+                      </button>
+                    </div>
+                  )}
                   {selected.decision==='new'&&selected.suggestedBy&&<p className="auto-sort-suggestion">Suggested by your {selected.suggestedBy} rule. The category stays editable; check the reading before including this row.</p>}
                   {checked.candidates.length > 0 && (
                     <div className="statement-matches">
@@ -1144,15 +1176,14 @@ export default function StatementImport({
                       onChange={(e) =>
                         patch({
                           separate: e.target.checked,
-                          decision: "new",
+                          decision: selected.direction === "in" ? selected.decision : "new",
                           matchId: undefined,
                           matchProjectId: undefined,
                           matchPeriod: undefined,
                         })
                       }
                     />
-                    This is a separate purchase, even if another payment looks
-                    the same.
+                    This is a separate transaction, even if another looks the same.
                   </label>
                   <div className="statement-actions">
                     <button className="primary" onClick={() => nextRow()}>
@@ -1286,7 +1317,7 @@ export default function StatementImport({
             )}
           </div>
           <div className="paper statement-confirm">
-            <h2>Bring these payments home</h2>
+            <h2>Bring these transactions home</h2>
             <PaidSummary
               added={
                 rows.filter(
@@ -1309,7 +1340,21 @@ export default function StatementImport({
                 rows
                   .filter(
                     (r, i) =>
-                      review[i].state === "ready" && r.decision !== "link",
+                      review[i].state === "ready" && r.decision !== "link" && r.decision !== "income",
+                  )
+                  .reduce((n, r) => n + Math.round(r.amount * 100), 0) / 100
+              }
+            />
+            <IncomeSummary
+              count={
+                rows.filter(
+                  (r, i) => review[i].state === "ready" && r.decision === "income",
+                ).length
+              }
+              amount={
+                rows
+                  .filter(
+                    (r, i) => review[i].state === "ready" && r.decision === "income",
                   )
                   .reduce((n, r) => n + Math.round(r.amount * 100), 0) / 100
               }
@@ -1336,21 +1381,29 @@ export default function StatementImport({
             >
               {busy
                 ? "Saving together…"
-                : `Confirm ${plural(counts.ready, "payment", "payments")}`}
+                : `Confirm ${plural(counts.ready, "transaction", "transactions")}`}
             </button>
           </div>
         </>
       )}
       {step === "done" && result && (
         <div className="paper statement-complete">
-          <h2>Your payments are in place.</h2>
+          <h2>Your transactions are in place.</h2>
           <PaidSummary
             added={result.items.filter((i) => i.kind === "new").length}
             matched={result.items.filter((i) => i.kind === "match").length}
             linked={result.items.filter((i) => i.kind === "link").length}
             amount={
               result.items
-                .filter((i) => i.kind !== "link")
+                .filter((i) => i.kind !== "link" && i.kind !== "income")
+                .reduce((n, i) => n + Math.round(i.after.amount * 100), 0) / 100
+            }
+          />
+          <IncomeSummary
+            count={result.items.filter((i) => i.kind === "income").length}
+            amount={
+              result.items
+                .filter((i) => i.kind === "income")
                 .reduce((n, i) => n + Math.round(i.after.amount * 100), 0) / 100
             }
           />

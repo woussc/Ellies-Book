@@ -14,7 +14,9 @@ test("MCP protocol initializes and exposes read-only tools and resources", () =>
   assert.equal(initialize.result.serverInfo.name, "fenu");
   assert.deepEqual(Object.keys(initialize.result.capabilities), ["tools", "resources"]);
   const tools = JSON.parse(handle(request(2, "tools/list")));
-  assert.equal(tools.result.tools.length, 5);
+  assert.equal(tools.result.tools.length, 7);
+  assert.ok(tools.result.tools.some((tool) => tool.name === "list_income"));
+  assert.ok(tools.result.tools.some((tool) => tool.name === "get_balance_profile"));
   const summary = JSON.parse(handle(request(3, "tools/call", { name: "get_book_summary", arguments: {} })));
   assert.equal(summary.result.structuredContent.remaining, totals(book).left);
   const resources = JSON.parse(handle(request(4, "resources/list")));
@@ -48,7 +50,7 @@ test("MCP protocol answers valid JSON-RPC batches and omits notifications", () =
   const responses = JSON.parse(handle(batch));
   assert.deepEqual(responses.map((response) => response.id), [1, 2]);
   assert.deepEqual(responses[0].result, {});
-  assert.equal(responses[1].result.tools.length, 5);
+  assert.equal(responses[1].result.tools.length, 7);
   assert.equal(JSON.parse(handle("[]")).error.code, -32600);
   assert.equal(handle(JSON.stringify([{ jsonrpc: "2.0", method: "notifications/initialized" }])), null);
 });

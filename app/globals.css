@@ -832,6 +832,9 @@ main {
   grid-template-columns: 1fr 1fr;
   gap: 18px;
 }
+.form-pair > .field {
+  min-width: 0;
+}
 .input-wrap {
   display: flex;
   align-items: center;
@@ -976,6 +979,9 @@ main {
   grid-template-columns: minmax(0, 1fr) 265px;
   gap: 34px;
   align-items: start;
+}
+.content-grid > * {
+  min-width: 0;
 }
 .plan-paper {
   padding: 27px 28px;
@@ -1158,7 +1164,11 @@ main {
   grid-template-columns: minmax(0, 1fr) minmax(260px, 0.8fr);
 }
 .spending-form {
+  min-width: 0;
   padding: 28px 30px;
+}
+.spending-form .entry-edit-fields {
+  min-width: 0;
 }
 .spending-form h2 {
   margin-bottom: 26px;
