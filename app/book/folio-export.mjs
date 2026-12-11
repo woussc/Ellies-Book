@@ -96,7 +96,7 @@ export function folioSnapshot(budget, book={id:'example-book',name:'Example book
      if(seenBatches.has(batchKey))return;
      seenBatches.add(batchKey);
      reconciliation.push({
-      id:`${project}/statement:${batch.id}/${index}`,batchId:batch.id,at:batch.at,accountId:batch.accountId,accountLabel:accounts.get(batch.accountId)??'',batchProjectId:owner.id,batchPeriod:batch.period,kind:item.kind,entryProjectId:item.projectId,entryPeriod:item.period,entryId:`project:${item.projectId}/entry:${item.entryId}`,sourceId:item.sourceId,bankId:item.bankId??'',bankDescription:item.bankDescription??'',beforeStage:item.before?.status??'',afterStage:item.after?.status??'',amountCents:cents(item.after?.amount),undone:batch.undone?'yes':'no'
+      id:`project:${owner.id}/statement:${batch.id}/${index}`,batchId:batch.id,at:batch.at,accountId:batch.accountId,accountLabel:accounts.get(batch.accountId)??'',batchProjectId:owner.id,batchPeriod:batch.period,kind:item.kind,entryProjectId:item.projectId,entryPeriod:item.period,entryId:`project:${item.projectId}/entry:${item.entryId}`,sourceId:item.sourceId,bankId:item.bankId??'',bankDescription:item.bankDescription??'',beforeStage:item.before?.status??'',afterStage:item.after?.status??'',amountCents:cents(item.after?.amount),undone:batch.undone?'yes':'no'
      });
     });
    }
