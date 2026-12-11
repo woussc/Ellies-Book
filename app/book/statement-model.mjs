@@ -323,6 +323,19 @@ export function applyStatement(library, request) {
     expenses = [...project.expenses],
     incomeEntries = [...(project.incomeEntries ?? [])],
     items = [];
+  let incomeIdPool,expenseIdPool;
+  const allocateIncomeId=()=>{
+    incomeIdPool??=observedLedgerIds("income",project);
+    const id=nextLedgerId("income",incomeIdPool,project.idAlignment,project.period);
+    incomeIdPool.push(id);
+    return id;
+  };
+  const allocateExpenseId=()=>{
+    expenseIdPool??=observedLedgerIds("expense",project);
+    const id=nextLedgerId("expense",expenseIdPool,project.idAlignment,project.period);
+    expenseIdPool.push(id);
+    return id;
+  };
   for (const r of ready) {
     const before =
       r.decision === "new"
@@ -340,12 +353,10 @@ export function applyStatement(library, request) {
           ),
         )
       : null;
-    const newIncomeId=nextLedgerId("income",[...observedLedgerIds("income",project),...incomeEntries.map((entry)=>entry.id)],project.idAlignment,project.period);
-    const newExpenseId=nextLedgerId("expense",[...observedLedgerIds("expense",project),...expenses.map((entry)=>entry.id)],project.idAlignment,project.period);
     const after =
       r.direction === "in"
         ? {
-            id: newIncomeId,
+            id: allocateIncomeId(),
             description: r.description.trim(),
             source: r.payee?.trim() || r.description.trim(),
             amount: r.amount,
@@ -367,7 +378,7 @@ export function applyStatement(library, request) {
                 ],
               }
             : {
-                id: newExpenseId,
+                id: allocateExpenseId(),
                 description: r.description.trim(),
                 ...(r.payee?.trim() ? { payee: r.payee.trim() } : {}),
                 amount: r.amount,

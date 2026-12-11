@@ -80,6 +80,15 @@ test('money-in left out as non-income does not duplicate-block an income copy',(
  ]);
 });
 
+test("a multi-row import allocates distinct compact entry IDs without rescanning history", () => {
+  const next = applyStatement(setup(), request([
+    row({ id: "row-a", sourceId: "a".repeat(64) + ":1" }),
+    row({ id: "row-b", sourceId: "b".repeat(64) + ":1", amount: 87 }),
+  ]));
+  const ids = project(next).expenses.map((entry) => entry.id);
+  assert.deepEqual(ids, ["EX0001", "EX0002"]);
+});
+
 test("renaming a legacy period after import does not orphan undo references", () => {
   const original = setup(),
     imported = applyStatement(original, request());
