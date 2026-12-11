@@ -101,3 +101,11 @@ test('income edits produce visible Income activity rather than only project even
  assert.equal(changed.category,'Income');
  assert.match(changed.after,/Received · \$800\.00/);
 });
+
+test('income outside narrowed dates can still change status when its date is unchanged',()=>{
+ const received=addIncome({...exampleBudget(),startDate:'2026-11-01',endDate:'2026-11-30'},{id:'late-invoice',description:'Late invoice',amount:800,status:'expected',date:'2026-11-28'});
+ const narrowed={...received,startDate:'2026-11-01',endDate:'2026-11-20'};
+ const updated=advanceIncome(narrowed,'late-invoice');
+ assert.equal(updated.incomeEntries.find(entry=>entry.id==='late-invoice').status,'received');
+ assert.throws(()=>editIncome(narrowed,'late-invoice',{date:'2026-11-25'}),/inside the open budget period/);
+});
