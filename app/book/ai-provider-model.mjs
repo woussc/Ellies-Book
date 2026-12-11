@@ -101,33 +101,37 @@ export function aiProviderResponseText(profile,payload){
  throw new Error('The provider response did not contain text. Check the endpoint and model compatibility.');
 }
 export async function sendAiProviderRequest(profile,request,options={},fetcher=fetch){
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),options.timeoutMs??45000);
- let response;
- try{response=await fetcher(request.url,{...request.init,signal:controller.signal});}
- catch(error){clearTimeout(timeout);throw error instanceof Error&&error.name==='AbortError'?new Error('The AI provider did not answer within 45 seconds.'):error;}
- clearTimeout(timeout);
- const maxResponseBytes=options.maxResponseBytes??200000,declared=Number(response.headers?.get?.('content-length')??0);
- if(declared>maxResponseBytes)throw new Error('The provider response is too large for a bounded budget proposal.');
- let textBody;
- if(response.body?.getReader){
-  const reader=response.body.getReader(),chunks=[];let size=0;
-  for(;;){
-   const {done,value}=await reader.read();
-   if(done)break;
-   size+=value.byteLength;chunks.push(value);
-   if(size>maxResponseBytes){await reader.cancel().catch(()=>{});throw new Error('The provider response is too large for a bounded budget proposal.');}
+ const controller=new AbortController();
+ let timedOut=false;
+ const timeoutMs=options.timeoutMs??45000,timeout=setTimeout(()=>{timedOut=true;controller.abort();},timeoutMs);
+ try{
+  const response=await fetcher(request.url,{...request.init,signal:controller.signal});
+  const maxResponseBytes=options.maxResponseBytes??200000,declared=Number(response.headers?.get?.('content-length')??0);
+  if(declared>maxResponseBytes)throw new Error('The provider response is too large for a bounded budget proposal.');
+  let textBody;
+  if(response.body?.getReader){
+   const reader=response.body.getReader(),chunks=[];let size=0;
+   for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    size+=value.byteLength;chunks.push(value);
+    if(size>maxResponseBytes){await reader.cancel().catch(()=>{});throw new Error('The provider response is too large for a bounded budget proposal.');}
+   }
+   const combined=new Uint8Array(size);let offset=0;
+   for(const chunk of chunks){combined.set(chunk,offset);offset+=chunk.byteLength;}
+   textBody=new TextDecoder().decode(combined);
+  }else{
+   textBody=await response.text();
+   if(new TextEncoder().encode(textBody).length>maxResponseBytes)throw new Error('The provider response is too large for a bounded budget proposal.');
   }
-  const combined=new Uint8Array(size);let offset=0;
-  for(const chunk of chunks){combined.set(chunk,offset);offset+=chunk.byteLength;}
-  textBody=new TextDecoder().decode(combined);
- }else{
-  textBody=await response.text();
-  if(new TextEncoder().encode(textBody).length>maxResponseBytes)throw new Error('The provider response is too large for a bounded budget proposal.');
- }
- let payload;
- try{payload=JSON.parse(textBody);}catch{throw new Error(`The provider returned a non-JSON response (${response.status}).`);}
- if(!response.ok)throw new Error(payload?.error?.message??payload?.message??`The provider request failed (${response.status}).`);
- return {text:aiProviderResponseText(profile,payload),requestBytes:request.bytes,responseBytes:new TextEncoder().encode(textBody).length,raw:payload};
+  let payload;
+  try{payload=JSON.parse(textBody);}catch{throw new Error(`The provider returned a non-JSON response (${response.status}).`);}
+  if(!response.ok)throw new Error(payload?.error?.message??payload?.message??`The provider request failed (${response.status}).`);
+  return {text:aiProviderResponseText(profile,payload),requestBytes:request.bytes,responseBytes:new TextEncoder().encode(textBody).length,raw:payload};
+ }catch(error){
+  if(timedOut||(error instanceof Error&&error.name==='AbortError'))throw new Error(`The AI provider did not answer within ${timeoutMs/1000} seconds.`);
+  throw error;
+ }finally{clearTimeout(timeout);}
 }
 
 export function callAiProvider(profile,key,messages,options={},fetcher=fetch){

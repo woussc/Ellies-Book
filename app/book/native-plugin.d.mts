@@ -10,7 +10,7 @@ export declare const FenuNative: {
     host: string;
     url: string;
     token: string;
-    tokenScope: "read" | "propose";
+    tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
     allowProposals: boolean;
     allowNotes: boolean;
     tokenExpiresAt: string;
@@ -22,7 +22,7 @@ export declare const FenuNative: {
     host: string;
     url: string;
     token: string;
-    tokenScope: "read" | "propose";
+    tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
     allowProposals: boolean;
     allowNotes: boolean;
     tokenExpiresAt: string;
@@ -34,7 +34,7 @@ export declare const FenuNative: {
     host: string;
     url: string;
     token: string;
-    tokenScope: "read" | "propose";
+    tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
     allowProposals: boolean;
     allowNotes: boolean;
     tokenExpiresAt: string;

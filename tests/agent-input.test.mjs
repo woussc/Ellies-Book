@@ -79,6 +79,7 @@ test('new-board generation requires an explicit project shell operation',async()
 test('provider responses are size-bounded and notes context is explicitly truncated',async()=>{
  const provider=normalizeAiProviderProfile(profileInput,'2026-11-20T00:00:00.000Z');
  await assert.rejects(()=>callAiProvider(provider,'',[{role:'user',content:'x'}],{},async()=>({ok:true,status:200,headers:new Headers({'content-length':'300000'}),text:async()=>'{}'})),/too large/);
+ await assert.rejects(()=>callAiProvider(provider,'',[{role:'user',content:'x'}],{timeoutMs:5},async(url,init)=>({ok:true,status:200,headers:new Headers(),body:{getReader:()=>({read:()=>new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>reject(Object.assign(new Error('aborted'),{name:'AbortError'})))),cancel:async()=>{}})}})),/did not answer within/);
  const budget={...exampleBudget(),notes:'x'.repeat(5000)};
  const notes=compactAgentContext(budget,'notes');
  assert.ok(notes.projectNotes.length<4100);

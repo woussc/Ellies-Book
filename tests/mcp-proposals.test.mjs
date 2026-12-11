@@ -42,6 +42,7 @@ test('proposal validation rejects direct paid writes oversized operations and se
   [{type:'deleteEntry',id:'EX0001'}],
   [{type:'createPlannedExpense',description:'x',amount:1,date:'2026-11-20',categoryId:'category-0',status:'paid'}],
   [{type:'createCategory',name:'x',apiKey:'secret'}],
+  [{type:'createCategory',name:'Pets',amount:20},{type:'createPlannedExpense',description:'Food',amount:5,date:'2026-11-20',categoryId:'proposed-category-1'}],
  ]){
   const rejected=mcp.callTool('create_board_proposal',{operations}).structuredContent;
   assert.equal(rejected.validation.valid,false);assert.equal(rejected.stored,false);assert.equal(rejected.applied,false);
@@ -82,4 +83,23 @@ test('notes access is explicit and blocks notes context reports and resources',(
  assert.equal(resource.error.code,-32602);assert.match(resource.error.message,/notes access/);
  const summary=JSON.parse(handler(request(5,'tools/call',{name:'get_compact_book_context',arguments:{contextScope:'summary'}})));
  assert.ok(summary.result.structuredContent.bytes>0);
+});
+
+test('20-category compact contexts and generation requests stay inside token budgets',()=>{
+ const base=exampleBudget();
+ const many={...base,
+  categories:Array.from({length:20},(_,index)=>({...base.categories[index%base.categories.length],id:`category-${index}`,name:`Category ${index+1}`})),
+  expenses:Array.from({length:25},(_,index)=>({...base.expenses[index%base.expenses.length],id:`EX${String(index+1).padStart(4,'0')}`,categoryId:`category-${index%20}`,description:`Test entry ${index+1}`})),
+  incomeEntries:Array.from({length:22},(_,index)=>({id:`IN${String(index+1).padStart(4,'0')}`,description:`Income ${index+1}`,source:'Employer',stream:'Salary',amount:1000+index,status:'expected',date:'2026-11-01',history:['expected']})),
+ };
+ const mcp=createMcpAdapter(many,{proposalAccess:true,storage:storage().storage});
+ const bytes=value=>new TextEncoder().encode(JSON.stringify(value)).length;
+ assert.ok(bytes(mcp.listTools())<=8000,'initialize/tool discovery stays below 8 KB');
+ assert.ok(bytes(mcp.callTool('get_book_summary',{}).structuredContent)<=2000,'balance summary stays below 2 KB');
+ assert.ok(bytes(mcp.callTool('list_categories',{}).structuredContent)<=4000,'20-category summary stays below 4 KB');
+ assert.ok(bytes(mcp.callTool('list_spending',{limit:20}).structuredContent)<=8000,'20-entry page stays below 8 KB');
+ for(const scope of ['summary','entries','notes']){
+  const context=mcp.callTool('get_compact_book_context',{contextScope:scope}).structuredContent;
+  assert.ok(context.bytes<=12000,`${scope} context stayed below 12 KB: ${context.bytes}`);
+ }
 });

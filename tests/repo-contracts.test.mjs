@@ -115,7 +115,9 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(plugin, /NWListener/, "the native MCP connector must use a real network listener");
   assert.match(plugin, /authorization.*Bearer/, "MCP connections must require the Keychain-backed bearer token");
   assert.match(plugin, /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/, "provider secrets must stay in this-device-only Keychain storage");
-  assert.match(plugin, /URLSession\.shared\.dataTask/, "native AI provider requests must use local URLSession networking without a server proxy");
+  assert.match(plugin, /URLSessionConfiguration\.ephemeral/, "native AI provider requests must avoid ambient cookies and response caches");
+  assert.match(plugin, /session\.bytes/, "native AI provider requests must use local streaming URLSession networking without a server proxy");
+  assert.match(plugin, /256 \* 1024/, "native AI provider responses must stay byte-bounded before reaching JavaScript");
   assert.doesNotMatch(plugin, /print\(.*secret|NSLog\(.*secret/i, "native provider secrets must not be logged");
   assert.match(plugin, /resumeIfNeeded/, "the MCP connector must resume after a foreground return");
   const scene = fs.readFileSync(path.join(ROOT, "ios/App/App/SceneDelegate.swift"), "utf8");

@@ -50,7 +50,8 @@ const secretKeys=(value,path='proposal')=>{
 };
 const category=(budget,operation,path,errors)=>{
  if(operation.categoryId&&typeof operation.categoryId==='string'){
-  if(!budget.categories.some(item=>item.id===operation.categoryId))errors.push(schemaError(`${path}.categoryId`,'Choose an existing category in the open project.'));
+  if(operation.categoryId.startsWith('proposed-category-'))errors.push(schemaError(`${path}.categoryId`,'Use categoryName for a category created earlier in the same proposal; proposed-category IDs are validation internals.'));
+  else if(!budget.categories.some(item=>item.id===operation.categoryId))errors.push(schemaError(`${path}.categoryId`,'Choose an existing category in the open project.'));
   return operation.categoryId;
  }
  if(operation.categoryName&&typeof operation.categoryName==='string'){

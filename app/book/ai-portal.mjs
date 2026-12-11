@@ -218,7 +218,7 @@ function proposalTools(book, storage) {
         writeToolsExposed: false,
         forbiddenWrites: ["apply_proposal", "delete_records", "mark_paid", "mark_received", "auto_import", "direct_book_write"],
         proposalTools: ["list_proposals", "get_proposal", "create_board_proposal", "create_receipt_draft"],
-        limits: { operationsPerProposal: 50, proposalBytes: 48000, entriesPerPage: 100, defaultEntriesPerPage: 20, connectorRequestBytes: 256000 },
+        limits: { operationsPerProposal: 50, proposalBytes: 48000, entriesPerPage: 100, defaultEntriesPerPage: 20, connectorRequestBytes: 256000, compactContextTargetBytes: 12000, receiptUploadTargetBytes: 500000 },
       },
       text: "Fenu MCP access is read plus proposal creation only. Proposals require explicit in-app user review and application; no write, delete, paid, received, import-approval or apply tools are exposed.",
     })),

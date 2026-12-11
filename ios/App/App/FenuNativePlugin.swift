@@ -608,17 +608,31 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         if let headers = call.getObject("headers") as? [String: String] {
             for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         }
-        URLSession.shared.dataTask(with: request) { data, response, error in
-            if let error {
-                call.reject("The AI provider could not be reached.", nil, error)
-                return
+        Task {
+            do {
+                let configuration = URLSessionConfiguration.ephemeral
+                configuration.timeoutIntervalForRequest = 45
+                configuration.timeoutIntervalForResource = 45
+                let session = URLSession(configuration: configuration)
+                defer { session.finishTasksAndInvalidate() }
+                let (bytes, response) = try await session.bytes(for: request)
+                var data = Data()
+                let maxResponseBytes = 256 * 1024
+                for try await byte in bytes {
+                    data.append(byte)
+                    if data.count > maxResponseBytes {
+                        throw NSError(domain: "FenuNativePlugin", code: 3, userInfo: [NSLocalizedDescriptionKey: "The AI provider response exceeded the bounded local response size."])
+                    }
+                }
+                let http = response as? HTTPURLResponse
+                call.resolve([
+                    "status": http?.statusCode ?? 0,
+                    "body": String(data: data, encoding: .utf8) ?? "",
+                ])
+            } catch {
+                call.reject("The AI provider response could not be read within its bounded size.", nil, error)
             }
-            let http = response as? HTTPURLResponse
-            call.resolve([
-                "status": http?.statusCode ?? 0,
-                "body": String(data: data ?? Data(), encoding: .utf8) ?? "",
-            ])
-        }.resume()
+        }
     }
 
     @objc func saveSecret(_ call: CAPPluginCall) {

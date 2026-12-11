@@ -42,13 +42,13 @@ async function compressReceiptForAi(source: Blob): Promise<PreparedScan> {
     let blob: Blob | undefined;
     for (const quality of [0.82, 0.72, 0.62, 0.5, 0.4]) {
       blob = await renderJpeg(image, scale, quality);
-      if (blob.size <= 480_000) break;
+      if (blob.size <= 340_000) break;
     }
-    while (blob && blob.size > 480_000 && scale > 0.25) {
+    while (blob && blob.size > 340_000 && scale > 0.25) {
       scale *= 0.82;
       blob = await renderJpeg(image, scale, 0.4);
     }
-    if (!blob || blob.size > 500_000) throw new Error("Could not compress this receipt below the 500 KB AI scan limit. Crop or retake the photo.");
+    if (!blob || blob.size > 350_000) throw new Error("Could not compress this receipt below the 350 KB image budget that keeps the full AI payload under 500 KB. Crop or retake the photo.");
     return { blob, base64: await blobBase64(blob), sha256: await sha256(blob), bytes: blob.size };
   } finally { image.close(); }
 }
@@ -155,7 +155,7 @@ export default function ReceiptAiScanPanel({ receipt, disabled, onBusy, onApply 
           <div><dt>Image</dt><dd>{formatBytes(prepared.bytes)} JPEG · SHA-256 {prepared.sha256.slice(0, 12)}…</dd></div>
           <div><dt>Exact payload</dt><dd>{formatBytes(payload.bytes)} JSON · SHA-256 {sha256Hex(String(payload.init.body)).slice(0, 12)}…</dd></div>
         </dl>}
-        <details className="receipt-ai-prompt"><summary>Review exact scan instructions</summary><pre>{receiptScanPrompt}</pre></details>
+        <details className="receipt-ai-prompt"><summary>Review exact scan instructions</summary><pre>{receiptScanPrompt}</pre><p className="hint">The provider key is sent only in its authorization header, never in this JSON payload or in exports.</p></details>
         <div className="receipt-actions">
           <button type="button" className="primary" disabled={scanning || !payload} onClick={() => void sendScan()}>{scanning ? "Scanning…" : "Send exact scan"}</button>
           <button type="button" className="outline-button" disabled={scanning || !ocrReady} onClick={useLocalOcr}>Use local OCR instead</button>

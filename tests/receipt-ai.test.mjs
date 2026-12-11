@@ -33,11 +33,13 @@ test('vision provider request is bounded uses data image and keeps keys in heade
  assert.equal(request.init.headers.authorization,'Bearer secret-key');
  assert.equal(request.init.body.includes('secret-key'),false);
  assert.throws(()=>aiVisionProviderRequest({...profile,visionEnabled:false},'','x','QUJD'),/vision capable/);
+ const maximumCompressedImageBase64='A'.repeat(Math.ceil(350000/3)*4);
+ assert.ok(aiVisionProviderRequest(profile,'',receiptScanPrompt,maximumCompressedImageBase64).bytes<500000,'full scan JSON stays below the 500 KB upload budget');
 });
 
 test('receipt scan UI requires exact send approval and never autostores payment state',()=>{
  const scan=fs.readFileSync('app/book/receipt-ai-scan.tsx','utf8');
- for(const text of ['Scan receipt with AI','Nothing is sent until you approve the exact payload','Send exact scan','Use scan in unsaved entry','never saves the entry or changes its payment stage','Use local OCR instead'])assert.ok(scan.includes(text),text);
+ for(const text of ['340_000','350 KB image budget','Scan receipt with AI','Nothing is sent until you approve the exact payload','Send exact scan','Use scan in unsaved entry','never saves the entry or changes its payment stage','Use local OCR instead'])assert.ok(scan.includes(text),text);
  assert.equal(scan.includes('markAsPaid'),false);
  const app=fs.readFileSync('app/book/budget-app.tsx','utf8');
  const apply=app.slice(app.indexOf('function applyReceiptScan'),app.indexOf('const periodControls'));
