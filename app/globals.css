@@ -3141,6 +3141,31 @@ body::before {
 .agent-proposal-meta div { min-width: 0; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 82%, var(--surface)); }
 .agent-proposal-meta dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .agent-proposal-meta dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 13px; }
+
+.agent-operation-details {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.agent-operation-details div {
+  display: grid;
+  grid-template-columns: minmax(92px, 0.35fr) 1fr;
+  gap: 10px;
+}
+
+.agent-operation-details dt {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.agent-operation-details dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .agent-operation-list { margin: 0 0 14px; padding-left: 22px; }
 .agent-operation-list li { margin: 7px 0; line-height: 1.45; }
 .agent-operation-list strong { color: var(--accent); font-variant-numeric: tabular-nums; }

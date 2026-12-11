@@ -85,6 +85,36 @@ function operationSummary(operation: Record<string, unknown>) {
   return `${type.replace(/([A-Z])/g, " $1").toLowerCase()}${subject ? `: ${subject}` : ""}${amount}`;
 }
 
+function operationDetails(operation: Record<string, unknown>, budget?: Budget) {
+  const rows: [string, string][] = [];
+  const add = (label: string, value: unknown) => {
+    if (value !== undefined && value !== null && String(value).trim() !== "") rows.push([label, String(value)]);
+  };
+  if (typeof operation.amount === "number") add("Amount", `$${operation.amount.toFixed(2)}`);
+  if (typeof operation.total === "number") add("Total", `$${operation.total.toFixed(2)}`);
+  if (operation.type === "assignAllocation" && budget) {
+    const category = budget.categories.find((item) => item.id === operation.categoryId || item.name.trim().toLowerCase() === String(operation.categoryName ?? "").trim().toLowerCase());
+    if (category) add("Before", `${category.name}: $${category.amount.toFixed(2)}`);
+    if (typeof operation.amount === "number") add("After", `$${operation.amount.toFixed(2)}`);
+  }
+  add("Date", operation.date);
+  add("Start", operation.startDate);
+  add("End", operation.endDate);
+  add("Category", operation.categoryName ?? operation.categoryId);
+  add("Payee", operation.payee);
+  add("Source", operation.source);
+  add("Stream", operation.stream);
+  add("Owner", operation.owner);
+  add("GL code", operation.glCode);
+  add("Frequency", operation.frequency);
+  add("Target", operation.targetType ? `${operation.targetType}${operation.targetId ? ` · ${operation.targetId}` : ""}` : undefined);
+  add("Receipt confidence", typeof operation.confidence === "number" ? operation.confidence.toFixed(2) : undefined);
+  add("Note", operation.note ?? operation.notes);
+  add("Reason", operation.reason);
+  if (operation.layout) add("Layout", JSON.stringify(operation.layout, null, 2));
+  return rows;
+}
+
 export default function AgentInputSheet({ budget, onClose, onApply, initialPrompt = "", requireProjectShell = false }: { budget: Budget; onClose: () => void; onApply: (budget: Budget, applied: string[], skipped: unknown[]) => void; initialPrompt?: string; requireProjectShell?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const proposalRef = useRef<HTMLElement>(null);
@@ -259,11 +289,19 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
         <div><dt>Token use</dt><dd>≈{generated.responseMetrics.approxInputTokens} in · ≈{generated.responseMetrics.approxOutputTokens} out</dd></div>
       </dl>
       <ol className="agent-operation-list">
-        {generated.proposal.operations.map((operation) => <li key={String(operation.id)}><strong>{String(operation.id)}</strong> {operationSummary(operation)}</li>)}
+        {generated.proposal.operations.map((operation) => {
+          const details = operationDetails(operation, budget);
+          return <li key={String(operation.id)}><strong>{String(operation.id)}</strong> {operationSummary(operation)}{details.length ? <dl className="agent-operation-details">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null}</li>;
+        })}
       </ol>
       {generated.proposal.validation?.warnings?.length ? <div className="agent-warnings"><h4>Warnings</h4><ul>{generated.proposal.validation.warnings.map((warning, index) => <li key={index}>{typeof warning === "object" && warning && "message" in warning ? String(warning.message) : String(warning)}</li>)}</ul></div> : null}
       {generated.proposal.validation?.errors?.length ? <div className="error" role="alert"><h4>Policy errors</h4><ul>{generated.proposal.validation.errors.map((validationError, index) => <li key={index}>{typeof validationError === "object" && validationError && "message" in validationError ? String(validationError.message) : String(validationError)}</li>)}</ul><p>Nothing can be applied while these errors remain.</p></div> : null}
-      {generated.proposal.reviewState === "approved" && approvedPlan && <div className="agent-apply-plan"><h4>Final application check</h4>{approvedPlan.error ? <p role="alert">{approvedPlan.error}</p> : <><p>Fenu will apply only the operations listed below. Draft-only operations remain visible but unsaved.</p><ol>{approvedPlan.items.map((item) => <li key={String((item as Record<string, unknown>).operationId)}>{String((item as Record<string, unknown>).summary)} · {String((item as Record<string, unknown>).mutatesFinancialRecords) === "true" ? "financial draft" : "no automatic write"}</li>)}</ol></>}</div>}
+      {generated.proposal.reviewState === "approved" && approvedPlan && <div className="agent-apply-plan"><h4>Final application check</h4>{approvedPlan.error ? <p role="alert">{approvedPlan.error}</p> : <><p>Fenu will apply only the operations listed below. Draft-only operations remain visible but unsaved.</p><ol>{approvedPlan.items.map((item) => {
+            const planItem = item as Record<string, unknown>;
+            const operation = generated.proposal.operations.find((candidate) => String((candidate as Record<string, unknown>).id) === String(planItem.operationId)) as Record<string, unknown> | undefined;
+            const details = operation ? operationDetails(operation, budget) : [];
+            return <li key={String(planItem.operationId)}>{String(planItem.summary)} · {String(planItem.mutatesFinancialRecords) === "true" ? "financial draft" : "no automatic write"}{details.length ? <dl className="agent-operation-details">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null}</li>;
+          })}</ol></>}</div>}
       <div className="ai-sheet-actions">
         {generated.proposal.reviewState === "proposed" && generated.proposal.validation?.valid && <button type="button" className="primary" onClick={approveProposal}>Approve proposal</button>}
         {generated.proposal.reviewState === "approved" && <button type="button" className="primary" disabled={busy} onClick={applyProposal}>{busy ? "Applying…" : "Apply proposal"}</button>}
