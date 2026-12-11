@@ -1,3 +1,9 @@
+export const FOLIO_MEDIA_QUERIES=['(max-width:640px)','(max-width:1099px)'];
+export function folioViewport(match){
+ const query=match??(typeof globalThis.matchMedia==='function'?q=>globalThis.matchMedia(q):null);
+ if(!query)return 'web';
+ return query(FOLIO_MEDIA_QUERIES[0]).matches?'phone':query(FOLIO_MEDIA_QUERIES[1]).matches?'tablet':'web';
+}
 export function folioCardHeight(contentPixels,requestedRows,minimumRows,row,heightEdited){
  // Unmarked older layouts cannot distinguish an automatic span from a resize.
  // Preserve their authored height; only an explicit false marks content sizing.
