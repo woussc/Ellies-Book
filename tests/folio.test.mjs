@@ -365,7 +365,7 @@ test('live exports use one fact per entry and join references to real parents',(
  for(const r of s.Relationships){assert.ok(ids.has(r.fromId));assert.ok(ids.has(r.toId));}
  assert.equal(s.Windows.length,1);assert.ok(ids.has(s.Windows[0].sourceNodeId));assert.ok(ids.has(s.Windows[0].parentId));
  assert.equal(s.Entries[0].amountCents,Math.round(b.expenses[0].amount*100));assert.equal(s.Entries[0].note,b.expenses[0].notes);
- for(const c of b.categories)assert.equal(s.Totals.find(t=>t.nodeId.endsWith('category:'+c.id)&&t.metric==='Allocation').valueCents,Math.round(c.amount*100));
+ for(const c of b.categories){const nodeId=s.Nodes.find(n=>n.kind==='Category'&&n.name===c.name)?.id;assert.equal(s.Totals.find(t=>t.nodeId===nodeId&&t.metric==='Allocation').valueCents,Math.round(c.amount*100));}
  assert.equal(s.Nodes.find(n=>n.kind==='Project').period,b.period);
  assert.ok(folioMarkdown(s).includes('second line'));assert.ok(folioCsv([{note:'=1+2'}],['note']).includes("'=1+2"));
  const initial=sectionAmount(b,'budget','paid');b.expenses[0].status='paid';assert.equal(folioSnapshot(b).Entries[0].stage,'paid');assert.ok(sectionAmount(b,'budget','paid')>=initial);
@@ -377,7 +377,8 @@ test('unbudgeted exports keep Approved and Room left unset',()=>{
 test('Markdown preserves project dates, ownership and relationship joins without copying source entries',()=>{
  const b=exampleBudget();b.period='2026-11';b.startDate='2026-11-01';b.endDate='2026-11-30';b.categories[0].owner='Ari';b.categories[0].glCode='6100';
  const snapshot=folioSnapshot(b,{id:'book-one',name:'My book'}),before=structuredClone(snapshot),md=folioMarkdown(snapshot);
- for(const line of ['book:book-one','2026-11','2026-11-01','2026-11-30','Ari','6100'])assert.ok(md.includes(line),line);
+ const bookId=snapshot.Nodes.find(n=>n.kind==='Book').id;
+ for(const line of [bookId,'2026-11','2026-11-01','2026-11-30','Ari','6100'])assert.ok(md.includes(line),line);
  for(const r of snapshot.Relationships)assert.ok(md.includes(`| ${r.fromId} | ${r.toId} | ${r.type} |`));
  for(const e of snapshot.Entries)assert.ok(md.includes(e.id));
  assert.deepEqual(snapshot,before);

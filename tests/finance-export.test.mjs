@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {advanceExpense,exampleBudget,totals,balanceProfile} from '../app/book/model.mjs';
 import {addIncome} from '../app/book/income-model.mjs';
 import {recordProjectActivity} from '../app/book/activity-model.mjs';
+import {ledgerBaseId} from '../app/book/finance-id-model.mjs';
 import {exportChecksum,folioMarkdown,folioSnapshot,folioTables,folioWorkbook,sha256Hex} from '../app/book/folio-export.mjs';
 
 const cents=value=>Math.round(value*100);
@@ -102,7 +103,7 @@ test('statement reconciliation and carryover evidence render as audit tables',()
  assert.equal(snapshot.Reconciliation.length,1);
  assert.equal(snapshot.Carryover.length,1);
  assert.ok(md.includes('LANDLORD TRANSFER'));
- assert.ok(md.includes('approval-1'));
+ assert.ok(md.includes(ledgerBaseId('carryover','approval-1')));
  assert.ok(md.includes('Carryover is a budget approval adjustment, not income or spending.'));
 });
 
@@ -126,8 +127,8 @@ test('income ledger and balance control totals export separately from expenses',
  assert.equal(metric('Cash position'),cents(balance.cashPosition));
  assert.equal(metric('Cash position'),metric('Received income')-metric('Paid expenditure'));
  assert.equal(metric('Projected position'),metric('Received income')+metric('Expected income')-metric('Paid expenditure')-metric('Committed expenditure')-metric('Planned expenditure'));
- assert.ok(snapshot.Audit.some(row=>row.recordId.includes('/income:')),'income events resolve to income audit IDs');
- assert.ok(snapshot.Relationships.some(row=>row.type==='references-record'&&row.toId.includes('/income:')),'income references are relationships, not duplicated ledger rows');
+ assert.ok(snapshot.Audit.some(row=>/^IN(?:\d+|[A-Z0-9]{8})$/.test(row.recordId)),'income events resolve to compact income audit IDs');
+ assert.ok(snapshot.Relationships.some(row=>row.type==='references-record'&&/^IN(?:\d+|[A-Z0-9]{8})$/.test(row.toId)),'income references are relationships, not duplicated ledger rows');
  assert.deepEqual(budget,before,'income export generation never mutates financial records');
 });
 
@@ -136,9 +137,9 @@ test('income statement provenance reconciles to income records rather than expen
  budget.incomeEntries=[{id:'income-1',source:'Acme',description:'ACME PAYROLL',amount:1200,status:'received',date:'2026-11-05',history:['received']}];
  budget.statementImports={accounts:[{id:'account-1',label:'Everyday account'}],batches:[{id:'batch-income',accountId:'account-1',period:'2026-11',at:'2026-11-30T12:00:00.000Z',excluded:0,undone:false,items:[{bankDescription:'ACME PAYROLL',entryId:'income-1',projectId:budget.id,period:'2026-11',sourceId:'source-income',key:'key',kind:'income',before:null,after:budget.incomeEntries[0]}]}]};
  const snapshot=folioSnapshot(budget);
- assert.equal(snapshot.Reconciliation[0].entryId,`project:${budget.id}/income:income-1`);
+ assert.equal(snapshot.Reconciliation[0].entryId,ledgerBaseId('income','income-1'));
  assert.equal(snapshot.Reconciliation[0].kind,'income');
- assert.ok(snapshot.Income.some(row=>row.id.endsWith('/income:income-1')));
+ assert.ok(snapshot.Income.some(row=>row.id===ledgerBaseId('income','income-1')));
 });
 
 
@@ -163,9 +164,9 @@ test('statement reconciliation follows entries linked from another project expor
  assert.equal(snapshot.Reconciliation.length,1);
  assert.equal(originSnapshot.Reconciliation.length,1);
  assert.equal(snapshot.Reconciliation[0].id,originSnapshot.Reconciliation[0].id);
- assert.equal(snapshot.Reconciliation[0].id,'project:other-project/statement:batch-cross/0');
- assert.equal(snapshot.Reconciliation[0].batchProjectId,'other-project');
- assert.equal(snapshot.Reconciliation[0].entryProjectId,target.id);
+ assert.equal(snapshot.Reconciliation[0].id,'SR0001');
+ assert.equal(snapshot.Reconciliation[0].batchProjectId,ledgerBaseId('project','other-project'));
+ assert.equal(snapshot.Reconciliation[0].entryProjectId,ledgerBaseId('project',target.id));
  assert.equal(snapshot.Reconciliation[0].entryPeriod,'2026-11');
  assert.ok(folioMarkdown(snapshot).includes('PAYROLL MATCH'));
 });

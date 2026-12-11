@@ -3,6 +3,7 @@ import {folioView, sections, sectionAmount, sectionLabel, parentId, sourceId} fr
 import {safeSpreadsheetText} from '../budget-domain.mjs';
 import {exportCustomization} from './customization-model.mjs';
 import {projectActivity} from './activity-model.mjs';
+import {ledgerBaseId,ledgerResolver} from './finance-id-model.mjs';
 
 const cents=value=>value===''||value===null||value===undefined?'':Math.round(round(value)*100);
 const xml=value=>Array.from(String(value??'')).filter(c=>c.charCodeAt(0)>=32||[9,10,13].includes(c.charCodeAt(0))).join('').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'})[c]);
@@ -60,40 +61,49 @@ export const financeExportSchema='fenu-finance-export/v1';
 export function exportChecksum(snapshot){return sha256Hex(canonicalJson(snapshot));}
 
 export function folioSnapshot(budget, book={id:'example-book',name:'Example book'}, plan='Free') {
-  const project=`project:${budget.id}`,root=`book:${book.id}`;
+  const project=ledgerBaseId('project',budget.id),root=ledgerBaseId('book',book.id);
   const custom=local=>exportCustomization(budget,local,plan);
-  const id=local=>`${project}/${custom(local)?.code?'custom:'+custom(local).code:local}`;
-  const meta=local=>({...custom(local)?.code&&{code:custom(local).code},...custom(local)?.color&&{color:custom(local).color}});
+  const nodeLocals=['budget',...budget.categories.map(c=>parentId(c.id))];
+  for(const owner of ['budget',...budget.categories.map(c=>c.id)])for(const section of sections(budget,owner))nodeLocals.push(sourceId(owner,section));
+  nodeLocals.push('income');
+  const nodeIds=new Map(nodeLocals.map((local,index)=>[local,`ND${String(index+1).padStart(4,'0')}`]));
+  const id=local=>nodeIds.get(local)??ledgerBaseId('node',local);
+  const meta=local=>({...custom(local)?.code&&{customCode:custom(local).code},...custom(local)?.color&&{color:custom(local).color}});
+  const entryRef=ledgerResolver('expense',budget.expenses.map(e=>e.id));
+  const incomeRef=ledgerResolver('income',(budget.incomeEntries??[]).map(e=>e.id));
+  const repeatRef=ledgerResolver('repeat',[...(budget.repeatRules??[]).map(rule=>rule.id),...budget.expenses.map(e=>e.repeatId).filter(Boolean),...(budget.incomeEntries??[]).map(e=>e.repeatId).filter(Boolean)]);
   const nodes=[{id:root,parentId:'',kind:'Book',name:book.name},{id:project,parentId:root,kind:'Project',name:budget.name,startDate:budget.startDate||'',endDate:budget.endDate||'',period:budget.period,currency:'USD'},{id:id('budget'),parentId:project,kind:'Budget',name:'Budget',...meta('budget')}];
   for(const c of budget.categories)nodes.push({id:id(parentId(c.id)),parentId:id('budget'),kind:'Category',name:c.name,...meta(parentId(c.id)),code:c.glCode||'',owner:c.owner||''});
   for(const owner of ['budget',...budget.categories.map(c=>c.id)])for(const section of sections(budget,owner)){const local=sourceId(owner,section);nodes.push({id:id(local),parentId:id(parentId(owner)),kind:'Section',name:sectionLabel(section),...meta(local)});}
   nodes.push({id:id('income'),parentId:project,kind:'Income ledger',name:'Income ledger'});
-  const entries=budget.expenses.map(e=>({id:`${project}/entry:${e.id}`,projectId:project,categoryId:id(parentId(e.categoryId)),description:e.description,payee:e.payee||'',stage:e.status,amountCents:cents(e.amount),currency:'USD',date:e.date,note:e.notes||'',repeatId:e.repeatId||'',receiptCount:e.receiptIds?.length??0}));
-  const incomeEntries=(budget.incomeEntries??[]).map(e=>({id:`${project}/income:${e.id}`,projectId:project,description:e.description,source:e.source||'',stream:e.stream||'',status:e.status,amountCents:cents(e.amount),currency:'USD',date:e.date,note:e.notes||'',repeatId:e.repeatId||''}));
+  const entries=budget.expenses.map(e=>({id:entryRef(e.id),projectId:project,categoryId:id(parentId(e.categoryId)),description:e.description,payee:e.payee||'',stage:e.status,amountCents:cents(e.amount),currency:'USD',date:e.date,note:e.notes||'',repeatId:e.repeatId?repeatRef(e.repeatId):'',receiptCount:e.receiptIds?.length??0}));
+  const incomeEntries=(budget.incomeEntries??[]).map(e=>({id:incomeRef(e.id),projectId:project,description:e.description,source:e.source||'',stream:e.stream||'',status:e.status,amountCents:cents(e.amount),currency:'USD',date:e.date,note:e.notes||'',repeatId:e.repeatId?repeatRef(e.repeatId):''}));
   const relationships=nodes.filter(n=>n.parentId).map(n=>({fromId:n.parentId,toId:n.id,type:'owns'}));
-  for(const e of budget.expenses){const entryId=`${project}/entry:${e.id}`;relationships.push({fromId:id(parentId(e.categoryId)),toId:entryId,type:'owns'});for(const owner of ['budget',e.categoryId])for(const section of sections(budget,owner))if(section===e.status||['entries','spending'].includes(section)&&!(section==='spending'&&e.status==='planned'))relationships.push({fromId:id(sourceId(owner,section)),toId:entryId,type:'references-record'});}
-  for(const e of budget.incomeEntries??[])relationships.push({fromId:id('income'),toId:`${project}/income:${e.id}`,type:'references-record'});
+  for(const e of budget.expenses){const entryId=entryRef(e.id);relationships.push({fromId:id(parentId(e.categoryId)),toId:entryId,type:'owns'});for(const owner of ['budget',e.categoryId])for(const section of sections(budget,owner))if(section===e.status||['entries','spending'].includes(section)&&!(section==='spending'&&e.status==='planned'))relationships.push({fromId:id(sourceId(owner,section)),toId:entryId,type:'references-record'});}
+  for(const e of budget.incomeEntries??[])relationships.push({fromId:id('income'),toId:incomeRef(e.id),type:'references-record'});
   const t=totals(budget);
   const totalsRows=[{nodeId:id('budget'),metric:'Approved',valueCents:budget.budgetSet===false?'':cents(budget.total),currency:'USD'},...['planned','committed','paid','left'].map(s=>({nodeId:id('budget'),metric:sectionLabel(s),valueCents:s==='left'&&budget.budgetSet===false?'':cents(sectionAmount(budget,'budget',s)),currency:'USD'})),{nodeId:id('budget'),metric:'Forecast spend',valueCents:cents(t.forecast),currency:'USD'}];
   for(const c of budget.categories){totalsRows.push({nodeId:id(parentId(c.id)),metric:'Allocation',valueCents:cents(c.amount),currency:'USD'});for(const s of ['planned','committed','paid','left'])totalsRows.push({nodeId:id(parentId(c.id)),metric:sectionLabel(s),valueCents:cents(sectionAmount(budget,c.id,s)),currency:'USD'});}
   const windows=folioView(budget).windows.filter(w=>nodes.some(n=>n.id===id(w.sourceNodeId))).map((w,order)=>({sourceNodeId:id(w.sourceNodeId),parentId:id(w.parentId),order,webSpan:w.webSpan}));
   const auditRecordId=record=>{
    if(!record?.id)return '';
-   if(record.status==='expected'||record.status==='received')return `${project}/income:${record.id}`;
-   if(record.status&&record.categoryId)return `${project}/entry:${record.id}`;
+   if(record.status==='expected'||record.status==='received')return incomeRef(record.id);
+   if(record.status&&record.categoryId)return entryRef(record.id);
    const category=budget.categories.find(c=>c.id===record.id);
    return category?id(parentId(category.id)):'';
   };
   const audit=budget.events.map((event,index)=>{
    const record=event.after??event.before;
-   return {id:`${project}/event:${index}`,at:event.at,recordId:auditRecordId(record),event:event.text,before:compact(event.before),after:compact(event.after)};
+   return {id:`EV${String(index+1).padStart(4,'0')}`,at:event.at,recordId:auditRecordId(record),event:event.text,before:compact(event.before),after:compact(event.after)};
   });
-  const activity=projectActivity(budget).map(event=>({
-   id:`${project}/activity:${event.id}`,at:event.at,actor:event.actor,category:event.category,subject:event.subject,verb:event.verb,before:event.before??'',after:event.after??'',detail:event.detail??''
+  const activityEvents=projectActivity(budget),activityRef=ledgerResolver('activity',activityEvents.map(event=>event.id));
+  const activity=activityEvents.map(event=>({
+   id:activityRef(event.id),at:event.at,actor:event.actor,category:event.category,subject:event.subject,verb:event.verb,before:event.before??'',after:event.after??'',detail:event.detail??''
   }));
   const bookProjects=Array.isArray(book.projects)?book.projects.filter(projectRecord=>projectRecord?.id):[];
   const importOwners=bookProjects.some(projectRecord=>projectRecord.id===budget.id)?bookProjects:[budget,...bookProjects];
   const accounts=new Map(importOwners.flatMap(owner=>owner.statementImports?.accounts??[]).map(account=>[account.id,account.label]));
+  const expenseRefs=new Map(importOwners.map(owner=>[owner.id,ledgerResolver('expense',(owner.expenses??[]).map(entry=>entry.id))])),incomeRefs=new Map(importOwners.map(owner=>[owner.id,ledgerResolver('income',(owner.incomeEntries??[]).map(entry=>entry.id))]));
   const reconciliation=[],seenBatches=new Set();
   for(const owner of importOwners){
    for(const batch of owner.statementImports?.batches??[]){
@@ -103,13 +113,14 @@ export function folioSnapshot(budget, book={id:'example-book',name:'Example book
      if(seenBatches.has(batchKey))return;
      seenBatches.add(batchKey);
      reconciliation.push({
-      id:`project:${owner.id}/statement:${batch.id}/${index}`,batchId:batch.id,at:batch.at,accountId:batch.accountId,accountLabel:accounts.get(batch.accountId)??'',batchProjectId:owner.id,batchPeriod:batch.period,kind:item.kind,entryProjectId:item.projectId,entryPeriod:item.period,entryId:`project:${item.projectId}/${item.kind==='income'?'income':'entry'}:${item.entryId}`,sourceId:item.sourceId,bankId:item.bankId??'',bankDescription:item.bankDescription??'',beforeStage:item.before?.status??'',afterStage:item.after?.status??'',amountCents:cents(item.after?.amount),undone:batch.undone?'yes':'no'
+      id:`SR${String(reconciliation.length+1).padStart(4,'0')}`,batchId:ledgerBaseId('statementBatch',batch.id),at:batch.at,accountId:ledgerBaseId('statementAccount',batch.accountId),accountLabel:accounts.get(batch.accountId)??'',batchProjectId:ledgerBaseId('project',owner.id),batchPeriod:batch.period,kind:item.kind,entryProjectId:ledgerBaseId('project',item.projectId),entryPeriod:item.period,entryId:(item.kind==='income'?incomeRefs.get(item.projectId):expenseRefs.get(item.projectId))?.(item.entryId)??ledgerBaseId(item.kind==='income'?'income':'expense',item.entryId),sourceId:item.sourceId,bankId:item.bankId??'',bankDescription:item.bankDescription??'',beforeStage:item.before?.status??'',afterStage:item.after?.status??'',amountCents:cents(item.after?.amount),undone:batch.undone?'yes':'no'
      });
     });
    }
   }
+  let carryoverIndex=0;
   const carryover=(budget.budgetOrigins??[]).flatMap(approval=>approval.rows.map(row=>({
-   id:`${project}/carryover:${approval.id}/${row.categoryId}`,approvalId:approval.id,at:approval.at,sourcePeriodId:approval.source.periodId,sourcePeriod:approval.source.period,categoryId:row.categoryId,category:row.name,sourceAllocationCents:cents(row.sourceAllocation),paidCents:cents(row.paid),committedCents:cents(row.committed),roomCents:cents(row.room),baseCents:cents(row.base),selected:row.selected?'yes':'no',carryoverCents:cents(row.carryover),approvedTotalCents:cents(approval.total)
+   id:`CO${String(++carryoverIndex).padStart(4,'0')}`,approvalId:ledgerBaseId('carryover',approval.id),at:approval.at,sourcePeriodId:approval.source.periodId,sourcePeriod:approval.source.period,categoryId:row.categoryId,category:row.name,sourceAllocationCents:cents(row.sourceAllocation),paidCents:cents(row.paid),committedCents:cents(row.committed),roomCents:cents(row.room),baseCents:cents(row.base),selected:row.selected?'yes':'no',carryoverCents:cents(row.carryover),approvedTotalCents:cents(approval.total)
   })));
   const balance=balanceProfile(budget);
   const balanceRows=[
@@ -127,7 +138,7 @@ export function folioSnapshot(budget, book={id:'example-book',name:'Example book
   return {Nodes:nodes,Entries:entries,Income:incomeEntries,Relationships:relationships,Totals:totalsRows,Balance:balanceRows,Windows:windows,Audit:audit,Activity:activity,Reconciliation:reconciliation,Carryover:carryover};
 }
 const headers={
- Nodes:['id','parentId','kind','name','code','owner','startDate','endDate','period','currency'],
+ Nodes:['id','parentId','kind','name','code','customCode','owner','startDate','endDate','period','currency'],
  Entries:['id','projectId','categoryId','description','payee','stage','amountCents','currency','date','repeatId','receiptCount','note'],
  Income:['id','projectId','description','source','stream','status','amountCents','currency','date','repeatId','note'],
  Relationships:['fromId','toId','type'],
@@ -180,7 +191,7 @@ function budgetControls(snapshot){
 function categoryControls(snapshot){
  return snapshot.Nodes.filter(n=>n.kind==='Category').map(category=>{
   const t=totalsFor(snapshot,category.id),allocation=t.Allocation??0,paid=t.Paid??0,committed=t.Committed??0;
-  return {categoryId:category.id,category:category.name,owner:category.owner??'',financeCode:category.code??'',customCode:category.id.includes('/custom:')?category.id.split('/custom:').at(-1):'',customColor:category.color??'',allocationCents:allocation,plannedCents:t.Planned??0,committedCents:committed,paidCents:paid,roomLeftCents:t['Room left']??'',varianceCents:(t['Room left']??allocation-paid-committed)};
+  return {categoryId:category.id,category:category.name,owner:category.owner??'',financeCode:category.code??'',customCode:category.customCode??'',customColor:category.color??'',allocationCents:allocation,plannedCents:t.Planned??0,committedCents:committed,paidCents:paid,roomLeftCents:t['Room left']??'',varianceCents:(t['Room left']??allocation-paid-committed)};
  });
 }
 function entryRows(snapshot){

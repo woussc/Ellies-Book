@@ -1,6 +1,7 @@
 // A repeat is a template, never a financial line. Only dated occurrences enter
 // the existing lifecycle engine. Inactive periods retain their own budget data.
 import {editExpense, removeExpense, validateBudget} from './model.mjs';
+import {nextLedgerId, observedLedgerIds} from './finance-id-model.mjs';
 
 const frequencies=['weekly','monthly','yearly'];
 const periodFields=['periodId','period','startDate','endDate','total','categories','expenses','incomeEntries','board','budgetSet','periodConfirmed','budgetOrigins'];
@@ -61,7 +62,7 @@ export function repeatTiming(budget,entry) {
 }
 function materialize(budget,period) {
   const range=bounds(period);if(!range)return period;
-  const expenses=[...period.expenses],categories=[...period.categories],rules=budget.repeatRules??[];
+  const expenses=[...period.expenses],categories=[...period.categories],rules=budget.repeatRules??[],generatedIds=observedLedgerIds('expense',budget);
   const identities=new Set(expenses.filter(e=>e.repeatId).map(e=>{
     const rule=rules.find(r=>r.id===e.repeatId);return `${rule?.seriesId??rule?.id}:${e.occurrenceDate}`;
   }));
@@ -78,7 +79,9 @@ function materialize(budget,period) {
         if(!category)throw new Error('A repeating bill needs its category. Restore the category before opening this period.');
         categories.push({...category,amount:0});
       }
-      expenses.push({id:`repeat:${key}`,repeatId:rule.id,occurrenceDate:date,categoryId:rule.categoryId,
+      const occurrenceId=nextLedgerId('expense',generatedIds,budget.idAlignment,period.period);
+      generatedIds.push(occurrenceId);
+      expenses.push({id:occurrenceId,repeatId:rule.id,occurrenceDate:date,categoryId:rule.categoryId,
         description:rule.description,amount:rule.amount,status:'planned',history:['planned'],date,notes:''});
       identities.add(key);
     }

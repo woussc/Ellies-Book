@@ -3,6 +3,7 @@ import { validateBudget } from "./model.mjs";
 import { updateLibraryProject } from "./library-model.mjs";
 import { periodId, periodRange, validRepeatDate } from "./repeat-model.mjs";
 import { statementText as text } from "./statement-data.mjs";
+import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const cents = (n) => Math.round(n * 100);
 const exactAmount = (n) =>
@@ -339,10 +340,12 @@ export function applyStatement(library, request) {
           ),
         )
       : null;
+    const newIncomeId=nextLedgerId("income",[...observedLedgerIds("income",project),...incomeEntries.map((entry)=>entry.id)],project.idAlignment,project.period);
+    const newExpenseId=nextLedgerId("expense",[...observedLedgerIds("expense",project),...expenses.map((entry)=>entry.id)],project.idAlignment,project.period);
     const after =
       r.direction === "in"
         ? {
-            id: crypto.randomUUID(),
+            id: newIncomeId,
             description: r.description.trim(),
             source: r.payee?.trim() || r.description.trim(),
             amount: r.amount,
@@ -364,7 +367,7 @@ export function applyStatement(library, request) {
                 ],
               }
             : {
-                id: crypto.randomUUID(),
+                id: newExpenseId,
                 description: r.description.trim(),
                 ...(r.payee?.trim() ? { payee: r.payee.trim() } : {}),
                 amount: r.amount,
