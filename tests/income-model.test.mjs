@@ -74,6 +74,13 @@ test('balance profile keeps approved budget and room unknown until budget approv
  assert.equal(balance.cashPosition,0);
  assert.equal(balance.projectedPosition,0);
 });
+test('income dated outside the open period is rejected instead of counted in the wrong month',()=>{
+ const budget={...exampleBudget(),startDate:'2026-11-01',endDate:'2026-11-30'};
+ assert.throws(()=>addIncome(budget,{description:'December invoice',amount:800,status:'expected',date:'2026-12-05'}),/inside the open budget period/);
+ const income=addIncome(budget,{id:'salary-nov',description:'November salary',amount:4200,status:'received',date:'2026-11-15'});
+ assert.throws(()=>editIncome(income,'salary-nov',{date:'2026-12-01'}),/inside the open budget period/);
+});
+
 test('income entries remain period-scoped when navigating budget periods',()=>{
  let budget=addIncome({...exampleBudget(),startDate:'2026-11-01',endDate:'2026-11-30'},{id:'salary-nov',description:'November salary',amount:4200,status:'received',date:'2026-11-15'});
  const december=openPeriod(budget,'2026-12');

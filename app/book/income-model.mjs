@@ -25,9 +25,15 @@ const entryInput = input => {
     notes: input.notes === undefined || input.notes === '' ? undefined : cleanText(input.notes, 50000, 'an income note', true),
   };
 };
+const insideOpenPeriod = (budget, date) => (!budget.startDate || date >= budget.startDate) && (!budget.endDate || date <= budget.endDate);
+const periodInput = (budget, input) => {
+  const clean = entryInput(input);
+  if (!insideOpenPeriod(budget, clean.date)) throw new Error('Choose an income date inside the open budget period. Open that period first, then save the income there.');
+  return clean;
+};
 const withOptional = entry => Object.fromEntries(Object.entries(entry).filter(([, value]) => value !== undefined && value !== ''));
 export function addIncome(budget, input) {
-  const clean = entryInput(input);
+  const clean = periodInput(budget, input);
   const entry = withOptional({
     id: input.id ?? crypto.randomUUID(),
     ...clean,
@@ -49,7 +55,7 @@ export function addIncome(budget, input) {
 export function editIncome(budget, id, patch) {
   const before = (budget.incomeEntries ?? []).find(entry => entry.id === id);
   if (!before) return budget;
-  const merged = entryInput({ ...before, ...patch });
+  const merged = periodInput(budget, { ...before, ...patch });
   const changed = ['source', 'stream', 'description', 'amount', 'status', 'date', 'notes'].filter(key => (before[key] ?? '') !== (merged[key] ?? ''));
   if (!changed.length) return budget;
   const after = withOptional({ ...before, ...merged });
