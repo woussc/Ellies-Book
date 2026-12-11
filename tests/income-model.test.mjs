@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {balanceProfile,exampleBudget,incomeTotals,parseBook,serializeBook,totals} from '../app/book/model.mjs';
+import {addIncome,advanceIncome,editIncome,removeIncome} from '../app/book/income-model.mjs';
+
+test('income entries are an explicit audited ledger separate from expenses',()=>{
+ const original=exampleBudget(),expenseFacts=JSON.stringify(original.expenses),expenseTotals=totals(original);
+ let budget=addIncome(original,{id:'salary-nov',source:'Employer',stream:'Salary',description:'November salary',amount:4200,status:'received',date:'2026-11-01',notes:'Net pay'});
+ budget=addIncome(budget,{id:'invoice-nov',source:'Client',stream:'Studio',description:'Studio invoice',amount:800,status:'expected',date:'2026-11-25'});
+ assert.equal(JSON.stringify(budget.expenses),expenseFacts);
+ assert.deepEqual(totals(budget),expenseTotals,'income never changes expense lifecycle totals');
+ assert.deepEqual(incomeTotals(budget),{expected:800,received:4200,count:2});
+ assert.equal(budget.events.at(-1).after.id,'invoice-nov');
+ const restored=parseBook(serializeBook(budget));
+ assert.deepEqual(restored.incomeEntries,budget.incomeEntries);
+ budget=advanceIncome(budget,'invoice-nov');
+ assert.equal(budget.incomeEntries.find(e=>e.id==='invoice-nov').status,'received');
+ assert.deepEqual(budget.incomeEntries.find(e=>e.id==='invoice-nov').history,['expected','received']);
+ budget=editIncome(budget,'salary-nov',{amount:4300,stream:'Payroll'});
+ assert.equal(budget.incomeEntries.find(e=>e.id==='salary-nov').amount,4300);
+ assert.match(budget.events.at(-1).text,/Corrected income November salary/);
+ budget=removeIncome(budget,'invoice-nov');
+ assert.equal(incomeTotals(budget).count,1);
+ assert.equal(budget.events.at(-1).after,null);
+ assert.equal(budget.events.at(-1).before.id,'invoice-nov');
+});
+
+test('balance profile keeps budget authority cash position and projection distinct',()=>{
+ let budget=exampleBudget();
+ budget=addIncome(budget,{description:'Salary',amount:4000,status:'received',date:'2026-11-01'});
+ budget=addIncome(budget,{description:'Reimbursement',amount:500,status:'expected',date:'2026-11-20'});
+ const balance=balanceProfile(budget),spending=totals(budget);
+ assert.equal(balance.approvedBudget,budget.total);
+ assert.equal(balance.allocatedBudget,spending.plan);
+ assert.equal(balance.budgetRoom,spending.left);
+ assert.equal(balance.cashPosition,4000-spending.spent);
+ assert.equal(balance.projectedPosition,4000+500-spending.spent-spending.committed-balance.plannedSpend);
+ assert.equal(balance.projectedPosition,2528.5);
+ assert.notEqual(balance.cashPosition,balance.budgetRoom,'cash and approved budget room are separate measures');
+});
+
+test('old backups without income restore with an empty compatible ledger',()=>{
+ const budget=exampleBudget();
+ delete budget.incomeEntries;
+ const restored=parseBook(serializeBook(budget));
+ assert.equal(restored.incomeEntries,undefined);
+ assert.deepEqual(incomeTotals(restored),{expected:0,received:0,count:0});
+ const withIncome=addIncome(restored,{description:'Salary',amount:1000,status:'received',date:'2026-11-01'});
+ assert.equal(withIncome.incomeEntries.length,1);
+});
+
+test('income validation rejects malformed money dates duplicate ids and expense overlap',()=>{
+ const base=exampleBudget(),valid={description:'Salary',amount:1000,status:'received',date:'2026-11-01'};
+ for(const patch of [{amount:0},{amount:-1},{date:'2026-02-30'},{status:'paid'}])assert.throws(()=>addIncome(base,{...valid,...patch}));
+ let budget=addIncome(base,{...valid,id:'income-1'});
+ assert.throws(()=>serializeBook({...budget,incomeEntries:[...budget.incomeEntries,{...budget.incomeEntries[0]}]}),/income history/);
+ assert.throws(()=>serializeBook({...budget,incomeEntries:[{...budget.incomeEntries[0],id:budget.expenses[0].id}]}),/income history/);
+ assert.throws(()=>serializeBook({...budget,incomeEntries:[{...budget.incomeEntries[0],history:['received','expected']}]}),/income history/);
+});

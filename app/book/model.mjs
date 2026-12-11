@@ -200,6 +200,41 @@ export function validateBudget(b) {
   ) {
     throw new Error("Could not read the spending history in this backup.");
   }
+  if (b.incomeEntries !== undefined) {
+    const incomeStates = ["expected", "received"];
+    if (!Array.isArray(b.incomeEntries) || b.incomeEntries.length > 10000)
+      throw new Error("Could not read the income history in this backup.");
+    const incomeIds = new Set(), expenseIds = new Set(b.expenses.map(e => e.id));
+    if (!b.incomeEntries.every(
+      (e) =>
+        object(e) &&
+        text(e.id) &&
+        e.id &&
+        !expenseIds.has(e.id) &&
+        text(e.description) &&
+        e.description.length <= 100 &&
+        (e.source === undefined || (text(e.source) && e.source.length <= 100)) &&
+        (e.stream === undefined || (text(e.stream) && e.stream.length <= 80)) &&
+        (e.notes === undefined || (text(e.notes) && e.notes.length <= 50000)) &&
+        (e.repeatId === undefined || text(e.repeatId)) &&
+        amount(e.amount) &&
+        e.amount > 0 &&
+        incomeStates.includes(e.status) &&
+        validDate(e.date) &&
+        Array.isArray(e.history) &&
+        e.history.length > 0 &&
+        e.history.at(-1) === e.status &&
+        e.history.every(
+          (status, i) =>
+            incomeStates.includes(status) &&
+            (i === 0 || incomeStates.indexOf(status) > incomeStates.indexOf(e.history[i - 1])),
+        ),
+    ) || !unique(b.incomeEntries)) throw new Error("Could not read the income history in this backup.");
+    for (const entry of b.incomeEntries) {
+      if (incomeIds.has(entry.id)) throw new Error("Could not read the income history in this backup.");
+      incomeIds.add(entry.id);
+    }
+  }
   if (
     !b.events.every(
       (e) =>
@@ -272,6 +307,7 @@ export function blankBudget(profile = "Household", initial = {}) {
       glCode: "",
     })),
     expenses: [],
+    incomeEntries: [],
     notes: "",
     events: [],
   };
@@ -378,6 +414,30 @@ export function totals(budget, categoryId) {
     committed: round(lineage.openCommitmentTotal),
     left: round(lineage.availableToCommit),
     forecast: round(lineage.forecastSpend),
+  };
+}
+export function incomeTotals(budget) {
+  const entries = budget.incomeEntries ?? [];
+  return {
+    expected: round(entries.filter(e => e.status === "expected").reduce((sum, e) => sum + e.amount, 0)),
+    received: round(entries.filter(e => e.status === "received").reduce((sum, e) => sum + e.amount, 0)),
+    count: entries.length,
+  };
+}
+export function balanceProfile(budget) {
+  const spending = totals(budget), income = incomeTotals(budget);
+  const plannedSpend = round(budget.expenses.filter(e => e.status === "planned").reduce((sum, e) => sum + e.amount, 0));
+  return {
+    expectedIncome: income.expected,
+    receivedIncome: income.received,
+    approvedBudget: budget.total,
+    allocatedBudget: spending.plan,
+    plannedSpend,
+    committedSpend: spending.committed,
+    paidSpend: spending.spent,
+    budgetRoom: spending.left,
+    cashPosition: round(income.received - spending.spent),
+    projectedPosition: round(income.received + income.expected - spending.spent - spending.committed - plannedSpend),
   };
 }
 export function advanceExpense(budget, id) {
