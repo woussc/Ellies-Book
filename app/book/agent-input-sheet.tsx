@@ -51,10 +51,9 @@ function saveProfiles(profiles: AiProviderProfile[]) {
 }
 async function readProviderKey(profile: AiProviderProfile, memoryKey: string) {
   if (memoryKey) return memoryKey;
-  if (!profile.persistKey) return "";
   try {
-    if (nativeSystemAvailable()) return await readNativeSecret(keyAccount(profile.id));
-    return sessionStorage.getItem(webKey(profile.id)) || localStorage.getItem(webKey(profile.id)) || "";
+    if (nativeSystemAvailable()) return profile.persistKey ? await readNativeSecret(keyAccount(profile.id)) : "";
+    return sessionStorage.getItem(webKey(profile.id)) || (profile.persistKey ? localStorage.getItem(webKey(profile.id)) : "") || "";
   } catch { return ""; }
 }
 async function storeProviderKey(profile: AiProviderProfile, key: string) {
@@ -101,13 +100,6 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
   const native = nativeSystemAvailable();
 
   useEffect(() => { dialog.current?.showModal(); }, []);
-  useEffect(() => {
-    let live = true;
-    const clear = setTimeout(() => { if (live) setKeyInput(""); }, 0);
-    if (selected) void readProviderKey(selected, "").then((key) => { if (live) setKeyInput(key); });
-    return () => { live = false; clearTimeout(clear); };
-  }, [selected]);
-
   useEffect(() => {
     if (generated) proposalRef.current?.scrollIntoView({ block: "start" });
   }, [generated]);
@@ -207,7 +199,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       {selected && !showProviderForm && <>
         <div className="form-pair">
           <label className="field">Connected provider<select value={selected.id} onChange={(event) => setSelectedId(event.target.value)}>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name} · {profile.model}</option>)}</select></label>
-          <label className="field">Provider key<input type="password" autoComplete="off" value={keyInput} onChange={(event) => setKeyInput(event.target.value)} placeholder={selected.persistKey ? "Stored securely on this device" : "Session only"} /></label>
+          <label className="field">Provider key<input type="password" autoComplete="off" value={keyInput} onChange={(event) => setKeyInput(event.target.value)} placeholder="Leave blank to use a saved or session key" /></label>
         </div>
         <p className="hint">{native ? "On iPhone, saved keys use Keychain. Session keys stay in memory." : selected.persistKey ? "You explicitly chose browser persistence. Session use is the safer default." : "The key is session-only on this browser."}</p>
         <button type="button" className="text-button" onClick={() => void removeProvider()}>Remove provider</button>

@@ -163,7 +163,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       <header><div><h2>AI connector</h2><p>{mcpState==='running'?`MCP running${mcpPort?` · localhost:${mcpPort}`:''}`:mcpState==='ready'?'MCP ready on this iPhone':'Manual copy or local connector'}</p></div><button className="outline-button" aria-label="Close AI connector" onClick={()=>setAiDockOpen(false)}><Glyph kind="close"/></button></header>
       <p>Connect your own AI app through the open MCP connector. Fenu keeps this book local and read-only for AI access.</p>
       <div className="folio-ai-prompts" role="group" aria-label="Suggested AI prompts">{aiPrompts.map(prompt=><button key={prompt} onClick={()=>void copyAiPrompt(prompt)}>{prompt}</button>)}</div>
-      <div className="folio-ai-actions"><button className="primary" onClick={onCreateAi}>Create with AI</button><button className="outline-button" onClick={onAskAi}>Open connector</button><span>Board · live book context</span></div>
+      <div className="folio-ai-actions"><button className="primary" onClick={()=>{setAiDockOpen(false);onCreateAi();}}>Create with AI</button><button className="outline-button" onClick={onAskAi}>Open connector</button><span>Board · live book context</span></div>
       <p className="folio-ai-message" role="status">{aiMessage}</p>
     </aside>}
     <p className="folio-notice" role="status">{notice}</p>
