@@ -43,7 +43,7 @@ function PaidSummary({
   linked: number;
   amount: number;
 }) {
-  if (!added && !matched && !linked) return null;
+  if (!added && !matched && !partial && !linked) return null;
   return (
     <>
       <p>
