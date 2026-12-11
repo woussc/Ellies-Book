@@ -48,6 +48,8 @@
 }
 .timeline-strip-scroll {
   overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
   border-radius: 14px;
