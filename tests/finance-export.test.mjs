@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {advanceExpense,exampleBudget,totals} from '../app/book/model.mjs';
+import {recordProjectActivity} from '../app/book/activity-model.mjs';
 import {exportChecksum,folioMarkdown,folioSnapshot,folioTables,folioWorkbook,sha256Hex} from '../app/book/folio-export.mjs';
 
 const cents=value=>Math.round(value*100);
@@ -85,4 +86,15 @@ test('statement reconciliation and carryover evidence render as audit tables',()
  assert.ok(md.includes('LANDLORD TRANSFER'));
  assert.ok(md.includes('approval-1'));
  assert.ok(md.includes('Carryover is a budget approval adjustment, not income or spending.'));
+});
+
+test('saved activity exports actor before and after values',()=>{
+ const before=exampleBudget();
+ const changed={...before,categories:before.categories.map((category,index)=>index===0?{...category,amount:category.amount+25}:category)};
+ const audited=recordProjectActivity(before,changed,'Shuai');
+ const snapshot=folioSnapshot(audited),md=folioMarkdown(snapshot);
+ assert.ok(snapshot.Activity.length>=1);
+ assert.ok(snapshot.Activity.some(row=>row.actor==='Shuai'&&row.after));
+ assert.ok(md.includes('## Saved activity audit'));
+ assert.match(md,/\| Activity ID \| At \| Actor \| Category \| Subject \| Verb \| Before \| After \| Detail \|/);
 });
