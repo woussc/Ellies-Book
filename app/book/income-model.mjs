@@ -1,4 +1,5 @@
 import { money, round, validateBudget } from './model.mjs';
+import { nextLedgerId, observedLedgerIds } from './finance-id-model.mjs';
 
 const states = ['expected', 'received'];
 const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -38,7 +39,7 @@ const withOptional = entry => Object.fromEntries(Object.entries(entry).filter(([
 export function addIncome(budget, input) {
   const clean = periodInput(budget, input);
   const entry = withOptional({
-    id: input.id ?? crypto.randomUUID(),
+    id: input.id ?? nextLedgerId('income',observedLedgerIds('income',budget),budget.idAlignment,budget.period),
     ...clean,
     history: [clean.status],
     ...(input.repeatId ? { repeatId: input.repeatId } : {}),

@@ -44,6 +44,7 @@ export type Budget = {
   budgetSet?: boolean;
   periods?: import('./repeat-model.mjs').BudgetPeriod[];
   repeatRules?: import('./repeat-model.mjs').RepeatRule[];
+  idAlignment?: import('./finance-id-model.mjs').IdAlignment;
   board?: BoardLayout;
   id: string;
   name: string;
@@ -107,6 +108,7 @@ export function editBudgetDetails(
   budget: Budget,
   details: Pick<Budget, "name" | "total" | "profile" | "period" | "startDate" | "endDate">,
 ): Budget;
+export function editIdAlignment(budget: Budget, idAlignment: import('./finance-id-model.mjs').IdAlignment): Budget;
 export function editCategory(
   budget: Budget,
   id: string,

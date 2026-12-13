@@ -17,6 +17,7 @@ import {
   csvText,
   editCategory,
   editBudgetDetails,
+  editIdAlignment,
   exampleBudget,
   incomeTotals,
   localDate,
@@ -29,6 +30,7 @@ import {
 import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
 import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
 import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
+import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
 import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
@@ -43,6 +45,7 @@ import PeriodSwitcher from './period-switcher';
 import BudgetStartReview from './budget-start-review';
 import StatementImport,{StatementImportHistory} from './statement-import';
 import AutoSort,{type LearnPayee} from './auto-sort';
+import IdAlignmentForm from './id-alignment-form';
 import {normalizePayee,shouldOfferRule,suggestCategory} from './auto-sort-model.mjs';
 import {dismissPayeeOffer,isPayeeOfferDismissed} from './auto-sort-offers.mjs';
 import {budgetMonth,carryoverStatus,confirmBudgetStart,previousBudgetPeriod} from './carryover-model.mjs';
@@ -427,7 +430,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }
   function commitQuickAdd(input: QuickAddInput) {
     let next: Budget;
-    const id = crypto.randomUUID();
+    const id = nextLedgerId("expense", observedLedgerIds("expense", budget), budget.idAlignment, budget.period);
     try {
       next = applyQuickAdd(budget, { ...input, id, date: quickAddDate(budget) });
     } catch (error) {
@@ -556,7 +559,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       payee:draft.payee.trim(),
       status: draft.status as Expense["status"],
       amount,
-      id: editingId??crypto.randomUUID(),
+      id: editingId??nextLedgerId("expense", observedLedgerIds("expense", budget), budget.idAlignment, budget.period),
       history: editingExpense?.history??[draft.status],
     };
     let saved;
@@ -826,6 +829,13 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <h2>Category allocations</h2>
                       <p>Allocate this project’s approved limit without creating a second budget.</p>
                       <button className="secondary" onClick={()=>go("plan")}>Edit category allocations</button>
+                      <IdAlignmentForm budget={budget} onSave={value=>{
+                        try {
+                          const saved=setBudget(b=>editIdAlignment(b,value));
+                          notify(saved?'Entry ID alignment saved. Existing IDs are unchanged.':'Saved on this page only. Download all books before leaving.',saved?'success':'error');
+                          return null;
+                        } catch(error) {return error instanceof Error?error.message:'Could not save this ID alignment.';}
+                      }}/>
                       {sourcePeriod&&<div className="carryover-actions"><button className="outline-button" onClick={()=>go('carryover')}>{budget.budgetSet===false?'Start from previous month':'Review carryover'}</button></div>}
                       {origin&&<p className="carryover-origin">{origin.changed?`${budgetMonth(origin.source)} changed — review carryover. Approved amounts stay unchanged.`:`Includes ${money(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.`}</p>}
                       {budget.notes && <details className="book-backup"><summary>Earlier project notes</summary><p>Preserved from your existing book. Copy relevant details into an entry’s note; nothing has been assigned or removed automatically.</p><div className="markdown-preview">{renderMarkdownDocument(budget.notes)}</div></details>}
