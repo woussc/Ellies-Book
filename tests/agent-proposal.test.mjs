@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exampleBudget, totals} from '../app/book/model.mjs';
+import {blankBudget, exampleBudget, totals} from '../app/book/model.mjs';
 import {agentPolicyVersion, agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, reviewAgentProposal, validateAgentProposal, validateAndNormalizeAgentProposal} from '../app/book/agent-proposal-model.mjs';
 
 const budget=exampleBudget();
@@ -117,4 +117,70 @@ test('a proposal can reference categories created earlier in the same operation 
  assert.equal(proposal.validation.valid,true,JSON.stringify(proposal.validation.errors));
  const result=applyApprovedAgentProposal(budget,reviewAgentProposal(proposal,'approved','Shuai','2026-11-20T12:05:00.000Z'));
  assert.equal(result.budget.categories.find(category=>category.name==='Garden').amount,75);
+});
+
+test('provider-supplied operation IDs cannot impersonate canonical operation references',()=>{
+ const input=validInput();
+ input.operations=[{type:'createCategory',name:'Pets',id:'OP9999'}];
+ const proposal=validateAndNormalizeAgentProposal(budget,input,'2026-11-20T12:00:00.000Z');
+ assert.equal(proposal.validation.valid,true,JSON.stringify(proposal.validation.errors));
+ assert.equal(proposal.operations[0].id,'OP0001','canonical validation references overwrite provider-controlled IDs');
+});
+
+test('project shells apply only to an uncreated draft project',()=>{
+ const shellBudget=blankBudget('Household');
+ const input=validInput();
+ input.operations=[
+  {type:'createProjectShell',name:'Studio January',total:2400,period:'2027-01',startDate:'2027-01-01',endDate:'2027-01-31',profile:'Team'},
+  {type:'createCategory',name:'Equipment',amount:500},
+ ];
+ const proposal=validateAndNormalizeAgentProposal(shellBudget,input,'2026-11-20T12:00:00.000Z');
+ assert.equal(proposal.validation.valid,true,JSON.stringify(proposal.validation.errors));
+ const result=applyApprovedAgentProposal(shellBudget,reviewAgentProposal(proposal,'approved','Shuai','2026-11-20T12:05:00.000Z'));
+ assert.equal(result.budget.created,true);
+ assert.equal(result.budget.name,'Studio January');
+ assert.equal(result.budget.categories.at(-1).name,'Equipment');
+ const existingInput={...input,operations:[input.operations[0]]};
+ assert.equal(validateAndNormalizeAgentProposal(budget,existingInput,'2026-11-20T12:00:00.000Z').validation.valid,false,'an existing open project cannot be overwritten by a shell');
+});
+
+test('policy enforces project dates, allocation room, note append and one-time application',()=>{
+ const dated={...validInput(),operations:[{type:'createPlannedExpense',description:'Outside',amount:10,date:'2026-12-01',categoryId:'category-1'}]};
+ assert.equal(validateAndNormalizeAgentProposal(budget,dated,'2026-11-20T12:00:00.000Z').validation.valid,false);
+ const over={...validInput(),operations:[{type:'assignAllocation',categoryId:'category-1',amount:6000}]};
+ assert.equal(validateAndNormalizeAgentProposal(budget,over,'2026-11-20T12:00:00.000Z').validation.valid,false);
+ const notedBudget={...budget,expenses:budget.expenses.map((item,index)=>index===0?{...item,notes:'Existing note'}:item)};
+ const entry=notedBudget.expenses[0];
+ const noteInput={...validInput(),operations:[{type:'attachNote',targetType:'expense',targetId:entry.id,note:'Agent-reviewed note'}]};
+ const proposal=validateAndNormalizeAgentProposal(notedBudget,noteInput,'2026-11-20T12:00:00.000Z');
+ assert.equal(proposal.validation.valid,true,JSON.stringify(proposal.validation.errors));
+ const approved=reviewAgentProposal(proposal,'approved','Shuai','2026-11-20T12:05:00.000Z');
+ const applied=applyApprovedAgentProposal(notedBudget,approved);
+ assert.match(applied.budget.expenses.find(item=>item.id===entry.id).notes,/Agent-reviewed note/);
+ assert.match(applied.budget.expenses.find(item=>item.id===entry.id).notes,/Existing note/);
+ assert.throws(()=>applyApprovedAgentProposal(applied.budget,approved),/already been applied/);
+});
+
+test('operations cannot claim unsaved notes on categories allocations or shells',()=>{
+ const budget=blankBudget('Household');
+ for(const operation of [
+  {type:'createProjectShell',name:'Shell',total:100,period:'2027-01',startDate:'2027-01-01',endDate:'2027-01-31',note:'not saved'},
+  {type:'createCategory',name:'Pets',note:'not saved'},
+  {type:'assignAllocation',categoryId:'category-1',amount:10,note:'not saved'},
+  {type:'createRepeatRuleDraft',description:'Rent',amount:100,categoryId:'category-1',frequency:'monthly',note:'not saved'},
+ ]){
+  const proposal=validateAndNormalizeAgentProposal(operation.type==='createProjectShell'?budget:exampleBudget(),{...validInput(),operations:[operation]},'2026-11-20T12:00:00.000Z');
+  assert.equal(proposal.validation.valid,false,operation.type);
+  assert.match(JSON.stringify(proposal.validation.errors),/not allowed/);
+ }
+});
+
+test('invalid proposals can be rejected but never approved',()=>{
+ const budget=exampleBudget();
+ const base={provider:'test',model:'test',inputHash:'x'.repeat(64),operations:[{type:'createPlannedExpense',description:'bad',amount:1,date:'2026-11-20',categoryId:'missing'}]};
+ const proposal=validateAndNormalizeAgentProposal(budget,base);
+ assert.equal(proposal.validation.valid,false);
+ assert.throws(()=>reviewAgentProposal(proposal,'approved'),/cannot be approved/);
+ const rejected=reviewAgentProposal(proposal,'rejected');
+ assert.equal(rejected.reviewState,'rejected');
 });

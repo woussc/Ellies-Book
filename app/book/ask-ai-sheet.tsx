@@ -10,6 +10,8 @@ function mcpSetupText(status: NativeMcpStatus) {
     url: status.url,
     transport: "streamable-http",
     headers: { Authorization: `Bearer ${status.token}` },
+    access: status.tokenScope,
+    expiresAt: status.tokenExpiresAt,
   }, null, 2);
 }
 
@@ -22,6 +24,8 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
   const [mcpBusy, setMcpBusy] = useState(false);
   const [mcpMessage, setMcpMessage] = useState("");
   const [scope, setScope] = useState<"device" | "network">("device");
+  const [access, setAccess] = useState<"read" | "propose">("read");
+  const [includeNotes, setIncludeNotes] = useState(false);
   const entryNotes = book.expenses.filter(entry => entry.notes).length;
   const native = nativeSystemAvailable();
 
@@ -35,7 +39,11 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
     void nativeMcpStatus().then((status) => {
       if (live) {
         setMcpStatus(status);
-        if (status?.running) setScope(status.allowLan ? "network" : "device");
+        if (status?.running) {
+          setScope(status.allowLan ? "network" : "device");
+          setAccess(status.allowProposals ? "propose" : "read");
+          setIncludeNotes(status.allowNotes);
+        }
       }
     }).catch(() => {});
     return () => { live = false; };
@@ -67,11 +75,9 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
         setMcpStatus(status);
         setMcpMessage("MCP connector stopped. AI apps can no longer read this book.");
       } else {
-        const status = await startNativeMcpConnector(scope === "network");
+        const status = await startNativeMcpConnector(scope === "network", access === "propose", includeNotes);
         setMcpStatus(status);
-        setMcpMessage(scope === "network"
-          ? "MCP connector is on for devices on this network while Fenu stays open."
-          : "MCP connector is on for this iPhone while Fenu stays open.");
+        setMcpMessage(`${scope === "network" ? "MCP connector is on for devices on this network" : "MCP connector is on for this iPhone"} while Fenu stays open. Access: ${access === "propose" ? "read plus proposal drafts" : "read only"}${includeNotes ? " including notes" : " without notes"}.`);
       }
     } catch (error) {
       setMcpMessage(error instanceof Error ? error.message : "Could not update the MCP connector.");
@@ -110,7 +116,7 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
 
       <section className="ai-connect" aria-labelledby="ai-connect-title">
         <h3 id="ai-connect-title">Open MCP connector</h3>
-        <p>AI apps connect to Fenu through the Model Context Protocol. Fenu exposes read-only tools and resources; it does not expose a write tool, upload your book, or answer as an AI model itself.</p>
+        <p>AI apps connect to Fenu through the Model Context Protocol. Financial record access is read-only; optional proposal access can create review drafts only. Fenu never exposes a write or apply tool, uploads your book, or answers as an AI model itself.</p>
         {native ? <>
           <div className="ai-scope" role="radiogroup" aria-label="Connector scope">
             <div className="ai-scope-choice">
@@ -122,6 +128,17 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
               <label htmlFor="mcp-scope-network"><span className="sr-only">Devices on this network</span><span aria-hidden="true"><strong>Devices on this network</strong><small>For a Mac or another device. Use trusted Wi-Fi; the bearer token is still required.</small></span></label>
             </div>
           </div>
+          <label className="ai-notes-choice"><input type="checkbox" aria-label="Include private notes" checked={includeNotes} disabled={mcpStatus?.running || mcpBusy} onChange={(event) => setIncludeNotes(event.target.checked)} /><span><strong>Include private notes</strong><small>Off by default. Turn on only when the AI task needs project or entry notes.</small></span></label>
+          <div className="ai-scope" role="radiogroup" aria-label="Connector access">
+            <div className="ai-scope-choice">
+              <input id="mcp-access-read" type="radio" name="mcp-access" checked={access === "read"} disabled={mcpStatus?.running || mcpBusy} onChange={() => setAccess("read")} />
+              <label htmlFor="mcp-access-read"><span className="sr-only">Read only</span><span aria-hidden="true"><strong>Read only</strong><small>AI can read compact book context but cannot create proposals.</small></span></label>
+            </div>
+            <div className="ai-scope-choice">
+              <input id="mcp-access-propose" type="radio" name="mcp-access" checked={access === "propose"} disabled={mcpStatus?.running || mcpBusy} onChange={() => setAccess("propose")} />
+              <label htmlFor="mcp-access-propose"><span className="sr-only">Read and propose</span><span aria-hidden="true"><strong>Read and propose</strong><small>AI can store reviewed draft proposals. It still cannot apply, overwrite or delete records.</small></span></label>
+            </div>
+          </div>
           <div className="ai-mcp-actions">
             <button type="button" className="primary" disabled={mcpBusy} onClick={toggleMcp}>{mcpBusy ? "Updating…" : mcpStatus?.running ? "Stop MCP connector" : "Start MCP connector"}</button>
             {mcpStatus?.running && <button type="button" className="secondary" onClick={copyMcpSetup}>Copy connection details</button>}
@@ -129,6 +146,8 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
           {mcpStatus?.running && <dl className="ai-mcp-details">
             <div><dt>Endpoint</dt><dd>{mcpStatus.url}</dd></div>
             <div><dt>Token</dt><dd>Stored in Keychain · copied with connection details</dd></div>
+            <div><dt>Access</dt><dd>{mcpStatus.allowProposals ? "Read + proposal drafts" : "Read only"}{mcpStatus.allowNotes ? " · notes included" : " · notes excluded"}</dd></div>
+            <div><dt>Expires</dt><dd>{mcpStatus.tokenExpiresAt ? new Date(mcpStatus.tokenExpiresAt).toLocaleString() : "When stopped"}</dd></div>
             <div><dt>Availability</dt><dd>While Fenu is open, plus a short iOS-granted app-switching window</dd></div>
           </dl>}
         </> : <>

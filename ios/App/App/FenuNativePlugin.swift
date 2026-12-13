@@ -7,6 +7,12 @@ import UIKit
 import UserNotifications
 import WidgetKit
 
+private struct FenuMcpToken {
+    let value: String
+    let scope: String
+    let expiresAt: Date
+}
+
 private enum FenuKeychain {
     static let service = "com.woussc.elliesbook.secure"
 
@@ -39,17 +45,33 @@ private enum FenuKeychain {
         SecItemDelete(baseQuery(account: account) as CFDictionary)
     }
 
-    static func connectorToken() throws -> String {
-        if let existing = try read(account: "mcp-connector"), !existing.isEmpty { return existing }
+    static func connectorToken(scope: String) throws -> FenuMcpToken {
+        if let existing = try read(account: "mcp-connector"),
+           let data = existing.data(using: .utf8),
+           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let value = object["value"] as? String,
+           let storedScope = object["scope"] as? String,
+           let expiresAt = object["expiresAt"] as? TimeInterval,
+           storedScope == scope,
+           Date(timeIntervalSince1970: expiresAt).timeIntervalSinceNow > 60 {
+            return FenuMcpToken(value: value, scope: storedScope, expiresAt: Date(timeIntervalSince1970: expiresAt))
+        }
         var bytes = [UInt8](repeating: 0, count: 32)
         let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
-        let token = Data(bytes).base64EncodedString()
+        let value = Data(bytes).base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
-        try save(token, account: "mcp-connector")
-        return token
+        let expiresAt = Date().addingTimeInterval(12 * 60 * 60)
+        let issued = FenuMcpToken(value: value, scope: scope, expiresAt: expiresAt)
+        let payload: [String: Any] = ["value": value, "scope": scope, "expiresAt": expiresAt.timeIntervalSince1970]
+        guard let payloadData = try? JSONSerialization.data(withJSONObject: payload),
+              let payloadText = String(data: payloadData, encoding: .utf8) else {
+            throw NSError(domain: "FenuMcpServer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not store the MCP token."])
+        }
+        try save(payloadText, account: "mcp-connector")
+        return issued
     }
 
     private static func baseQuery(account: String) -> [String: Any] {
@@ -78,6 +100,9 @@ final class FenuMcpServer {
     private let connectionsLock = NSLock()
     private var connections: [ObjectIdentifier: NWConnection] = [:]
     private var token = ""
+    private var tokenScope = "read"
+    private var tokenExpiresAt = Date.distantPast
+    private var requestTimes: [Date] = []
     private(set) var running = false
     private(set) var allowLan = false
     private(set) var port = 0
@@ -86,12 +111,16 @@ final class FenuMcpServer {
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     var evaluator: ((String, @escaping (String?) -> Void) -> Void)?
 
-    func start(allowLan: Bool, completion: @escaping (Result<Int, Error>) -> Void) {
+    func start(allowLan: Bool, allowProposals: Bool, allowNotes: Bool, completion: @escaping (Result<Int, Error>) -> Void) {
         pause()
         shouldRun = true
         self.allowLan = allowLan
         do {
-            token = try FenuKeychain.connectorToken()
+            let requestedScope = (allowProposals ? "propose" : "read") + (allowNotes ? "+notes" : "")
+            let issuedToken = try FenuKeychain.connectorToken(scope: requestedScope)
+            token = issuedToken.value
+            tokenScope = issuedToken.scope
+            tokenExpiresAt = issuedToken.expiresAt
             let parameters = NWParameters.tcp
             if !allowLan {
                 parameters.requiredInterfaceType = .loopback
@@ -150,6 +179,7 @@ final class FenuMcpServer {
         shouldRun = false
         endBackgroundTask()
         pause()
+        FenuKeychain.delete(account: "mcp-connector")
     }
 
     func pauseForBackground() {
@@ -168,7 +198,7 @@ final class FenuMcpServer {
     func resumeIfNeeded() {
         endBackgroundTask()
         guard shouldRun, !running, !starting else { return }
-        start(allowLan: allowLan) { _ in }
+        start(allowLan: allowLan, allowProposals: tokenScope.contains("propose"), allowNotes: tokenScope.contains("notes")) { _ in }
     }
 
     private func endBackgroundTask() {
@@ -179,6 +209,37 @@ final class FenuMcpServer {
 
     var statusToken: String {
         token
+    }
+
+    var statusScope: String {
+        tokenScope
+    }
+
+    var statusTokenExpiresAt: Date {
+        tokenExpiresAt
+    }
+
+    private func consumeRateAllowance() -> Bool {
+        let cutoff = Date().addingTimeInterval(-60)
+        requestTimes = requestTimes.filter { $0 > cutoff }
+        guard requestTimes.count < 60 else { return false }
+        requestTimes.append(Date())
+        return true
+    }
+
+    private func bodyRequestsProposalCapability(_ body: String) -> Bool {
+        let proposalNames: Set<String> = ["list_proposals", "get_proposal", "create_board_proposal", "create_receipt_draft"]
+        func inspect(_ value: Any) -> Bool {
+            if let object = value as? [String: Any] {
+                if let name = object["name"] as? String, proposalNames.contains(name) { return true }
+                return object.values.contains(where: inspect)
+            }
+            if let array = value as? [Any] { return array.contains(where: inspect) }
+            return false
+        }
+        guard let data = body.data(using: .utf8),
+              let payload = try? JSONSerialization.jsonObject(with: data) else { return false }
+        return inspect(payload)
     }
 
     private func handle(_ connection: NWConnection) {
@@ -267,8 +328,16 @@ final class FenuMcpServer {
             respond(connection, status: 403, body: errorBody("Browser origins are not allowed to use the local MCP connector."), contentType: "application/json")
             return
         }
-        guard request.headers["authorization"] == "Bearer \(token)" else {
-            respond(connection, status: 401, body: errorBody("Unauthorized MCP connection."), contentType: "application/json")
+        guard consumeRateAllowance() else {
+            respond(connection, status: 429, body: errorBody("MCP rate limit exceeded. Wait before sending more requests."), contentType: "application/json")
+            return
+        }
+        guard request.headers["authorization"] == "Bearer \(token)", Date() < tokenExpiresAt else {
+            respond(connection, status: 401, body: errorBody("Unauthorized or expired MCP connection."), contentType: "application/json")
+            return
+        }
+        if !tokenScope.contains("propose") && bodyRequestsProposalCapability(request.body) {
+            respond(connection, status: 403, body: errorBody("This MCP token is read-only. Restart the connector with proposal access to create review drafts."), contentType: "application/json")
             return
         }
         if let accept = request.headers["accept"], !accept.contains("application/json") && !accept.contains("*/*") {
@@ -313,7 +382,7 @@ final class FenuMcpServer {
     }
 
     private func respond(_ connection: NWConnection, status: Int, body: Data?, contentType: String?) {
-        let phrases = [200: "OK", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 500: "Internal Server Error", 503: "Service Unavailable"]
+        let phrases = [200: "OK", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 429: "Too Many Requests", 500: "Internal Server Error", 503: "Service Unavailable"]
         var head = "HTTP/1.1 \(status) \(phrases[status] ?? "Response")\r\nConnection: close\r\nContent-Length: \(body?.count ?? 0)\r\n"
         if let contentType { head += "Content-Type: \(contentType)\r\n" }
         head += "\r\n"
@@ -338,6 +407,10 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stopMcp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getMcpStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getCapabilities", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deleteSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "aiRequest", returnType: CAPPluginReturnPromise),
     ]
 
     @objc func setBadge(_ call: CAPPluginCall) {
@@ -451,7 +524,8 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
                 completion(nil)
                 return
             }
-            let script = "(function(){try{if(!window.fenuMcpHandle)return JSON.stringify({ok:true,missing:true,response:null});return JSON.stringify({ok:true,missing:false,response:window.fenuMcpHandle(\(literal))});}catch(error){return JSON.stringify({ok:false,error:String(error&&error.message||error)})}})()"
+            let scopeLiteral = FenuNativePlugin.jsonStringLiteral(FenuMcpServer.shared.statusScope) ?? "\"read\""
+            let script = "(function(){try{if(!window.fenuMcpHandle)return JSON.stringify({ok:true,missing:true,response:null});return JSON.stringify({ok:true,missing:false,response:window.fenuMcpHandle(\(literal),\(scopeLiteral))});}catch(error){return JSON.stringify({ok:false,error:String(error&&error.message||error)})}})()"
             DispatchQueue.main.async {
                 webView.evaluateJavaScript(script) { result, _ in
                     completion(result as? String)
@@ -493,12 +567,16 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
             "host": host,
             "url": running ? "http://\(host):\(server.port)/mcp" : "",
             "token": running ? server.statusToken : "",
+            "tokenScope": running ? server.statusScope : "read",
+            "allowProposals": running && server.statusScope.contains("propose"),
+            "allowNotes": running && server.statusScope.contains("notes"),
+            "tokenExpiresAt": running ? ISO8601DateFormatter().string(from: server.statusTokenExpiresAt) : "",
         ]
     }
 
     @objc func startMcp(_ call: CAPPluginCall) {
         configureMcpEvaluator()
-        FenuMcpServer.shared.start(allowLan: call.getBool("allowLan") ?? false) { [weak self] result in
+        FenuMcpServer.shared.start(allowLan: call.getBool("allowLan") ?? false, allowProposals: call.getBool("allowProposals") ?? false, allowNotes: call.getBool("allowNotes") ?? false) { [weak self] result in
             guard let self else { return }
             switch result {
             case .success:
@@ -516,6 +594,80 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func getMcpStatus(_ call: CAPPluginCall) {
         call.resolve(mcpStatus())
+    }
+
+    @objc func aiRequest(_ call: CAPPluginCall) {
+        guard let urlString = call.getString("url"), let url = URL(string: urlString),
+              let method = call.getString("method"), !method.isEmpty else {
+            call.reject("A valid AI request URL and method are required.")
+            return
+        }
+        var request = URLRequest(url: url, timeoutInterval: 45)
+        request.httpMethod = method
+        if let body = call.getString("body") { request.httpBody = Data(body.utf8) }
+        if let headers = call.getObject("headers") as? [String: String] {
+            for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        }
+        Task {
+            do {
+                let configuration = URLSessionConfiguration.ephemeral
+                configuration.timeoutIntervalForRequest = 45
+                configuration.timeoutIntervalForResource = 45
+                let session = URLSession(configuration: configuration)
+                defer { session.finishTasksAndInvalidate() }
+                let (bytes, response) = try await session.bytes(for: request)
+                var data = Data()
+                let maxResponseBytes = 256 * 1024
+                for try await byte in bytes {
+                    data.append(byte)
+                    if data.count > maxResponseBytes {
+                        throw NSError(domain: "FenuNativePlugin", code: 3, userInfo: [NSLocalizedDescriptionKey: "The AI provider response exceeded the bounded local response size."])
+                    }
+                }
+                let http = response as? HTTPURLResponse
+                call.resolve([
+                    "status": http?.statusCode ?? 0,
+                    "body": String(data: data, encoding: .utf8) ?? "",
+                ])
+            } catch {
+                call.reject("The AI provider response could not be read within its bounded size.", nil, error)
+            }
+        }
+    }
+
+    @objc func saveSecret(_ call: CAPPluginCall) {
+        guard let account = call.getString("account"), !account.isEmpty,
+              let secret = call.getString("secret"), !secret.isEmpty else {
+            call.reject("An account and secret are required.")
+            return
+        }
+        do {
+            try FenuKeychain.save(secret, account: account)
+            call.resolve()
+        } catch {
+            call.reject("Could not save the secret in Keychain.", nil, error)
+        }
+    }
+
+    @objc func readSecret(_ call: CAPPluginCall) {
+        guard let account = call.getString("account"), !account.isEmpty else {
+            call.reject("An account is required.")
+            return
+        }
+        do {
+            call.resolve(["secret": try FenuKeychain.read(account: account) ?? ""])
+        } catch {
+            call.reject("Could not read the secret from Keychain.", nil, error)
+        }
+    }
+
+    @objc func deleteSecret(_ call: CAPPluginCall) {
+        guard let account = call.getString("account"), !account.isEmpty else {
+            call.reject("An account is required.")
+            return
+        }
+        FenuKeychain.delete(account: account)
+        call.resolve()
     }
 
     @objc func getCapabilities(_ call: CAPPluginCall) {
