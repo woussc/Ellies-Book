@@ -151,8 +151,7 @@
   .person-page .profile-person, .activity-timeline { padding: 16px; }
   .activity-timeline li { grid-template-columns: 32px minmax(0, 1fr) auto; gap:8px; }
   .activity-timeline li > time { font-size:.6875rem; }
-  .activity-filters > select { flex: 1 1 110px; }
-  .activity-filters > select:first-child { flex-basis: 100%; }
+  .activity-filters > select,.activity-filters > select:first-child { flex: 1 1 0; }
   .activity-filters > .wrapping-select { flex: 1 1 100%; }
 }
 
