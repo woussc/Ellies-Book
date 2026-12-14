@@ -40,7 +40,7 @@ function fixture(mode,layer) {
   }
   stageDraft(storage,library,{kind:"receipt",entry:{description:mode.receipt,amount:42.8,date,status:"paid",categoryId:categories[1].id}});
   stageDraft(storage,library,{kind:"agent",proposal:validateAndNormalizeAgentProposal(budget,{id:"AP0032",provider:"Anthropic",model:"Sonnet 4.5",
-    inputHash:"audit-fixture",operations:[{type:"createPlannedExpense",description:mode.proposal,amount:90,date,categoryId:categories[2].id}]})});
+    inputHash:"audit-fixture",operations:[{type:"createPlannedExpense",description:mode.proposal,amount:90,date,categoryName:categories[2].name.toUpperCase()}]})});
   values.set("ellies-book:library:v1.md",serializeLibrary(library));
   return [...values];
 }

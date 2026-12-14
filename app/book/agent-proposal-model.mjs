@@ -208,7 +208,7 @@ const nextCategoryId=categories=>{
  while(categories.some(category=>category.id===`category-${index}`))index++;
  return `category-${index}`;
 };
-const resolveCategory=(budget,operation)=>{
+export const resolveCategory=(budget,operation)=>{
  if(operation.categoryId&&budget.categories.some(category=>category.id===operation.categoryId))return operation.categoryId;
  if(operation.categoryName){
   const matches=budget.categories.filter(category=>category.name.trim().toLowerCase()===operation.categoryName.trim().toLowerCase());

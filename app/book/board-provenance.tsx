@@ -1,5 +1,6 @@
 import {createContext, useContext} from "react";
 import {CaptureGlyph} from "./capture-sheet";
+import {resolveCategory} from "./agent-proposal-model.mjs";
 import {SignalIcon, SignalStage} from "./signal-display";
 import {displayDate, incomeTotals, money, totals, type Budget} from "./model.mjs";
 import {signalData} from "./signal-model.mjs";
@@ -20,10 +21,10 @@ export function agentName(provider: string, model: string) {
 
 export const BoardDrafts = createContext<{drafts: Draft[]; open: () => void}>({drafts:[],open:()=>{}});
 
-export function BoardDraftRows({categoryId}: {categoryId: string}) {
+export function BoardDraftRows({budget, categoryId}: {budget: Budget; categoryId: string}) {
   const {drafts,open} = useContext(BoardDrafts);
   return drafts.flatMap(draft => draft.kind === "agent" ? draft.proposal.operations.flatMap((operation,index) => {
-    if (operation.type !== "createPlannedExpense" || operation.categoryId !== categoryId || typeof operation.description !== "string" || typeof operation.amount !== "number") return [];
+    if (operation.type !== "createPlannedExpense" || resolveCategory(budget, operation) !== categoryId || typeof operation.description !== "string" || typeof operation.amount !== "number") return [];
     return <div className="board-category-row" key={`${draft.id}:${index}`}>
       <button className="folio-preview board-category-source" type="button" onClick={open}><strong>{operation.description}</strong><small className="entry-source"><CaptureGlyph name="agent"/>{agentName(draft.proposal.provider,draft.proposal.model)} draft · To check</small></button>
       <strong className="board-category-amount money">{money(operation.amount)}</strong>

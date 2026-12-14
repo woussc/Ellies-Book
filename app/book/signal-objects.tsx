@@ -130,7 +130,7 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
           <strong>{entry.description}</strong><small><EntrySource record={recordFor?.(entry)??null} solo={solo}/></small>
         </button>
         <div className="board-category-amount"><strong className="money">{money(entry.amount)}</strong>{entry.status!=='paid'&&onPayPart&&<button type="button" className="board-quiet-action" aria-label={`Pay part of ${entry.description}`} onClick={()=>onPayPart(entry)}>Pay part</button>}</div>
-      </div>)}<BoardDraftRows categoryId={id}/></div>
+      </div>)}<BoardDraftRows budget={budget} categoryId={id}/></div>
       {!entries.length&&onEntries&&<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Entries</button>}
     </>)}
     {!folded&&!overview&&<>
