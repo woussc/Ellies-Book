@@ -455,12 +455,47 @@ async function checkStarterSetup(browser, starter) {
   }
 }
 
+async function checkBoardDesktopToPhoneResize(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  try {
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    await page.getByRole("textbox", { name: "Book name", exact: true }).fill("Example book");
+    await page.getByRole("button", { name: /^Continue/ }).click();
+    await page.getByRole("button", { name: /Explore an example/ }).click();
+    await page.getByRole("heading", { name: "Our November" }).waitFor();
+    const cdp = await context.newCDPSession(page);
+    await page.setViewportSize({ width: 717, height: 900 });
+    await page.waitForTimeout(200);
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 400,
+      height: 722,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.waitForTimeout(400);
+    assert.equal(await page.getByRole("heading", { name: "This page couldn’t load" }).count(), 0, "Resizing open Board to phone must not crash");
+    await page.getByRole("heading", { name: "Our November" }).waitFor();
+    await page.locator('[data-folio-content="budget"]').waitFor();
+    assert.deepEqual(errors, [], `Unexpected console/page errors during desktop-to-phone resize: ${errors.join("; ")}`);
+    console.log("Passed desktop-to-phone open Board resize regression");
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   await mkdir(OUT_DIR, { recursive: true });
   await waitForServer(BASE_URL);
 
   const browser = await chromium.launch();
   try {
+    await checkBoardDesktopToPhoneResize(browser);
     for (const vp of VIEWPORTS) {
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },

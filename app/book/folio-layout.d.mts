@@ -1,3 +1,6 @@
+export type FolioViewport='phone'|'tablet'|'web';
+export const FOLIO_MEDIA_QUERIES:readonly [string,string];
+export function folioViewport(match?:(query:string)=>{matches:boolean}):FolioViewport;
 export type FolioRect={id:string;x:number;y:number;w:number;h:number;heightEdited?:boolean};
 export function savedFolioRects(layouts:Record<string,FolioRect[]>|undefined,profile:string,owner?:string):FolioRect[]|undefined;
 export function folioNameOnly(rect:FolioRect,currencyMinSpan:number):boolean;
