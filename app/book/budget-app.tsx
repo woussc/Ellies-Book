@@ -423,11 +423,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }, [page, editingId]);
   useEffect(() => {
     function openAiConnector() {
+      if (editingId && !window.confirm("Open Connect and discard these unsaved edits?")) return;
       goRef.current("connect");
     }
     window.addEventListener("fenu:open-ai", openAiConnector);
     return () => window.removeEventListener("fenu:open-ai", openAiConnector);
-  }, []);
+  }, [editingId]);
   function openExpense(expense: Expense, trigger?: HTMLButtonElement) {
     if (editingId === expense.id) {
       spendingForm.current?.scrollIntoView({ block: "start" });
