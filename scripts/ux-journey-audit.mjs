@@ -162,6 +162,20 @@ journeys.push(await runJourney(browser,'board-entry-provenance',async({page,clic
  assert.equal(await page.getByRole('button',{name:'Board',exact:true}).first().getAttribute('aria-current'),'page');
  return {target:2};
 }));
+journeys.push(await runJourney(browser,'connect-provider-setup',async({page,click})=>{
+ const before=await ledgerCount(page);
+ await click(page.getByRole('button',{name:'Connect',exact:true}));
+ await page.getByText('What leaves this device',{exact:true}).waitFor();
+ await page.getByText('No hosted MCP endpoint',{exact:true}).waitFor();
+ await click(page.getByRole('button',{name:/^Grok xAI/}));
+ assert.equal(await page.getByLabel('Endpoint',{exact:true}).inputValue(),'https://api.x.ai');
+ await page.getByLabel('Model',{exact:true}).fill('grok-4');
+ await page.getByLabel('Provider key',{exact:true}).fill('fixture-not-a-secret');
+ await click(page.getByRole('button',{name:'Save provider',exact:true}));
+ await page.getByRole('button',{name:/Grok xAI Configured/}).waitFor();
+ assert.equal(await ledgerCount(page),before);
+ return {target:3};
+}));
 await browser.close();
 const artifact={at:new Date().toISOString(),baseUrl,results:journeys};
 await mkdir(out.split('/').slice(0,-1).join('/')||'.',{recursive:true});

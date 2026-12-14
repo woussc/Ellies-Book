@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { copyAiPack, shareAiPack } from "./ai-share";
 import { nativeMcpStatus, nativeSystemAvailable, startNativeMcpConnector, stopNativeMcpConnector, type NativeMcpStatus } from "./native-system";
 import type { Budget } from "./model.mjs";
+import AgentInputSheet from "./agent-input-sheet";
+import "./connect-page.css";
 
 function mcpSetupText(status: NativeMcpStatus) {
   return JSON.stringify({
@@ -15,8 +17,7 @@ function mcpSetupText(status: NativeMcpStatus) {
   }, null, 2);
 }
 
-export default function AskAiSheet({ pack, book, onClose }: { pack: string; book: Budget; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+export default function ConnectPage({ pack, book, onClose }: { pack: string; book: Budget; onClose: () => void }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [offerDownload, setOfferDownload] = useState(false);
@@ -28,10 +29,6 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
   const [includeNotes, setIncludeNotes] = useState(false);
   const entryNotes = book.expenses.filter(entry => entry.notes).length;
   const native = nativeSystemAvailable();
-
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   useEffect(() => {
     if (!native) return;
@@ -97,26 +94,16 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
   }
 
   return (
-    <dialog ref={dialog} className="ai-sheet" aria-labelledby="ask-ai-title" aria-describedby="ask-ai-description" onClose={onClose}>
-      <div className="ai-sheet-heading">
-        <h2 id="ask-ai-title">Ask AI</h2>
-        <button className="text-button" onClick={() => dialog.current?.close()}>Close</button>
-      </div>
-      <p id="ask-ai-description">Connect an AI app through the open MCP connector, or share a read-only copy manually. Nothing is sent to us.</p>
-      <section className="ai-share-contents" aria-labelledby="ai-shared-title">
-        <h3 id="ai-shared-title">What AI can read</h3>
-        <ul>
-          <li>Budget totals</li>
-          <li>{book.categories.length} {book.categories.length === 1 ? "category" : "categories"}</li>
-          <li>{book.expenses.length} spending {book.expenses.length === 1 ? "entry" : "entries"}</li>
-          <li>{entryNotes} entry {entryNotes === 1 ? "note" : "notes"}</li>
-          <li>{book.notes.trim() ? "Project notes" : "Project notes (none added yet)"}</li>
-        </ul>
-      </section>
-
+    <div className="library-page connect-page">
+      <header className="library-heading"><div><p>{book.name}</p><h1>Connect</h1><p>Use your own provider key or let a local MCP client read and propose.</p></div><button type="button" className="outline-button" onClick={onClose}>Back to Board</button></header>
+      <div className="connect-grid">
+        <section className="connect-card" aria-label="Provider keys">
+          <AgentInputSheet budget={book} configureOnly/>
+          <aside className="connect-disclosure"><strong>What leaves this device</strong><p>Your prompt and the selected budget fields go to the provider you choose. A receipt photo goes only when you choose to send a scan. The provider gets your key for authentication; Fenu does not relay the request.</p></aside>
+        </section>
       <section className="ai-connect" aria-labelledby="ai-connect-title">
-        <h3 id="ai-connect-title">Open MCP connector</h3>
-        <p>AI apps connect to Fenu through the Model Context Protocol. Financial record access is read-only; optional proposal access can create review drafts only. Fenu never exposes a write or apply tool, uploads your book, or answers as an AI model itself.</p>
+        <div className="agent-section-head"><h2 id="ai-connect-title">Local MCP</h2><span>{mcpStatus?.running ? "Running" : "Off"}</span></div>
+        <p>A compatible local client can read the current project or leave drafts. It cannot approve drafts or settle bills.</p>
         {native ? <>
           <div className="ai-scope" role="radiogroup" aria-label="Connector scope">
             <div className="ai-scope-choice">
@@ -151,21 +138,21 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
             <div><dt>Availability</dt><dd>While Fenu is open, plus a short iOS-granted app-switching window</dd></div>
           </dl>}
         </> : <>
-          <p className="hint">In the native iPhone app this connector runs on the device and serves the currently open book. For a saved Markdown backup on a computer, use the existing stdio connector:</p>
-          <pre className="ai-mcp-command">node scripts/ellies-book-mcp.mjs /absolute/path/to/ellies-book.md</pre>
+          <div className="form-pair">
+            <label className="field">Location<select disabled><option>This device only</option></select></label>
+            <label className="field">Access<select disabled><option>Read only</option></select></label>
+          </div>
+          <button type="button" className="secondary" disabled>Start local connector</button>
+          <p className="hint">The live connector runs in the native iPhone app, not in the browser.</p>
+          <details className="connect-cli"><summary>Connect to a saved backup on this computer</summary><pre className="ai-mcp-command">node scripts/ellies-book-mcp.mjs /absolute/path/to/ellies-book.md</pre></details>
         </>}
         <p role="status" className="ai-provider-status">{mcpMessage}</p>
+        <aside className="connect-disclosure"><strong>No hosted MCP endpoint</strong><p>Only a client you connect can request permitted data. That client may send its results to its model provider.</p></aside>
       </section>
-
-      <section className="ai-questions" aria-labelledby="ai-questions-title">
-        <h3 id="ai-questions-title">Try asking through your AI app</h3>
-        <ul>
-          <li>Where am I overspending?</li>
-          <li>What’s left for the rest of the month?</li>
-          <li>Write a short update for my partner.</li>
-        </ul>
-      </section>
-
+      </div>
+      <details className="connect-card ai-exact-copy">
+      <summary>Share a read-only copy manually</summary>
+      <p>Includes budget totals, categories, entries, project notes and {entryNotes} entry {entryNotes === 1 ? "note" : "notes"}. Only share with an app you trust.</p>
       <div className="ai-sheet-actions">
         <button className="primary" disabled={busy} onClick={share}>{busy ? "Opening share…" : "Share to AI app"}</button>
         <button className="secondary" disabled={busy} onClick={async () => {
@@ -173,7 +160,6 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
           catch { setOfferDownload(true); setMessage("Could not copy. Select the preview text or download a copy."); }
         }}>Copy for AI</button>
       </div>
-      <p className="hint">Manual sharing is a fallback for AI apps that do not support MCP. Only share with an app you trust.</p>
       <p role="status">{message}</p>
       {offerDownload && <a className="text-button" download="fenu-ai.md" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(pack)}`}>Download AI copy</a>}
       <details className="ai-exact-copy">
@@ -182,6 +168,7 @@ export default function AskAiSheet({ pack, book, onClose }: { pack: string; book
           <textarea className="ai-pack-preview" readOnly value={pack} />
         </label>
       </details>
-    </dialog>
+      </details>
+    </div>
   );
 }

@@ -588,8 +588,10 @@ for(const engine of engines){
    await click('Back');await click('Back');await click('Cancel');
    await nav('Activity');await snap('activity',md,w,{shot:shots});
    const activityScope=p.getByLabel('Activity book and project');
-   const general1=p.getByText('Local owner recorded General project 1 activity',{exact:true});
-   const general2=p.getByText('Local owner recorded General project 2 activity',{exact:true});
+   const actor=md==='Just me'?'You':'Local owner';
+   const reviewer=md==='Just me'?'You':'Avery Reynolds';
+   const general1=p.getByText(`${actor} recorded General project 1 activity`,{exact:true});
+   const general2=p.getByText(`${actor} recorded General project 2 activity`,{exact:true});
    const activityLibrary=await getLibrary();
    const activityBook=activityLibrary.books.find(b=>b.projects.some(project=>project.id===activityLibrary.activeProjectId));
    await general1.waitFor();await general2.waitFor();
@@ -599,10 +601,10 @@ for(const engine of engines){
    await general1.waitFor();assert.equal(await general2.count(),0);
    await activityScope.selectOption({label:activityBook.name+' · General (2)'});
    await general2.waitFor();assert.equal(await general1.count(),0);
-   assert.equal(await p.getByText('Local owner added Avery Reynolds',{exact:true}).count(),0);
+   assert.equal(await p.getByText(`${actor} added Avery Reynolds`,{exact:true}).count(),0);
    await activityScope.selectOption({label:activityBook.name+' · All projects'});
    await activityScope.selectOption({label:activityBook.name+' · Audit example'});
-   await p.getByText('Avery Reynolds created Audit example',{exact:true}).waitFor();
+   await p.getByText(`${reviewer} created Audit example`,{exact:true}).waitFor();
    const plumber=p.locator('.activity-timeline li').filter({hasText:'Plumber booking'});
    assert.equal(await plumber.count(),1);
    await plumber.getByText(/Corrected Plumber booking/).waitFor();
@@ -610,9 +612,9 @@ for(const engine of engines){
    await activityScope.selectOption({label:activityBook.name+' · All projects'});
    const categoryLabel=lm.activeBudget(activityLibrary).categories[0].name;
    const activityCategory=p.getByLabel('Activity category');
-   assert.equal(await p.getByLabel('Activity person').locator('option').filter({hasText:/^Unknown$/}).count(),0);
+   assert.equal(await p.getByLabel('Activity actor').locator('option').filter({hasText:/^Unknown$/}).count(),0);
    await activityCategory.selectOption(categoryLabel);
-   await p.getByText(`Local owner set ${categoryLabel} code and color`,{exact:true}).waitFor();
+   await p.getByText(`${actor} set ${categoryLabel} code and color`,{exact:true}).waitFor();
    await p.locator('.activity-delta').getByText('No custom code · Default color',{exact:true}).waitFor();
    const selectedCategory=p.locator('.activity-filters .wrapping-select > span');
    assert.equal(await selectedCategory.innerText(),categoryLabel);
@@ -623,7 +625,7 @@ for(const engine of engines){
    await plumber.waitFor();
    await snap('activity-long-category',md,w,{shot:shots});
    await activityCategory.selectOption('');
-   await p.getByLabel('Activity person').selectOption('Avery Reynolds');await snap('activity-filter',md,w,{shot:shots});
+   await p.getByLabel('Activity actor').selectOption(reviewer);await snap('activity-filter',md,w,{shot:shots});
    await nav('Profile');await snap('profile-free',md,w,{shot:shots});
    await click('Pro');await snap('profile-pro',md,w,{shot:shots});
    await dismissToast();
@@ -702,8 +704,10 @@ for(const engine of engines){
     }
     await nav('Profile');await click('Free');await openReport();
    }
-   await click('Ask AI');await snap('ask-ai',md,w,{shot:shots});
-   await p.locator('.ai-exact-copy summary').click();await snap('ask-ai-expanded',md,w,{shot:shots});await p.locator('.ai-sheet').getByRole('button',{name:'Close',exact:true}).click();
+   await click('Connect');await snap('connect',md,w,{shot:shots});
+   await p.getByText('Share a read-only copy manually',{exact:true}).click();
+   await p.getByText('See exactly what’s shared',{exact:true}).click();await snap('connect-copy-expanded',md,w,{shot:shots});
+   await click('Back to Board');
   }
   await openProject('Future '+md);
   for(const w of selectedWidths){

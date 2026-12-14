@@ -133,6 +133,7 @@
 .activity-timeline li:last-child { padding-bottom: 0; }
 .activity-timeline time, .activity-context { color: var(--muted); font-size: 13px; }
 .activity-timeline .activity-context { margin-top: 3px; }
+.activity-evidence summary { display:list-item; width:fit-content; min-height:44px; padding:12px 0; cursor:pointer; }
 .activity-timeline .activity-delta { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: 14px; }
 .activity-delta span { padding: 3px 8px; border-radius: 6px; background: var(--soft); }
 .activity-delta svg { flex-shrink: 0; }
