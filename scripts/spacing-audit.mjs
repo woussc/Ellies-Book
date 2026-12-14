@@ -89,7 +89,8 @@ for(const [i,profile] of modes.entries()){
   ...[720,180,2950].map((amount,j)=>({...b.expenses[2+j],categoryId:j===2?signal.categories[2].id:everyday.id,date:['2026-11-10','2026-11-17','2026-11-20'][j],amount})),
  ].map(({categoryId,date,description,amount,status},j)=>({categoryId,date,description,amount,status,id:`signal-qa-entry-${j}`,history:[status]}));
  const historyDisplays={budget:'ring',['category:'+everyday.id]:'history','budget/section:paid':'history'};
- signal.board={...boardLayout(signal),folio:{windows:[],orders:{},displays:{phone:historyDisplays,web:historyDisplays}}};
+ signal.board={...boardLayout(signal),folio:{windows:[],orders:{},displays:{phone:historyDisplays,web:historyDisplays},
+  layouts:{phone:[{id:everyday.id,x:0,y:1,w:2,h:1,heightEdited:false}]}}};
  library=lm.changeLibrary(library,{type:'book',name:signal.name+' book',project:signal});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
