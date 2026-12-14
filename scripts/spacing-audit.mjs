@@ -168,6 +168,16 @@ for(const engine of engines){
    }
    const fills=[...document.querySelectorAll('.garden-entry-open,.account-avatar')].filter(visible).map(e=>({name:text(e),background:getComputedStyle(e).backgroundColor,appearance:getComputedStyle(e).appearance}));
    const spacingIssues=[];
+   const idAlignment=document.querySelector('.id-alignment-form');
+   if(idAlignment&&visible(idAlignment)){
+    const controls=idAlignment.querySelectorAll('input:not([type=checkbox]),select,button');
+    if([...controls].some(control=>rr(control).h<44))spacingIssues.push('Entry ID controls need 44px targets');
+    const row=idAlignment.querySelector('.check-row'),checkbox=rr(row.querySelector('input'));
+    const labelText=document.createRange();
+    labelText.selectNode(row.lastChild);
+    const label=labelText.getBoundingClientRect(),gap=label.left-checkbox.right;
+    if(rr(row).h<44||checkbox.w>24||checkbox.h>24||gap<7.5||gap>8.5)spacingIssues.push('The budget period needs a compact checkbox beside its label and a 44px row target');
+   }
    const mobileNav=document.querySelector('.mobile-nav');
    if(mobileNav&&visible(mobileNav)){
     const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button')].map(rr);
