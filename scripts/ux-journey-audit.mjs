@@ -6,9 +6,10 @@
 // UX_JOURNEY_OUT   JSON output path (default artifacts/ux-journeys.json)
 
 import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {exampleBudget} from '../app/book/model.mjs';
-import {changeLibrary,emptyLibrary,serializeLibrary} from '../app/book/library-model.mjs';
+import {activeBudget,changeLibrary,emptyLibrary,parseLibrary,serializeLibrary} from '../app/book/library-model.mjs';
 
 const baseUrl=process.env.BASE_URL??'http://localhost:3000/';
 const out=process.env.UX_JOURNEY_OUT??'artifacts/ux-journeys.json';
@@ -20,8 +21,19 @@ const fixture=serializeLibrary(library);
 async function visibleButtonCount(page){return page.locator('main button:visible').count();}
 async function runJourney(browser,name,fn){
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
- await context.addInitScript(value=>localStorage.setItem('ellies-book:library:v1.md',value),fixture);
+ await context.addInitScript(value=>{
+  localStorage.setItem('ellies-book:library:v1.md',value);
+  localStorage.setItem('ellies-book:ai-profiles:v1',JSON.stringify([{id:'audit-claude',name:'Anthropic',kind:'anthropic-compatible',endpoint:'https://provider.example',model:'Sonnet',visionEnabled:true}]));
+  sessionStorage.setItem('ellies-book:ai-provider-key:audit-claude','fixture-not-a-secret');
+ },fixture);
  const page=await context.newPage();
+ await page.route('https://provider.example/**',async route=>{
+  const body=route.request().postDataJSON();
+  const vision=body.messages.some(message=>Array.isArray(message.content));
+  const value=vision ? {vendor:'Audit receipt',date:budget.startDate,total:42.80,currency:'USD',confidence:0.95} :
+   {operations:[{type:'createPlannedExpense',description:'Audit agent draft',amount:90,date:budget.startDate,categoryId:budget.categories[0].id}]};
+  await route.fulfill({json:{content:[{type:'text',text:JSON.stringify(value)}]}});
+ });
  await page.goto(baseUrl,{waitUntil:'networkidle'});
  await page.waitForSelector('.category-grid-node',{timeout:10000});
  const result={name,clicks:0,tabSwitches:0,status:'pass'};
@@ -85,6 +97,38 @@ journeys.push(await runJourney(browser,'balance-profile-from-board',async({page,
 journeys.push(await runJourney(browser,'switch-period-open',async({page,click})=>{
  await click(page.getByRole('button',{name:/Next period/i}).first());
  await page.waitForTimeout(400);
+}));
+async function ledgerCount(page) {
+ return activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem('ellies-book:library:v1.md')))).expenses.length;
+}
+journeys.push(await runJourney(browser,'capture-receipt-to-review',async({page,click})=>{
+ const before=await ledgerCount(page);
+ await click(page.getByRole('button',{name:'Capture',exact:true}));
+ const chooser=page.waitForEvent('filechooser');
+ await click(page.getByRole('button',{name:/Receipt photo Scan/}));
+ await (await chooser).setFiles(new URL('../tests/fixtures/receipt-local.jpg',import.meta.url).pathname);
+ await click(page.getByRole('button',{name:'Send exact scan'}));
+ await click(page.getByRole('button',{name:'Review receipt draft'}));
+ await page.getByRole('heading',{name:'Audit receipt',exact:true}).waitFor();
+ assert.equal(await ledgerCount(page),before);
+ await page.getByRole('button',{name:'View evidence'}).click();
+ await page.getByRole('img',{name:'Captured receipt'}).waitFor();
+ await page.getByRole('button',{name:'Approve item'}).click();
+ await page.getByText('You approved one draft.').waitFor();
+ assert.equal(await ledgerCount(page),before+1);
+ const saved=activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem('ellies-book:library:v1.md'))));
+ assert.equal(saved.expenses.at(-1).receiptIds[0],saved.receiptData.assets.at(-1).id);
+ return {target:4, provider:'intercepted'};
+}));
+journeys.push(await runJourney(browser,'capture-agent-to-review',async({page,click})=>{
+ const before=await ledgerCount(page);
+ await click(page.getByRole('button',{name:'Capture',exact:true}));
+ await click(page.getByRole('button',{name:/Agent message Send/}));
+ await page.getByLabel('Request',{exact:true}).fill('Draft a planned purchase');
+ await click(page.getByRole('button',{name:'Review agent draft'}));
+ await page.getByRole('heading',{name:'Audit agent draft',exact:true}).waitFor();
+ assert.equal(await ledgerCount(page),before);
+ return {target:3, provider:'intercepted'};
 }));
 await browser.close();
 const artifact={at:new Date().toISOString(),baseUrl,results:journeys};
