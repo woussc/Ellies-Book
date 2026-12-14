@@ -1,6 +1,41 @@
-.board-income-summary { padding:24px; border:1px solid #d9ded3; border-radius:16px; background:#e7ece2; color:#28352e; font-family:Manrope,var(--font); }
+.board-income-summary { padding:24px; border:1px solid #d9ded3; border-radius:16px; background:#eef0e9; color:#28352e; font-family:Manrope,var(--font); }
 .board-income-summary h2,.board-income-summary h3,.board-income-summary p { margin:0 0 8px; }
-.board-income-summary .money { display:block; font-size:clamp(1.5rem,3vw,3rem); margin-bottom:16px; overflow-wrap:anywhere; }
+.board-income-heading,.board-income-heading h2 { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.board-income-heading h2 { justify-content:flex-start; margin:0; font-size:1.25rem; }
+.board-income-heading > span { font-size:.75rem; color:#59665c; }
+.app-shell.project-app-shell.board-page main { max-width:1280px; padding:40px 24px; }
+.app-shell.board-page .product-topbar { min-height:72px; padding:8px max(24px,calc((100% - 1232px)/2)); justify-content:space-between; gap:16px; background:var(--surface); }
+.board-page .product-topbar .brand,.board-page .product-topbar .nav-item { border-color:transparent; }
+.board-page .product-topbar .brand { padding-inline:0; }
+.board-page .product-topbar .account-control { margin-left:0; }
+.board-page .product-topbar .nav-item.active,.app-shell.board-page .mobile-nav button.active { background:#e8ede3; color:#28352e; border-color:transparent; }
+.board-page .product-topbar .quick-add-launch:not(.quick-add-mobile) { min-width:48px; width:48px; height:48px; }
+.folio-board .board-main-value { display:grid; gap:8px; margin:16px 0; }
+.folio-board .board-main-value > span { display:flex; align-items:center; gap:4px; font-size:.875rem; font-weight:700; }
+.folio-board :is(.board-main-value,.board-budget-metrics,.board-forecast,.board-category-amount,.board-allocation,.board-income-summary) .money,
+.quick-look-provenance .money { font-family:PlexMono,monospace; font-variant-numeric:tabular-nums; }
+.folio-board .board-main-value .money { line-height:1.05; font-size:clamp(2rem,4.2vw,3.75rem); overflow-wrap:anywhere; white-space:normal; }
+.board-main-over { color:#a92936; }
+.board-budget-track { display:flex; gap:2px; height:8px; overflow:hidden; border-radius:8px; background:#ccd8ca; }
+.board-budget-track span:first-child { background:#56697e; }
+.board-budget-track span:nth-child(2) { background:#406cc9; }
+.board-budget-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:16px 0 0; }
+.board-budget-metrics dt { font-size:.8125rem; font-weight:700; }
+.board-budget-metrics dd { margin:4px 0 0; font-size:clamp(.75rem,1.4vw,1rem); overflow-wrap:anywhere; white-space:normal; }
+.board-forecast { margin:16px 0 0; padding-top:8px; border-top:1px solid #cdd5c9; font-size:.8125rem; }
+.board-allocation { font-size:.8125rem; color:#4e5b53; margin:0 0 8px; }
+.board-category-row { display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid #cdd5c9; }
+.folio-board .board-category-source { border:0; min-width:0; }
+.board-category-source small { font-weight:700; }
+.board-category-amount { display:grid; justify-items:end; min-width:0; text-align:right; overflow-wrap:anywhere; }
+.board-category-amount .money { font-size:.875rem; white-space:normal; }
+.folio-board .board-quiet-action { display:flex; align-items:center; justify-content:center; gap:4px; min-height:44px; padding:0; border:0; background:transparent; color:inherit; font-size:.8125rem; font-weight:750; }
+.folio-board .board-quiet-action:hover { text-decoration:underline; }
+.folio-board .board-category-amount .board-quiet-action { color:#9f411b; }
+.folio-board .folio-grid-node.category-grid-node:not(.folded) { border:1px solid #d9ded3; border-radius:16px; background:#fffdf6; }
+.folio-board .folio-grid-node.category-grid-node.signal-category-everyday:not(.folded) { background:#eef1f6; }
+.folio-board .folio-grid-node.category-grid-node:is(.signal-category-together,.signal-category-travel):not(.folded) { background:#f3efe3; }
+.folio-board .board-budget-income .signal-card-heading .signal-meta { color:#59665c; }
 .board-income-summary ul { display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; }
 .board-income-summary li { border-radius:12px; background:#fffef9; padding:4px 8px; overflow-wrap:anywhere; }
 .board-income-summary button,.board-row-actions button { min-height:44px; }
@@ -15,11 +50,21 @@
 .folio-board .folio-grid-node.signal-overview.board-income-band { container-type:inline-size; padding:0; border:0; background:transparent; box-shadow:none; }
 .board-budget-income { display:grid !important; grid-template-columns:minmax(0,1fr); gap:16px; }
 .board-card-content { min-width:0; }
-.board-budget-income > .board-card-content { padding:16px; border:1px solid var(--folio-line); border-radius:20px; background:var(--signal-card-tint,var(--surface)); }
+.folio-board .board-budget-income > .board-card-content { padding:24px; border:1px solid #d9ded3; border-radius:16px; background:var(--signal-card-tint,#e8ede3); color:#28352e; }
 @container (min-width:740px) { .board-budget-income { grid-template-columns:minmax(0,7fr) minmax(0,5fr); align-items:start; } }
 .quick-look-provenance .garden-dialog-body { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:16px; }
 .quick-look-provenance .receipt-entry-detail { display:block; min-width:0; }
+@media (min-width:641px) {
+  .garden-dialog.receipt-entry-dialog.quick-look-provenance { width:min(1232px,calc(100% - 48px)); border-radius:16px; }
+  .quick-look-provenance .garden-dialog-body { padding:24px 32px 32px; gap:32px; }
+  .quick-look-provenance .receipt-entry-detail { padding-left:32px; border-left:1px solid #d9ded3; }
+}
 @media (max-width:640px) {
+  .app-shell.project-app-shell.board-page main { padding:24px 16px; }
+  .app-shell.board-page .product-topbar { min-height:56px; padding:4px 16px; border-bottom:1px solid #d9ded3; }
+  .folio-board .board-budget-income > .board-card-content,.board-income-summary { padding:16px; }
+  .board-budget-metrics dt,.board-budget-metrics .signal-stage { font-size:.6875rem; }
+  .board-budget-metrics .signal-stage svg { width:12px; height:12px; }
   .garden-dialog.receipt-entry-dialog.quick-look-provenance {
     position:fixed; inset:auto 16px calc(80px + env(safe-area-inset-bottom)) 16px;
     width:auto; height:auto; max-height:calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom));

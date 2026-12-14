@@ -11,7 +11,8 @@ import {ReceiptEntryDetail} from './receipt-photos';
 import {budgetMonth,carryoverStatus,previousBudgetPeriod} from './carryover-model.mjs';
 import {SignalIcon,SignalStage} from './signal-display';
 import {entryProvenance} from "./provenance-model.mjs";
-import {IncomeSummary, RecordHistory} from "./board-provenance";
+import {BoardDrafts, IncomeSummary, RecordHistory} from "./board-provenance";
+import type {Draft} from "./draft-queue-model.mjs";
 import type {Library, LocalBook} from "./library-model.mjs";
 import "./project-garden.css";
 
@@ -49,19 +50,22 @@ export function BudgetStatus({budget}:{budget:Budget}) {
 type Props = {
   periodControls: ReactNode;
   captureActions: ReactNode;
+  drafts: Draft[]; onCheck: () => void;
   budget: Budget; library: Library; book: Pick<LocalBook,"id"|"name"|"owner"|"members">; onBooks:()=>void; onEntries:()=>void; onIncome:()=>void; storageError: boolean;
   setBudget: (next: SetStateAction<Budget>)=>boolean;
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
   onExpense:(entry:Expense)=>void; onPayPart:(entry:Expense)=>void; onAskAi:()=>void; onCreateAi:()=>void; onExport:()=>void; plan:import('./library-model.mjs').Plan;
 };
-export default function ProjectGarden({budget,library,book,onBooks,onEntries,onIncome,setBudget,onPlan,onSettings,onSpend,onExpense,onPayPart,onAskAi,onCreateAi,onExport,plan,storageError,onCarryover,periodControls,captureActions}:Props) {
+export default function ProjectGarden({budget,library,book,onBooks,onEntries,onIncome,setBudget,onPlan,onSettings,onSpend,onExpense,onPayPart,onAskAi,onCreateAi,onExport,plan,storageError,onCarryover,periodControls,captureActions,drafts,onCheck}:Props) {
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
   const recordFor=(entry:Expense)=>entryProvenance(library,budget.id,entry.id);
   return <div className="project-garden">
+    <BoardDrafts.Provider value={{drafts,open:onCheck}}>
     <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onAskAi={onAskAi} onCreateAi={onCreateAi} onExport={onExport} periodControls={periodControls} captureActions={captureActions} recordFor={recordFor} onPayPart={onPayPart} incomeSummary={<IncomeSummary budget={budget} book={book} owner={library.profile.name} onIncome={onIncome}/>} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
     </>}/>
+    </BoardDrafts.Provider>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
     {legend && <GardenDialog title="Node & color legend" onClose={()=>setLegend(false)}>
       <h2>Record types</h2><ul className="garden-legend">{[['project','Project'],['budget','Budget status'],['category','Category allocation'],['entry','Spending entry'],['note','Entry-owned note']].map(([kind,label])=><li key={kind}><NodeGlyph kind={kind}/>{label}</li>)}</ul>

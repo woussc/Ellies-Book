@@ -143,6 +143,16 @@ export async function auditAgentNative() {
         await snap("pay-review", ".pay-part-sheet");
       } else if (layer === "board") {
         await snap("board", ".project-garden");
+        const heading=page.locator(".folio-project-heading");
+        await heading.getByRole("button",{name:"Capture",exact:true}).waitFor();
+        await heading.getByRole("button",{name:"To check 2"}).waitFor();
+        assert.equal(await heading.getByRole("button").count(),2,"Only capture and review sit in the title row");
+        const budgetValue=page.locator(".board-budget-income .board-card-content .board-main-value .money");
+        const incomeValue=page.locator(".board-income-summary .board-main-value .money");
+        const font=locator=>locator.evaluate(node=>[getComputedStyle(node).fontSize,getComputedStyle(node).fontFamily]);
+        assert.deepEqual(await font(budgetValue),await font(incomeValue),"Budget and Income use the same amount typography");
+        assert.match((await font(budgetValue))[1],/PlexMono/);
+        await page.getByText("Claude draft · To check",{exact:true}).waitFor();
         if(width===1440){
           const budget=await page.locator(".board-budget-income > .board-card-content").boundingBox();
           const income=await page.getByRole("region",{name:"Income and members"}).boundingBox();

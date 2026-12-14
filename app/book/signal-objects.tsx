@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { money, overBudgetDisplay, round, type Budget, type Expense } from './model.mjs';
-import { categoryOverage, folioCategories, sectionEntries, sourceId } from './folio-model.mjs';
+import { categoryOverage, folioCategories, parentId, sectionEntries, sourceId } from './folio-model.mjs';
 import { displayDate } from './repeat-entry';
 import { categoryKind, safeDisplay, signalData, signalDisplay, signalRing } from './signal-model.mjs';
 import { SignalChart, SignalDial, SignalFigures, SignalIcon, SignalStage, SignalWarning } from './signal-display';
 import { AnimatedLeft, SpendDelta } from './quick-add-feedback';
-import { EntrySource } from './board-provenance';
+import { BoardBudget, BoardDraftRows, EntrySource } from './board-provenance';
 import type { EntryProvenance } from './provenance-model.mjs';
 
 export function longSignalMoney(data:ReturnType<typeof signalData>) {
@@ -99,6 +99,7 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
   </div>;
   const countLabel=`${entries.length} ${entries.length===1?'entry':'entries'}`;
   const solo=budget.profile==='Just me';
+  const overview=!!recordFor&&!budget.board?.folio?.displays?.[profile]?.[parentId(id)];
   const quickLook=<SignalQuickLook title={title} folded={folded} entries={entries} value={project?(data.left===null?'Unavailable':money(Math.abs(data.left??0))):money(data.paid)} valueLabel={project?(data.left!==null&&data.left<0?'over budget':'left to spend'):'paid in this category'} onOpen={onOpen} onEntry={onEntry} recordFor={recordFor} solo={solo}/>;
   const previewRow=(e:Expense)=><div className="board-row-actions" key={e.id}><button type="button" className="folio-preview" onClick={()=>onEntry(e.id)}><span>{e.description}</span><strong className="money">{money(e.amount)}</strong><small><SignalStage stage={e.status}/> · {displayDate(e.date)}{e.notes?' · Note':''}{recordFor&&<EntrySource record={recordFor(e)} solo={solo}/>}</small></button>{onPayPart&&e.status!=='paid'&&<button type="button" className="outline-button" aria-label={`Pay part of ${e.description}`} onClick={()=>onPayPart(e)}>Pay part</button>}</div>;
   return <>
@@ -116,12 +117,23 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
       </>:<>
         <button className="folio-grid-open signal-card-heading" onClick={onOpen}>
           <h2><SignalIcon kind={project?'budget':categoryKind(name)} size={20}/><span>{title}</span></h2>
-          <span className="signal-heading-tail">{!folded&&(project?<span className="signal-meta">Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></span>:<span className="signal-display-name">{countLabel}</span>)}<SignalIcon kind="chevron" size={16}/></span>
+          <span className="signal-heading-tail">{!folded&&(project?<span className="signal-meta">{overview?'Current period':<>Approved <span className="money">{data.approved===null?'Not set yet':money(data.approved)}</span></>}</span>:<span className="signal-display-name">{countLabel}</span>)}<SignalIcon kind="chevron" size={16}/></span>
         </button>
         {quickLook}
       </>}
     </div>
-    {!folded&&<>
+    {!folded&&overview&&(project ? <BoardBudget budget={budget} data={data}/> : <>
+      <p className="board-allocation">Allocation <span className="money">{money(budget.categories.find(category=>category.id===id)?.amount??0)}</span></p>
+      {categoryDeficit>0&&<SignalWarning amount={categoryDeficit}/>}
+      <div className="board-category-records">{entries.slice(0,previewLimit).map(entry=><div className="board-category-row" key={entry.id}>
+        <button type="button" className="folio-preview board-category-source" onClick={()=>onEntry(entry.id)}>
+          <strong>{entry.description}</strong><small><EntrySource record={recordFor?.(entry)??null} solo={solo}/></small>
+        </button>
+        <div className="board-category-amount"><strong className="money">{money(entry.amount)}</strong>{entry.status!=='paid'&&onPayPart&&<button type="button" className="board-quiet-action" aria-label={`Pay part of ${entry.description}`} onClick={()=>onPayPart(entry)}>Pay part</button>}</div>
+      </div>)}<BoardDraftRows categoryId={id}/></div>
+      {!entries.length&&onEntries&&<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Entries</button>}
+    </>)}
+    {!folded&&!overview&&<>
       {project?<div className={`signal-balance-screen${projectOverage?' signal-balance-over':''}${long?' signal-balance-long':''}`}>
         {headline}{ring&&<SignalDial {...ring} project/>}
       </div>:!paired&&headline}
