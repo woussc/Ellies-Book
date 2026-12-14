@@ -33,7 +33,7 @@ test('statement money-in requires an explicit income choice and summaries do not
  assert.match(ui,/Count as received income/);
  assert.match(ui,/aria-pressed=\{selected\.decision === "income"\}/);
  assert.match(ui,/decision: selected\.direction === "in" \? selected\.decision : "new"/);
- assert.match(ui,/if \(!added && !matched && !linked\) return null/);
+ assert.match(ui,/if \(!added && !matched && !partial && !linked\) return null/);
  assert.match(ui,/r\.decision !== "link" && r\.decision !== "income"/);
  assert.match(model,/r\.direction === "in" && r\.decision !== "income"/);
  assert.match(model,/kind: r\.direction === "in" \? "income" : r\.decision/);
