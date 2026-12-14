@@ -43,7 +43,7 @@ import ConnectPage from "./connect-page";
 import AgentInputSheet from "./agent-input-sheet";
 import { CaptureGlyph, CaptureSheet, ToCheck } from "./capture-sheet";
 import PayPartSheet from "./pay-part-sheet";
-import { listDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
+import { listDrafts, listProjectDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
 import ProjectGarden, {Stage} from "./project-garden";
@@ -274,6 +274,14 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const boardScroll = useRef(0);
   const goRef = useRef<(next: Page) => void>(() => {});
   const page = activePage ?? (budget.created ? "home" : "start");
+  const activityDrafts = useMemo(() => {
+    if (page !== "activity" || status === "loading" || typeof window === "undefined") return [];
+    const projects = [...library.books.flatMap(book => book.projects), ...(library.example ? [library.example] : [])];
+    return projects.flatMap(project => {
+      try { return listProjectDrafts(localStorage, project); }
+      catch { return []; }
+    });
+  }, [page, status, library, draftRevision]);
   const activeCapture = page === "home" ? capture : null;
   const paymentHere = payment?.projectId === budget.id && payment.period === periodId(budget) ? payment : null;
   const undoHere = paymentUndo?.projectId === budget.id && paymentUndo.period === periodId(budget) ? paymentUndo : null;
@@ -858,7 +866,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
               {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} onClose={() => go("home")} />}
-              {page === "activity" && <ActivityPage library={library} currentBook={currentBook} drafts={queue.drafts} onBoard={()=>go("home")}/>}
+              {page === "activity" && <ActivityPage library={library} currentBook={currentBook} drafts={activityDrafts} onBoard={()=>go("home")}/>}
               {page === "profile" && <ProfilePage library={library} currentBook={currentBook} budget={budget}
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
                 onPlan={plan => showAccountResult(saveAccount({ type: "plan", plan }, `${plan} plan selected.`))}
