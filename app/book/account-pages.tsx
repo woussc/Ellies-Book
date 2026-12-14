@@ -95,9 +95,11 @@ export function ActivityPage({ library, currentBook, drafts, onBoard }: { librar
   return <div className="library-page activity-page">
     <header className="library-heading"><div>{selected && <p>{selected.book.name}</p>}<h1>Activity</h1><p>Who made the draft, who approved it, and which record changed.</p></div><button type="button" className="outline-button" onClick={onBoard}>Back to Board</button></header>
     {selected ? <ActivityTimeline book={selected.book} project={selected.project} profileName={library.profile.name} drafts={drafts} selector={reset =>
-      <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
-        {scopes.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
-      </select>
+      <WrappingSelectLabel selected={selected.label}>
+        <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
+          {scopes.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </WrappingSelectLabel>
     } /> : <section className="empty-library"><h2>No activity yet</h2><p>Create a book and save a change to start its audit trail.</p></section>}
   </div>;
 }
@@ -136,9 +138,11 @@ function ActivityTimeline({ book, project, profileName, selector, drafts }: { bo
   return <>
     <div className="activity-filters">
       {selector(() => { setPerson(""); setCategory(""); })}
-      <select aria-label="Activity actor" value={person} onChange={e => setPerson(e.target.value)}>
-        <option value="">Everyone</option>{[...names].map(name => <option key={name}>{name}</option>)}
-      </select>
+      <WrappingSelectLabel selected={person || "Everyone"}>
+        <select aria-label="Activity actor" value={person} onChange={e => setPerson(e.target.value)}>
+          <option value="">Everyone</option>{[...names].map(name => <option key={name}>{name}</option>)}
+        </select>
+      </WrappingSelectLabel>
       <WrappingSelectLabel selected={category || "All categories"}>
         <select aria-label="Activity category" value={category} onChange={e => setCategory(e.target.value)}>
           <option value="">All categories</option>{[...categories].map(name => <option key={name}>{name}</option>)}

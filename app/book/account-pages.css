@@ -95,7 +95,7 @@
 .custom-color button { min-height: 44px; }
 .activity-filters { margin-bottom: 16px; }
 .activity-filters > * { flex: 0 1 220px; }
-.activity-filters > select:first-child { flex-basis: 275px; }
+.activity-filters > :first-child { flex-basis: 275px; }
 .activity-filters select, .profile-members-head select, .customization-panel :is(input, select), .member-editor :is(input, select) {
   min-height: 44px;
   border: 1px solid var(--control-boundary);
@@ -151,8 +151,8 @@
   .person-page .profile-person, .activity-timeline { padding: 16px; }
   .activity-timeline li { grid-template-columns: 32px minmax(0, 1fr) auto; gap:8px; }
   .activity-timeline li > time { font-size:.6875rem; }
-  .activity-filters > select,.activity-filters > select:first-child { flex: 1 1 0; }
-  .activity-filters > .wrapping-select { flex: 1 1 100%; }
+  .activity-filters > .wrapping-select { flex: 1 1 0; }
+  .activity-filters > .wrapping-select:last-child { flex-basis: 100%; }
 }
 
 .native-status-card {
