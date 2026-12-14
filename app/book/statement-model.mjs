@@ -4,6 +4,7 @@ import { updateLibraryProject } from "./library-model.mjs";
 import { periodId, periodRange, validRepeatDate } from "./repeat-model.mjs";
 import { statementText as text } from "./statement-data.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
+import { splitExpensePayment } from "./payment-split.mjs";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const itemEntryIds = (item) =>
   item.remaining ? [item.entryId, item.remaining.id] : [item.entryId];
@@ -404,12 +405,8 @@ export function applyStatement(library, request) {
       r.decision === "match" &&
       cleanBefore !== null &&
       cents(r.amount) < cents(cleanBefore.amount);
-    const remaining = isPartial
-      ? {
-          ...cleanBefore,
-          amount: (cents(cleanBefore.amount) - cents(r.amount)) / 100,
-        }
-      : null;
+    const split = isPartial ? splitExpensePayment(cleanBefore, r.amount, r.date, allocateExpenseId(), r.payee) : null;
+    const remaining = split?.remaining ?? null;
     const after =
       r.direction === "in"
         ? {
@@ -425,24 +422,7 @@ export function applyStatement(library, request) {
         : r.decision === "link"
           ? cleanBefore
           : isPartial
-            ? {
-                id: allocateExpenseId(),
-                description: cleanBefore.description,
-                ...(cleanBefore.payee
-                  ? { payee: cleanBefore.payee }
-                  : r.payee?.trim()
-                    ? { payee: r.payee.trim() }
-                    : {}),
-                amount: r.amount,
-                status: "paid",
-                history: [
-                  ...cleanBefore.history.filter((s) => s !== "paid"),
-                  "paid",
-                ],
-                date: r.date,
-                categoryId: cleanBefore.categoryId,
-                notes: "",
-              }
+            ? split.after
             : r.decision === "match"
               ? {
                   ...cleanBefore,
