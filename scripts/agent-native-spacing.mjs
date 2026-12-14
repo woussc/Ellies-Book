@@ -44,7 +44,7 @@ export async function auditAgentNative() {
   const rows=[];
   try {
     for (const mode of modes) for (const [width,height] of widths) {
-      const context=await browser.newContext({viewport:{width,height}});
+      const context=await browser.newContext({viewport:{width,height},reducedMotion:"reduce"});
       const page=await context.newPage(), errors=[];
       page.on("pageerror",error=>errors.push(error.message));
       await context.addInitScript(values=>{for(const [key,value] of values) if(localStorage.getItem(key)===null) localStorage.setItem(key,value);},fixture(mode));
