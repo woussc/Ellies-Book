@@ -262,6 +262,26 @@ test("this and future repeats use the amount shown after an earlier one-entry ed
   assert.deepEqual(edited.expenses.filter(entry => entry.date > date).map(entry => entry.amount), [550, 550]);
 });
 
+test("editing the schedule after a statement partial payment keeps the recurring amount", () => {
+  const library = fixture();
+  const project = saveRepeatingEntry(activeBudget(library), bill, {frequency:"weekly"});
+  const imported = applyStatement(changeLibrary(library, {type:"update", project}), {
+    id:"partial-import", projectId:project.id, period:project.period, account:{id:"bank", label:"Checking"},
+    rows:[{id:"row", sourceId:"manual:partial:1", date, description:bill.description, amount:200, currency:"USD",
+      direction:"out", checked:true, decision:"match", matchId:bill.id, matchProjectId:project.id, matchPeriod:project.period}],
+  });
+  const paid = activeBudget(parseLibrary(serializeLibrary(imported)));
+  const balance = paid.expenses.find(entry => entry.id === bill.id);
+  assert.equal(balance.amount, 420);
+  const options = {frequency:"weekly", scope:"future", endDate:"2026-12-28"};
+  const edited = saveRepeatingEntry(paid, balance, options);
+  assert.deepEqual(edited.expenses.filter(entry => entry.date > date).map(entry => entry.amount), [620, 620]);
+  const corrected = saveRepeatingEntry(paid, {...balance,amount:450}, {frequency:"weekly", scope:"this"});
+  const displayed = corrected.expenses.find(entry => entry.id === bill.id);
+  const repriced = saveRepeatingEntry(corrected, displayed, options);
+  assert.deepEqual(repriced.expenses.filter(entry => entry.date > date).map(entry => entry.amount), [450, 450]);
+});
+
 test("provenance follows period context and identifies only a recorded approval by entry ID", () => {
   const library = fixture();
   let project = activeBudget(library);

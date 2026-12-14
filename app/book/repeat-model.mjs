@@ -135,12 +135,25 @@ export function openPeriod(budget,id,dates) {
 const audit=(budget,text,before,after)=>({...budget,events:[...budget.events,{text,at:new Date().toISOString(),before,after}]});
 
 function hasPaymentBalance(budget, entry) {
+  const period = periodId(budget);
   const undone = new Set(budget.events.filter(event => event.after?.action === 'undo-part-payment').map(event => event.after.id));
-  const change = budget.events.findLast(({before, after}) =>
-    after?.action === 'part-payment'
-      ? after.period === periodId(budget) && after.remaining?.id === entry.id && !undone.has(after.id)
-      : before?.id === entry.id && after?.id === entry.id && before.amount !== after.amount);
-  return change?.after?.action === 'part-payment' && change.after.remaining.amount === entry.amount;
+  const imports = (budget.statementImports?.batches ?? []).values();
+  let latest;
+  for (const {text, at, before, after} of budget.events) {
+    if (text.startsWith('Statement import:')) {
+      const batch = imports.next().value;
+      if (batch?.at !== at || batch.undone) continue;
+      for (const item of batch.items) {
+        if (item.projectId === budget.id && item.period === period && item.remaining?.id === entry.id)
+          latest = {amount: item.remaining.amount, payment: true};
+      }
+    } else if (after?.action === 'part-payment' && after.period === period && after.remaining?.id === entry.id && !undone.has(after.id)) {
+      latest = {amount: after.remaining.amount, payment: true};
+    } else if (before?.id === entry.id && after?.id === entry.id && before.amount !== after.amount) {
+      latest = {amount: after.amount, payment: false};
+    }
+  }
+  return latest?.payment && latest.amount === entry.amount;
 }
 function mapPeriods(budget,fn) {return {...budget,...fn(snapshot(budget)),periods:(budget.periods??[]).map(fn)};}
 
