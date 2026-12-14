@@ -279,6 +279,11 @@ export function useBook() {
       return changeLibrary(library, {type: 'update', project: change(budget)});
     }),
     restoreReceiptBooks: (markdown: string, assets: LocalReceipt[]) => receiptTransaction(assets, library => restoreLibrary(library, markdown), true),
+    saveExpenseEdit: (change: (budget: Budget) => Budget, projectId: string, expectedPeriod: string) => statementTransaction(library => {
+      const budget = activeBudget(library);
+      if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
+      return changeLibrary(library, {type: 'update', project: change(budget)});
+    }),
     removeExample,
     libraryAction,
     importStatement:(request:StatementRequest)=>statementTransaction(library=>applyStatement(library,request)),

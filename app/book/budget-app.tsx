@@ -614,15 +614,21 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     let saved;
     const photoChanges = receiptDraft.assets.length > 0 || JSON.stringify(receiptDraft.ids) !== JSON.stringify(editingExpense?.receiptIds ?? []);
     try {
+      const baseline = receiptBaseline.current;
+      const saveEntry = (b: Budget) => {
+        if (editingId && (b.id !== budget.id || periodId(b) !== periodId(budget) || JSON.stringify(b.expenses.find(e => e.id === editingId)) !== baseline))
+          throw new Error('This entry changed while you were editing. Cancel and reopen it before saving. Your draft is still here.');
+        return saveRepeatingEntry(b, expense, {...repeatDraft, startDate: draft.date});
+      };
       if (photoChanges) {
         setSavingReceipt(true);
         const assets = await receiptAssetsForSave(budget, expense.id, receiptDraft.ids, receiptDraft.assets.map(a => ({...a, meta: {...a.meta, entryId: expense.id}})));
-        const baseline = receiptBaseline.current;
-        saved = await book.saveReceiptEntry(b => {
-          if (editingId && JSON.stringify(b.expenses.find(e => e.id === editingId)) !== baseline) throw new Error('This entry changed while you were editing. Cancel and reopen it before attaching photos. Your draft is still here.');
-          return setEntryReceipts(saveRepeatingEntry(b, expense, {...repeatDraft, startDate: draft.date}), expense.id, receiptDraft.ids, assets.map(a => a.meta));
-        }, assets, budget.id, periodId(budget));
-      } else saved=setBudget(b=>saveRepeatingEntry(b,expense,{...repeatDraft,startDate:draft.date}));
+        saved = await book.saveReceiptEntry(b => setEntryReceipts(saveEntry(b), expense.id, receiptDraft.ids, assets.map(a => a.meta)), assets, budget.id, periodId(budget));
+      } else if (editingId && book.status === "saved" && navigator.locks) {
+        setSavingReceipt(true);
+        await book.saveExpenseEdit(saveEntry, budget.id, periodId(budget));
+        saved = true;
+      } else saved=setBudget(saveEntry);
     }
     catch(error){const message=error instanceof Error?error.message:'Could not save this entry. Your draft is still here.';setReceiptSaveError(message);notify(message,'error');return;}
     finally {setSavingReceipt(false);}
