@@ -1410,8 +1410,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                 await book.approveCapture(queue.review, ids);
               }}/>}
               {activeCapture === "statement" && <StatementImport key={budget.id + periodId(budget)} book={book} onClose={() => setCapture("choose")} onStage={request => stageCapture({ kind: "statement", request })}/>}
+              {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} onSource={setCapture} onStage={stageCapture} onClose={() => setCapture(null)} onQuickAdd={() => {setCapture(null); openQuickAdd();}}/>}
               {budget.created && (
-                <section hidden={page !== "home" || activeCapture === "queue" || activeCapture === "statement"}>
+                <section className="capture-board" hidden={page !== "home" || activeCapture === "queue" || activeCapture === "statement"}>
                   <ProjectGarden
                     captureActions={<div className="board-capture-actions"><button type="button" className="outline-button" onClick={() => setCapture("queue")}><CaptureGlyph name="check"/>To check <span>{queue.count}</span></button><button type="button" className="primary" onClick={() => setCapture("choose")}><CaptureGlyph name="plus"/>Capture</button></div>}
                     periodControls={page==='home'?periodControls:null}
@@ -1646,7 +1647,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
         {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
       </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
-      {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} onSource={setCapture} onStage={stageCapture} onClose={() => setCapture(null)} onQuickAdd={() => {setCapture(null); openQuickAdd();}}/>}
       {activeCapture === "agent" && <AgentInputSheet budget={budget} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
       {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onApply={(next, applied, skipped) => {
         const saved = setBudget(() => next);

@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { blankBudget } from "../app/book/model.mjs";
@@ -68,10 +69,22 @@ export async function auditAgentNative() {
       if (layer === "capture") {
         await snap("board", ".project-garden");
         await button("Capture").click();
+        if(width===1440){
+          const panel=page.locator(".capture-panel");
+          assert.equal(await panel.evaluate(node=>node.matches(":modal")),false,"Desktop Capture is in the workspace, not a modal");
+          assert.equal((await panel.boundingBox()).width,1232,"Capture matches the approved desktop panel width");
+          assert.equal(await page.locator(".project-garden").isVisible(),false,"Capture replaces the Board content");
+        }
         await snap("capture", ".capture-dialog");
         await button("Close").click();
         await page.getByRole("button",{name:/To check 2/}).click();
         await snap("to-check", ".capture-queue");
+        if(width===390){
+          const batch=await button("Approve both").boundingBox();
+          const nav=await page.locator(".mobile-nav").boundingBox();
+          assert.equal(await page.evaluate(()=>scrollY),0,"To check starts without scrolling");
+          assert.ok(batch.y>=0 && batch.y+batch.height<=nav.y,`${mode.name}: batch approval ends at ${batch.y+batch.height}; navigation starts at ${nav.y}`);
+        }
       }
       await context.close();
     }

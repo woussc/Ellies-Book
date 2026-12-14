@@ -42,7 +42,20 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
   const [description, setDescription] = useState(""), [amount, setAmount] = useState(""), [text, setText] = useState("");
   const [categoryId, setCategory] = useState(budget.categories[0]?.id ?? ""), [date, setDate] = useState(() => quickAddDate(budget));
   const [status, setStatus] = useState<"planned" | "committed" | "paid">("planned");
-  useEffect(() => {const element = dialog.current; alive.current = true; element?.showModal(); return () => {alive.current = false;};}, []);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const phone = window.matchMedia("(max-width: 640px)");
+    const open = () => {
+      element.close();
+      if (phone.matches) element.showModal();
+      else element.show();
+    };
+    alive.current = true;
+    open();
+    phone.addEventListener("change", open);
+    return () => { alive.current = false; phone.removeEventListener("change", open); element.close(); };
+  }, []);
   async function choosePhoto(file?: File) {
     if (!file || busy) return;
     onSource("receipt"); setBusy(true); setError(""); setPhoto(null);
@@ -65,10 +78,10 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
     } catch (problem) { setError(problem instanceof Error ? problem.message : "The draft could not be kept."); }
     finally { setBusy(false); }
   }
-  return <dialog ref={dialog} className="capture-dialog" aria-labelledby="capture-title" onClose={onClose} onCancel={event => { if (busy || scanBusy) event.preventDefault(); }}>
+  return <dialog ref={dialog} className="capture-dialog capture-panel" aria-labelledby="capture-title" onCancel={event => { event.preventDefault(); if (!busy && !scanBusy) onClose(); }}>
     <header className="capture-head">
       <div><p className="capture-brow">{budget.name}</p><h1 id="capture-title">{source === "choose" ? "Capture" : sources[source].label}</h1><p>Nothing enters the ledger until you approve it.</p></div>
-      <button type="button" className="outline-button" disabled={busy || scanBusy} onClick={() => dialog.current?.close()}>Close</button>
+      <button type="button" className="outline-button" disabled={busy || scanBusy} onClick={onClose}>Close</button>
     </header>
     <div className="capture-panes"><section>
       <input type="file" hidden ref={photoInput} aria-label="Choose receipt photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={event => {void choosePhoto(event.target.files?.[0]); event.target.value = "";}}/>
@@ -167,7 +180,7 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
         </div>}
       </article>;
     })}</div>
-    {visible.length > 1 && <div className="capture-batch"><div><h2>Approve these {visible.length} drafts</h2><p>Approving as {actor}. If one draft cannot be saved, none are saved.</p></div>
+    {visible.length > 1 && <div className="capture-batch"><div><h2>Approve these {visible.length} drafts</h2><p>Approving as {actor}. All drafts save together or not at all.</p></div>
       <button type="button" className="primary" disabled={saving || visible.some(row => !!row.error)} onClick={() => void approve(visible.map(row => row.draft.id))}><CaptureGlyph name="check"/>{visible.length === 2 ? "Approve both" : "Approve visible"}</button></div>}
   </section>;
 }
