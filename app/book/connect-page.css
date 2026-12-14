@@ -28,4 +28,6 @@
 @media(max-width:768px) { .connect-grid { grid-template-columns:minmax(0,1fr); } .connect-page .connect-card,.connect-page .ai-connect { padding:16px; } }
 @media(max-width:640px) {
   .app-shell.project-app-shell main:has(.connect-page,.activity-page) { padding:24px 16px; }
+  .library-page.connect-page .library-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; }
+  .connect-back { padding-inline:0; }
 }
