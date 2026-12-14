@@ -212,11 +212,12 @@ test("Pro category export preserves the finance code beside the custom ID in eve
   category.glCode = "007400";
   budget.customization = { ["category:" + category.id]: { code: "CUSTOM", color: "" } };
   const snapshot = folioSnapshot(budget, undefined, "Pro");
+  const budgetNode = snapshot.Nodes.find(node => node.kind === "Budget");
   const node = snapshot.Nodes.find(node => node.kind === "Category");
   assert.equal(node.customCode, "CUSTOM");
   assert.equal(node.code, "007400");
-  assert.ok(folioMarkdown(snapshot).includes("| ND0002 | People |  | 007400 | CUSTOM |"));
-  assert.match(Buffer.from(folioTables(snapshot)).toString(), /"ND0002","ND0001","Category","People","007400","CUSTOM"/);
+  assert.ok(folioMarkdown(snapshot).includes(`| ${node.id} | People |  | 007400 | CUSTOM |`));
+  assert.ok(Buffer.from(folioTables(snapshot)).toString().includes(`"${node.id}","${budgetNode.id}","Category","People","007400","CUSTOM"`));
   assert.match(Buffer.from(folioWorkbook(snapshot)).toString(), /CUSTOM[\s\S]*?007400|007400[\s\S]*?CUSTOM/);
 });
 
