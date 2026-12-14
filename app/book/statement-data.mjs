@@ -52,7 +52,14 @@ export function validateStatementData(budget) {
         !i.after ||
         i.after.id !== i.entryId ||
         (!["new", "income"].includes(i.kind) && !i.before) ||
-        (["new", "income"].includes(i.kind) && i.before !== null)
+        (["new", "income"].includes(i.kind) && i.before !== null) ||
+        (i.remaining !== undefined &&
+          (i.kind !== "match" ||
+            !i.remaining ||
+            typeof i.remaining !== "object" ||
+            Array.isArray(i.remaining) ||
+            i.remaining.id !== i.before?.id ||
+            i.remaining.id === i.entryId))
       )
         fail();
   }

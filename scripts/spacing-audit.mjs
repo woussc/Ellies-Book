@@ -35,6 +35,10 @@ for(const [i,profile] of modes.entries()){
  b.categories=b.categories.map(c=>({...c,owner:profile==='Team'?'SHUAI':'',glCode:profile==='Team'?'001230':''}));
  b.expenses=b.expenses.map((e,j)=>{const status=['planned','committed','paid','paid','paid'][j];return {...e,status,history:[status]};});
  b.period='2026-11';b.startDate='2026-11-01';b.endDate='2026-11-30';
+ b.incomeEntries=[
+  {id:'spacing-income-received',description:'Payment received',amount:1500,status:'received',date:b.startDate,history:['received']},
+  {id:'spacing-income-expected',description:'Payment expected',amount:850,status:'expected',date:b.startDate,history:['expected']},
+ ];
  const repeatEntry=b.expenses.at(-1),repeatId='spacing-repeat-'+i;
  repeatEntry.repeatId=repeatId;repeatEntry.occurrenceDate='2026-11-01';repeatEntry.date='2026-11-01';
  b.repeatRules=[{id:repeatId,frequency:'monthly',startDate:'2026-11-01',description:repeatEntry.description,amount:repeatEntry.amount,categoryId:repeatEntry.categoryId,skipped:[]}];
@@ -103,6 +107,7 @@ for(const engine of engines){
  p.on('pageerror',e=>runtimeErrors.push(String(e)));
  const settle=()=>p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
+ const dismissToast=async()=>{const dismiss=p.getByRole('button',{name:'Dismiss notification',exact:true});if(await dismiss.count())await dismiss.click();else if(await p.locator('.toast').count())await p.locator('.toast').waitFor({state:'detached'});};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
   else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
@@ -168,6 +173,16 @@ for(const engine of engines){
    }
    const fills=[...document.querySelectorAll('.garden-entry-open,.account-avatar')].filter(visible).map(e=>({name:text(e),background:getComputedStyle(e).backgroundColor,appearance:getComputedStyle(e).appearance}));
    const spacingIssues=[];
+   const idAlignment=document.querySelector('.id-alignment-form');
+   if(idAlignment&&visible(idAlignment)){
+    const controls=idAlignment.querySelectorAll('input:not([type=checkbox]),select,button');
+    if([...controls].some(control=>rr(control).h<44))spacingIssues.push('Entry ID controls need 44px targets');
+    const row=idAlignment.querySelector('.check-row'),checkbox=rr(row.querySelector('input'));
+    const labelText=document.createRange();
+    labelText.selectNode(row.lastChild);
+    const label=labelText.getBoundingClientRect(),gap=label.left-checkbox.right;
+    if(rr(row).h<44||checkbox.w>24||checkbox.h>24||gap<7.5||gap>8.5)spacingIssues.push('The budget period needs a compact checkbox beside its label and a 44px row target');
+   }
    const mobileNav=document.querySelector('.mobile-nav');
    if(mobileNav&&visible(mobileNav)){
     const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button')].map(rr);
@@ -356,7 +371,7 @@ for(const engine of engines){
  await p.getByRole('button',{name:'Select book: Household book (restored)',exact:true})
   .getByText('2 members · 4 projects',{exact:true}).waitFor();
  await openProject(selectedModes[0]+' November project');
- if(await p.getByRole('button',{name:'Dismiss notification',exact:true}).count())await click('Dismiss notification');
+ await dismissToast();
  baseline=finances(await getLibrary());
  for(const md of selectedModes){
   await openProject(md+' November project');
@@ -521,7 +536,7 @@ for(const engine of engines){
    if(w===390)await nextSetup.tap();
    else await nextSetup.click();
    await snap('setup-project',md,w,{shot:shots});
-   if(await p.locator('.setup-toast').count())await click('Dismiss notification');
+   await dismissToast();
    await p.getByRole('textbox',{name:'Project name',exact:true}).fill('Spacing review project');await p.getByRole('spinbutton',{name:'Project budget ($)',exact:true}).fill('1200');
    await p.getByRole('button',{name:/^Continue/}).click();await snap('setup-categories',md,w,{shot:shots});
    const categoryNames=p.getByRole('textbox',{name:/^Category \d+$/});
@@ -567,7 +582,7 @@ for(const engine of engines){
    await p.getByLabel('Activity person').selectOption('Avery Reynolds');await snap('activity-filter',md,w,{shot:shots});
    await nav('Profile');await snap('profile-free',md,w,{shot:shots});
    await click('Pro');await snap('profile-pro',md,w,{shot:shots});
-   if(await p.locator('.toast').count())await click('Dismiss notification');
+   await dismissToast();
    await click('Customize codes & colors');await snap('profile-pro-customization',md,w,{shot:shots});
    const picker=p.locator('.customization-panel > label select');
    await picker.selectOption({label:`${activityBook.name} · Audit example`});
@@ -603,11 +618,23 @@ for(const engine of engines){
    await click('Edit category allocations');await snap('allocations',md,w,{shot:shots});
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
    await openReport();await snap('report',md,w,{shot:shots});
+   const incomeTable=p.getByRole('table',{name:'Income and balance',exact:true});
+   assert.equal(await incomeTable.getByRole('rowheader').count(),4);
+   assert.ok(await incomeTable.evaluate(table=>{
+    const bounds=table.getBoundingClientRect();
+    const roundingTolerance=0.5;
+    return table.scrollWidth<=table.clientWidth&&bounds.right<=document.documentElement.clientWidth+roundingTolerance&&
+     [...table.tBodies[0].rows].every(row=>{
+      const [label,amount,meaning]=[...row.cells].map(cell=>cell.getBoundingClientRect());
+      return [label,amount,meaning].every(cell=>cell.width>0&&cell.left>=bounds.left-roundingTolerance&&cell.right<=bounds.right+roundingTolerance)&&
+       (matchMedia('(max-width: 760px)').matches ? meaning.top>=amount.bottom : Math.abs(meaning.top-amount.top)<=roundingTolerance);
+     });
+   }), 'Income figures and explanations must fit together in their report rows');
    assert.doesNotMatch(await p.locator('.report-period').innerText(),/Household|Just me|Team/);
    assert.equal(await p.getByRole('heading',{name:'Custom IDs and colors'}).count(),0);
    if(w===390||w===1440){
     await nav('Profile');await click('Pro');await openReport();
-    if(await p.locator('.toast').count())await click('Dismiss notification');
+    await dismissToast();
     await p.getByText(`${categoryLabel}: Custom ID: HOME · Color: #112233`,{exact:true}).waitFor();
     await snap('report-pro-customization',md,w,{shot:shots});
     for(const [name,extension,pattern] of [['Download report','.md',/Custom ID: HOME · Color: #112233/],['Export for finance','.csv',/"HOME","#112233"/]]){

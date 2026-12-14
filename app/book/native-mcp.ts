@@ -4,12 +4,13 @@ import type { Budget } from "./model.mjs";
 
 declare global {
   interface Window {
-    fenuMcpHandle?: (body: string) => string | null;
+    fenuMcpHandle?: (body: string, scope?: string) => string | null;
   }
 }
 
 export function registerNativeMcpBook(budget: Budget) {
   if (!Capacitor.isNativePlatform()) return;
   const snapshot = structuredClone(budget);
-  window.fenuMcpHandle = createMcpRequestHandler(() => structuredClone(snapshot));
+  const handle = createMcpRequestHandler(() => structuredClone(snapshot));
+  window.fenuMcpHandle = (body, scope) => handle(body, { proposalAccess: scope?.includes("propose") === true, notesAccess: scope?.includes("notes") === true });
 }

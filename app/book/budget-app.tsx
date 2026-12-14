@@ -17,6 +17,7 @@ import {
   csvText,
   editCategory,
   editBudgetDetails,
+  editIdAlignment,
   exampleBudget,
   incomeTotals,
   localDate,
@@ -29,6 +30,7 @@ import {
 import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
 import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
 import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
+import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
 import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
@@ -37,12 +39,14 @@ import { registerNativeMcpBook } from "./native-mcp";
 import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
 import AskAiSheet from "./ask-ai-sheet";
+import AgentInputSheet from "./agent-input-sheet";
 import { registerNativeShare } from "./ai-share";
 import ProjectGarden, {Stage} from "./project-garden";
 import PeriodSwitcher from './period-switcher';
 import BudgetStartReview from './budget-start-review';
 import StatementImport,{StatementImportHistory} from './statement-import';
 import AutoSort,{type LearnPayee} from './auto-sort';
+import IdAlignmentForm from './id-alignment-form';
 import {normalizePayee,shouldOfferRule,suggestCategory} from './auto-sort-model.mjs';
 import {dismissPayeeOffer,isPayeeOfferDismissed} from './auto-sort-offers.mjs';
 import {budgetMonth,carryoverStatus,confirmBudgetStart,previousBudgetPeriod} from './carryover-model.mjs';
@@ -57,6 +61,7 @@ import IncomePage from "./income-page";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
 import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "./folio-export.mjs";
 import ReceiptEditor, {ReceiptCount, emptyReceiptDraft, type ReceiptDraft} from './receipt-photos';
+import type {ReceiptExtraction} from './receipt-ai-model.mjs';
 import {setEntryReceipts} from './receipt-model.mjs';
 import {createReceiptBackup, parseReceiptBackup} from './receipt-files.mjs';
 import {readReceipt, receiptAssetsForSave} from './receipt-storage';
@@ -255,6 +260,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     }
   }
   const [aiPack, setAiPack] = useState<string | null>(null);
+  const [agentInput, setAgentInput] = useState<{ prompt: string } | null>(null);
   const storageError = status === "error";
   const [newCategory, setNewCategory] = useState("");
   const [draft, setDraft] = useState({
@@ -427,7 +433,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }
   function commitQuickAdd(input: QuickAddInput) {
     let next: Budget;
-    const id = crypto.randomUUID();
+    const id = nextLedgerId("expense", observedLedgerIds("expense", budget), budget.idAlignment, budget.period);
     try {
       next = applyQuickAdd(budget, { ...input, id, date: quickAddDate(budget) });
     } catch (error) {
@@ -556,7 +562,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       payee:draft.payee.trim(),
       status: draft.status as Expense["status"],
       amount,
-      id: editingId??crypto.randomUUID(),
+      id: editingId??nextLedgerId("expense", observedLedgerIds("expense", budget), budget.idAlignment, budget.period),
       history: editingExpense?.history??[draft.status],
     };
     let saved;
@@ -607,6 +613,18 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       }
     }
   }
+  function applyReceiptScan(scan: ReceiptExtraction) {
+    setDraft(current => ({
+      ...current,
+      payee: current.payee.trim() ? current.payee : scan.vendor,
+      description: current.description.trim() ? current.description : scan.vendor,
+      amount: current.amount.trim() ? current.amount : scan.total.toFixed(2),
+      date: scan.date,
+      notes: current.notes.includes('AI receipt scan') ? current.notes : [current.notes.trim(), `AI receipt scan · confidence ${scan.confidence.toFixed(2)}. Verify before saving.`].filter(Boolean).join('\n\n'),
+    }));
+    notify('Receipt scan added to this unsaved draft. Check duplicates, category and stage before saving.', 'info');
+  }
+
   const periodControls = (budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
       if((editingId||draft.description.trim()||draft.amount||draft.notes.trim()||receiptDraft.ids.length||receiptDraft.assets.length||photoBusy||savingReceipt)&&!window.confirm('Switch periods and discard these unsaved edits?'))return false;
       try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
@@ -634,9 +652,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     >
       {toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}
       {toast.text}
-      <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
-        <Icon name="close" size={16} />
-      </button>
+      {toast.kind === "error" && (
+        <button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
+          <Icon name="close" size={16} />
+        </button>
+      )}
     </div>
   );
   function saveAccount(action: LibraryAction, success: string) {
@@ -826,6 +846,13 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <h2>Category allocations</h2>
                       <p>Allocate this project’s approved limit without creating a second budget.</p>
                       <button className="secondary" onClick={()=>go("plan")}>Edit category allocations</button>
+                      <IdAlignmentForm budget={budget} onSave={value=>{
+                        try {
+                          const saved=setBudget(b=>editIdAlignment(b,value));
+                          notify(saved?'Entry ID alignment saved. Existing IDs are unchanged.':'Saved on this page only. Download all books before leaving.',saved?'success':'error');
+                          return null;
+                        } catch(error) {return error instanceof Error?error.message:'Could not save this ID alignment.';}
+                      }}/>
                       {sourcePeriod&&<div className="carryover-actions"><button className="outline-button" onClick={()=>go('carryover')}>{budget.budgetSet===false?'Start from previous month':'Review carryover'}</button></div>}
                       {origin&&<p className="carryover-origin">{origin.changed?`${budgetMonth(origin.source)} changed — review carryover. Approved amounts stay unchanged.`:`Includes ${money(origin.amount)} carryover from ${budgetMonth(origin.source)}. This is a budget adjustment, not income or spending.`}</p>}
                       {budget.notes && <details className="book-backup"><summary>Earlier project notes</summary><p>Preserved from your existing book. Copy relevant details into an entry’s note; nothing has been assigned or removed automatically.</p><div className="markdown-preview">{renderMarkdownDocument(budget.notes)}</div></details>}
@@ -1074,7 +1101,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     "Income",
                     `${budget.name} · Income, budget and expenditure in one balance profile.`,
                   )}
-                  <IncomePage budget={budget} setBudget={next => setBudget(next)} notify={notify}/>
+                  <IncomePage budget={budget} setBudget={next => setBudget(next)} notify={notify} onAiAssist={() => setAgentInput({ prompt: "Create expected income entries and explanatory notes for this project’s income stream." })}/>
                 </>
               )}
               {page === 'statement' && <StatementImport key={budget.id+periodId(budget)} book={book} onClose={()=>go('spend')}/>}
@@ -1214,7 +1241,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                       <label className="field">Entry note (Markdown)
                         <textarea maxLength={50000} rows={5} value={draft.notes} onChange={e=>setDraft({...draft, notes:e.target.value})} placeholder="Details, receipt reference or [[related entry]]" />
                       </label>
-                      <ReceiptEditor key={editingId ?? 'new'} budget={budget} entryId={editingId ?? undefined} value={receiptDraft} onChange={value => {setReceiptDraft(value);setReceiptSaveError('');}} onBusy={setPhotoBusy}/>
+                      <ReceiptEditor key={editingId ?? 'new'} budget={budget} entryId={editingId ?? undefined} value={receiptDraft} onChange={value => {setReceiptDraft(value);setReceiptSaveError('');}} onBusy={setPhotoBusy} onAutofill={applyReceiptScan}/>
                       <RepeatEditor value={repeatDraft} onChange={setRepeatDraft} date={draft.date} rule={editingRule}/>
                       {editingRule&&<>
                         <div className="repeat-actions">
@@ -1370,6 +1397,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onAskAi={() => setAiPack(buildAiReadyPack(budget))}
+                    onCreateAi={() => setAgentInput({ prompt: "" })}
                     onExport={() => void exportProject(budget, currentBook ?? {id:'example-book',name:'Example book'}, 'md')}
                   />
                 </section>
@@ -1413,25 +1441,24 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         </span>
                       </div>
                       {income.count > 0 && <>
-                        <h3>Income and balance</h3>
-                        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard access to the scrollable table. */}
-                        <div className="report-table-wrap" role="region" aria-label="Income and balance profile" tabIndex={0}>
-                          <table>
-                            <thead>
-                              <tr>
-                                <th>Measure</th>
-                                <th>Amount</th>
-                                <th>Meaning</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr><th scope="row">Received income</th><td>{money(income.received)}</td><td>Cash actually received.</td></tr>
-                              <tr><th scope="row">Expected income</th><td>{money(income.expected)}</td><td>Anticipated, but not cash yet.</td></tr>
-                              <tr><th scope="row">Cash position</th><td className={balance.cashPosition < 0 ? "negative" : ""}>{money(balance.cashPosition)}</td><td>Received income after paid expenditure.</td></tr>
-                              <tr><th scope="row">Projected position</th><td className={balance.projectedPosition < 0 ? "negative" : ""}>{money(balance.projectedPosition)}</td><td>After expected income, commitments and planned spending.</td></tr>
-                            </tbody>
-                          </table>
-                        </div>
+                        <h3 id="report-income-title">Income and balance</h3>
+                        {/* eslint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- Preserve table semantics when the rows use CSS grid. */}
+                        <table className="report-income" role="table" aria-labelledby="report-income-title">
+                          <thead role="rowgroup">
+                            <tr role="row">
+                              <th scope="col" role="columnheader">Measure</th>
+                              <th scope="col" role="columnheader">Amount</th>
+                              <th scope="col" role="columnheader">Meaning</th>
+                            </tr>
+                          </thead>
+                          <tbody role="rowgroup">
+                            <tr role="row"><th scope="row" role="rowheader">Received income</th><td role="cell" className="money">{money(income.received)}</td><td role="cell">Cash actually received.</td></tr>
+                            <tr role="row"><th scope="row" role="rowheader">Expected income</th><td role="cell" className="money">{money(income.expected)}</td><td role="cell">Anticipated, but not cash yet.</td></tr>
+                            <tr role="row"><th scope="row" role="rowheader">Cash position</th><td role="cell" className={balance.cashPosition < 0 ? "money negative" : "money"}>{money(balance.cashPosition)}</td><td role="cell">Received income after paid expenditure.</td></tr>
+                            <tr role="row"><th scope="row" role="rowheader">Projected position</th><td role="cell" className={balance.projectedPosition < 0 ? "money negative" : "money"}>{money(balance.projectedPosition)}</td><td role="cell">After expected income, commitments and planned spending.</td></tr>
+                          </tbody>
+                        </table>
+                        {/* eslint-enable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role */}
                         <p className="report-footnote">Cash and projected position are separate from approved budget room.</p>
                       </>}
                       <h3>Here’s how it breaks down</h3>
@@ -1588,6 +1615,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
         {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
       </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
+      {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onApply={(next, applied, skipped) => {
+        const saved = setBudget(() => next);
+        notify(saved ? `AI proposal applied: ${applied.length} operation${applied.length === 1 ? "" : "s"} saved${skipped.length ? `; ${skipped.length} draft-only item${skipped.length === 1 ? "" : "s"} left unsaved` : ""}.` : "AI proposal changed this page only. Download a book backup before leaving.", saved ? "success" : "error");
+      }}/>}
       {page !== "start" && notification}
     </div>
     </SpendPulseProvider>

@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import {advanceExpense,exampleBudget,totals,balanceProfile} from '../app/book/model.mjs';
+import {advanceExpense,blankBudget,exampleBudget,totals,balanceProfile} from '../app/book/model.mjs';
 import {addIncome} from '../app/book/income-model.mjs';
 import {recordProjectActivity} from '../app/book/activity-model.mjs';
+import {ledgerBaseId} from '../app/book/finance-id-model.mjs';
 import {exportChecksum,folioMarkdown,folioSnapshot,folioTables,folioWorkbook,sha256Hex} from '../app/book/folio-export.mjs';
 
 const cents=value=>Math.round(value*100);
@@ -102,7 +103,7 @@ test('statement reconciliation and carryover evidence render as audit tables',()
  assert.equal(snapshot.Reconciliation.length,1);
  assert.equal(snapshot.Carryover.length,1);
  assert.ok(md.includes('LANDLORD TRANSFER'));
- assert.ok(md.includes('approval-1'));
+ assert.ok(md.includes(ledgerBaseId('carryover','approval-1')));
  assert.ok(md.includes('Carryover is a budget approval adjustment, not income or spending.'));
 });
 
@@ -126,8 +127,8 @@ test('income ledger and balance control totals export separately from expenses',
  assert.equal(metric('Cash position'),cents(balance.cashPosition));
  assert.equal(metric('Cash position'),metric('Received income')-metric('Paid expenditure'));
  assert.equal(metric('Projected position'),metric('Received income')+metric('Expected income')-metric('Paid expenditure')-metric('Committed expenditure')-metric('Planned expenditure'));
- assert.ok(snapshot.Audit.some(row=>row.recordId.includes('/income:')),'income events resolve to income audit IDs');
- assert.ok(snapshot.Relationships.some(row=>row.type==='references-record'&&row.toId.includes('/income:')),'income references are relationships, not duplicated ledger rows');
+ assert.ok(snapshot.Audit.some(row=>/^IN(?:\d+|[A-Z0-9]{8})$/.test(row.recordId)),'income events resolve to compact income audit IDs');
+ assert.ok(snapshot.Relationships.some(row=>row.type==='references-record'&&/^IN(?:\d+|[A-Z0-9]{8})$/.test(row.toId)),'income references are relationships, not duplicated ledger rows');
  assert.deepEqual(budget,before,'income export generation never mutates financial records');
 });
 
@@ -136,9 +137,9 @@ test('income statement provenance reconciles to income records rather than expen
  budget.incomeEntries=[{id:'income-1',source:'Acme',description:'ACME PAYROLL',amount:1200,status:'received',date:'2026-11-05',history:['received']}];
  budget.statementImports={accounts:[{id:'account-1',label:'Everyday account'}],batches:[{id:'batch-income',accountId:'account-1',period:'2026-11',at:'2026-11-30T12:00:00.000Z',excluded:0,undone:false,items:[{bankDescription:'ACME PAYROLL',entryId:'income-1',projectId:budget.id,period:'2026-11',sourceId:'source-income',key:'key',kind:'income',before:null,after:budget.incomeEntries[0]}]}]};
  const snapshot=folioSnapshot(budget);
- assert.equal(snapshot.Reconciliation[0].entryId,`project:${budget.id}/income:income-1`);
+ assert.equal(snapshot.Reconciliation[0].entryId,ledgerBaseId('income','income-1'));
  assert.equal(snapshot.Reconciliation[0].kind,'income');
- assert.ok(snapshot.Income.some(row=>row.id.endsWith('/income:income-1')));
+ assert.ok(snapshot.Income.some(row=>row.id===ledgerBaseId('income','income-1')));
 });
 
 
@@ -163,9 +164,9 @@ test('statement reconciliation follows entries linked from another project expor
  assert.equal(snapshot.Reconciliation.length,1);
  assert.equal(originSnapshot.Reconciliation.length,1);
  assert.equal(snapshot.Reconciliation[0].id,originSnapshot.Reconciliation[0].id);
- assert.equal(snapshot.Reconciliation[0].id,'project:other-project/statement:batch-cross/0');
- assert.equal(snapshot.Reconciliation[0].batchProjectId,'other-project');
- assert.equal(snapshot.Reconciliation[0].entryProjectId,target.id);
+ assert.equal(snapshot.Reconciliation[0].id,'SR0001');
+ assert.equal(snapshot.Reconciliation[0].batchProjectId,ledgerBaseId('project','other-project'));
+ assert.equal(snapshot.Reconciliation[0].entryProjectId,ledgerBaseId('project',target.id));
  assert.equal(snapshot.Reconciliation[0].entryPeriod,'2026-11');
  assert.ok(folioMarkdown(snapshot).includes('PAYROLL MATCH'));
 });
@@ -192,5 +193,50 @@ test('workbook chunks do not split Unicode surrogate pairs',()=>{
  const files=unzipStored(folioWorkbook(folioSnapshot(budget))),xml=Object.values(files).filter(file=>file.includes('<worksheet')).join('\n');
  assert.ok(xml.includes('😀'),'the emoji remains intact');
  assert.ok(!xml.includes('\ufffd'),'no replacement characters are emitted');
+});
+
+test('removing an empty category keeps remaining category and entry export IDs stable',()=>{
+ const budget=blankBudget('Team');
+ budget.name='Team Q4';
+ budget.period='2026-11';
+ budget.created=true;
+ budget.total=10000;
+ budget.categories[3].name='Active events';
+ budget.categories[3].amount=3000;
+ budget.categories.push({id:'7f31e2c4-5d0a-4a92-9f44-9b963d9a8c11',name:'Offsite',amount:1500,owner:'',glCode:''});
+ budget.expenses=[
+  {id:'EX0001',categoryId:budget.categories[3].id,description:'Venue deposit',amount:1200,status:'committed',date:'2026-11-10',history:['committed']},
+  {id:'EX0002',categoryId:'7f31e2c4-5d0a-4a92-9f44-9b963d9a8c11',description:'Catering',amount:450,status:'paid',date:'2026-11-12',history:['paid']},
+ ];
+ const before=folioSnapshot(budget,{id:'book-team',name:'Team book'});
+ const beforeCsv=unzipStored(folioTables(before));
+ const removed=budget.categories[1];
+ const afterBudget={...budget,categories:budget.categories.filter(c=>c.id!==removed.id)};
+ const after=folioSnapshot(afterBudget,{id:'book-team',name:'Team book'});
+ const afterCsv=unzipStored(folioTables(after));
+ const afterMd=folioMarkdown(after);
+
+ const beforeEvents=before.Nodes.find(n=>n.kind==='Category'&&n.name==='Active events');
+ const afterEvents=after.Nodes.find(n=>n.kind==='Category'&&n.name==='Active events');
+ assert.ok(beforeEvents&&afterEvents);
+ assert.equal(afterEvents.id,beforeEvents.id,'Active events keeps its category node ID after an earlier category is deleted');
+ assert.match(afterEvents.id,/^ND[A-Z0-9]{8}$/);
+ assert.equal(after.Entries[0].categoryId,before.Entries[0].categoryId,'Active events entry keeps the same categoryId');
+ assert.equal(after.Entries[0].categoryId,afterEvents.id);
+ assert.ok(afterCsv['Nodes.csv'].includes(`"${afterEvents.id}"`));
+ assert.ok(afterCsv['Entries.csv'].includes(`"EX0001","${after.Entries[0].projectId}","${afterEvents.id}"`));
+ assert.ok(afterMd.includes(`| ${afterEvents.id} | Active events |`));
+ assert.ok(!afterCsv['Nodes.csv'].includes(`"${removed.name}"`),'removed category is omitted from Nodes.csv');
+
+ for(const surviving of afterBudget.categories){
+  const prevNode=before.Nodes.find(n=>n.kind==='Category'&&n.name===surviving.name);
+  const nextNode=after.Nodes.find(n=>n.kind==='Category'&&n.name===surviving.name);
+  assert.equal(nextNode.id,prevNode.id,`surviving category ${surviving.name} keeps its export ID`);
+  assert.ok(beforeCsv['Nodes.csv'].includes(`"${prevNode.id}"`));
+  assert.ok(afterCsv['Nodes.csv'].includes(`"${nextNode.id}"`));
+ }
+ for(const kind of ['Budget','Income ledger']){
+  assert.equal(after.Nodes.find(n=>n.kind===kind).id,before.Nodes.find(n=>n.kind===kind).id,`${kind} node keeps its export ID`);
+ }
 });
 

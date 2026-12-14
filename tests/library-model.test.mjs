@@ -193,11 +193,14 @@ test("only Pro can edit custom export IDs; Free hides them without losing the se
   library = changeLibrary(library, edit);
   const customExport = () => folioSnapshot(activeBudget(library), library.books[0], library.profile.plan);
   const snapshot = customExport();
-  assert.equal(snapshot.Nodes.find(n => n.kind === "Category").id, "project:winter/custom:TRAVEL-01");
-  assert.ok(snapshot.Relationships.some(r => r.toId === "project:winter/custom:TRAVEL-01"));
-  assert.equal(snapshot.Nodes.find(n => n.kind === "Category").color, "#6d5750");
+  const categoryNode = snapshot.Nodes.find(n => n.kind === "Category");
+  assert.equal(categoryNode.customCode, "TRAVEL-01");
+  assert.ok(snapshot.Relationships.some(r => r.toId === categoryNode.id));
+  assert.equal(categoryNode.color, "#6d5750");
   library = changeLibrary(library, { type: "plan", plan: "Free" });
-  assert.notEqual(customExport().Nodes.find(n => n.kind === "Category").id, "project:winter/custom:TRAVEL-01");
+  const freeNode = customExport().Nodes.find(n => n.kind === "Category");
+  assert.equal(freeNode.id, categoryNode.id, "stable node references do not depend on plan");
+  assert.equal(freeNode.customCode, undefined, "Free exports hide Pro custom IDs without moving records");
   library = parseLibrary(serializeLibrary(library));
   library = changeLibrary(library, { type: "plan", plan: "Pro" });
   assert.deepEqual(customExport(), snapshot);
@@ -209,12 +212,13 @@ test("Pro category export preserves the finance code beside the custom ID in eve
   category.glCode = "007400";
   budget.customization = { ["category:" + category.id]: { code: "CUSTOM", color: "" } };
   const snapshot = folioSnapshot(budget, undefined, "Pro");
+  const budgetNode = snapshot.Nodes.find(node => node.kind === "Budget");
   const node = snapshot.Nodes.find(node => node.kind === "Category");
-  assert.equal(node.id, "project:coded/custom:CUSTOM");
+  assert.equal(node.customCode, "CUSTOM");
   assert.equal(node.code, "007400");
-  assert.match(folioMarkdown(snapshot), /project:coded\/custom:CUSTOM[\s\S]*?007400/);
-  assert.match(Buffer.from(folioTables(snapshot)).toString(), /"project:coded\/custom:CUSTOM"[^\r\n]*"007400"/);
-  assert.match(Buffer.from(folioWorkbook(snapshot)).toString(), /project:coded\/custom:CUSTOM[^\r\n]*?>007400<\/t>/);
+  assert.ok(folioMarkdown(snapshot).includes(`| ${node.id} | People |  | 007400 | CUSTOM |`));
+  assert.ok(Buffer.from(folioTables(snapshot)).toString().includes(`"${node.id}","${budgetNode.id}","Category","People","007400","CUSTOM"`));
+  assert.match(Buffer.from(folioWorkbook(snapshot)).toString(), /CUSTOM[\s\S]*?007400|007400[\s\S]*?CUSTOM/);
 });
 
 test("an old Markdown backup of the retained example restores as an independently editable project", () => {

@@ -1,4 +1,8 @@
 import { money, reportText, round, totals, validateBudget, incomeTotals, balanceProfile } from "./model.mjs";
+import { compactAgentContext, agentContextScopes } from "./agent-input-model.mjs";
+import { validateAndNormalizeAgentProposal, agentPolicyVersion } from "./agent-proposal-model.mjs";
+import { sha256Hex } from "./folio-export.mjs";
+import { getAgentProposal, listAgentProposals, proposalSummary, saveAgentProposal } from "./agent-proposal-store.mjs";
 
 /** @typedef {import('./model.mjs').Budget} Budget */
 /** @typedef {{json: object, text: string}} ToolResult */
@@ -9,7 +13,8 @@ const spendingProperties = {
   status: { type: "string", enum: ["planned", "committed", "paid"] },
   dateFrom: { type: "string", format: "date", description: "First date, inclusive (YYYY-MM-DD)." },
   dateTo: { type: "string", format: "date", description: "Last date, inclusive (YYYY-MM-DD)." },
-  limit: { type: "integer", minimum: 0, description: "Maximum entries in book order. Omit for all entries." },
+  limit: { type: "integer", minimum: 0, maximum: 100, default: 20, description: "Maximum entries in this page. Omit for 20." },
+  offset: { type: "integer", minimum: 0, default: 0, description: "Number of matching entries to skip for paging." },
 };
 
 const incomeProperties = {
@@ -18,7 +23,8 @@ const incomeProperties = {
   status: { type: "string", enum: ["expected", "received"] },
   dateFrom: { type: "string", format: "date", description: "First date, inclusive (YYYY-MM-DD)." },
   dateTo: { type: "string", format: "date", description: "Last date, inclusive (YYYY-MM-DD)." },
-  limit: { type: "integer", minimum: 0, description: "Maximum income entries in book order. Omit for all entries." },
+  limit: { type: "integer", minimum: 0, maximum: 100, default: 20, description: "Maximum income entries in this page. Omit for 20." },
+  offset: { type: "integer", minimum: 0, default: 0, description: "Number of matching income entries to skip for paging." },
 };
 
 function checkArgs(args, properties) {
@@ -26,8 +32,9 @@ function checkArgs(args, properties) {
     throw new TypeError("Tool input must be an object.");
   for (const [key, value] of Object.entries(args)) {
     if (!Object.hasOwn(properties, key)) throw new TypeError(`Unknown filter: ${key}.`);
-    if (key === "limit") {
-      if (!Number.isSafeInteger(value) || value < 0) throw new TypeError("Limit must be a non-negative integer.");
+    if (key === "limit" || key === "offset") {
+      if (!Number.isSafeInteger(value) || value < 0) throw new TypeError(`${key} must be a non-negative integer.`);
+      if (key === "limit" && value > 100) throw new TypeError("Limit must be 100 or fewer. Use offset pages for older entries.");
     } else if (typeof value !== "string") {
       throw new TypeError(`${key} must be text.`);
     } else if (key === "status" && properties.status?.enum && !properties.status.enum.includes(value)) {
@@ -89,8 +96,9 @@ export function createAiPortal(book) {
         (args.status === undefined || e.status === args.status) &&
         (args.dateFrom === undefined || e.date >= args.dateFrom) &&
         (args.dateTo === undefined || e.date <= args.dateTo),
-      ).slice(0, args.limit).map((e) => ({ category: budget.categories.find((c) => c.id === e.categoryId).name, description: e.description, amount: e.amount, status: e.status, date: e.date }));
-      return { json: { spending: rows }, text: rows.map((e) => `${e.date} · ${e.category} · ${e.description}: ${money(e.amount)} (${e.status}).`).join("\n") || "No matching spending entries." };
+      );
+      const offset=args.offset??0,paged=rows.slice(offset,offset+(args.limit??20)).map((e) => ({ category: budget.categories.find((c) => c.id === e.categoryId).name, description: e.description, amount: e.amount, status: e.status, date: e.date }));
+      return { json: { spending: paged, offset, returned: paged.length, totalMatches: rows.length }, text: paged.map((e) => `${e.date} · ${e.category} · ${e.description}: ${money(e.amount)} (${e.status}).`).join("\n") || "No matching spending entries." };
     }),
     tool("list_income", "Read my income", "Read income in book order. Filter by source, stream, status or inclusive dates. This does not change any income.", incomeProperties, (args) => {
       const rows = (budget.incomeEntries ?? []).filter((e) =>
@@ -99,8 +107,9 @@ export function createAiPortal(book) {
         (args.status === undefined || e.status === args.status) &&
         (args.dateFrom === undefined || e.date >= args.dateFrom) &&
         (args.dateTo === undefined || e.date <= args.dateTo),
-      ).slice(0, args.limit).map((e) => ({ source: e.source ?? "", stream: e.stream ?? "", description: e.description, amount: e.amount, status: e.status, date: e.date }));
-      return { json: { income: rows }, text: rows.map((e) => `${e.date} · ${e.source || e.stream || "Income"} · ${e.description}: ${money(e.amount)} (${e.status}).`).join("\n") || "No matching income entries." };
+      );
+      const offset=args.offset??0,paged=rows.slice(offset,offset+(args.limit??20)).map((e) => ({ source: e.source ?? "", stream: e.stream ?? "", description: e.description, amount: e.amount, status: e.status, date: e.date }));
+      return { json: { income: paged, offset, returned: paged.length, totalMatches: rows.length }, text: paged.map((e) => `${e.date} · ${e.source || e.stream || "Income"} · ${e.description}: ${money(e.amount)} (${e.status}).`).join("\n") || "No matching income entries." };
     }),
     tool("get_balance_profile", "Read my balance profile", "Read income, approved budget, expenditure, cash position and projected position as separate measures.", {}, () => {
       const balance = balanceProfile(budget);
@@ -132,11 +141,149 @@ export function buildAiReadyPack(book) {
   ].join("\n\n");
 }
 
+const proposalArgs = {
+  operations: { type: "array", maxItems: 50, description: "Structured proposal operations. They create a review artifact only." },
+  contextScope: { type: "string", enum: agentContextScopes, description: "Compact context scope used for the input hash. Defaults to summary." },
+  agent: { type: "string", maxLength: 80, description: "Agent or connector client name." },
+  model: { type: "string", maxLength: 120, description: "Model or agent version." },
+};
+function checkProposalArgs(args, allowed, required = []) {
+  if (!args || typeof args !== "object" || Array.isArray(args)) throw new TypeError("Tool input must be an object.");
+  for (const key of Object.keys(args)) if (!allowed.includes(key)) throw new TypeError(`Unknown proposal input: ${key}.`);
+  for (const key of required) if (args[key] === undefined) throw new TypeError(`${key} is required.`);
+  for (const key of ["contextScope", "agent", "model", "id", "vendor", "date", "currency", "paymentStatus", "notes"]) {
+    if (args[key] !== undefined && typeof args[key] !== "string") throw new TypeError(`${key} must be text.`);
+  }
+  if (args.contextScope !== undefined && !agentContextScopes.includes(args.contextScope)) throw new TypeError("Context scope must be summary, entries or notes.");
+  if (args.includeExpired !== undefined && typeof args.includeExpired !== "boolean") throw new TypeError("includeExpired must be true or false.");
+}
+function compactContextTool(book, notesAccess = true) {
+  const budget = structuredClone(book);
+  return {
+    name: "get_compact_book_context",
+    title: "Read compact board context",
+    description: "Read a token-efficient structured board context. Notes appear only when the connector token includes notes access and notes scope is requested.",
+    inputSchema: { type: "object", properties: { contextScope: { type: "string", enum: agentContextScopes } }, additionalProperties: false },
+    handler(args = {}) {
+      checkProposalArgs(args, ["contextScope"]);
+      const scope = args.contextScope ?? "summary";
+      if (scope === "notes" && !notesAccess) throw new RangeError("This MCP token does not include notes access.");
+      const context = compactAgentContext(budget, scope), text = JSON.stringify(context);
+      return { json: { context, bytes: new TextEncoder().encode(text).length, approximateTokens: Math.ceil(new TextEncoder().encode(text).length / 4) }, text };
+    },
+  };
+}
+
+function proposalTools(book, storage) {
+  validateBudget(book);
+  const budget = structuredClone(book);
+  const tool = (name, title, description, inputSchema, run) => ({
+    name, title, description, inputSchema,
+    handler(args = {}) { return run(args); },
+  });
+  const makeProposal = (args, operations) => {
+    checkProposalArgs(args, ["operations", "contextScope", "agent", "model"], ["operations"]);
+    if (!Array.isArray(operations) || !operations.length || operations.length > 50) throw new TypeError("Operations must be an array of 1 to 50 proposal operations.");
+    const operationBytes = new TextEncoder().encode(JSON.stringify(operations)).length;
+    if (operationBytes > 48_000) throw new RangeError("Proposal operations must stay below 48 KB.");
+    const scope = args.contextScope ?? "summary";
+    const context = compactAgentContext(budget, scope);
+    const inputHash = sha256Hex(JSON.stringify({ context, operations }));
+    const now = new Date().toISOString();
+    let proposal = validateAndNormalizeAgentProposal(budget, {
+      provider: String(args.agent ?? "mcp-agent"),
+      model: String(args.model ?? "external-agent"),
+      inputHash,
+      operations,
+    }, now);
+    proposal = { ...proposal, audit: [...proposal.audit, { at: now, actor: String(args.agent ?? "mcp-agent"), event: "mcp-proposal-received" }] };
+    if (!proposal.validation.valid) {
+      return {
+        json: { proposal: proposalSummary(proposal), validation: proposal.validation, stored: false, applied: false, writeToolsExposed: false },
+        text: `Proposal ${proposal.id} rejected by policy with ${proposal.validation.errors.length} errors. It was not stored or applied.`,
+      };
+    }
+    const summary = saveAgentProposal(storage, budget.id, proposal);
+    return {
+      json: { proposal: summary, validation: proposal.validation, stored: true, applied: false, writeToolsExposed: false },
+      text: `Proposal ${proposal.id} stored for user review. ${proposal.operations.length} operations; policy valid. Nothing was applied.`,
+    };
+  };
+  return [
+    tool("get_agent_capabilities", "Read agent capabilities", "Read the proposal-only AI boundary, token limits and explicitly absent write tools.", { type: "object", properties: {}, additionalProperties: false }, () => ({
+      json: {
+        policyVersion: agentPolicyVersion,
+        access: "read+propose",
+        proposalOnly: true,
+        writeToolsExposed: false,
+        forbiddenWrites: ["apply_proposal", "delete_records", "mark_paid", "mark_received", "auto_import", "direct_book_write"],
+        proposalTools: ["list_proposals", "get_proposal", "create_board_proposal", "create_receipt_draft"],
+        limits: { operationsPerProposal: 50, proposalBytes: 48000, entriesPerPage: 100, defaultEntriesPerPage: 20, connectorRequestBytes: 256000, compactContextTargetBytes: 12000, receiptUploadTargetBytes: 500000 },
+      },
+      text: "Fenu MCP access is read plus proposal creation only. Proposals require explicit in-app user review and application; no write, delete, paid, received, import-approval or apply tools are exposed.",
+    })),
+    tool("get_compact_book_context", "Read compact board context", "Read a token-efficient structured board context. Notes appear only in notes scope.", {
+      type: "object",
+      properties: { contextScope: { type: "string", enum: agentContextScopes } },
+      additionalProperties: false,
+    }, (args) => {
+      checkProposalArgs(args, ["contextScope"]);
+      const scope = args.contextScope ?? "summary", context = compactAgentContext(budget, scope), text = JSON.stringify(context);
+      return { json: { context, bytes: new TextEncoder().encode(text).length, approximateTokens: Math.ceil(new TextEncoder().encode(text).length / 4) }, text };
+    }),
+    tool("list_proposals", "List AI proposals", "List compact metadata for stored agent proposals. This does not apply them.", {
+      type: "object",
+      properties: { includeExpired: { type: "boolean" } },
+      additionalProperties: false,
+    }, (args) => {
+      checkProposalArgs(args, ["includeExpired"]);
+      const proposals = listAgentProposals(storage, budget.id).map(proposalSummary).filter(proposal => args.includeExpired || !proposal.expired);
+      return { json: { proposals }, text: proposals.map(proposal => `${proposal.id}: ${proposal.operationCount} operations · ${proposal.reviewState} · ${proposal.valid ? "policy valid" : `${proposal.errorCount} errors`}`).join("\n") || "No stored proposals." };
+    }),
+    tool("get_proposal", "Read one AI proposal", "Read one stored proposal for inspection. This does not approve or apply it.", {
+      type: "object",
+      properties: { id: { type: "string", maxLength: 32 } },
+      required: ["id"],
+      additionalProperties: false,
+    }, (args) => {
+      checkProposalArgs(args, ["id"], ["id"]);
+      const proposal = getAgentProposal(storage, budget.id, args.id);
+      if (!proposal) throw new RangeError("No stored proposal has that ID.");
+      return { json: { proposal }, text: JSON.stringify(proposal, null, 2) };
+    }),
+    tool("create_board_proposal", "Propose board changes", "Validate and store a board proposal for explicit user review. It never writes or applies financial records.", {
+      type: "object", properties: proposalArgs, required: ["operations"], additionalProperties: false,
+    }, (args) => makeProposal(args, args.operations)),
+    tool("create_receipt_draft", "Propose a receipt extraction draft", "Validate and store one receipt extraction draft. It cannot create a paid expense or attach a receipt by itself.", {
+      type: "object",
+      properties: {
+        vendor: { type: "string" }, date: { type: "string", format: "date" }, total: { type: "number" }, currency: { type: "string", enum: ["USD"] },
+        tax: { type: "number" }, lineItems: { type: "array" }, paymentStatus: { type: "string", enum: ["unknown"] }, confidence: { type: "number", minimum: 0, maximum: 1 },
+        evidenceSpans: { type: "array" }, notes: { type: "string" }, agent: { type: "string" }, model: { type: "string" }, contextScope: { type: "string", enum: agentContextScopes },
+      },
+      required: ["vendor", "date", "total", "confidence"],
+      additionalProperties: false,
+    }, (args) => {
+      checkProposalArgs(args, ["vendor", "date", "total", "currency", "tax", "lineItems", "paymentStatus", "confidence", "evidenceSpans", "notes", "agent", "model", "contextScope"], ["vendor", "date", "total", "confidence"]);
+      const operation = {
+        type: "createReceiptExtractionDraft", vendor: args.vendor, date: args.date, total: args.total, currency: args.currency ?? "USD",
+        ...(args.tax !== undefined ? { tax: args.tax } : {}), ...(args.lineItems !== undefined ? { lineItems: args.lineItems } : {}),
+        paymentStatus: args.paymentStatus ?? "unknown", confidence: args.confidence,
+        ...(args.evidenceSpans !== undefined ? { evidenceSpans: args.evidenceSpans } : {}), ...(args.notes !== undefined ? { notes: args.notes } : {}),
+      };
+      return makeProposal({ operations: [operation], contextScope: args.contextScope, agent: args.agent, model: args.model }, [operation]);
+    }),
+  ];
+}
+
 /** MCP-shaped local adapter. Invalid calls throw TypeError or RangeError.
  * @param {Budget} book
  */
-export function createMcpAdapter(book) {
-  const tools = createAiPortal(book);
+export function createMcpAdapter(book, options = {}) {
+  const notesAccess = options.notesAccess ?? true;
+  const readTools = createAiPortal(book).filter((tool) => notesAccess || tool.name !== "get_report");
+  const proposals = options.proposalAccess ? proposalTools(book, options.storage).filter((tool) => tool.name !== "get_compact_book_context") : [];
+  const tools = [...readTools, compactContextTool(book, notesAccess), ...proposals];
   return {
     listTools: () => tools.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema: structuredClone(inputSchema) })),
     callTool(name, args = {}) {

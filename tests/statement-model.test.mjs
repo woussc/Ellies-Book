@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import {
   blankBudget,
   totals,
+  balanceProfile,
   serializeBook,
   parseBook,
 } from "../app/book/model.mjs";
+import { folioSnapshot } from "../app/book/folio-export.mjs";
 import {
   emptyLibrary,
   changeLibrary,
@@ -78,6 +80,15 @@ test('money-in left out as non-income does not duplicate-block an income copy',(
   ['left','Money in left out. Count it as income only after checking that it is not a refund or transfer.'],
   ['ready','New Received income entry.'],
  ]);
+});
+
+test("a multi-row import allocates distinct compact entry IDs without rescanning history", () => {
+  const next = applyStatement(setup(), request([
+    row({ id: "row-a", sourceId: "a".repeat(64) + ":1" }),
+    row({ id: "row-b", sourceId: "b".repeat(64) + ":1", amount: 87 }),
+  ]));
+  const ids = project(next).expenses.map((entry) => entry.id);
+  assert.deepEqual(ids, ["EX0001", "EX0002"]);
 });
 
 test("renaming a legacy period after import does not orphan undo references", () => {
@@ -439,6 +450,288 @@ test("a repeating match changes the imported occurrence only, including after pe
   );
   assert.equal(project(undone).expenses[0].status, "planned");
 });
+test("partial payment matches a Committed bill, keeps the remainder open, and supports chained settlement and undo", () => {
+  const l = setup("Household"),
+    b = project(l);
+  b.expenses = [
+    {
+      id: "electric",
+      categoryId: "bills",
+      description: "Electric bill",
+      amount: 30,
+      status: "committed",
+      history: ["planned", "committed"],
+      date: "2026-11-05",
+      notes: "Keep [[meter]]",
+    },
+  ];
+  const before = totals(b);
+  const partialRow = row({
+    description: "Electric bill",
+    amount: 10,
+    date: "2026-11-05",
+    categoryId: "",
+    decision: "match",
+    matchId: "electric",
+    matchProjectId: b.id,
+    matchPeriod: b.period,
+  });
+  const req1 = request([partialRow], { id: "partial-1" });
+  const rev1 = reviewStatement(l, req1)[0];
+  assert.equal(rev1.state, "ready");
+  assert.equal(rev1.candidates[0].exactAmount, false);
+  assert.equal(rev1.candidates[0].partialAmount, true);
+  assert.match(rev1.reason, /\$10\.00 Paid.*\$20\.00 stays Committed/);
+
+  const after1 = parseLibrary(serializeLibrary(applyStatement(l, req1)));
+  const p1 = project(after1);
+  assert.equal(p1.expenses.length, 2);
+  const openBill = p1.expenses.find((e) => e.id === "electric");
+  const paidPart = p1.expenses.find((e) => e.id !== "electric");
+  assert.equal(openBill.amount, 20);
+  assert.equal(openBill.status, "committed");
+  assert.equal(openBill.notes, "Keep [[meter]]");
+  assert.equal(paidPart.amount, 10);
+  assert.equal(paidPart.status, "paid");
+  assert.equal(paidPart.categoryId, "bills");
+  assert.deepEqual(paidPart.history, ["planned", "committed", "paid"]);
+  assert.equal(totals(p1).spent, 10);
+  assert.equal(totals(p1).committed, 20);
+  assert.equal(totals(p1).left, before.left);
+  assert.equal(totals(p1).forecast, before.forecast);
+  assert.deepEqual(parseBook(serializeBook(p1)), p1);
+
+  // Editing the remaining open bill protects against partial undo.
+  const edited = parseLibrary(serializeLibrary(after1));
+  project(edited).expenses.find((e) => e.id === "electric").notes = "Changed";
+  assert.throws(
+    () => undoStatement(edited, b.id, "partial-1"),
+    /edited/,
+  );
+
+  // Second batch settles the remaining $20 balance.
+  const req2 = request(
+    [
+      row({
+        id: "row-2",
+        sourceId: "b".repeat(64) + ":2",
+        description: "Electric bill",
+        amount: 20,
+        date: "2026-11-06",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+    ],
+    { id: "partial-2" },
+  );
+  const after2 = parseLibrary(serializeLibrary(applyStatement(after1, req2)));
+  const p2 = project(after2);
+  assert.equal(p2.expenses.length, 2);
+  assert.equal(totals(p2).spent, 30);
+  assert.equal(totals(p2).committed, 0);
+  assert.equal(totals(p2).left, before.left);
+  assert.equal(totals(p2).forecast, before.forecast);
+
+  // Batch 1 cannot undo while batch 2 depends on the same bill.
+  assert.throws(
+    () => undoStatement(after2, b.id, "partial-1"),
+    /later import/,
+  );
+  const undone2 = undoStatement(after2, b.id, "partial-2");
+  assert.equal(
+    project(undone2).expenses.find((e) => e.id === "electric").amount,
+    20,
+  );
+  const undone1 = undoStatement(undone2, b.id, "partial-1");
+  assert.deepEqual(project(undone1).expenses, b.expenses);
+  assert.deepEqual(totals(project(undone1)), before);
+});
+
+test("overpayment and partial Paid-link are still rejected", () => {
+  const l = setup("Household"),
+    b = project(l);
+  b.expenses = [
+    {
+      id: "open-bill",
+      categoryId: "bills",
+      description: "Electric bill",
+      amount: 30,
+      status: "committed",
+      history: ["committed"],
+      date: "2026-11-05",
+      notes: "",
+    },
+    {
+      id: "paid-bill",
+      categoryId: "bills",
+      description: "Water bill",
+      amount: 30,
+      status: "paid",
+      history: ["paid"],
+      date: "2026-11-05",
+      notes: "",
+    },
+  ];
+  const overReq = request([
+    row({
+      description: "Electric bill",
+      amount: 40,
+      decision: "match",
+      matchId: "open-bill",
+      matchProjectId: b.id,
+      matchPeriod: b.period,
+    }),
+  ]);
+  const overRev = reviewStatement(l, overReq)[0];
+  assert.equal(overRev.state, "needs");
+  assert.equal(overRev.candidates[0].partialAmount, false);
+  assert.throws(() => applyStatement(l, overReq));
+
+  const partialLinkReq = request([
+    row({
+      description: "Water bill",
+      amount: 10,
+      decision: "link",
+      matchId: "paid-bill",
+      matchProjectId: b.id,
+      matchPeriod: b.period,
+    }),
+  ]);
+  const linkRev = reviewStatement(l, partialLinkReq)[0];
+  assert.equal(linkRev.state, "needs");
+  assert.equal(linkRev.candidates[0].partialAmount, false);
+  assert.throws(() => applyStatement(l, partialLinkReq));
+});
+
+test("multiple installments in one statement can settle or partially pay one bill, reject excess, and undo cleanly", () => {
+  const l = setup("Household"),
+    b = project(l);
+  b.expenses = [
+    {
+      id: "electric",
+      categoryId: "bills",
+      description: "Electric bill",
+      amount: 30,
+      status: "committed",
+      history: ["committed"],
+      date: "2026-11-05",
+      notes: "Installment bill",
+    },
+  ];
+  const before = totals(b);
+
+  // Two installments summing to $30 settle the bill in one batch.
+  const settleReq = request(
+    [
+      row({
+        id: "r1",
+        sourceId: "a".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 10,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+      row({
+        id: "r2",
+        sourceId: "a".repeat(64) + ":2",
+        description: "Electric bill",
+        amount: 20,
+        date: "2026-11-08",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+    ],
+    { id: "settle-batch" },
+  );
+  assert.deepEqual(
+    reviewStatement(l, settleReq).map((r) => r.state),
+    ["ready", "ready"],
+  );
+  const settled = parseLibrary(serializeLibrary(applyStatement(l, settleReq)));
+  assert.equal(project(settled).expenses.length, 2);
+  assert.equal(totals(project(settled)).spent, 30);
+  assert.equal(totals(project(settled)).committed, 0);
+  assert.equal(totals(project(settled)).left, before.left);
+  const undoneSettled = undoStatement(settled, b.id, "settle-batch");
+  assert.deepEqual(project(undoneSettled).expenses, b.expenses);
+  assert.deepEqual(totals(project(undoneSettled)), before);
+
+  // Two installments exceeding $30 are rejected.
+  const excessReq = request(
+    [
+      row({
+        id: "e1",
+        sourceId: "c".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 20,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+      row({
+        id: "e2",
+        sourceId: "c".repeat(64) + ":2",
+        description: "Electric bill",
+        amount: 20,
+        date: "2026-11-06",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+    ],
+    { id: "excess-batch" },
+  );
+  assert.deepEqual(
+    reviewStatement(l, excessReq).map((r) => r.state),
+    ["needs", "needs"],
+  );
+  assert.throws(() => applyStatement(l, excessReq));
+
+  // Identical rows from overlapping screenshots targeting the same bill need separate confirmation.
+  const dupCopyReq = request(
+    [
+      row({
+        id: "d1",
+        sourceId: "d".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 10,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+      row({
+        id: "d2",
+        sourceId: "e".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 10,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "electric",
+        matchProjectId: b.id,
+        matchPeriod: b.period,
+      }),
+    ],
+    { id: "dup-copy-batch" },
+  );
+  assert.deepEqual(
+    reviewStatement(l, dupCopyReq).map((r) => r.state),
+    ["needs", "needs"],
+  );
+  assert.throws(() => applyStatement(l, dupCopyReq));
+});
+
 test('reviewed money-in rows import as received income and undo removes only that income', () => {
   const incomeRow = row({
     id: "income-row",
@@ -474,4 +767,247 @@ test('money-in rows require an explicit income choice and duplicate-looking inco
   const duplicate = { ...base, id: "duplicate", sourceId: "e".repeat(64) + ":2", decision: "income" };
   assert.equal(reviewStatement(imported, request([duplicate], { id: "second" }))[0].state, "needs");
   assert.equal(reviewStatement(imported, request([{ ...duplicate, separate: true }], { id: "second" }))[0].state, "ready");
+});
+
+test("partial payment money check preserves cent-exact totals, balance profile, audit export, compact IDs, and undo", () => {
+  // 1. Committed bill cent-exact partial ($10.01 on $30.00) with income entries + audit snapshot
+  const l1 = setup("Household"),
+    b1 = project(l1);
+  b1.incomeEntries = [
+    {
+      id: "IN0001",
+      description: "Salary",
+      source: "Acme",
+      amount: 2000,
+      status: "received",
+      history: ["received"],
+      date: "2026-11-01",
+      notes: "",
+    },
+    {
+      id: "IN0002",
+      description: "Bonus",
+      source: "Acme",
+      amount: 500,
+      status: "expected",
+      history: ["expected"],
+      date: "2026-11-20",
+      notes: "",
+    },
+  ];
+  b1.expenses = [
+    {
+      id: "EX0001",
+      categoryId: "bills",
+      description: "Electric bill",
+      amount: 30,
+      status: "committed",
+      history: ["committed"],
+      date: "2026-11-05",
+      notes: "",
+    },
+  ];
+  const t0 = totals(b1),
+    bal0 = balanceProfile(b1);
+  const req1 = request(
+    [
+      row({
+        description: "Electric bill",
+        amount: 10.01,
+        date: "2026-11-05",
+        categoryId: "",
+        decision: "match",
+        matchId: "EX0001",
+        matchProjectId: b1.id,
+        matchPeriod: b1.period,
+      }),
+    ],
+    { id: "mc-1" },
+  );
+  const after1 = parseLibrary(serializeLibrary(applyStatement(l1, req1)));
+  const p1 = project(after1),
+    t1 = totals(p1),
+    bal1 = balanceProfile(p1);
+  assert.equal(t1.spent, 10.01);
+  assert.equal(t1.committed, 19.99);
+  assert.equal(bal1.plannedSpend, 0);
+  assert.equal(t1.forecast, t0.forecast);
+  assert.equal(t1.left, t0.left);
+  assert.equal(bal1.paidSpend, 10.01);
+  assert.equal(bal1.committedSpend, 19.99);
+  assert.equal(bal1.budgetRoom, bal0.budgetRoom);
+  assert.equal(bal1.cashPosition, 1989.99);
+  assert.equal(bal1.projectedPosition, bal0.projectedPosition);
+  assert.equal(p1.expenses.find((e) => e.id !== "EX0001").id, "EX0002");
+  const snap = folioSnapshot(p1, after1.books[0]);
+  const balMap = Object.fromEntries(
+    snap.Balance.map((entry) => [entry.metric, entry.valueCents]),
+  );
+  assert.equal(balMap["Paid expenditure"], 1001);
+  assert.equal(balMap["Committed expenditure"], 1999);
+  assert.equal(balMap["Budget room"], 97000);
+  assert.equal(balMap["Cash position"], 198999);
+  assert.equal(balMap["Projected position"], 247000);
+  assert.equal(snap.Reconciliation.length, 1);
+  assert.equal(snap.Reconciliation[0].amountCents, 1001);
+  assert.equal(snap.Reconciliation[0].beforeStage, "committed");
+  assert.equal(snap.Reconciliation[0].afterStage, "paid");
+  const undone1 = undoStatement(after1, b1.id, "mc-1");
+  assert.deepEqual(totals(project(undone1)), t0);
+  assert.deepEqual(balanceProfile(project(undone1)), bal0);
+
+  // 2. Planned bill partial ($10.00 on $30.00 Planned)
+  const l2 = setup("Household"),
+    b2 = project(l2);
+  b2.expenses = [
+    {
+      id: "EX0001",
+      categoryId: "bills",
+      description: "Electric bill",
+      amount: 30,
+      status: "planned",
+      history: ["planned"],
+      date: "2026-11-05",
+      notes: "",
+    },
+  ];
+  const pt0 = totals(b2),
+    pbal0 = balanceProfile(b2);
+  const after2 = applyStatement(
+    l2,
+    request(
+      [
+        row({
+          description: "Electric bill",
+          amount: 10,
+          date: "2026-11-05",
+          categoryId: "",
+          decision: "match",
+          matchId: "EX0001",
+          matchProjectId: b2.id,
+          matchPeriod: b2.period,
+        }),
+      ],
+      { id: "mc-2" },
+    ),
+  );
+  assert.equal(totals(project(after2)).spent, 10);
+  assert.equal(balanceProfile(project(after2)).plannedSpend, 20);
+  assert.equal(totals(project(after2)).forecast, pt0.forecast);
+  assert.equal(totals(project(after2)).left, pt0.left - 10);
+  assert.equal(balanceProfile(project(after2)).budgetRoom, pbal0.budgetRoom - 10);
+  assert.equal(
+    balanceProfile(project(after2)).projectedPosition,
+    pbal0.projectedPosition,
+  );
+  assert.deepEqual(totals(project(undoStatement(after2, b2.id, "mc-2"))), pt0);
+
+  // 3. 3-way cent-exact installment settlement ($33.33 + $33.33 + $33.34 = $100.00)
+  const l3 = setup("Household"),
+    b3 = project(l3);
+  b3.expenses = [
+    {
+      id: "EX0001",
+      categoryId: "bills",
+      description: "Electric bill",
+      amount: 100,
+      status: "committed",
+      history: ["committed"],
+      date: "2026-11-05",
+      notes: "",
+    },
+  ];
+  const st0 = totals(b3);
+  const req3 = request(
+    [
+      row({
+        id: "i1",
+        sourceId: "a".repeat(64) + ":1",
+        description: "Electric bill",
+        amount: 33.33,
+        date: "2026-11-05",
+        decision: "match",
+        matchId: "EX0001",
+        matchProjectId: b3.id,
+        matchPeriod: b3.period,
+      }),
+      row({
+        id: "i2",
+        sourceId: "a".repeat(64) + ":2",
+        description: "Electric bill",
+        amount: 33.33,
+        date: "2026-11-06",
+        decision: "match",
+        matchId: "EX0001",
+        matchProjectId: b3.id,
+        matchPeriod: b3.period,
+      }),
+      row({
+        id: "i3",
+        sourceId: "a".repeat(64) + ":3",
+        description: "Electric bill",
+        amount: 33.34,
+        date: "2026-11-07",
+        decision: "match",
+        matchId: "EX0001",
+        matchProjectId: b3.id,
+        matchPeriod: b3.period,
+      }),
+    ],
+    { id: "mc-3" },
+  );
+  const after3 = parseLibrary(serializeLibrary(applyStatement(l3, req3)));
+  assert.equal(project(after3).expenses.length, 3);
+  assert.deepEqual(
+    project(after3)
+      .expenses.map((e) => e.id)
+      .sort(),
+    ["EX0001", "EX0002", "EX0003"],
+  );
+  assert.equal(totals(project(after3)).spent, 100);
+  assert.equal(totals(project(after3)).committed, 0);
+  assert.equal(totals(project(after3)).left, st0.left);
+  const undone3 = undoStatement(after3, b3.id, "mc-3");
+  assert.equal(project(undone3).expenses.length, 1);
+  assert.equal(project(undone3).expenses[0].amount, 100);
+  assert.deepEqual(totals(project(undone3)), st0);
+
+  // 4. Over-budget partial preserves Over-by shortfall
+  const l4 = setup("Household"),
+    b4 = project(l4);
+  b4.expenses = [
+    {
+      id: "EX0001",
+      categoryId: "bills",
+      description: "Electric bill",
+      amount: 1500,
+      status: "committed",
+      history: ["committed"],
+      date: "2026-11-05",
+      notes: "",
+    },
+  ];
+  assert.equal(totals(b4).left, -500);
+  const after4 = applyStatement(
+    l4,
+    request(
+      [
+        row({
+          description: "Electric bill",
+          amount: 10,
+          date: "2026-11-05",
+          categoryId: "",
+          decision: "match",
+          matchId: "EX0001",
+          matchProjectId: b4.id,
+          matchPeriod: b4.period,
+        }),
+      ],
+      { id: "mc-4" },
+    ),
+  );
+  assert.equal(totals(project(after4)).spent, 10);
+  assert.equal(totals(project(after4)).committed, 1490);
+  assert.equal(totals(project(after4)).left, -500);
+  assert.equal(totals(project(after4)).forecast, 1500);
 });

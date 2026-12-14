@@ -7,6 +7,8 @@ import type {Budget, Expense} from './model.mjs';
 import {MAX_RECEIPTS, entryReceiptHistory, earlierEntryStages, type ReceiptAsset} from './receipt-model.mjs';
 import {checkReceiptBytes, type LocalReceipt} from './receipt-files.mjs';
 import {prepareReceipt, readReceipt} from './receipt-storage';
+import ReceiptAiScanPanel from './receipt-ai-scan';
+import type {ReceiptExtraction} from './receipt-ai-model.mjs';
 import './receipt-photos.css';
 
 export type ReceiptDraft = {ids: string[]; assets: LocalReceipt[]};
@@ -141,19 +143,20 @@ export function ReceiptEntryDetail({budget, entry, onEdit, children}: {budget: B
    </div>
  </div>;
 }
-export default function ReceiptEditor({budget, entryId, value, onChange, onBusy}: {budget: Budget; entryId?: string; value: ReceiptDraft; onChange: (value: ReceiptDraft) => void; onBusy: (busy: boolean) => void}) {
+export default function ReceiptEditor({budget, entryId, value, onChange, onBusy, onAutofill}: {budget: Budget; entryId?: string; value: ReceiptDraft; onChange: (value: ReceiptDraft) => void; onBusy: (busy: boolean) => void; onAutofill?: (scan: ReceiptExtraction) => void}) {
  const picker = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null), alive = useRef(true);
- const [source, setSource] = useState(false), [pending, setPending] = useState<LocalReceipt | null>(null), [preparing, setPreparing] = useState(false), [error, setError] = useState('');
+ const [source, setSource] = useState(false), [pending, setPending] = useState<LocalReceipt | null>(null), [preparing, setPreparing] = useState(false), [scanBusy, setScanBusy] = useState(false), [error, setError] = useState('');
  const [removing, setRemoving] = useState<string | null>(null);
  useEffect(() => {alive.current = true; return () => {alive.current = false;};}, []);
+ useEffect(() => {onBusy(preparing || scanBusy);}, [preparing, scanBusy, onBusy]);
  const choose = (capture = false) => {setSource(false); (capture ? camera : picker).current?.click();};
  const add = () => {if (window.matchMedia('(max-width: 640px)').matches) setSource(true); else choose();};
  async function selected(file?: File) {
    if (!file) return;
-   setError(''); setPreparing(true); onBusy(true);
+   setError(''); setPreparing(true);
    try {const photo = await prepareReceipt(file); if (alive.current) setPending(photo);}
    catch (error) {if (alive.current) setError(error instanceof Error ? error.message : 'Could not open this photo. Try another.');}
-   finally {if (alive.current) {setPreparing(false); onBusy(false);}}
+   finally {if (alive.current) setPreparing(false);}
  }
  return <section className="receipt-section" aria-label="Receipt photos">
    <div className="receipt-heading"><h3>Receipt photos <span>(optional)</span></h3><span>{value.ids.length} / {MAX_RECEIPTS}</span></div>
@@ -166,14 +169,14 @@ export default function ReceiptEditor({budget, entryId, value, onChange, onBusy}
      </PhotoCard> : null;
    })}
    {removing && <div className="receipt-remove" role="group" aria-label="Remove photo confirmation"><p>This photo will stay in the entry’s history after you save. An unsaved photo is just discarded.</p><div className="receipt-actions"><button type="button" className="outline-button" onClick={() => setRemoving(null)}>Keep photo</button><button type="button" className="outline-button" onClick={() => {onChange({ids: value.ids.filter(id => id !== removing), assets: value.assets.filter(a => a.meta.id !== removing)}); setRemoving(null);}}>Yes, remove photo</button></div></div>}
-   <button type="button" className="outline-button receipt-add" onClick={add} disabled={preparing || value.ids.length >= MAX_RECEIPTS}><ReceiptGlyph kind="plus"/>{preparing ? 'Preparing photo…' : 'Add photo'}</button>
+   <button type="button" className="outline-button receipt-add" onClick={add} disabled={preparing || scanBusy || value.ids.length >= MAX_RECEIPTS}><ReceiptGlyph kind="plus"/>{preparing ? 'Preparing photo…' : 'Add photo'}</button>
    <p className="hint">{value.ids.length >= MAX_RECEIPTS ? 'Five photos per entry. Remove one before adding another.' : 'Up to 5 photos · 15 MB each · JPEG, PNG or WebP. HEIC where supported.'}</p>
    {!!value.assets.length && <p role="status">Not saved yet. Save the entry to keep your photos.</p>}
    {error && <p className="error" role="alert">{error}</p>}
    <input ref={picker} hidden type="file" aria-label="Choose receipt photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={e => {void selected(e.target.files?.[0]); e.target.value = '';}}/>
    <input ref={camera} hidden type="file" aria-label="Take receipt photo" accept="image/*" capture="environment" onChange={e => {void selected(e.target.files?.[0]); e.target.value = '';}}/>
    {source && <PhotoDialog title="Add a receipt photo" onClose={() => setSource(false)}><LocalOnly/><div className="receipt-source-actions"><button type="button" className="primary" onClick={() => choose(true)}>Take photo</button><button type="button" className="outline-button" onClick={() => choose()}>Choose from photos</button></div><p className="hint">Camera unavailable or permission denied? Choose from photos instead. Nothing changes until you save.</p></PhotoDialog>}
-   {pending && <PhotoViewer key={pending.meta.id} meta={pending.meta} local={pending.blob} onClose={() => setPending(null)} actions={<>{error && <p className="error" role="alert">{error}</p>}<div className="receipt-actions receipt-preview-actions"><button type="button" className="outline-button" disabled={preparing} onClick={() => choose()}>{preparing ? 'Preparing photo…' : 'Choose another'}</button><button type="button" className="primary" disabled={preparing || value.ids.length >= MAX_RECEIPTS} onClick={() => {onChange({ids: [...value.ids, pending.meta.id], assets: [...value.assets, pending]}); setError('');setPending(null);}}>Use photo</button></div></>}/>}
+   {pending && <PhotoViewer key={pending.meta.id} meta={pending.meta} local={pending.blob} onClose={() => setPending(null)} actions={<>{error && <p className="error" role="alert">{error}</p>}<ReceiptAiScanPanel receipt={pending} disabled={preparing} onBusy={setScanBusy} onApply={scan => onAutofill?.(scan)}/><div className="receipt-actions receipt-preview-actions"><button type="button" className="outline-button" disabled={preparing || scanBusy} onClick={() => choose()}>{preparing ? 'Preparing photo…' : 'Choose another'}</button><button type="button" className="primary" disabled={preparing || scanBusy || value.ids.length >= MAX_RECEIPTS} onClick={() => {onChange({ids: [...value.ids, pending.meta.id], assets: [...value.assets, pending]}); setError('');setPending(null);}}>Use photo</button></div></>}/>}
    {entryId && <ReceiptHistory budget={budget} entryId={entryId} ids={value.ids} restore={id => onChange({...value, ids: [...value.ids, id]})}/>}
  </section>;
 }

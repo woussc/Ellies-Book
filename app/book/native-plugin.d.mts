@@ -3,13 +3,17 @@ export declare const FenuNative: {
   setBadge(options: { count: number }): Promise<{ granted: boolean }>;
   startLiveActivity(options: { json: string }): Promise<{ id: string; updated: boolean }>;
   stopLiveActivity(): Promise<{ stopped: boolean }>;
-  startMcp(options: { allowLan: boolean }): Promise<{
+  startMcp(options: { allowLan: boolean; allowProposals?: boolean; allowNotes?: boolean }): Promise<{
     running: boolean;
     allowLan: boolean;
     port: number;
     host: string;
     url: string;
     token: string;
+    tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
+    allowProposals: boolean;
+    allowNotes: boolean;
+    tokenExpiresAt: string;
   }>;
   stopMcp(): Promise<{
     running: boolean;
@@ -18,6 +22,10 @@ export declare const FenuNative: {
     host: string;
     url: string;
     token: string;
+    tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
+    allowProposals: boolean;
+    allowNotes: boolean;
+    tokenExpiresAt: string;
   }>;
   getMcpStatus(): Promise<{
     running: boolean;
@@ -26,7 +34,15 @@ export declare const FenuNative: {
     host: string;
     url: string;
     token: string;
+    tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
+    allowProposals: boolean;
+    allowNotes: boolean;
+    tokenExpiresAt: string;
   }>;
+  aiRequest(options: { url: string; method: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: string }>;
+  saveSecret(options: { account: string; secret: string }): Promise<void>;
+  readSecret(options: { account: string }): Promise<{ secret: string }>;
+  deleteSecret(options: { account: string }): Promise<void>;
   getCapabilities(): Promise<{
     secureKeychain: boolean;
     widgets: boolean;

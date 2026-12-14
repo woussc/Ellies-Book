@@ -1,0 +1,11 @@
+export function validLedgerId(value: unknown): boolean;
+export function ledgerBaseId(type: string, id: unknown): string;
+export function uniqueLedgerId(type: string, id: unknown, used?: Set<string>): string;
+export function ledgerResolver(type: string, ids: unknown[]): (value: unknown) => string;
+export function defaultIdAlignment(): {expensePrefix:string;incomePrefix:string;includePeriod:boolean;padding:number;separator:string};
+export function validateIdAlignment(value: unknown): boolean;
+export function normalizeIdAlignment(value: unknown): {expensePrefix:string;incomePrefix:string;includePeriod:boolean;padding:number;separator:string};
+export function formatLedgerId(type: string, sequence: number, alignment?: unknown, period?: string): string;
+export function observedLedgerIds(type: string, record: unknown): string[];
+export function nextLedgerId(type: string, existingIds: unknown[], alignment?: unknown, period?: string): string;
+export type IdAlignment = {expensePrefix:string;incomePrefix:string;includePeriod:boolean;padding:number;separator:string};
