@@ -69,8 +69,8 @@ async function ocrReceipt(blob: Blob) {
   } finally { await worker?.terminate().catch(() => {}); }
 }
 
-export default function ReceiptAiScanPanel({ receipt, disabled, onBusy, onApply }: { receipt: LocalReceipt; disabled: boolean; onBusy: (busy: boolean) => void; onApply: (scan: ReceiptExtraction) => void }) {
-  const [open, setOpen] = useState(false);
+export default function ReceiptAiScanPanel({ receipt, disabled, onBusy, onApply, inline = false }: { receipt: LocalReceipt; disabled: boolean; onBusy: (busy: boolean) => void; onApply: (scan: ReceiptExtraction) => void; inline?: boolean }) {
+  const [open, setOpen] = useState(inline);
   const [profiles] = useState(() => loadAiProviderProfiles().filter((profile) => profile.visionEnabled));
   const [selectedId, setSelectedId] = useState(() => loadAiProviderProfiles().find((profile) => profile.visionEnabled)?.id ?? "");
   const selected = profiles.find((profile) => profile.id === selectedId) ?? profiles[0];
@@ -139,8 +139,8 @@ export default function ReceiptAiScanPanel({ receipt, disabled, onBusy, onApply 
 
   if (!open) return <button type="button" className="outline-button" disabled={disabled} onClick={() => setOpen(true)}>Scan receipt with AI</button>;
   return <section className="receipt-ai-scan" aria-labelledby="receipt-ai-scan-title">
-    <div className="receipt-ai-heading"><h3 id="receipt-ai-scan-title">AI receipt scan</h3><button type="button" className="text-button" disabled={scanning} onClick={() => {setOpen(false); setResult(null); setError("");}}>Close scan</button></div>
-    <p>Nothing is sent until you approve the exact payload. Using a scan only fills empty fields in this unsaved entry draft; it never saves the entry or changes its payment stage.</p>
+    <div className="receipt-ai-heading"><h3 id="receipt-ai-scan-title">AI receipt scan</h3>{!inline && <button type="button" className="text-button" disabled={scanning} onClick={() => {setOpen(false); setResult(null); setError("");}}>Close scan</button>}</div>
+    <p>Nothing is sent until you approve the exact payload. {inline ? "Using a scan sends the extracted fields to To check. It does not record the expense or change the stage you selected." : "Using a scan only fills empty fields in this unsaved entry draft; it never saves the entry or changes its payment stage."}</p>
     {prepareError && <p className="error" role="alert">{prepareError}</p>}
     {!prepareError && !prepared && <p role="status">Compressing the receipt on this device…</p>}
     {prepared && <>
@@ -179,7 +179,7 @@ export default function ReceiptAiScanPanel({ receipt, disabled, onBusy, onApply 
         {!!result.warnings.length && <ul className="receipt-ai-warnings">{result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
         {!!result.extraction.evidenceSpans.length && <details><summary>Evidence read from the receipt</summary><ul>{result.extraction.evidenceSpans.map((span, index) => <li key={index}>{span}</li>)}</ul></details>}
         <div className="receipt-actions">
-          <button type="button" className="primary" onClick={() => {onApply(result.extraction); setOpen(false); setResult(null);}}>Use scan in unsaved entry</button>
+          <button type="button" className="primary" disabled={disabled} onClick={() => {onApply(result.extraction); setOpen(inline); setResult(null);}}>{inline ? "Review receipt draft" : "Use scan in unsaved entry"}</button>
           <button type="button" className="outline-button" onClick={() => setResult(null)}>Discard scan</button>
         </div>
       </section>}

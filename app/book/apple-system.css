@@ -113,23 +113,26 @@ textarea:focus,
   position: sticky;
   top: 0;
   z-index: 50;
-  min-height: 64px;
-  padding: 10px 32px;
-  background: rgb(242 242 247 / 94%);
+  min-height: 72px;
+  padding: 8px max(24px, calc((100% - 1232px) / 2));
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--surface);
   border-bottom: 0.5px solid rgb(60 60 67 / 16%);
 }
 
-.product-topbar .brand,
-.product-topbar .nav-item,
-.app-shell .mobile-nav button {
-  border: 1px solid rgb(60 60 67 / 16%);
+.app-shell .product-topbar .brand,
+.app-shell .product-topbar .nav-item,
+.app-shell .mobile-nav button:not(.quick-add-launch) {
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: rgb(255 255 255 / 72%);
-  color: #3a3a3c;
-  box-shadow: 0 1px 1px rgb(0 0 0 / 4%);
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
 }
 
-.product-topbar .brand {
+.app-shell .product-topbar .brand {
+  padding-inline: 0;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -142,16 +145,23 @@ textarea:focus,
   font-weight: 500;
 }
 
-.product-topbar .nav-item.active,
-.app-shell .mobile-nav button.active {
-  background: #e5f2ff;
-  border-color: rgb(0 122 255 / 38%);
-  color: #0057d9;
+.app-shell .product-topbar .nav-item.active,
+.app-shell .mobile-nav button.active:not(.quick-add-launch) {
+  background: #e8ede3;
+  border-color: transparent;
+  color: #28352e;
 }
 
 .product-topbar .account-control {
+  margin-left: 0;
   color: var(--muted);
   font-weight: 500;
+}
+
+.app-shell .product-topbar .quick-add-launch:not(.quick-add-mobile) {
+  min-width: 48px;
+  width: 48px;
+  height: 48px;
 }
 
 .app-shell main {
@@ -454,7 +464,7 @@ textarea:focus,
   .app-shell.project-app-shell .mobile-nav {
     gap: 8px;
     padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-    background: rgb(247 247 248 / 96%);
+    background: var(--surface);
     border-top: 0.5px solid rgb(60 60 67 / 16%);
   }
 
@@ -467,6 +477,11 @@ textarea:focus,
 
   .app-shell .mobile-nav button.active {
     font-weight: 650;
+  }
+
+  .app-shell .mobile-nav button.active > svg {
+    background: none;
+    color: inherit;
   }
 
   .app-shell.project-app-shell .mobile-nav .quick-add-launch {
@@ -484,9 +499,8 @@ textarea:focus,
 
 @media (max-width: 640px) {
   .app-shell .product-topbar {
-    min-height: 60px;
-    padding: 8px 16px;
-    background: rgb(242 242 247 / 96%);
+    min-height: 56px;
+    padding: 4px 16px;
   }
 
   .product-topbar .brand {

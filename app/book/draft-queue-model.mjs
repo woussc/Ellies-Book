@@ -8,7 +8,11 @@ import { includesPeriodDate, periodId } from "./repeat-model.mjs";
 import { applyStatement, reviewStatement } from "./statement-model.mjs";
 
 const key = projectId => `ellies-book:draft-queue:v1:${projectId}`;
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const stable = value => JSON.stringify(value, (_key, item) =>
+  item && typeof item === "object" && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
+    : item);
+const same = (a, b) => stable(a) === stable(b);
 const destination = project => ({ projectId: project.id, period: periodId(project) });
 
 function projectOf(library) {
@@ -30,6 +34,13 @@ const appliedIds = project => new Set(project.events.filter(event => event.after
 export function listDrafts(storage, library) {
   const project = projectOf(library), applied = appliedIds(project);
   return read(storage, project.id).filter(draft => draft.period === periodId(project) && !applied.has(draft.id));
+}
+
+export function discardDraft(storage, library, draft) {
+  const project = projectOf(library);
+  const current = listDrafts(storage, library).find(item => item.id === draft.id);
+  if (!same(current, draft)) throw new Error("This draft changed. Reopen To check before discarding it.");
+  storage.setItem(key(project.id), JSON.stringify(read(storage, project.id).filter(item => item.id !== draft.id)));
 }
 
 export function stageDraft(storage, library, input) {

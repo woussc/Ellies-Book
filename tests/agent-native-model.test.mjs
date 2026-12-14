@@ -6,7 +6,7 @@ import { makeActivity, validActivityEvent } from "../app/book/activity-model.mjs
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
 import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-payment-model.mjs";
 import { entryProvenance } from "../app/book/provenance-model.mjs";
-import { stageDraft, listDrafts, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
+import { stageDraft, listDrafts, discardDraft, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
 import { applyStatement, undoStatement } from "../app/book/statement-model.mjs";
 import { nextPeriodId, openPeriod, periodId, saveRepeatingEntry } from "../app/book/repeat-model.mjs";
 
@@ -129,6 +129,24 @@ test("draft staging persists separately and approval is restricted to exactly th
   assert.deepEqual(activeBudget(restored).expenses.map(entry => entry.description), ["Printer", "Paper"]);
   assert.deepEqual(listDrafts(storage, restored).map(draft => draft.id), [a.id]);
   assert.throws(() => approveDrafts(restored, storage, review, [b.id], "Maya"), /changed|already/);
+});
+
+test("discard only removes the reviewed pending draft and cannot write to the ledger", () => {
+  const library = fixture(), storage = store(), original = serializeLibrary(library);
+  const a = stageDraft(storage, library, pasted("Cable")), b = stageDraft(storage, library, pasted("Paper"));
+  assert.throws(() => discardDraft(storage, library, {...a, createdAt: "changed"}), /changed/);
+  discardDraft(storage, library, a);
+  assert.throws(() => discardDraft(storage, library, a), /changed/);
+  assert.deepEqual(listDrafts(storage, library).map(draft => draft.id), [b.id]);
+  assert.equal(serializeLibrary(library), original);
+});
+
+test("draft review made before reloading a newly created project approves the same saved book", () => {
+  const library = fixture(), storage = store(), saved = parseLibrary(serializeLibrary(library));
+  const draft = stageDraft(storage, saved, pasted("Cable"));
+  const review = reviewDrafts(library, storage, [draft.id]);
+  const approved = approveDrafts(saved, storage, review, [draft.id], "Maya");
+  assert.ok(activeBudget(approved).expenses.some(entry => entry.description === "Cable"));
 });
 
 test("payments, pasted drafts and receipt drafts cannot book dates outside the open period", () => {

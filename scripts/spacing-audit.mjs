@@ -10,6 +10,11 @@ import {carryoverFixture} from './carryover-fixtures.mjs';
 import {newProjectActivity} from '../app/book/activity-model.mjs';
 import {setEntryReceipts} from '../app/book/receipt-model.mjs';
 import {receiptHash,createReceiptBackup} from '../app/book/receipt-files.mjs';
+if (process.argv.includes('--agent-native')) {
+ const {auditAgentNative} = await import('./agent-native-spacing.mjs');
+ await auditAgentNative();
+ process.exit(process.exitCode ?? 0);
+}
 const receiptBytes=await fs.readFile(new URL('../tests/fixtures/receipt-local.jpg',import.meta.url));
 const receiptBlob=new Blob([receiptBytes],{type:'image/jpeg'}),receiptSha=await receiptHash(receiptBlob);
 const root=process.env.SPACING_OUT||'artifacts/spacing';
@@ -420,8 +425,8 @@ for(const engine of engines){
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
    assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
-    const s=getComputedStyle(el);return parseFloat(s.borderTopWidth)>=1&&s.borderTopColor!=='transparent'&&s.borderTopColor!=='rgba(0, 0, 0, 0)';
-   })),'Navigation has visible outlines before hover or focus');
+    const s=getComputedStyle(el);return s.borderTopColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none';
+   })),'Workspace navigation is flat before hover or focus');
    if(w===768){
     const previous=lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'];
     await click('Edit layout');
@@ -802,7 +807,14 @@ for(const engine of engines){
     assert.match((await budget.locator('.signal-headline').innerText()).trim(),/^Over by\s+\$250\.00$/);
     assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
     assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
-    const editBorder=await p.locator('.signal-edit').evaluate(el=>getComputedStyle(el).borderTopColor);
+    const editBorder=await budget.evaluate(el=>{
+     const probe=document.createElement('span');
+     probe.style.color='var(--accent)';
+     el.append(probe);
+     const color=getComputedStyle(probe).color;
+     probe.remove();
+     return color;
+    });
     const routineControls=p.locator('.signal-card-heading,.folio-preview,.folio-grid-open-tail');
     assert.ok(await routineControls.evaluateAll((nodes,accent)=>nodes.every(el=>getComputedStyle(el).borderTopColor!==accent),editBorder),'Routine Board controls do not share the primary action outline');
     await snap('qa-over-budget',md,w);

@@ -186,9 +186,11 @@ export function StatementImportHistory({ book }: { book: Book }) {
 export default function StatementImport({
   book,
   onClose,
+  onStage,
 }: {
   book: Book;
   onClose: () => void;
+  onStage?: (request: StatementRequest) => Promise<void>;
 }) {
   const { budget, library } = book,
     accounts = statementAccounts(library, budget.id);
@@ -472,6 +474,11 @@ export default function StatementImport({
     setBusy(true);
     setError("");
     try {
+      if (onStage) {
+        await onStage({ ...request, rows: request.rows.map((row, index) =>
+          review[index].state === "ready" ? row : { ...row, decision: "skip" }) });
+        return;
+      }
       const next = await book.importStatement(request),
         p =
           next.books
@@ -1440,7 +1447,7 @@ export default function StatementImport({
             >
               {busy
                 ? "Saving together…"
-                : `Confirm ${plural(counts.ready, "transaction", "transactions")}`}
+                : onStage ? "Review statement draft" : `Confirm ${plural(counts.ready, "transaction", "transactions")}`}
             </button>
           </div>
         </>

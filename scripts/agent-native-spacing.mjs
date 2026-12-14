@@ -1,0 +1,134 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { blankBudget } from "../app/book/model.mjs";
+import { activeBudget, changeLibrary, emptyLibrary, serializeLibrary } from "../app/book/library-model.mjs";
+import { stageDraft } from "../app/book/draft-queue-model.mjs";
+import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
+
+const modes = [
+  {name:"Household", slug:"household", book:"Chen family", project:"December at home", actor:"Maya", people:["Leo"], income:"Household salaries", categories:["Home & bills","Everyday","Family plans"], bill:"Internet installation", receipt:"Corner Hardware", amount:620, proposal:"Shelf deposit"},
+  {name:"Just me", slug:"solo", book:"Personal book", project:"Freelance December", actor:"", people:[], income:"Client payments", categories:["Studio costs","Everyday","Learning"], bill:"Laptop repair", receipt:"Print shop", amount:310, proposal:"Course deposit"},
+  {name:"Team", slug:"team", book:"Northline Studio", project:"Winter campaign", actor:"Nina", people:["Omar","Jules"], income:"Client retainer", categories:["Production","Travel","Design"], bill:"Sound crew invoice", receipt:"Proof prints", amount:1800, proposal:"Set build deposit"},
+];
+const widths = [[320,700],[390,844],[430,932],[768,1024],[1440,900]];
+const date = "2026-12-14";
+function fixture(mode) {
+  const categories = mode.categories.map((name,i)=>({id:`group-${i}`,name,amount:1200+i*500,owner:mode.people[i] ?? "",glCode:""}));
+  const project = {
+    ...blankBudget(mode.name, {id:`audit-${mode.slug}`}), name:mode.project, created:true, budgetSet:true, total:7400, period:"2026-12",
+    startDate:"2026-12-01",endDate:"2026-12-31", categories,
+    expenses:[{id:"EX0042",categoryId:categories[0].id,description:mode.bill,amount:mode.amount,status:"committed",history:["committed"],date}],
+    incomeEntries:[{id:"IN0001",description:mode.income,amount:6100,date,status:"received",history:["received"]}],
+  };
+  let library=changeLibrary(emptyLibrary(),{type:"profile",name:mode.actor});
+  library=changeLibrary(library,{type:"book",name:mode.book,project});
+  for (const [i,name] of mode.people.entries()) library=changeLibrary(library,{type:"member",bookId:library.books[0].id,name,role:i?"Viewer":"Editor"});
+  const values=new Map();
+  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+  const budget=activeBudget(library);
+  stageDraft(storage,library,{kind:"receipt",entry:{description:mode.receipt,amount:42.8,date,status:"paid",categoryId:categories[1].id}});
+  stageDraft(storage,library,{kind:"agent",proposal:validateAndNormalizeAgentProposal(budget,{id:"AP0032",provider:"Anthropic",model:"Sonnet 4.5",
+    inputHash:"audit-fixture",operations:[{type:"createPlannedExpense",description:mode.proposal,amount:90,date,categoryId:categories[2].id}]})});
+  values.set("ellies-book:library:v1.md",serializeLibrary(library));
+  return [...values];
+}
+
+export async function auditAgentNative() {
+  const base = process.env.BASE_URL ?? "http://localhost:3000/";
+  const out = process.env.SPACING_OUT ?? "artifacts/agent-native";
+  const layer = process.env.FENU_LAYER ?? "capture";
+  await mkdir(out,{recursive:true});
+  const browser=await chromium.launch();
+  const rows=[];
+  try {
+    for (const mode of modes) for (const [width,height] of widths) {
+      const context=await browser.newContext({viewport:{width,height},reducedMotion:"reduce"});
+      const page=await context.newPage(), errors=[];
+      page.on("pageerror",error=>errors.push(error.message));
+      await context.addInitScript(values=>{for(const [key,value] of values) if(localStorage.getItem(key)===null) localStorage.setItem(key,value);},fixture(mode));
+      await page.goto(base);
+      const button = name => page.getByRole("button",{name,exact:true});
+      await button("Capture").waitFor();
+      async function snap(state, selector) {
+        await page.locator(selector).waitFor();
+        await page.evaluate(()=>document.fonts.ready);
+        const active=["pay","pay-review"].includes(state)?"Entries":state==="activity"?"Activity":"Board";
+        const nav=page.locator('.product-topbar nav:visible, .mobile-nav:visible');
+        assert.deepEqual(await nav.locator('[aria-current="page"]').allTextContents(),[active],`${state}: selected workspace tab`);
+        const navPaint=await page.locator('.product-topbar .brand, .product-topbar nav:visible .nav-item, .mobile-nav:visible button').evaluateAll(nodes=>nodes.map(node=>{
+          const style=getComputedStyle(node);
+          return [style.borderTopColor,style.boxShadow,style.backgroundColor,node.getAttribute("aria-current")];
+        }));
+        assert.ok(navPaint.every(([border,shadow,background,current])=>border==="rgba(0, 0, 0, 0)"&&shadow==="none"&&background===(current?"rgb(232, 237, 227)":"rgba(0, 0, 0, 0)")),`${state}: shared flat navigation paint`);
+        const data=await page.locator(selector).evaluate(root=>{
+          const visible=element=>{
+            const rect=element.getBoundingClientRect();
+            return rect.height>0&&rect.width>0&&element.checkVisibility();
+          };
+          const elements=[...root.querySelectorAll("button, input:not([type=hidden]), select, textarea")].filter(visible);
+          const small=elements.filter(element=>element.getBoundingClientRect().height<43.5).map(element=>element.innerText||element.getAttribute("aria-label")||element.tagName);
+          const cards=".folio-grid-node, .board-budget-income > .board-card-content, .board-income-summary, .capture-dialog, .capture-draft, .capture-batch, .quick-look-provenance, .connect-card, .ai-connect, .activity-timeline";
+          const spilled=[...elements,...root.querySelectorAll("a[href], summary")].filter(visible).flatMap(control=>{
+            const inner=control.getBoundingClientRect();
+            for(let card=control.parentElement?.closest(cards);card;card=card.parentElement?.closest(cards)){
+              const outer=card.getBoundingClientRect();
+              const scrolling=/^(auto|scroll)$/.test(getComputedStyle(card).overflowY);
+              const bottom=scrolling ? outer.top+Math.max(outer.height,card.scrollHeight)-card.scrollTop : outer.bottom;
+              if(inner.left<outer.left-1||inner.right>outer.right+1||inner.top<outer.top-card.scrollTop-1||inner.bottom>bottom+1)
+                return [control.getAttribute("aria-label")||control.textContent.trim().replace(/\s+/g," ").slice(0,80)||control.tagName];
+            }
+            return [];
+          });
+          const wrapped=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),range=document.createRange();
+          for(let node; (node=walker.nextNode());){
+            for(const match of node.textContent.matchAll(/-?\$\d[\d,.]*/g)){
+              if(!visible(node.parentElement))continue;
+              range.setStart(node,match.index);
+              range.setEnd(node,match.index+match[0].length);
+              const lines=new Set([...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).map(rect=>Math.round(rect.top)));
+              if(lines.size>1)wrapped.push(match[0]);
+            }
+          }
+          return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,root.scrollWidth-root.clientWidth),small,spilled,wrapped};
+        });
+        const screenshot=width===390||width===1440 ? join(out,`${state}-${mode.slug}-${width}.png`) : null;
+        if (screenshot) await page.screenshot({path:screenshot,animations:"disabled"});
+        rows.push({state,mode:mode.name,width,...data,errors:[...errors],screenshot});
+      }
+      if (layer === "capture") {
+        await snap("board", ".project-garden");
+        await button("Capture").click();
+        if(width===1440){
+          const panel=page.locator(".capture-panel");
+          assert.equal(await panel.evaluate(node=>node.matches(":modal")),false,"Desktop Capture is in the workspace, not a modal");
+          assert.equal((await panel.boundingBox()).width,1232,"Capture matches the approved desktop panel width");
+          assert.equal(await page.locator(".project-garden").isVisible(),false,"Capture replaces the Board content");
+        }
+        await snap("capture", ".capture-dialog");
+        await button("Close").click();
+        await page.getByRole("button",{name:/To check 2/}).click();
+        await snap("to-check", ".capture-queue");
+        if(width===390){
+          const batch=await button("Approve both").boundingBox();
+          const nav=await page.locator(".mobile-nav").boundingBox();
+          assert.equal(await page.evaluate(()=>scrollY),0,"To check starts without scrolling");
+          assert.ok(batch.y>=0 && batch.y+batch.height<=nav.y,`${mode.name}: batch approval ends at ${batch.y+batch.height}; navigation starts at ${nav.y}`);
+        }
+      }
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    await writeFile(join(out,"spacing.json"),JSON.stringify(rows,null,2));
+  }
+  const overflow=rows.filter(row=>row.overflow>1).length;
+  const small=rows.reduce((sum,row)=>sum+row.small.length,0);
+  const errors=rows.reduce((sum,row)=>sum+row.errors.length,0);
+  const wrapped=rows.reduce((sum,row)=>sum+row.wrapped.length,0);
+  const spilled=rows.reduce((sum,row)=>sum+row.spilled.length,0);
+  for(const row of rows)if(row.wrapped.length||row.spilled.length)console.error(`${row.state} / ${row.mode} / ${row.width}: wrapped [${row.wrapped.join(", ")}]; spilled [${row.spilled.join(", ")}]`);
+  console.log(`${rows.length} viewport checks: ${overflow} horizontal overflows, ${small} tap-size misses, ${errors} browser exceptions, ${wrapped} wrapped money figures, ${spilled} controls outside cards`);
+  if (overflow||small||errors||wrapped||spilled) process.exitCode=1;
+}
