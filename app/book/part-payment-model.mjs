@@ -3,7 +3,7 @@ import { observedLedgerIds, nextLedgerId } from "./finance-id-model.mjs";
 import { activeBudget, updateLibraryProject } from "./library-model.mjs";
 import { money, totals, validateBudget } from "./model.mjs";
 import { splitExpensePayment } from "./payment-split.mjs";
-import { periodId, validRepeatDate } from "./repeat-model.mjs";
+import { includesPeriodDate, periodId } from "./repeat-model.mjs";
 
 const cents = amount => Math.round(amount * 100);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -15,7 +15,7 @@ export function reviewPartPayment(project, entryId, amount, date) {
     throw new Error("Choose an open Planned or Committed bill.");
   if (!Number.isFinite(amount) || cents(amount) < 1 || Math.abs(amount * 100 - cents(amount)) > 0.0001 || cents(amount) > cents(before.amount))
     throw new Error("Enter a payment amount in cents up to the open balance.");
-  if (!validRepeatDate(date)) throw new Error("Choose a valid payment date.");
+  if (!includesPeriodDate(project, date)) throw new Error("Choose a valid payment date in the open budget period.");
   const remaining = (cents(before.amount) - cents(amount)) / 100;
   const { left } = totals(project);
   return { id: crypto.randomUUID(), projectId: project.id, period: periodId(project), before: structuredClone(before),

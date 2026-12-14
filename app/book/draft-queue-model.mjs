@@ -4,7 +4,7 @@ import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import { activeBudget, updateLibraryProject } from "./library-model.mjs";
 import { totals, validateBudget } from "./model.mjs";
 import { setEntryReceipts, validateReceiptAsset } from "./receipt-model.mjs";
-import { periodId, validRepeatDate } from "./repeat-model.mjs";
+import { includesPeriodDate, periodId } from "./repeat-model.mjs";
 import { applyStatement, reviewStatement } from "./statement-model.mjs";
 
 const key = projectId => `ellies-book:draft-queue:v1:${projectId}`;
@@ -81,9 +81,10 @@ export function stageDraft(storage, library, input) {
 function stageExpense(project, draft) {
   const input = draft.entry;
   if (typeof input.description !== "string" || !input.description.trim() || input.description.trim().length > 100 ||
-      !["planned", "committed", "paid"].includes(input.status) || !validRepeatDate(input.date) || !Number.isFinite(input.amount) || input.amount <= 0 ||
+      !["planned", "committed", "paid"].includes(input.status) || !Number.isFinite(input.amount) || input.amount <= 0 ||
       Math.abs(input.amount * 100 - Math.round(input.amount * 100)) > 0.0001)
     throw new Error("Review the entry description and status before approval.");
+  if (!includesPeriodDate(project, input.date)) throw new Error("Choose a valid entry date in the open budget period.");
   const { description, categoryId, amount, status, date, payee, notes } = input;
   const id = nextLedgerId("expense", observedLedgerIds("expense", project), project.idAlignment, project.period);
   const entry = { id, description: description.trim(), categoryId, amount, status, date, history: [status],

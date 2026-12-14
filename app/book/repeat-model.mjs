@@ -21,6 +21,11 @@ export function periodRange(month) {
   return {startDate:month+'-01',endDate:monthDate(monthIndex(month),31)};
 }
 export function periodId(budget) {return budget.periodId??budget.period;}
+export function includesPeriodDate(budget,date) {
+  if(!validRepeatDate(date))return false;
+  const range=bounds(budget);
+  return !range||(date>=range.startDate&&date<=range.endDate);
+}
 export function nextPeriodId(budget) {
   const base=budget.endDate??(/^\d{4}-\d{2}$/.test(budget.period)?budget.period+'-01':null);
   if(!validRepeatDate(base))throw new Error('Confirm this period’s dates in Settings first.');

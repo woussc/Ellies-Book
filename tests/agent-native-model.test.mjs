@@ -87,6 +87,19 @@ test("draft staging persists separately and approval is restricted to exactly th
   assert.throws(() => approveDrafts(restored, storage, review, [b.id], "Maya"), /changed|already/);
 });
 
+test("payments, pasted drafts and receipt drafts cannot book dates outside the open period", () => {
+  const library = fixture(), project = activeBudget(library), storage = store();
+  assert.throws(() => reviewPartPayment(project, bill.id, 100, "2026-11-30"), /open budget period/);
+  assert.doesNotThrow(() => reviewPartPayment(project, bill.id, 100, "2026-12-01"));
+  for (const kind of ["paste", "receipt"]) {
+    const draft = stageDraft(storage, library, {kind, entry: {...pasted("Cable").entry, date: "2027-01-01"}});
+    const review = reviewDrafts(library, storage, [draft.id]);
+    assert.match(review.visible[0].error, /open budget period/);
+    assert.throws(() => approveDrafts(library, storage, review, [draft.id], "Maya"), /open budget period/);
+  }
+  assert.deepEqual(project.expenses, [bill]);
+});
+
 test("batch applies independent visible drafts and rejects changed inputs without mutating either store", () => {
   const library = fixture(), storage = store(), first = stageDraft(storage, library, pasted("Cable"));
   const second = stageDraft(storage, library, pasted("Paper"));
