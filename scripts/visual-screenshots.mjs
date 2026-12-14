@@ -14,8 +14,8 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { activeBudget, parseLibrary } from "../app/book/library-model.mjs";
-import { serializeBook } from "../app/book/model.mjs";
+import { LIBRARY_KEY, activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
+import { blankBudget, serializeBook } from "../app/book/model.mjs";
 import { folioSnapshot } from "../app/book/folio-export.mjs";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000/";
@@ -418,6 +418,45 @@ async function checkSetupToastTapThrough(page) {
   await page.getByRole("button", { name: "Close add a spend", exact: true }).click();
 }
 
+async function checkQuickAddSaveLabel(browser, vp) {
+  const category = "Home repairs and long-term renovation reserve fund";
+  const project = { ...blankBudget(), name: "Household budget", created: true };
+  project.categories[1].name = category;
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Household", project });
+  const page = await browser.newPage({
+    viewport: { width: vp.width, height: vp.height },
+    reducedMotion: "reduce",
+  });
+  try {
+    await page.addInitScript(([key, markdown]) => localStorage.setItem(key, markdown), [LIBRARY_KEY, serializeLibrary(library)]);
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Add a spend", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Add a spend" });
+    await sheet.getByRole("button", { name: category, exact: true }).click();
+    const keypad = sheet.getByRole("group", { name: "Amount keypad" });
+    for (const key of ["1", "2", "3", "4", "Decimal point", "5", "6"]) {
+      await keypad.getByRole("button", { name: key, exact: true }).click();
+    }
+    const save = sheet.getByRole("button", { name: `Save $1,234.56 to ${category}`, exact: true });
+    assert.equal(await save.isEnabled(), true);
+    const labelFits = await save.evaluate(async (button) => {
+      await document.fonts.ready;
+      const bounds = button.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const lines = Array.from(range.getClientRects());
+      return lines.length > 0 && lines.every(({ left, right, top, bottom }) =>
+        left >= bounds.left && right <= bounds.right && top >= bounds.top && bottom <= bounds.bottom
+      );
+    });
+    assert.equal(labelFits, true, `Quick-add Save label must fit at ${vp.width}px`);
+    await page.screenshot({ path: `${OUT_DIR}/${vp.label}-quick-add.png` });
+    console.log(`Passed quick-add Save label regression at ${vp.width}px`);
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkStarterSetup(browser, starter) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   try {
@@ -480,6 +519,9 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
+    for (const vp of VIEWPORTS.filter(({ width }) => width === 390 || width === 1440)) {
+      await checkQuickAddSaveLabel(browser, vp);
+    }
     for (const vp of VIEWPORTS) {
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
