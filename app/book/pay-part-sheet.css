@@ -1,0 +1,8 @@
+.pay-part-sheet .pay-part-balances { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:0 0 16px; padding:16px; border-radius:12px; background:#e7ece2; }
+.pay-part-balances dt { color:var(--muted); font-size:.875rem; }
+.pay-part-balances dd { margin:4px 0 0; overflow-wrap:anywhere; font-family:PlexMono,monospace; }
+.pay-part-sheet .capture-actions,.pay-part-sheet .capture-side p + p { margin-top:16px; }
+.pay-part-sheet .primary { flex:1; }
+.expense-payment-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.expense-payment-actions button,.payment-undo button { min-height:44px; }
+.payment-undo { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:16px; }

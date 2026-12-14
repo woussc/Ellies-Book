@@ -72,6 +72,13 @@ export async function auditAgentNative() {
         await button("Close").click();
         await page.getByRole("button",{name:/To check 2/}).click();
         await snap("to-check", ".capture-queue");
+      } else if (layer === "pay-part") {
+        await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Entries",exact:true}).first().click();
+        await button(`Pay part of ${mode.bill}`).click();
+        await page.getByLabel("Payment amount").fill("200.01");
+        await snap("pay", ".pay-part-sheet");
+        await button("Review payment").click();
+        await snap("pay-review", ".pay-part-sheet");
       }
       await context.close();
     }
