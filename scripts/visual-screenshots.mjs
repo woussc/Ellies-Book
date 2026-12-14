@@ -107,7 +107,7 @@ async function checkCategoryEdit(page) {
   await amount.fill("");
   await amount.pressSequentially("375");
   await amount.press("Enter");
-  const changes = (category) => page.locator(".activity-timeline li").filter({ hasText: `changed ${category} allocation` })
+  const changes = (category) => page.locator(".activity-timeline li").filter({ has: page.getByRole("heading", { level: 3, name: new RegExp(` changed: ${category} allocation$`) }) })
     .locator(".activity-delta span").allTextContents();
   const expected = ["Home & bills · $2,000.00", "Home & bills · $375.00"];
   await navigate(page, "Activity", "Activity");
