@@ -16,7 +16,14 @@ const entrySummary = (entry, category) => entry
 const compactActivityId=()=>`AC${String(parseInt(crypto.randomUUID().replaceAll("-","").slice(0,12),16)%10_000_000_000).padStart(10,"0")}`;
 
 export function makeActivity(actor, event) {
-  return { ...event, id: compactActivityId(), at: new Date().toISOString(), actor: actor || "Local owner" };
+  return { actorType: "person", ...event, id: compactActivityId(), at: new Date().toISOString(), actor: actor?.trim() || "Local owner" };
+}
+
+export function appendActivity(project, actor, event) {
+  const activity = project.activity ?? { legacyCount: project.events.length, events: [] };
+  const record = makeActivity(actor, event);
+  if (!validActivityEvent(record)) throw new Error("Activity needs a valid actor and record reference.");
+  return { ...project, activity: { ...activity, events: [...activity.events, record] } };
 }
 
 export function newProjectActivity(actor, name) {
@@ -45,7 +52,7 @@ export function recordProjectActivity(previous, next, actor) {
       const now = categoryName(categories.get(entry?.categoryId));
       add({ category: entry ? now : was, subject: entry?.description ?? old.description,
         verb: old ? entry ? "changed" : "removed" : "added",
-        before: entrySummary(old, was), after: entrySummary(entry, now) });
+        entryId: key, period: id, before: entrySummary(old, was), after: entrySummary(entry, now) });
     }
     const oldIncome = byId(before.incomeEntries ?? []);
     const incomeEntries = byId(current.incomeEntries ?? []);
@@ -86,7 +93,7 @@ export function recordProjectActivity(previous, next, actor) {
       verb: changed.every(key => !value[key]) ? "reset" : "set",
       before: summary(old), after: summary(value) });
   }
-  const activity = previous.activity ?? { legacyCount: previous.events.length, events: [] };
+  const activity = next.activity ?? previous.activity ?? { legacyCount: previous.events.length, events: [] };
   const logged = next.events.slice(previous.events.length);
   if (events.length && logged.length) {
     events[0].detail = logged.map(event => event.text).join("\n");
@@ -115,5 +122,14 @@ export function projectActivity(project) {
 export function validActivityEvent(event) {
   return event && ["id", "actor", "category", "subject", "verb", "at"].every(key => typeof event[key] === "string" && event[key]) &&
     Number.isFinite(Date.parse(event.at)) &&
-    ["before", "after", "detail"].every(key => event[key] === undefined || typeof event[key] === "string");
+    ["before", "after", "detail"].every(key => event[key] === undefined || typeof event[key] === "string") &&
+    (event.actorType === undefined || ["person", "agent"].includes(event.actorType)) &&
+    ["provider", "model", "proposalId", "entryId", "period"].every(key => event[key] === undefined || reference(event[key])) &&
+    (event.actorType !== "agent" || [event.provider, event.model, event.proposalId].every(reference)) &&
+    (event.evidence === undefined || validEvidence(event.evidence));
 }
+
+const reference = value => typeof value === "string" && value.length <= 512 && !!value.trim();
+export const validEvidence = refs => Array.isArray(refs) && refs.length <= 100 && refs.every(ref => ref &&
+  ["receipt", "statement", "proposal", "paste", "payment"].includes(ref.kind) && reference(ref.id) &&
+  (ref.sourceId === undefined || reference(ref.sourceId)));

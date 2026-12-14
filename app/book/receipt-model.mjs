@@ -74,11 +74,15 @@ export function receiptManifest(library) {
 function entryTransitions(budget, entry) {
  const manual = budget.events.filter(e => e.after?.id === entry.id && typeof e.after.status === 'string');
  const period = periodId(budget);
+ const undone = new Set(budget.events.filter(e => e.after?.action === 'undo-part-payment').map(e => e.after.id));
+ const payments = budget.events.filter(e => e.after?.action === 'part-payment' && e.after.entry?.id === entry.id &&
+   e.after.period === period && !undone.has(e.after.id))
+   .map(e => ({before: e.after.before, after: e.after.entry, at: e.at}));
  const imported = (budget.statementImports?.batches ?? []).flatMap(batch => batch.undone ? [] :
    batch.items.filter(item => item.kind === 'match' && item.entryId === entry.id &&
      item.projectId === budget.id && item.period === period && item.after.status === 'paid')
      .map(item => ({before: item.before, after: item.after, at: batch.at})));
- return [...manual, ...imported];
+ return [...manual, ...imported, ...payments];
 }
 // Present only timestamps actually recorded in the audit trail; old stage
 // arrays have no dates and are kept separately by the view, never invented.

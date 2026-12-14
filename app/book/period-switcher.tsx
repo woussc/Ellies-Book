@@ -2,7 +2,7 @@
 
 import {useEffect,useRef,useState} from 'react';
 import type {Budget} from './model.mjs';
-import {nextPeriodId,periodId,periodRange,type BudgetPeriod} from './repeat-model.mjs';
+import {freshPeriod,nextPeriodId,periodId,type BudgetPeriod} from './repeat-model.mjs';
 import {displayDate} from './repeat-entry';
 import {budgetMonth,previousBudgetPeriod} from './carryover-model.mjs';
 
@@ -17,7 +17,7 @@ export default function PeriodSwitcher({budget,onOpen,onSettings,onStart}:{budge
   function select(id:string) {
     const period=options.find(p=>p.periodId===id);
     if(!period||period.periodConfirmed===false) {
-      setPending(period??{periodId:id,period:id,...periodRange(id),total:0,categories:[],expenses:[]});return;
+      setPending(period??freshPeriod(budget,id));return;
     }
     onOpen(id);
   }

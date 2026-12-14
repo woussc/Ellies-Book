@@ -1,0 +1,241 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { blankBudget, editBudgetDetails, editExpense, totals } from "../app/book/model.mjs";
+import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
+import { makeActivity, validActivityEvent } from "../app/book/activity-model.mjs";
+import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
+import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-payment-model.mjs";
+import { entryProvenance } from "../app/book/provenance-model.mjs";
+import { stageDraft, listDrafts, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
+import { applyStatement, undoStatement } from "../app/book/statement-model.mjs";
+import { nextPeriodId, openPeriod, periodId, saveRepeatingEntry } from "../app/book/repeat-model.mjs";
+
+const date = "2026-12-14";
+const bill = { id: "EX0042", description: "Printer", categoryId: "tools", status: "committed", history: ["planned", "committed"], amount: 620, date };
+const fixture = (entry = bill) => changeLibrary(emptyLibrary(), { type: "book", name: "Home", project: {
+  ...blankBudget(), id: "project", total: 1000, budgetSet: true, period: "2026-12", created: true,
+  categories: [{ id: "tools", name: "Tools", owner: "", glCode: "", amount: 800 }],
+  expenses: [entry], incomeEntries: [{ id: "IN0001", description: "Salary", amount: 1500, status: "received", history: ["received"], date }],
+} });
+const undoPayment = (library, project, id, actor) =>
+  activeBudget(undoPartPayment(changeLibrary(library, {type: "update", project}), id, actor));
+
+test("renaming a legacy period preserves its queue and date range across reload", () => {
+  const library = fixture(), storage = store(), project = activeBudget(library);
+  assert.equal(project.periodId, undefined);
+  const draft = stageDraft(storage, library, pasted("Cable"));
+  const renamed = editBudgetDetails(project, {period:"Holiday December"});
+  const reopened = parseLibrary(serializeLibrary(changeLibrary(library, {type:"update", project:renamed})));
+  assert.equal(activeBudget(reopened).period, "Holiday December");
+  assert.equal(activeBudget(reopened).periodId, project.period);
+  assert.deepEqual(listDrafts(storage, reopened).map(item => item.id), [draft.id]);
+  assert.throws(() => reviewPartPayment(activeBudget(reopened), bill.id, 100, "2027-01-01"), /open budget period/);
+  const approved = approveDrafts(reopened, storage, reviewDrafts(reopened, storage, [draft.id]), [draft.id], "Maya");
+  assert.equal(activeBudget(approved).expenses.at(-1).description, "Cable");
+});
+
+test("date correction does not let a legacy ID consume the next calendar month", () => {
+  const storage = store();
+  const initial = fixture(), project = {...activeBudget(initial),period:"2027-01"};
+  const library = changeLibrary(initial,{type:"update",project});
+  const draft = stageDraft(storage,library,pasted("Cable"));
+  const corrected = editBudgetDetails(project,{period:"December 2026",startDate:"2026-12-01",endDate:"2026-12-31"});
+  const next = nextPeriodId(corrected);
+  assert.notEqual(next,periodId(corrected));
+  const january = openPeriod(corrected,next);
+  assert.equal(january.startDate,"2027-01-01");
+  assert.equal(january.period,"2027-01");
+  assert.deepEqual(january.expenses,[]);
+  const december = openPeriod(january,periodId(corrected));
+  assert.equal(nextPeriodId(december),next);
+  assert.deepEqual(listDrafts(storage,changeLibrary(library,{type:"update",project:december})).map(item=>item.id),[draft.id]);
+});
+
+test("next period and repeat generation reuse a custom range spanning the next month", () => {
+  const november = {...activeBudget(fixture()),period:"2026-11",startDate:"2026-11-01",endDate:"2026-11-15",expenses:[]};
+  const december = openPeriod(november,"2026-12",{startDate:"2026-11-16",endDate:"2026-12-15"});
+  const current = openPeriod(december,"2026-11");
+  assert.equal(nextPeriodId(current),"2026-12");
+  assert.equal(openPeriod(current,nextPeriodId(current)).startDate,"2026-11-16");
+  const withRepeat = saveRepeatingEntry(current,{...bill,date:"2026-11-08",status:"planned",history:["planned"]},{frequency:"weekly"});
+  assert.deepEqual(withRepeat.periods.map(period=>period.periodId),["2026-12"]);
+  assert.deepEqual(withRepeat.periods[0].expenses.map(entry=>entry.occurrenceDate),
+    ["2026-11-22","2026-11-29","2026-12-06","2026-12-13"]);
+});
+
+test("legacy activity loads alongside validated agent attribution", () => {
+  const old = { id: "old", at: date, actor: "Maya", category: "Tools", subject: "Printer", verb: "added" };
+  assert.ok(validActivityEvent(old));
+  const event = makeActivity("Claude", { category: "Draft", subject: "Printer", verb: "drafted",
+    actorType: "agent", provider: "anthropic", model: "sonnet", proposalId: "AP1", evidence: [{ kind: "proposal", id: "AP1" }] });
+  assert.ok(validActivityEvent(event));
+  assert.ok(!validActivityEvent({ ...event, model: undefined }));
+  assert.ok(!validActivityEvent({ ...event, evidence: [{ kind: "receipt" }] }));
+  const library = fixture(), project = activeBudget(library);
+  project.activity = { legacyCount: 0, events: [old, event] };
+  assert.deepEqual(activeBudget(parseLibrary(serializeLibrary(library))).activity.events.slice(-2), [old, event]);
+});
+
+test("partial payments preserve exact cents, receipt ownership and the unpaid ID; chains undo in reverse", () => {
+  const library = fixture(), project = activeBudget(library);
+  const first = reviewPartPayment(project, bill.id, 200.01, date);
+  const paid = payPart(project, first, "Maya");
+  const open = paid.expenses.find(e => e.id === bill.id);
+  const installment = paid.expenses.find(e => e.id !== bill.id);
+  assert.equal(open.amount, 419.99);
+  assert.equal(installment.amount, 200.01);
+  assert.equal(installment.status, "paid");
+  assert.equal(totals(paid).left, totals(project).left);
+  assert.throws(() => payPart(paid, first, "Maya"), /changed|already/);
+  const second = reviewPartPayment(paid, bill.id, 100, date);
+  const chained = payPart(paid, second, "Leo");
+  assert.throws(() => undoPayment(library, chained, first.id, "Maya"), /changed/);
+  const undone = undoPayment(library, undoPayment(library, chained, second.id, "Leo"), first.id, "Maya");
+  assert.deepEqual(undone.expenses, project.expenses);
+  assert.throws(() => payPart(undone, first, "Maya"), /already/);
+});
+
+test("payment undo must account for statement links in other projects in the book", () => {
+  const library = fixture(), project = activeBudget(library);
+  const review = reviewPartPayment(project, bill.id, 200, date);
+  const paid = payPart(project, review, "Maya"), installment = paid.expenses.at(-1);
+  const other = changeLibrary(changeLibrary(library, {type: "update", project: paid}), {type: "project",
+    bookId: library.books[0].id, project: {...project, id: "other", expenses: []}});
+  const linked = applyStatement(other, {id: "batch-link", projectId: "other", period: project.period, account: {id: "bank", label: "Checking"},
+    rows: [{id: "row", sourceId: "manual:link:1", date, description: bill.description, amount: installment.amount, currency: "USD",
+      direction: "out", checked: true, categoryId: bill.categoryId, decision: "link", matchId: installment.id, matchProjectId: project.id, matchPeriod: project.period}]});
+  const selected = changeLibrary(linked, {type: "select", id: project.id});
+  assert.throws(() => undoPartPayment(selected, review.id, "Maya"), /changed/);
+  const unlinked = undoStatement(selected, "other", "batch-link");
+  assert.deepEqual(activeBudget(undoPartPayment(unlinked, review.id, "Maya")).expenses, project.expenses);
+});
+
+const store = () => {
+  const data = new Map();
+  return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+};
+const pasted = (description, amount = 15) => ({ kind: "paste", entry: { description, amount, date, categoryId: "tools", status: "planned" } });
+
+test("draft staging persists separately and approval is restricted to exactly the visible selection", () => {
+  const library = fixture(), storage = store(), prior = serializeLibrary(library);
+  const a = stageDraft(storage, library, pasted("Cable"));
+  const b = stageDraft(storage, library, pasted("Paper"));
+  assert.equal(serializeLibrary(library), prior);
+  assert.deepEqual(listDrafts(storage, library).map(draft => draft.id), [a.id, b.id]);
+  const review = reviewDrafts(library, storage, [b.id]);
+  assert.throws(() => approveDrafts(library, storage, review, [a.id], "Maya"), /visible/);
+  const approved = approveDrafts(library, storage, review, [b.id], "Maya");
+  const restored = parseLibrary(serializeLibrary(approved));
+  assert.deepEqual(activeBudget(restored).expenses.map(entry => entry.description), ["Printer", "Paper"]);
+  assert.deepEqual(listDrafts(storage, restored).map(draft => draft.id), [a.id]);
+  assert.throws(() => approveDrafts(restored, storage, review, [b.id], "Maya"), /changed|already/);
+});
+
+test("payments, pasted drafts and receipt drafts cannot book dates outside the open period", () => {
+  const library = fixture(), project = activeBudget(library), storage = store();
+  assert.throws(() => reviewPartPayment(project, bill.id, 100, "2026-11-30"), /open budget period/);
+  assert.doesNotThrow(() => reviewPartPayment(project, bill.id, 100, "2026-12-01"));
+  for (const kind of ["paste", "receipt"]) {
+    const draft = stageDraft(storage, library, {kind, entry: {...pasted("Cable").entry, date: "2027-01-01"}});
+    const review = reviewDrafts(library, storage, [draft.id]);
+    assert.match(review.visible[0].error, /open budget period/);
+    assert.throws(() => approveDrafts(library, storage, review, [draft.id], "Maya"), /open budget period/);
+  }
+  assert.deepEqual(project.expenses, [bill]);
+});
+
+test("batch applies independent visible drafts and rejects changed inputs without mutating either store", () => {
+  const library = fixture(), storage = store(), first = stageDraft(storage, library, pasted("Cable"));
+  const second = stageDraft(storage, library, pasted("Paper"));
+  const review = reviewDrafts(library, storage, [first.id, second.id]);
+  const changed = changeLibrary(library, { type: "update", project: editExpense(activeBudget(library), bill.id, { amount: 600 }) });
+  assert.throws(() => approveDrafts(changed, storage, review, [first.id, second.id], "Maya"), /changed/);
+  assert.equal(activeBudget(changed).expenses.length, 1);
+  assert.equal(listDrafts(storage, changed).length, 2);
+  const approved = approveDrafts(library, storage, review, [first.id, second.id], "Maya");
+  assert.equal(activeBudget(approved).expenses.length, 3);
+  assert.equal(listDrafts(storage, approved).length, 0);
+});
+
+test("a conflict discovered while preparing the second visible draft leaves the whole batch unapplied", () => {
+  const library = fixture(), storage = store();
+  const request = { id: "import1", projectId: "project", period: "2026-12", account: { id: "bank", label: "Checking" },
+    rows: [{ id: "row1", sourceId: "manual:fixture:1", description: "USB cable", amount: 10, date, currency: "USD",
+      direction: "out", checked: true, categoryId: "tools", decision: "new" }] };
+  const first = stageDraft(storage, library, { kind: "statement", request });
+  const second = stageDraft(storage, library, { kind: "statement", request: { ...request, id: "import2" } });
+  const ids = [first.id, second.id], review = reviewDrafts(library, storage, ids);
+  assert.deepEqual(review.visible.map(row => row.error), [null, null]);
+  assert.throws(() => approveDrafts(library, storage, review, ids, "Maya"), /matches changed/);
+  assert.equal(activeBudget(library).statementImports, undefined);
+  assert.equal(listDrafts(storage, library).length, 2);
+  const approved = approveDrafts(library, storage, review, [first.id], "Maya");
+  const imported = activeBudget(approved).expenses.at(-1);
+  assert.equal(imported.status, "paid");
+  assert.equal(entryProvenance(approved, "project", imported.id).approval.actor, "Maya");
+});
+
+test("checked transfers, unselected credits and previously imported rows do not block new transactions", () => {
+  const library = fixture(), storage = store();
+  const row = {id:"first",sourceId:"manual:fixture:1",date,description:"Ink",amount:10,currency:"USD",
+    direction:"out",checked:true,categoryId:"tools",decision:"new"};
+  const request = {id:"import1",projectId:"project",period:"2026-12",account:{id:"bank",label:"Checking"},rows:[row]};
+  const previous = applyStatement(library, request);
+  const draft = stageDraft(storage, previous, {kind:"statement",request:{...request,id:"import2",rows:[row,
+    {...row,id:"transfer",sourceId:"manual:fixture:2",direction:"transfer"},
+    {...row,id:"credit",sourceId:"manual:fixture:3",direction:"in"},
+    {...row,id:"new",sourceId:"manual:fixture:4",description:"USB cable",amount:25},
+  ]}});
+  const review = reviewDrafts(previous, storage, [draft.id]);
+  assert.equal(review.visible[0].error, null);
+  const approved = activeBudget(approveDrafts(previous, storage, review, [draft.id], "Maya"));
+  assert.deepEqual(approved.expenses.map(entry => entry.description), ["Printer", "Ink", "USB cable"]);
+  assert.equal(approved.incomeEntries.length, 1);
+});
+
+test("receipt and agent approvals join evidence and separate drafter from human approver", () => {
+  const library = fixture(), storage = store();
+  const proposal = validateAndNormalizeAgentProposal(activeBudget(library), { provider: "Anthropic", model: "Sonnet", inputHash: "fixture",
+    operations: [{ type: "createPlannedExpense", description: "Scanner", amount: 120, date, categoryId: "tools" }] });
+  const receipt = stageDraft(storage, library, { kind: "receipt", entry: { ...pasted("Ink").entry, status: "paid" },
+    assets: [{ id: "a0eb0330-d971-45f5-92d8-db876ede5ad3", name: "Ink.jpg", size: 10, type: "image/jpeg", sha256: "a".repeat(64),
+      addedAt: new Date().toISOString() }] });
+  const agent = stageDraft(storage, library, { kind: "agent", proposal });
+  const ids = [receipt.id, agent.id];
+  const approved = approveDrafts(library, storage, reviewDrafts(library, storage, ids), ids, "Leo");
+  const [, ink, scanner] = activeBudget(approved).expenses;
+  assert.equal(ink.receiptIds.length, 1);
+  const trail = entryProvenance(approved, "project", scanner.id);
+  assert.equal(trail.approval.actor, "Leo");
+  assert.deepEqual(trail.evidence, [{ kind: "proposal", id: proposal.id }]);
+  assert.ok(trail.activity.some(event => event.actorType === "agent" && event.model === "Sonnet" && event.verb === "drafted"));
+});
+
+test("review rejects overpay, subcent amounts and stale terms; full Planned payment can be undone", () => {
+  const library = fixture({ ...bill, status: "planned", history: ["planned"] }), project = activeBudget(library);
+  assert.throws(() => reviewPartPayment(project, bill.id, 620.01, date), /amount/i);
+  assert.throws(() => reviewPartPayment(project, bill.id, 0.001, date), /amount/i);
+  const review = reviewPartPayment(project, bill.id, 620, date);
+  assert.throws(() => payPart(editExpense(project, bill.id, { amount: 610 }), review, "Maya"), /changed/);
+  const paid = payPart(project, review, "Maya");
+  assert.equal(paid.expenses[0].id, bill.id);
+  assert.deepEqual(paid.expenses[0].history, ["planned", "paid"]);
+  assert.throws(() => undoPayment(library, editExpense(paid, bill.id, { notes: "new note" }), review.id, "Maya"), /changed/);
+  assert.deepEqual(undoPayment(library, paid, review.id, "Maya").expenses, project.expenses);
+});
+
+test("provenance follows period context and identifies only a recorded approval by entry ID", () => {
+  const library = fixture();
+  let project = activeBudget(library);
+  assert.equal(entryProvenance(library, project.id, bill.id).approval, null);
+  project = payPart(project, reviewPartPayment(project, bill.id, 200, date), "Leo");
+  const updated = changeLibrary(library, { type: "update", project });
+  const installment = project.expenses.find(e => e.id !== bill.id);
+  const trail = entryProvenance(parseLibrary(serializeLibrary(updated)), project.id, installment.id);
+  assert.equal(trail.income.entries[0].id, "IN0001");
+  assert.equal(trail.budget.total, 1000);
+  assert.equal(trail.category.id, "tools");
+  assert.equal(trail.entry.id, installment.id);
+  assert.equal(trail.approval.actor, "Leo");
+  assert.ok(trail.evidence.some(ref => ref.kind === "payment"));
+});
