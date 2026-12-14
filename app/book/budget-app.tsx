@@ -1648,9 +1648,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
       {activeCapture === "agent" && <AgentInputSheet budget={budget} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
-      {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onApply={(next, applied, skipped) => {
-        const saved = setBudget(() => next);
-        notify(saved ? `AI proposal applied: ${applied.length} operation${applied.length === 1 ? "" : "s"} saved${skipped.length ? `; ${skipped.length} draft-only item${skipped.length === 1 ? "" : "s"} left unsaved` : ""}.` : "AI proposal changed this page only. Download a book backup before leaving.", saved ? "success" : "error");
+      {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onStage={async proposal => {
+        await book.captureDraft({kind:"agent",proposal}, [], budget.id, periodId(budget));
+        refreshDrafts(value => value + 1);
+        setAgentInput(null);
+        go("home");
+        setCapture("queue");
       }}/>}
       {page !== "start" && notification}
     </div>
