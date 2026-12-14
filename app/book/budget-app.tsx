@@ -1414,7 +1414,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               {budget.created && (
                 <section className="capture-board" hidden={page !== "home" || activeCapture === "queue" || activeCapture === "statement"}>
                   <ProjectGarden
-                    captureActions={<div className="board-capture-actions"><button type="button" className="outline-button" onClick={() => setCapture("queue")}><CaptureGlyph name="check"/>To check <span>{queue.count}</span></button><button type="button" className="primary" onClick={() => setCapture("choose")}><CaptureGlyph name="plus"/>Capture</button></div>}
+                    captureActions={<div className="board-capture-actions"><button type="button" className="outline-button" onClick={() => setCapture("choose")}><CaptureGlyph name="plus"/>Capture</button><button type="button" className="primary" onClick={() => setCapture("queue")}><CaptureGlyph name="check"/>To check <span>{queue.count}</span></button></div>}
                     periodControls={page==='home'?periodControls:null}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}

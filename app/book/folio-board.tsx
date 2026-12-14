@@ -151,15 +151,26 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
     catch{setAiMessage('Could not copy the prompt. Open the connector for the full AI copy.');}
   }
   return <div className="folio-board" ref={root}>
-    <div className="folio-scope-bar"><nav className="folio-breadcrumb" aria-label="Project hierarchy"><button className="outline-button" aria-label="Books" title="Books" onClick={onBooks}><SignalIcon kind="books" size={20}/></button><span>{book.name.replace(/ \(restored\)$/,'')}</span></nav><div className="folio-scope-actions"><button className="outline-button folio-ai-trigger" aria-expanded={aiDockOpen} onClick={()=>setAiDockOpen(!aiDockOpen)}>Ask AI</button><button className="outline-button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>More</button></div></div>
-    {toolsOpen&&<div className="folio-project-tools" role="group" aria-label="Project tools"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button><button className="outline-button" onClick={onExport}>Export audit</button>{tools}</div>}
     {owner?workspace(owner):<>
-      <div className="folio-project-heading"><div><h1>{budget.name}</h1><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · USD</p></div><div className="folio-project-period">{periodControls}</div><div className="folio-project-actions"><button className="outline-button signal-edit" aria-pressed={editingLayout} onClick={()=>setEditingLayout(!editingLayout)}><Glyph kind="arrange"/><span className="folio-action-label">{editingLayout?'Finish editing layout':'Edit layout'}</span></button></div></div>
-      {captureActions}
+      <header className="folio-project-heading">
+        <div><p className="folio-project-eyebrow">{book.name.replace(/ \(restored\)$/,'')} / {budget.profile}</p><h1>{budget.name}</h1><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · USD</p></div>
+        {captureActions}
+      </header>
+      {editingLayout&&<button className="outline-button signal-edit" aria-pressed="true" onClick={()=>setEditingLayout(false)}><Glyph kind="arrange"/>Finish editing layout</button>}
       <FolioCanvas editing={editingLayout} budget={budget} customization={custom} setBudget={setBudget} onOpen={open} onPlanned={openPlanned} onEntries={onEntries} onQuickAdd={onSpend} onEntry={id=>onDetail("entry:"+id)}/>
       {!categories.length&&<button className="outline-button" onClick={onPlan}>Add category allocations</button>}
       {!!view.windows.length&&<nav className="folio-open-cards" aria-label="Open cards"><h3>Open cards</h3>{view.windows.filter(w=>w.owner==='budget'||categories.some(c=>c.id===w.owner)).map(w=><button className="outline-button" key={w.sourceNodeId} onClick={()=>{focusTarget.current=w.sourceNodeId;open(w.owner);}}>{parentName(w.owner)} · {sectionLabel(w.section)}</button>)}</nav>}
     </>}
+    <div className="folio-board-utilities">
+      {!owner&&<div className="folio-project-period">{periodControls}</div>}
+      <div className="folio-scope-actions">
+        {!owner&&!editingLayout&&<button className="outline-button signal-edit" aria-pressed="false" onClick={()=>{setEditingLayout(true);root.current?.scrollIntoView({block:'start'});}}><Glyph kind="arrange"/>Edit layout</button>}
+        <button className="outline-button folio-ai-trigger" aria-expanded={aiDockOpen} onClick={()=>setAiDockOpen(!aiDockOpen)}>Ask AI</button>
+        <button className="outline-button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>More</button>
+        <button className="outline-button" onClick={onBooks}>Books</button>
+      </div>
+      {toolsOpen&&<div className="folio-project-tools" role="group" aria-label="Project tools"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button><button className="outline-button" onClick={onExport}>Export audit</button>{tools}</div>}
+    </div>
     {aiDockOpen&&<aside className="folio-ai-dock" aria-label="Board AI connector">
       <header><div><h2>AI connector</h2><p>{mcpState==='running'?`MCP running${mcpPort?` · localhost:${mcpPort}`:''}`:mcpState==='ready'?'MCP ready on this iPhone':'Manual copy or local connector'}</p></div><button className="outline-button" aria-label="Close AI connector" onClick={()=>setAiDockOpen(false)}><Glyph kind="close"/></button></header>
       <p>Connect your own AI app through the open MCP connector. Fenu keeps this book local and read-only for AI access.</p>
