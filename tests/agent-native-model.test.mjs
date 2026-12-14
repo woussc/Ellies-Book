@@ -249,6 +249,17 @@ test("editing the schedule of a partially paid repeat keeps future amounts and t
   const edited = saveRepeatingEntry(paid, balance, {frequency:"weekly", scope:"future", endDate:"2026-12-28"});
   assert.equal(edited.expenses.find(entry => entry.id === bill.id).amount, 420);
   assert.deepEqual(edited.expenses.filter(entry => entry.date > date).map(entry => entry.amount), [620, 620]);
+  const repriced = saveRepeatingEntry(paid, {...balance, amount: 450}, {frequency:"weekly", scope:"future", endDate:"2026-12-28"});
+  assert.deepEqual(repriced.expenses.filter(entry => entry.date > date).map(entry => entry.amount), [450, 450]);
+});
+
+test("this and future repeats use the amount shown after an earlier one-entry edit", () => {
+  const project = saveRepeatingEntry(activeBudget(fixture()), bill, {frequency:"weekly"});
+  const occurrence = project.expenses.find(entry => entry.id === bill.id);
+  const corrected = saveRepeatingEntry(project, {...occurrence, amount: 550}, {frequency:"weekly", scope:"this"});
+  const displayed = corrected.expenses.find(entry => entry.id === bill.id);
+  const edited = saveRepeatingEntry(corrected, displayed, {frequency:"weekly", scope:"future", endDate:"2026-12-28"});
+  assert.deepEqual(edited.expenses.filter(entry => entry.date > date).map(entry => entry.amount), [550, 550]);
 });
 
 test("provenance follows period context and identifies only a recorded approval by entry ID", () => {

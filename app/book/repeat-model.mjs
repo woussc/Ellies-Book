@@ -133,6 +133,15 @@ export function openPeriod(budget,id,dates) {
   return prepareRepeats(next);
 }
 const audit=(budget,text,before,after)=>({...budget,events:[...budget.events,{text,at:new Date().toISOString(),before,after}]});
+
+function hasPaymentBalance(budget, entry) {
+  const undone = new Set(budget.events.filter(event => event.after?.action === 'undo-part-payment').map(event => event.after.id));
+  const change = budget.events.findLast(({before, after}) =>
+    after?.action === 'part-payment'
+      ? after.period === periodId(budget) && after.remaining?.id === entry.id && !undone.has(after.id)
+      : before?.id === entry.id && after?.id === entry.id && before.amount !== after.amount);
+  return change?.after?.action === 'part-payment' && change.after.remaining.amount === entry.amount;
+}
 function mapPeriods(budget,fn) {return {...budget,...fn(snapshot(budget)),periods:(budget.periods??[]).map(fn)};}
 
 export function saveRepeatingEntry(budget,entry,options={frequency:'none'}) {
@@ -161,7 +170,8 @@ export function saveRepeatingEntry(budget,entry,options={frequency:'none'}) {
   const replaced=new Set(old?(next.repeatRules??[]).filter(r=>(r.seriesId??r.id)===series&&(!r.endDate||r.endDate>=cutoff)).map(r=>r.id):[]);
   const rule={id,seriesId:old?.seriesId??old?.id??id,frequency:options.frequency,startDate,
     anchorDate:old&&old.frequency===options.frequency&&entry.date===before.date?old.anchorDate??old.startDate:startDate,
-    ...(options.endDate?{endDate:options.endDate}:{}),description:entry.description.trim(),amount:old&&entry.amount===before.amount?old.amount:entry.amount,categoryId:entry.categoryId,
+    ...(options.endDate?{endDate:options.endDate}:{}),description:entry.description.trim(),
+    amount:old&&entry.amount===before.amount&&hasPaymentBalance(budget,before)?old.amount:entry.amount,categoryId:entry.categoryId,
     skipped:old?[...new Set((next.repeatRules??[]).filter(r=>(r.seriesId??r.id)===series).flatMap(r=>r.skipped??[]).filter(d=>d>=startDate))]:[]};
   next={...next,repeatRules:[...(next.repeatRules??[]).map(r=>replaced.has(r.id)?{...r,endDate:dayAfter(cutoff,-1)}:r),rule]};
   const changedOccurrences=[];
