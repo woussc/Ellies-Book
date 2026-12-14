@@ -146,18 +146,21 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
     {(loadingError || error) && <p role="alert" className="error">{loadingError || error}</p>}
     <div className="capture-review-grid">{visible.map(({draft, changes, error}) => {
       const input = draft.kind === "receipt" || draft.kind === "paste" ? draft.entry : null;
+      const entries = changes ? [...changes.expenses, ...changes.income] : [];
+      const multiple = entries.length > 1;
       const first = changes?.expenses[0]?.after ?? input ?? changes?.income[0]?.after;
       const open = expanded.includes(draft.id);
       const title = first?.description ?? (draft.kind === "statement" ? draft.request.account.label : draft.kind === "agent" ? draft.proposal.model : sources[draft.kind].label);
       return <article className="capture-draft" key={draft.id}>
-        <div className="capture-draft-head"><div><p className="capture-brow">{sources[draft.kind].label} · {draft.kind === "agent" ? draft.proposal.id : draft.id.slice(0, 8)}</p><h2>{title}</h2></div>{first && <strong className="money">{money(first.amount)}</strong>}</div>
+        <div className="capture-draft-head"><div><p className="capture-brow">{sources[draft.kind].label} · {draft.kind === "agent" ? draft.proposal.id : draft.id.slice(0, 8)}</p><h2>{multiple ? `${entries.length} entry changes` : title}</h2></div>{first && !multiple && <strong className="money">{money(first.amount)}</strong>}</div>
         <p className="capture-source"><CaptureGlyph name={sources[draft.kind].glyph}/>{draft.kind === "agent" ? `${draft.proposal.provider} · ${draft.proposal.model}` : sources[draft.kind].label}</p>
         {changes && <>
-          {[...changes.expenses, ...changes.income, ...(!changes.expenses.length && !changes.income.length && input ? [{before:null,after:input}] : [])].map(({before, after}, index) => <dl className="capture-changes" key={index}>
+          {(entries.length ? entries : input ? [{before:null,after:input}] : []).map(({before, after}, index) => <dl className="capture-changes" key={index}>
+            {multiple && <div><dt>Entry</dt><dd>{after.description}</dd></div>}
             {"categoryId" in after && <div><dt>Category</dt><dd>{before && "categoryId" in before && before.categoryId !== after.categoryId ? `${budget.categories.find(item => item.id === before.categoryId)?.name ?? before.categoryId} → ` : ""}{budget.categories.find(item => item.id === after.categoryId)?.name ?? after.categoryId}</dd></div>}
             <div><dt>Stage</dt><dd className="capture-stage">{before && before.status !== after.status ? `${before.status} → ` : ""}{after.status}</dd></div>
             <div><dt>Date</dt><dd>{before && before.date !== after.date ? `${displayDate(before.date)} → ` : ""}{displayDate(after.date)}</dd></div>
-            {before && before.amount !== after.amount && <div><dt>Amount</dt><dd>{money(before.amount)} → {money(after.amount)}</dd></div>}
+            {(multiple || before && before.amount !== after.amount) && <div><dt>Amount</dt><dd className="money">{before && before.amount !== after.amount ? `${money(before.amount)} → ` : ""}{money(after.amount)}</dd></div>}
             {after.notes && before?.notes !== after.notes && <div><dt>Note</dt><dd>{after.notes}</dd></div>}
           </dl>)}
           {changes.categories.map(({before,after}) => <p key={after.id}>{after.name} allocation: {before ? `${money(before.amount)} → ` : ""}{money(after.amount)}</p>)}
@@ -171,7 +174,7 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
           {draft.kind === "receipt" && draft.assets?.map(asset => <DraftPhoto key={asset.id} id={asset.id}/>)}
           {draft.kind === "statement" && <ul>{draft.request.rows.filter(row => row.checked).map(row => <li key={row.id}>{row.originalDescription ?? row.description} · {displayDate(row.date)} · {money(row.amount)} · {row.sourceId}</li>)}</ul>}
           {draft.kind === "paste" && <p className="capture-note-change">{draft.text}</p>}
-          {draft.kind === "agent" && <ul>{draft.proposal.operations.map((operation, index) => <li key={index}>{String(operation.type)} · {String(operation.description ?? operation.name ?? operation.note ?? operation.targetId ?? "")}</li>)}</ul>}
+          {draft.kind === "agent" && <ul>{draft.proposal.operations.map((operation, index) => <li key={index}>{String(operation.type)} · {String(operation.description ?? operation.name ?? operation.note ?? operation.targetId ?? "")}{typeof operation.amount === "number" && <> · <span className="money">{money(operation.amount)}</span></>}</li>)}</ul>}
         </div>}
       </article>;
     })}</div>
