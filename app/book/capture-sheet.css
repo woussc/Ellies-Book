@@ -62,15 +62,21 @@
 .capture-batch { margin-top:16px; align-items:center; background:#e7ece2; }
 .capture-actions .secondary { margin-inline-start:auto; }
 .capture-batch button { flex:none; }
+.capture-panel[open] ~ .capture-board { display:none; }
+.capture-queue .capture-actions .secondary { background:#e7ece2; color:#28352e; border-color:transparent; border-radius:10px; }
+.capture-panel .capture-head button,.capture-panel .capture-side button,.capture-batch .primary { border-radius:10px; }
 @media (min-width:641px) {
   .capture-panel { position:static; width:min(1232px,100%); max-width:none; max-height:none; margin:24px auto 0; border-radius:16px; }
-  .capture-panel[open] ~ .capture-board { display:none; }
   .capture-panel .capture-head { padding:32px 32px 24px; }
   .capture-panel .capture-panes { gap:32px; align-items:start; border:0; padding:0 32px 32px; }
   .capture-panel .capture-panes > * { padding:0; }
   .capture-panel .capture-side { padding:8px 0 8px 32px; background:none; }
 }
 @media (max-width:640px) {
+  .capture-panel { position:static; width:100%; max-height:none; margin:16px auto 0; border-radius:16px; }
+  .capture-panel .capture-panes { border-top:0; }
+  .capture-panel .capture-panes > section { padding-top:0; }
+  .capture-panel .capture-side { background:none; }
   .folio-board .folio-project-heading:has(.board-capture-actions) { grid-template-columns:minmax(0,1fr); gap:8px; margin-bottom:16px; }
   .folio-board .folio-project-heading:has(.board-capture-actions) .board-capture-actions { justify-content:flex-start; }
   .capture-panes,.capture-review-grid { grid-template-columns:minmax(0,1fr); }

@@ -45,16 +45,11 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    const phone = window.matchMedia("(max-width: 640px)");
-    const open = () => {
-      element.close();
-      if (phone.matches) element.showModal();
-      else element.show();
-    };
+    const trigger = document.activeElement as HTMLElement | null;
     alive.current = true;
-    open();
-    phone.addEventListener("change", open);
-    return () => { alive.current = false; phone.removeEventListener("change", open); element.close(); };
+    window.scrollTo(0,0);
+    element.show();
+    return () => { alive.current = false; element.close(); trigger?.focus({preventScroll:true}); };
   }, []);
   async function choosePhoto(file?: File) {
     if (!file || busy) return;
