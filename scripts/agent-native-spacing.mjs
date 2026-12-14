@@ -181,10 +181,8 @@ export async function auditAgentNative() {
         await button("Connect").click();
         await page.getByRole("heading",{name:"Local MCP"}).waitFor();
         await snap("connect", ".connect-page");
-        if(width===390){
-          await page.locator(".connect-page .ai-connect").evaluate(node=>node.scrollIntoView({block:"center"}));
-          await snap("connect-local-mcp", ".connect-page .ai-connect");
-        }
+        await page.locator(".connect-page .ai-connect").evaluate(node=>node.scrollIntoView({block:"center"}));
+        await snap("connect-local-mcp", ".connect-page .ai-connect");
         await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Activity",exact:true}).first().click();
         const trail=page.getByRole("region",{name:"Audit trail"});
         await trail.getByText("Not approved",{exact:true}).waitFor();
