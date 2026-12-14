@@ -475,7 +475,8 @@ export default function StatementImport({
     setError("");
     try {
       if (onStage) {
-        await onStage({ ...request, rows: rows.map((row, index) => ({ ...row, checked: review[index].state === "ready" })) });
+        await onStage({ ...request, rows: request.rows.map((row, index) =>
+          review[index].state === "ready" ? row : { ...row, decision: "skip" }) });
         return;
       }
       const next = await book.importStatement(request),
