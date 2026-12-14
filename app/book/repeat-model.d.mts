@@ -7,6 +7,7 @@ export function validRepeatDate(value:unknown):boolean;
 export function periodRange(month:string):{startDate:string;endDate:string};
 export function periodId(budget:Pick<Budget,'period'|'periodId'>):string;
 export function nextPeriodId(budget:Budget):string;
+export function freshPeriod(budget:Budget,id:string):BudgetPeriod;
 export function repeatDates(rule:Pick<RepeatRule,'id'|'frequency'|'startDate'|'anchorDate'|'endDate'|'skipped'>,from:string,to:string,limit?:number):string[];
 export function repeatTiming(budget:Budget,entry:Expense):{frequency:RepeatFrequency;startDate:string;nextDate:string|null;endDate:string|null}|null;
 export function prepareRepeats(budget:Budget):Budget;

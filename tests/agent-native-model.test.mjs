@@ -8,6 +8,7 @@ import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-pa
 import { entryProvenance } from "../app/book/provenance-model.mjs";
 import { stageDraft, listDrafts, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
 import { applyStatement, undoStatement } from "../app/book/statement-model.mjs";
+import { nextPeriodId, openPeriod, periodId } from "../app/book/repeat-model.mjs";
 
 const date = "2026-12-14";
 const bill = { id: "EX0042", description: "Printer", categoryId: "tools", status: "committed", history: ["planned", "committed"], amount: 620, date };
@@ -31,6 +32,23 @@ test("renaming a legacy period preserves its queue and date range across reload"
   assert.throws(() => reviewPartPayment(activeBudget(reopened), bill.id, 100, "2027-01-01"), /open budget period/);
   const approved = approveDrafts(reopened, storage, reviewDrafts(reopened, storage, [draft.id]), [draft.id], "Maya");
   assert.equal(activeBudget(approved).expenses.at(-1).description, "Cable");
+});
+
+test("date correction does not let a legacy ID consume the next calendar month", () => {
+  const storage = store();
+  const initial = fixture(), project = {...activeBudget(initial),period:"2027-01"};
+  const library = changeLibrary(initial,{type:"update",project});
+  const draft = stageDraft(storage,library,pasted("Cable"));
+  const corrected = editBudgetDetails(project,{period:"December 2026",startDate:"2026-12-01",endDate:"2026-12-31"});
+  const next = nextPeriodId(corrected);
+  assert.notEqual(next,periodId(corrected));
+  const january = openPeriod(corrected,next);
+  assert.equal(january.startDate,"2027-01-01");
+  assert.equal(january.period,"2027-01");
+  assert.deepEqual(january.expenses,[]);
+  const december = openPeriod(january,periodId(corrected));
+  assert.equal(nextPeriodId(december),next);
+  assert.deepEqual(listDrafts(storage,changeLibrary(library,{type:"update",project:december})).map(item=>item.id),[draft.id]);
 });
 
 test("legacy activity loads alongside validated agent attribution", () => {

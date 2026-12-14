@@ -29,7 +29,13 @@ export function includesPeriodDate(budget,date) {
 export function nextPeriodId(budget) {
   const base=budget.endDate??(/^\d{4}-\d{2}$/.test(budget.period)?budget.period+'-01':null);
   if(!validRepeatDate(base))throw new Error('Confirm this period’s dates in Settings first.');
-  return monthDate(monthIndex(base)+1).slice(0,7);
+  const month=monthDate(monthIndex(base)+1).slice(0,7);
+  const existing=(budget.periods??[]).find(period=>period.startDate?.slice(0,7)===month);
+  if(existing)return periodId(existing);
+  const used=new Set([budget,...(budget.periods??[])].map(periodId));
+  let id=month;
+  for(let i=2;used.has(id);i++)id=`${month}#${i}`;
+  return id;
 }
 function bounds(period) {
   return period.startDate&&period.endDate?{startDate:period.startDate,endDate:period.endDate}:/^\d{4}-\d{2}$/.test(period.period)?periodRange(period.period):null;
@@ -38,8 +44,9 @@ function snapshot(budget) {return Object.fromEntries(periodFields.filter(k=>budg
 function applyPeriod(budget,period) {
   const next={...budget};for(const key of periodFields)delete next[key];return {...next,...period};
 }
-function freshPeriod(budget,id) {
-  return {periodId:id,period:id,...periodRange(id),total:0,budgetSet:false,periodConfirmed:false,
+export function freshPeriod(budget,id) {
+  const month=id.replace(/#\d+$/,'');
+  return {periodId:id,period:month,...periodRange(month),total:0,budgetSet:false,periodConfirmed:false,
     categories:budget.categories.map(c=>({...c,amount:0})),expenses:[],incomeEntries:[]};
 }
 export function repeatDates(rule,from,to,limit=40000) {
