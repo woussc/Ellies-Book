@@ -590,8 +590,8 @@ for(const engine of engines){
    const activityScope=p.getByLabel('Activity book and project');
    const actor=md==='Just me'?'You':'Local owner';
    const reviewer=md==='Just me'?'You':'Avery Reynolds';
-   const general1=p.getByText(`${actor} recorded General project 1 activity`,{exact:true});
-   const general2=p.getByText(`${actor} recorded General project 2 activity`,{exact:true});
+   const general1=p.getByText(`${actor} recorded: General project 1 activity`,{exact:true});
+   const general2=p.getByText(`${actor} recorded: General project 2 activity`,{exact:true});
    const activityLibrary=await getLibrary();
    const activityBook=activityLibrary.books.find(b=>b.projects.some(project=>project.id===activityLibrary.activeProjectId));
    await general1.waitFor();await general2.waitFor();
@@ -601,10 +601,10 @@ for(const engine of engines){
    await general1.waitFor();assert.equal(await general2.count(),0);
    await activityScope.selectOption({label:activityBook.name+' · General (2)'});
    await general2.waitFor();assert.equal(await general1.count(),0);
-   assert.equal(await p.getByText(`${actor} added Avery Reynolds`,{exact:true}).count(),0);
+   assert.equal(await p.getByText(`${actor} added: Avery Reynolds`,{exact:true}).count(),0);
    await activityScope.selectOption({label:activityBook.name+' · All projects'});
    await activityScope.selectOption({label:activityBook.name+' · Audit example'});
-   await p.getByText(`${reviewer} created Audit example`,{exact:true}).waitFor();
+   await p.getByText(`${reviewer} created: Audit example`,{exact:true}).waitFor();
    const plumber=p.locator('.activity-timeline li').filter({hasText:'Plumber booking'});
    assert.equal(await plumber.count(),1);
    await plumber.getByText(/Corrected Plumber booking/).waitFor();
@@ -614,7 +614,7 @@ for(const engine of engines){
    const activityCategory=p.getByLabel('Activity category');
    assert.equal(await p.getByLabel('Activity actor').locator('option').filter({hasText:/^Unknown$/}).count(),0);
    await activityCategory.selectOption(categoryLabel);
-   await p.getByText(`${actor} set ${categoryLabel} code and color`,{exact:true}).waitFor();
+   await p.getByText(`${actor} set: ${categoryLabel} code and color`,{exact:true}).waitFor();
    await p.locator('.activity-delta').getByText('No custom code · Default color',{exact:true}).waitFor();
    const selectedCategory=p.locator('.activity-filters .wrapping-select > span');
    assert.equal(await selectedCategory.innerText(),categoryLabel);
