@@ -601,7 +601,6 @@ textarea:focus,
 
   .app-shell.project-app-shell main {
     padding-inline: max(40px, env(safe-area-inset-left, 0px)) max(40px, env(safe-area-inset-right, 0px));
-    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
 }
 

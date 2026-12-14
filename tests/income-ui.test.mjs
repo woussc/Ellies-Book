@@ -4,18 +4,18 @@ import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
 
-test('income is a primary destination while activity stays visible and quick add floats on compact screens',()=>{
- const app=read('app/book/budget-app.tsx'),css=read('app/book/quick-add.css');
+test('income is a primary destination while activity stays visible and quick add stays in the top bar',()=>{
+ const app=read('app/book/budget-app.tsx'),css=read('app/book/quick-add.css'),globalCss=read('app/globals.css');
  assert.match(app,/\{ id: "income", label: "Income"/);
  assert.match(app,/\{ id: "activity", label: "Activity"/);
  assert.match(app,/\{pages\.map\(phoneNav\)\}/);
- assert.match(app,/launchSpend\(true\)/);
- assert.match(app,/quick-add-floating/);
+ assert.match(app,/<div className="account-control">\s*\{launchSpend\(true\)\}/);
+ assert.match(app,/quick-add-mobile/);
  assert.match(app,/Income and balance/);
  assert.match(app,/balanceProfile\(budget\)/);
- assert.match(css,/@media \(max-width: 1024px\)[\s\S]*\.quick-add-floating[\s\S]*position: fixed/);
+ assert.match(css,/@media \(max-width: 1024px\)[\s\S]*\.product-topbar \.quick-add-mobile\s*\{\s*display: inline-flex/);
  assert.match(css,/grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
- assert.match(css,/@media print[\s\S]*\.quick-add-floating[\s\S]*display: none/);
+ assert.match(globalCss,/@media print[\s\S]*\.product-topbar,[^{]*\{\s*display: none/);
 });
 
 test('income page renders balance semantics and explicit audited actions',()=>{

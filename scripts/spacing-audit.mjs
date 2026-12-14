@@ -99,6 +99,8 @@ let rows=[];
 const engines=process.env.ENGINES?.split(',')||['chromium','webkit'];
 const selectedWidths=process.env.WIDTHS?process.env.WIDTHS.split(',').map(Number):widths;
 const selectedModes=process.env.MODES?process.env.MODES.split(','):modes;
+const bottomTabStates=new Set(['board','entries-add','entries-edit','entries-filter','income','books','activity','profile-free',
+ 'setup-book','budget-settings','allocations','carryover-review','statement-source-choice','report','report-pro-customization','future-report']);
 for(const engine of engines){
  const browser=await ({chromium,webkit}[engine]).launch({headless:true});
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:1,...(engine==='webkit'?{isMobile:true}:{})});
@@ -134,10 +136,44 @@ for(const engine of engines){
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
  };
  const finances=l=>JSON.stringify(l.books.flatMap(b=>b.projects).map(b=>{const x=structuredClone(b);delete x.board;return x;}).sort((a,b)=>a.id.localeCompare(b.id)));
+ async function checkBottomTabClearance(state,tabExtra=0){
+  const data=await p.evaluate(async tabExtra=>{
+   const nav=document.querySelector('.mobile-nav'),main=document.querySelector('main'),doc=document.scrollingElement;
+   const {scrollTop,scrollLeft}=doc,originalPadding=nav.style.paddingBottom;
+   try{
+    if(tabExtra)nav.style.paddingBottom=(parseFloat(getComputedStyle(nav).paddingBottom)+tabExtra)+'px';
+    scrollTo(scrollLeft,doc.scrollHeight);
+    await new Promise(requestAnimationFrame);
+    const viewportHeight=Math.min(doc.clientHeight,visualViewport?.height??doc.clientHeight);
+    const atMax=Math.abs(Math.max(0,doc.scrollHeight-viewportHeight)-doc.scrollTop)<1;
+    const bar=nav.getBoundingClientRect(),mainStyle=getComputedStyle(main);
+    const gap=bar.top-(main.getBoundingClientRect().bottom-parseFloat(mainStyle.paddingBottom));
+    const obscured=[];
+    const walker=document.createTreeWalker(main,NodeFilter.SHOW_TEXT),range=document.createRange();
+    let node;
+    while((node=walker.nextNode())){
+     const parent=node.parentElement,closed=parent.closest('details:not([open])');
+     if(!node.textContent.trim()||getComputedStyle(parent).visibility==='hidden'||closed&&!closed.querySelector('summary')?.contains(parent))continue;
+     range.selectNodeContents(node);
+     if([...range.getClientRects()].some(rect=>rect.width>0&&rect.height>0&&rect.bottom>bar.top&&rect.top<bar.bottom))obscured.push(node.textContent.trim());
+    }
+    return {atMax,gap,obscured,barOffset:Math.abs(bar.bottom-viewportHeight)};
+   }finally{
+    nav.style.paddingBottom=originalPadding;
+    scrollTo(scrollLeft,scrollTop);
+   }
+  },tabExtra);
+  const label=state+(tabExtra?' with taller bottom tabs':'');
+  assert.equal(data.atMax,true,label+' must be checked at maximum scroll');
+  assert.ok(data.barOffset<=1,label+' needs visible bottom tabs at maximum scroll; offset '+data.barOffset);
+  assert.deepEqual(data.obscured,[],label+' has content behind the bottom tabs');
+  assert.ok(data.gap>=15,label+' needs a 16px bottom tab gap; got '+data.gap);
+ }
  let baseline=null;
  async function snap(state,md,w,{shot=true}={}){
   // Sample final geometry, not a content reflow's FLIP transition.
   await settle();
+  if(w===390&&bottomTabStates.has(state))await checkBottomTabClearance(state);
   const data=await p.evaluate((state)=>{
    const modal=document.querySelector('dialog[open],.ai-sheet');
    const visible=e=>{let r=e.getBoundingClientRect();const closed=e.closest('details:not([open])');return (!closed||closed.querySelector('summary')?.contains(e))&&r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&(!modal||modal.contains(e));};
@@ -617,8 +653,22 @@ for(const engine of engines){
    if(w<=430)await p.screenshot({path:root+`/${engine}-${md.replaceAll(' ','-')}-${w}-dates-viewport.png`});
    await click('Edit category allocations');await snap('allocations',md,w,{shot:shots});
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
+   if(w===390){await nav('Income');await snap('income',md,w,{shot:shots});}
    await openReport();await snap('report',md,w,{shot:shots});
    const incomeTable=p.getByRole('table',{name:'Income and balance',exact:true});
+   if(w===390){
+    await checkBottomTabClearance('report',32);
+    const addSpend=p.getByRole('button',{name:'Add a spend',exact:true});
+    assert.ok(await addSpend.evaluate(button=>{
+     const header=button.closest('.product-topbar')?.getBoundingClientRect();
+     const add=button.getBoundingClientRect();
+     return header&&add.top>=header.top&&add.bottom<=header.bottom;
+    }), 'Add a spend must stay in the top bar, outside the report');
+    const lastAmount=p.locator('.report-income .money').last();
+    await lastAmount.evaluate(amount=>amount.scrollIntoView({block:'center'}));
+    const [amount,header,nav]=await Promise.all([lastAmount.boundingBox(),p.locator('.product-topbar').boundingBox(),p.locator('.mobile-nav').boundingBox()]);
+    assert.ok(amount.y>=header.y+header.height&&amount.y+amount.height<=nav.y, 'The final income amount must scroll clear of the navigation');
+   }
    assert.equal(await incomeTable.getByRole('rowheader').count(),4);
    assert.ok(await incomeTable.evaluate(table=>{
     const bounds=table.getBoundingClientRect();

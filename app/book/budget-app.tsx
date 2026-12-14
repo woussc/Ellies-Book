@@ -685,7 +685,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
     }
   }
-  const launchSpend = (floating = false) => budget.created ? <button type="button" className={`quick-add-launch${floating ? " quick-add-floating" : ""}`} onClick={() => openQuickAdd()}><Icon name="plus" size={26} /><span className="sr-only">Add a spend</span></button> : null;
+  const launchSpend = (mobile = false) => budget.created ? <button type="button" className={`quick-add-launch${mobile ? " quick-add-mobile" : ""}`} onClick={() => openQuickAdd()}><Icon name="plus" size={26} /><span className="sr-only">Add a spend</span></button> : null;
   const desktopNav = (p: (typeof pages)[number]) => (
     <button key={p.id} className={navigationPage === p.id ? "nav-item active" : "nav-item"} aria-current={navigationPage === p.id ? "page" : undefined} onClick={() => go(p.id)}>
       <Icon name={p.icon} /><span>{p.short}</span>
@@ -716,6 +716,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
           {pages.slice(2).map(desktopNav)}
         </nav>
         <div className="account-control">
+          {launchSpend(true)}
           <span>{plan}</span>
           <button className="account-avatar" aria-label="Open your profile" aria-current={page === "profile" ? "page" : undefined}
             onClick={() => go("profile")}>{initials(library.profile.name)}</button>
@@ -1600,7 +1601,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {pages.map(phoneNav)}
       </nav>
-      {launchSpend(true)}
       {quickAdd && (
         <QuickAddSheet
           key={quickAdd.key}
