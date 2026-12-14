@@ -47,13 +47,14 @@ export function BoardBudget({budget, data}: {budget: Budget; data: ReturnType<ty
 }
 
 export function EntrySource({record, solo}: {record: EntryProvenance | null; solo: boolean}) {
-  const agent = record?.activity.findLast(event => event.actorType === "agent");
-  const actor = record?.approval?.actor ?? record?.activity.find(event => event.verb === "added")?.actor;
   const evidence = record?.evidence[0];
+  const agent = evidence?.kind === "proposal" ? record?.activity.find(event => event.actorType === "agent" && event.proposalId === evidence.id) : undefined;
+  const approval = evidence?.kind === "proposal" ? record?.activity.find(event => event.actorType === "person" && event.verb === "approved" && event.proposalId === evidence.id) : record?.approval;
+  const actor = approval?.actor ?? record?.activity.find(event => event.verb === "added")?.actor;
   return <span className="entry-source">
     {evidence ? <CaptureGlyph name={glyphs[evidence.kind]}/> : <SignalIcon kind="person"/>}
     {evidence?.kind === "proposal" && agent?.provider ? agentName(agent.provider,agent.model ?? "") : evidence ? evidenceLabels[evidence.kind] : "Manual"}
-    {actor && <> · {solo ? "You" : actor}{evidence?.kind === "proposal" && record?.approval ? " approved" : ""}</>}
+    {actor && <> · {solo ? "You" : actor}{evidence?.kind === "proposal" && approval ? " approved" : ""}</>}
   </span>;
 }
 
