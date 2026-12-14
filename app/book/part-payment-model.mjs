@@ -1,5 +1,6 @@
 import { appendActivity } from "./activity-model.mjs";
 import { observedLedgerIds, nextLedgerId } from "./finance-id-model.mjs";
+import { activeBudget, updateLibraryProject } from "./library-model.mjs";
 import { money, totals, validateBudget } from "./model.mjs";
 import { splitExpensePayment } from "./payment-split.mjs";
 import { periodId, validRepeatDate } from "./repeat-model.mjs";
@@ -43,7 +44,10 @@ export function payPart(project, review, actor) {
   }] });
 }
 
-export function undoPartPayment(project, id, actor, bookProjects = [project]) {
+export function undoPartPayment(library, id, actor) {
+  const project = activeBudget(library);
+  if (!project) throw new Error("Open the project that recorded this payment.");
+  const bookProjects = library.books.find(book => book.projects.some(other => other.id === project.id))?.projects ?? [project];
   const payment = project.events.map(paymentOf).find(event => event?.id === id);
   if (!payment || project.events.some(event => event.after?.action === "undo-part-payment" && event.after.id === id))
     throw new Error("This payment has already been undone or is unavailable.");
@@ -57,7 +61,7 @@ export function undoPartPayment(project, id, actor, bookProjects = [project]) {
     .map(expense => expense.id === before.id ? before : expense);
   const withActivity = appendActivity(project, actor, { category: "Payment", subject: before.description,
     verb: "undid payment", entryId: entry.id, period, evidence: [{ kind: "payment", id }] });
-  return validateBudget({ ...withActivity, expenses, events: [...project.events, {
+  return updateLibraryProject(library, validateBudget({ ...withActivity, expenses, events: [...project.events, {
     text: `Undid payment · ${before.description}`, at: new Date().toISOString(), after: { action: "undo-part-payment", id },
-  }] });
+  }] }));
 }

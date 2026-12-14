@@ -7,6 +7,7 @@ import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-mo
 import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-payment-model.mjs";
 import { entryProvenance } from "../app/book/provenance-model.mjs";
 import { stageDraft, listDrafts, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
+import { applyStatement, undoStatement } from "../app/book/statement-model.mjs";
 
 const date = "2026-12-14";
 const bill = { id: "EX0042", description: "Printer", categoryId: "tools", status: "committed", history: ["planned", "committed"], amount: 620, date };
@@ -15,6 +16,8 @@ const fixture = (entry = bill) => changeLibrary(emptyLibrary(), { type: "book", 
   categories: [{ id: "tools", name: "Tools", owner: "", glCode: "", amount: 800 }],
   expenses: [entry], incomeEntries: [{ id: "IN0001", description: "Salary", amount: 1500, status: "received", history: ["received"], date }],
 } });
+const undoPayment = (library, project, id, actor) =>
+  activeBudget(undoPartPayment(changeLibrary(library, {type: "update", project}), id, actor));
 
 test("legacy activity loads alongside validated agent attribution", () => {
   const old = { id: "old", at: date, actor: "Maya", category: "Tools", subject: "Printer", verb: "added" };
@@ -30,7 +33,7 @@ test("legacy activity loads alongside validated agent attribution", () => {
 });
 
 test("partial payments preserve exact cents, receipt ownership and the unpaid ID; chains undo in reverse", () => {
-  const project = activeBudget(fixture());
+  const library = fixture(), project = activeBudget(library);
   const first = reviewPartPayment(project, bill.id, 200.01, date);
   const paid = payPart(project, first, "Maya");
   const open = paid.expenses.find(e => e.id === bill.id);
@@ -42,10 +45,25 @@ test("partial payments preserve exact cents, receipt ownership and the unpaid ID
   assert.throws(() => payPart(paid, first, "Maya"), /changed|already/);
   const second = reviewPartPayment(paid, bill.id, 100, date);
   const chained = payPart(paid, second, "Leo");
-  assert.throws(() => undoPartPayment(chained, first.id, "Maya"), /changed/);
-  const undone = undoPartPayment(undoPartPayment(chained, second.id, "Leo"), first.id, "Maya");
+  assert.throws(() => undoPayment(library, chained, first.id, "Maya"), /changed/);
+  const undone = undoPayment(library, undoPayment(library, chained, second.id, "Leo"), first.id, "Maya");
   assert.deepEqual(undone.expenses, project.expenses);
   assert.throws(() => payPart(undone, first, "Maya"), /already/);
+});
+
+test("payment undo must account for statement links in other projects in the book", () => {
+  const library = fixture(), project = activeBudget(library);
+  const review = reviewPartPayment(project, bill.id, 200, date);
+  const paid = payPart(project, review, "Maya"), installment = paid.expenses.at(-1);
+  const other = changeLibrary(changeLibrary(library, {type: "update", project: paid}), {type: "project",
+    bookId: library.books[0].id, project: {...project, id: "other", expenses: []}});
+  const linked = applyStatement(other, {id: "batch-link", projectId: "other", period: project.period, account: {id: "bank", label: "Checking"},
+    rows: [{id: "row", sourceId: "manual:link:1", date, description: bill.description, amount: installment.amount, currency: "USD",
+      direction: "out", checked: true, categoryId: bill.categoryId, decision: "link", matchId: installment.id, matchProjectId: project.id, matchPeriod: project.period}]});
+  const selected = changeLibrary(linked, {type: "select", id: project.id});
+  assert.throws(() => undoPartPayment(selected, review.id, "Maya"), /changed/);
+  const unlinked = undoStatement(selected, "other", "batch-link");
+  assert.deepEqual(activeBudget(undoPartPayment(unlinked, review.id, "Maya")).expenses, project.expenses);
 });
 
 const store = () => {
@@ -119,7 +137,7 @@ test("receipt and agent approvals join evidence and separate drafter from human 
 });
 
 test("review rejects overpay, subcent amounts and stale terms; full Planned payment can be undone", () => {
-  const project = activeBudget(fixture({ ...bill, status: "planned", history: ["planned"] }));
+  const library = fixture({ ...bill, status: "planned", history: ["planned"] }), project = activeBudget(library);
   assert.throws(() => reviewPartPayment(project, bill.id, 620.01, date), /amount/i);
   assert.throws(() => reviewPartPayment(project, bill.id, 0.001, date), /amount/i);
   const review = reviewPartPayment(project, bill.id, 620, date);
@@ -127,8 +145,8 @@ test("review rejects overpay, subcent amounts and stale terms; full Planned paym
   const paid = payPart(project, review, "Maya");
   assert.equal(paid.expenses[0].id, bill.id);
   assert.deepEqual(paid.expenses[0].history, ["planned", "paid"]);
-  assert.throws(() => undoPartPayment(editExpense(paid, bill.id, { notes: "new note" }), review.id, "Maya"), /changed/);
-  assert.deepEqual(undoPartPayment(paid, review.id, "Maya").expenses, project.expenses);
+  assert.throws(() => undoPayment(library, editExpense(paid, bill.id, { notes: "new note" }), review.id, "Maya"), /changed/);
+  assert.deepEqual(undoPayment(library, paid, review.id, "Maya").expenses, project.expenses);
 });
 
 test("provenance follows period context and identifies only a recorded approval by entry ID", () => {
