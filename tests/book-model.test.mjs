@@ -28,6 +28,26 @@ test("report headings omit legacy presets and retain the period dates", () => {
   }
 });
 
+test("shared reports describe a budget deficit as Over by a positive amount", () => {
+  const budget = { ...blankBudget(), total: 100, budgetSet: true };
+  budget.categories[0].amount = 100;
+  budget.expenses = [{
+    id: "paid-purchase", description: "Paid purchase", categoryId: budget.categories[0].id,
+    amount: 105, status: "paid", history: ["paid"], date: "2026-11-01",
+  }];
+  const report = reportText(budget);
+  assert.match(report, /We've paid \$105\.00, with \$0\.00 still to pay\. Over by \$5\.00 after those commitments\./);
+  assert.doesNotMatch(report, /That leaves -\$5\.00 available/);
+  assert.match(report, /- Home & bills: \$100\.00 allocated, \$105\.00 paid, \$0\.00 still to pay, over by \$5\.00\./);
+  assert.doesNotMatch(report, /-\$5\.00 left/);
+  assert.match(report, /- Food & groceries: \$0\.00 allocated, \$0\.00 paid, \$0\.00 still to pay, \$0\.00 left\./);
+  assert.match(reportText({ ...budget, total: 105 }), /That leaves \$0\.00 available/);
+  assert.match(reportText({ ...budget, total: 110 }), /That leaves \$5\.00 available/);
+  assert.match(reportText({ ...budget, total: 0 }), /Unbudgeted \$105\.00/);
+  assert.match(reportText({ ...budget, budgetSet: false }), /Set a budget before using Room left\./);
+  assert.match(reportText({ ...budget, budgetSet: false }), /- Home & bills: not set allocated, \$105\.00 paid, \$0\.00 still to pay, not set left\./);
+});
+
 test("Pro reports and finance output retain custom IDs and colors separately from finance codes", () => {
   const budget = blankBudget();
   budget.categories[0].glCode = "001230";
