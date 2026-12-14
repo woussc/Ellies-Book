@@ -22,6 +22,7 @@ import {periodId} from './repeat-model.mjs';
 import {approveDrafts, discardDraft, stageDraft, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
 import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
+import {payPart, undoPartPayment, type PartPaymentReview} from './part-payment-model.mjs';
 import {saveAutoSortRules} from './auto-sort-storage.mjs';
 import {commitReceiptLibrary} from './receipt-transaction.mjs';
 import type {LocalReceipt} from './receipt-files.mjs';
@@ -278,9 +279,23 @@ export function useBook() {
       return changeLibrary(library, {type: 'update', project: change(budget)});
     }),
     restoreReceiptBooks: (markdown: string, assets: LocalReceipt[]) => receiptTransaction(assets, library => restoreLibrary(library, markdown), true),
+    saveExpenseEdit: (change: (budget: Budget) => Budget, projectId: string, expectedPeriod: string) => statementTransaction(library => {
+      const budget = activeBudget(library);
+      if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
+      return changeLibrary(library, {type: 'update', project: change(budget)});
+    }),
     removeExample,
     libraryAction,
     importStatement:(request:StatementRequest)=>statementTransaction(library=>applyStatement(library,request)),
+    savePartPayment:(review:PartPaymentReview)=>statementTransaction(library=>{
+      const project=activeBudget(library);
+      if(!project)throw new Error('Open the project that recorded this payment.');
+      return changeLibrary(library,{type:'update',project:payPart(project,review,library.profile.name||'Local owner')});
+    }),
+    undoPartPayment:(projectId:string,id:string)=>statementTransaction(library=>{
+      if(activeBudget(library)?.id!==projectId)throw new Error('Open the project that recorded this payment.');
+      return undoPartPayment(library,id,library.profile.name||'Local owner');
+    }),
     undoStatement:(projectId:string,batchId:string)=>statementTransaction(library=>undoStatement(library,projectId,batchId)),
     restoreBooks: (markdown: string) => {
       const prev = getSnapshot();

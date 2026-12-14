@@ -133,6 +133,28 @@ export function openPeriod(budget,id,dates) {
   return prepareRepeats(next);
 }
 const audit=(budget,text,before,after)=>({...budget,events:[...budget.events,{text,at:new Date().toISOString(),before,after}]});
+
+function hasPaymentBalance(budget, entry) {
+  const period = periodId(budget);
+  const undone = new Set(budget.events.filter(event => event.after?.action === 'undo-part-payment').map(event => event.after.id));
+  const imports = (budget.statementImports?.batches ?? []).values();
+  let latest;
+  for (const {text, at, before, after} of budget.events) {
+    if (text.startsWith('Statement import:')) {
+      const batch = imports.next().value;
+      if (batch?.at !== at || batch.undone) continue;
+      for (const item of batch.items) {
+        if (item.projectId === budget.id && item.period === period && item.remaining?.id === entry.id)
+          latest = {amount: item.remaining.amount, payment: true};
+      }
+    } else if (after?.action === 'part-payment' && after.period === period && after.remaining?.id === entry.id && !undone.has(after.id)) {
+      latest = {amount: after.remaining.amount, payment: true};
+    } else if (before?.id === entry.id && after?.id === entry.id && before.amount !== after.amount) {
+      latest = {amount: after.amount, payment: false};
+    }
+  }
+  return latest?.payment && latest.amount === entry.amount;
+}
 function mapPeriods(budget,fn) {return {...budget,...fn(snapshot(budget)),periods:(budget.periods??[]).map(fn)};}
 
 export function saveRepeatingEntry(budget,entry,options={frequency:'none'}) {
@@ -161,7 +183,8 @@ export function saveRepeatingEntry(budget,entry,options={frequency:'none'}) {
   const replaced=new Set(old?(next.repeatRules??[]).filter(r=>(r.seriesId??r.id)===series&&(!r.endDate||r.endDate>=cutoff)).map(r=>r.id):[]);
   const rule={id,seriesId:old?.seriesId??old?.id??id,frequency:options.frequency,startDate,
     anchorDate:old&&old.frequency===options.frequency&&entry.date===before.date?old.anchorDate??old.startDate:startDate,
-    ...(options.endDate?{endDate:options.endDate}:{}),description:entry.description.trim(),amount:entry.amount,categoryId:entry.categoryId,
+    ...(options.endDate?{endDate:options.endDate}:{}),description:entry.description.trim(),
+    amount:old&&entry.amount===before.amount&&hasPaymentBalance(budget,before)?old.amount:entry.amount,categoryId:entry.categoryId,
     skipped:old?[...new Set((next.repeatRules??[]).filter(r=>(r.seriesId??r.id)===series).flatMap(r=>r.skipped??[]).filter(d=>d>=startDate))]:[]};
   next={...next,repeatRules:[...(next.repeatRules??[]).map(r=>replaced.has(r.id)?{...r,endDate:dayAfter(cutoff,-1)}:r),rule]};
   const changedOccurrences=[];

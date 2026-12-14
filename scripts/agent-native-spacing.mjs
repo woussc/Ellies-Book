@@ -116,6 +116,21 @@ export async function auditAgentNative() {
           assert.equal(await page.evaluate(()=>scrollY),0,"To check starts without scrolling");
           assert.ok(batch.y>=0 && batch.y+batch.height<=nav.y,`${mode.name}: batch approval ends at ${batch.y+batch.height}; navigation starts at ${nav.y}`);
         }
+      } else if (layer === "pay-part") {
+        await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Entries",exact:true}).first().click();
+        await button(`Pay part of ${mode.bill}`).click();
+        const panel=page.locator(".pay-part-sheet");
+        if(width===1440) assert.equal((await panel.boundingBox()).width,1232,"Pay part matches the approved desktop panel width");
+        if(width===390){
+          const header=await page.locator(".product-topbar").boundingBox();
+          const sheet=await panel.boundingBox();
+          assert.ok(Math.abs(sheet.y-header.y-header.height-24)<1,"Phone Pay part starts 24px below the header");
+        }
+        await page.getByLabel("Payment amount").fill("200.01");
+        await snap("pay", ".pay-part-sheet");
+        await button("Review payment").click();
+        if(width===1440) assert.equal((await panel.boundingBox()).width,1232,"Payment review keeps the same panel width");
+        await snap("pay-review", ".pay-part-sheet");
       }
       await context.close();
     }

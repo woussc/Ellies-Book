@@ -42,6 +42,7 @@ import { reportCustomization } from "./customization-model.mjs";
 import AskAiSheet from "./ask-ai-sheet";
 import AgentInputSheet from "./agent-input-sheet";
 import { CaptureGlyph, CaptureSheet, ToCheck } from "./capture-sheet";
+import PayPartSheet from "./pay-part-sheet";
 import { listDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
@@ -246,6 +247,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const [addingEntry, setAddingEntry] = useState(false);
   const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null } | null>(null);
   const [capture, setCapture] = useState<"choose" | "receipt" | "paste" | "statement" | "agent" | "queue" | null>(null);
+  const [payment, setPayment] = useState<{entry: Expense; projectId: string; period: string} | null>(null);
+  const [paymentUndo, setPaymentUndo] = useState<{id: string; projectId: string; period: string; amount: number; remaining: number} | null>(null);
+  const [undoingPayment, setUndoingPayment] = useState(false);
   const [draftRevision, refreshDrafts] = useState(0);
   useEffect(() => {
     const refresh = (event: StorageEvent) => { if (event.key?.startsWith("ellies-book:draft-queue:")) refreshDrafts(value => value + 1); };
@@ -271,6 +275,22 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const goRef = useRef<(next: Page) => void>(() => {});
   const page = activePage ?? (budget.created ? "home" : "start");
   const activeCapture = page === "home" ? capture : null;
+  const paymentHere = payment?.projectId === budget.id && payment.period === periodId(budget) ? payment : null;
+  const undoHere = paymentUndo?.projectId === budget.id && paymentUndo.period === periodId(budget) ? paymentUndo : null;
+  function openPayment(entry: Expense) {
+    setPayment({entry, projectId: budget.id, period: periodId(budget)});
+  }
+  async function undoPayment() {
+    if (!undoHere || undoingPayment) return;
+    setUndoingPayment(true);
+    try {
+      await book.undoPartPayment(undoHere.projectId, undoHere.id);
+      setPaymentUndo(null);
+      notify("Payment undone. The original bill is restored.");
+    } catch (problem) {
+      notify(problem instanceof Error ? problem.message : "Could not undo this payment.", "error");
+    } finally { setUndoingPayment(false); }
+  }
   const navigationPage=page==='carryover'?'home':page==='statement'?'spend':page==='report'?'books':page;
   async function download(content: string, name: string, type = "text/markdown") {
     try {
@@ -369,6 +389,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }
   function go(next: Page, showMembers: string | null = null) {
     setCapture(null);
+    setPayment(null);
     if (next !== "spend" && editingId) closeExpense(false);
     if (next !== "spend" && next !== "statement") setAddingEntry(false);
     if (page === "home") boardScroll.current = window.scrollY;
@@ -593,15 +614,21 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     let saved;
     const photoChanges = receiptDraft.assets.length > 0 || JSON.stringify(receiptDraft.ids) !== JSON.stringify(editingExpense?.receiptIds ?? []);
     try {
+      const baseline = receiptBaseline.current;
+      const saveEntry = (b: Budget) => {
+        if (editingId && (b.id !== budget.id || periodId(b) !== periodId(budget) || JSON.stringify(b.expenses.find(e => e.id === editingId)) !== baseline))
+          throw new Error('This entry changed while you were editing. Cancel and reopen it before saving. Your draft is still here.');
+        return saveRepeatingEntry(b, expense, {...repeatDraft, startDate: draft.date});
+      };
       if (photoChanges) {
         setSavingReceipt(true);
         const assets = await receiptAssetsForSave(budget, expense.id, receiptDraft.ids, receiptDraft.assets.map(a => ({...a, meta: {...a.meta, entryId: expense.id}})));
-        const baseline = receiptBaseline.current;
-        saved = await book.saveReceiptEntry(b => {
-          if (editingId && JSON.stringify(b.expenses.find(e => e.id === editingId)) !== baseline) throw new Error('This entry changed while you were editing. Cancel and reopen it before attaching photos. Your draft is still here.');
-          return setEntryReceipts(saveRepeatingEntry(b, expense, {...repeatDraft, startDate: draft.date}), expense.id, receiptDraft.ids, assets.map(a => a.meta));
-        }, assets, budget.id, periodId(budget));
-      } else saved=setBudget(b=>saveRepeatingEntry(b,expense,{...repeatDraft,startDate:draft.date}));
+        saved = await book.saveReceiptEntry(b => setEntryReceipts(saveEntry(b), expense.id, receiptDraft.ids, assets.map(a => a.meta)), assets, budget.id, periodId(budget));
+      } else if (editingId && book.status === "saved" && navigator.locks) {
+        setSavingReceipt(true);
+        await book.saveExpenseEdit(saveEntry, budget.id, periodId(budget));
+        saved = true;
+      } else saved=setBudget(saveEntry);
     }
     catch(error){const message=error instanceof Error?error.message:'Could not save this entry. Your draft is still here.';setReceiptSaveError(message);notify(message,'error');return;}
     finally {setSavingReceipt(false);}
@@ -750,6 +777,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       <div className="main-column">
         {status === "loading" && <p role="status" className="opening-book">Opening book…</p>}
         <main id="main" tabIndex={-1}>
+          {paymentHere && <PayPartSheet budget={budget} entry={paymentHere.entry} onClose={() => setPayment(null)} onSave={async review => {
+            await book.savePartPayment(review);
+            setPaymentUndo({id: review.id, projectId: review.projectId, period: review.period, amount: review.amount, remaining: review.remaining});
+            setPayment(null);
+          }}/>}
+          {undoHere && <div className="payment-undo" role="status"><p>Recorded {money(undoHere.amount)} · {money(undoHere.remaining)} remaining.</p><button type="button" className="outline-button" disabled={undoingPayment} onClick={() => void undoPayment()}>Undo payment</button></div>}
           {budget.sample && (
             <div className="sample-banner">
               <span>
@@ -1371,7 +1404,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                             <ReceiptCount entry={e}/>
                             <span className="expense-edit-label">{editingId === e.id ? "Editing entry" : "Edit entry"}<Icon name="arrow" size={15} /></span>
                             </button>
-                            {e.status !== "paid" && (
+                            {e.status !== "paid" && <div className="expense-payment-actions">
+                              <button type="button" className="outline-button" aria-label={`Pay part of ${e.description}`} disabled={editingId === e.id} onClick={() => openPayment(e)}>Pay part</button>
                               <button
                                 className="text-button"
                                 disabled={editingId === e.id}
@@ -1393,7 +1427,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                                   : "Mark as paid"}
                                 <Icon name="arrow" size={15} />
                               </button>
-                            )}
+                            </div>}
                           </article>
                         ))
                       )}
@@ -1429,6 +1463,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onCarryover={() => go('carryover')}
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
+                    onPayPart={openPayment}
                     onAskAi={() => setAiPack(buildAiReadyPack(budget))}
                     onCreateAi={() => setAgentInput({ prompt: "" })}
                     onExport={() => void exportProject(budget, currentBook ?? {id:'example-book',name:'Example book'}, 'md')}

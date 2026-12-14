@@ -1,0 +1,20 @@
+.pay-part-sheet .pay-part-balances { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:0 0 16px; padding:16px; border-radius:12px; background:#e7ece2; }
+.pay-part-balances dt { color:var(--muted); font-size:.875rem; }
+.pay-part-balances dd { margin:4px 0 0; overflow-wrap:anywhere; font-family:PlexMono,monospace; }
+.pay-part-sheet .capture-actions,.pay-part-sheet .capture-side p + p { margin-top:16px; }
+.pay-part-sheet .primary { flex:1; }
+.project-app-shell main:has(> .pay-part-sheet) > :not(.pay-part-sheet) { display:none; }
+.capture-dialog.pay-part-sheet { width:min(1232px,100%); max-height:none; margin:24px auto 0; border-radius:16px; }
+@media (max-width:640px) {
+  .app-shell.project-app-shell main:has(> .pay-part-sheet) { padding-top:24px; }
+  .capture-dialog.pay-part-sheet { margin-top:0; }
+}
+@media (min-width:641px) {
+  .pay-part-sheet .capture-head { padding:32px 32px 24px; }
+  .pay-part-sheet .capture-panes { gap:32px; align-items:start; border:0; padding:0 32px 32px; }
+  .pay-part-sheet .capture-panes > * { padding:0; }
+  .pay-part-sheet .capture-side { padding:8px 0 8px 32px; background:none; }
+}
+.expense-payment-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.expense-payment-actions button,.payment-undo button { min-height:44px; }
+.payment-undo { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:16px; }
