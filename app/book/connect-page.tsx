@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { copyAiPack, shareAiPack } from "./ai-share";
 import { nativeMcpStatus, nativeSystemAvailable, startNativeMcpConnector, stopNativeMcpConnector, type NativeMcpStatus } from "./native-system";
 import type { Budget } from "./model.mjs";
+import { CaptureGlyph } from "./capture-sheet";
 import AgentInputSheet from "./agent-input-sheet";
 import "./connect-page.css";
 
@@ -96,12 +97,13 @@ export default function ConnectPage({ pack, book, onClose }: { pack: string; boo
   return (
     <div className="library-page connect-page">
       <header className="library-heading"><div><p>{book.name}</p><h1>Connect</h1><p>Use your own provider key or let a local MCP client read and propose.</p></div><button type="button" className="outline-button" onClick={onClose}>Back to Board</button></header>
+      <a className="connect-jump" href="#local-mcp"><CaptureGlyph name="arrow"/>Jump to local MCP</a>
       <div className="connect-grid">
         <section className="connect-card" aria-label="Provider keys">
           <AgentInputSheet budget={book} configureOnly/>
           <aside className="connect-disclosure"><strong>What leaves this device</strong><p>Your prompt and the selected budget fields go to the provider you choose. A receipt photo goes only when you choose to send a scan. The provider gets your key for authentication; Fenu does not relay the request.</p></aside>
         </section>
-      <section className="ai-connect" aria-labelledby="ai-connect-title">
+      <section id="local-mcp" className="ai-connect" aria-labelledby="ai-connect-title" tabIndex={-1}>
         <div className="agent-section-head"><h2 id="ai-connect-title">Local MCP</h2><span>{mcpStatus?.running ? "Running" : "Off"}</span></div>
         <p>A compatible local client can read the current project or leave drafts. It cannot approve drafts or settle bills.</p>
         {native ? <>

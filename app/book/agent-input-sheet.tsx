@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CaptureGlyph } from "./capture-sheet";
 import type { Budget } from "./model.mjs";
 import type { AgentProposal } from "./agent-proposal-model.mjs";
 import type { AiProviderProfile } from "./ai-provider-model.mjs";
@@ -247,6 +248,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
   const providerControls = <section className="agent-provider" aria-labelledby="agent-provider-title">
       <div className="agent-section-head">
         <h3 id="agent-provider-title">{configureOnly ? "Provider keys" : "Provider"}</h3>
+        {configureOnly && <span>On this device</span>}
         {selected && !configureOnly && !onConnect && <button type="button" className="text-button" onClick={() => setShowProviderForm(!showProviderForm)}>{showProviderForm ? "Hide provider setup" : "Add provider"}</button>}
       </div>
       {configureOnly && <ul className="connect-providers">{providerChoices.map(choice=>{
@@ -255,7 +257,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
           if(existing){setSelectedId(existing.id);setShowProviderForm(false);return;}
           setProviderDraft({...blankProvider(),name:choice.label,kind:choice.kind,endpoint:choice.endpoint,visionEnabled:!!choice.endpoint});
           setShowProviderForm(true);setMessage("");setError("");
-        }}><span><strong>{choice.label}</strong><small>{choice.vendor}</small></span><span>{existing ? "Configured" : "Add key"} ›</span></button></li>;
+        }}><span className="connect-provider-mark" aria-hidden="true"><CaptureGlyph name="agent"/></span><span><strong>{choice.label}</strong><small>{choice.vendor}</small></span><span>{existing ? "Configured" : "Add key"} ›</span></button></li>;
       })}</ul>}
       {onConnect && <button type="button" className="text-button" onClick={onConnect}>Manage connections</button>}
       {selected && !showProviderForm && <>

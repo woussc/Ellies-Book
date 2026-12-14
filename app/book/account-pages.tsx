@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { projectActivity, type ActivityEvent } from "./activity-model.mjs";
 import type { Draft } from "./draft-queue-model.mjs";
 import { CaptureGlyph } from "./capture-sheet";
-import { evidenceLabels } from "./board-provenance";
+import { agentName, evidenceLabels } from "./board-provenance";
 import { customizationTargets, type NodeCustomization } from "./customization-model.mjs";
 import { sectionLabel } from "./folio-model.mjs";
 import type { Library, LocalBook, MemberRole, Plan } from "./library-model.mjs";
@@ -93,7 +93,7 @@ export function ActivityPage({ library, currentBook, drafts, onBoard }: { librar
     scopes.find(option => !option.project && option.book.id === (currentBook?.id ?? (library.activeProjectId === "example" ? "example-book" : ""))) ??
     scopes[0];
   return <div className="library-page activity-page">
-    <header className="library-heading"><div><h1>Activity</h1><p>Who made the draft, who approved it, and which record changed.</p></div><button type="button" className="outline-button" onClick={onBoard}>Back to Board</button></header>
+    <header className="library-heading"><div>{selected && <p>{selected.book.name}</p>}<h1>Activity</h1><p>Who made the draft, who approved it, and which record changed.</p></div><button type="button" className="outline-button" onClick={onBoard}>Back to Board</button></header>
     {selected ? <ActivityTimeline book={selected.book} project={selected.project} profileName={library.profile.name} drafts={drafts} selector={reset =>
       <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
         {scopes.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
@@ -122,7 +122,7 @@ function ActivityTimeline({ book, project, profileName, selector, drafts }: { bo
     ...pending,
   ].reverse().sort((a, b) => Date.parse(b.event.at) - Date.parse(a.event.at));
   const solo = projects.length > 0 && projects.every(item=>item.profile==="Just me");
-  const actorName = (event:ActivityEvent, project:Budget|null) => event.actorType!=="agent"&&(solo||project?.profile==="Just me") ? "You" : event.actor;
+  const actorName = (event:ActivityEvent, project:Budget|null) => event.actorType==="agent" ? agentName(event.provider || event.actor,event.model || "") : solo||project?.profile==="Just me" ? "You" : event.actor;
   const names = new Set([...(solo?["You"]:[owner, ...(book.members ?? []).map(member => member.name)]), ...entries.map(({ event,project }) => actorName(event,project))]);
   const categories = new Set([...projects.flatMap(p => p.categories.map(c => c.name)), ...entries.map(({ event }) => event.category)]);
   const formatDay = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
@@ -155,18 +155,18 @@ function ActivityTimeline({ book, project, profileName, selector, drafts }: { bo
           const actor=actorName(event,project);
           const role=event.actorType==="agent"||actor==="You"?null:event.actor===owner?"Owner":book.members?.find(member=>member.name===event.actor)?.role;
           return <li key={`${project?.id ?? book.id}:${event.id}`}>
-            <time dateTime={event.at}>{time}</time>
             <span className="member-avatar" aria-hidden="true">{event.actorType==="agent"?<CaptureGlyph name="agent"/>:initials(actor)}</span>
             <div>
-              <p><strong>{actor}</strong> {event.verb} {event.subject}</p>
+              <h3>{actor} {event.verb}: {event.subject}</h3>
               {(event.provider||event.model||event.proposalId||role) && <p className="activity-context">{[role,event.provider,event.model,event.proposalId].filter(Boolean).join(" · ")}</p>}
-              <p className="activity-context">{event.category} · {book.name}{project && ` / ${project.name}`} · {time}</p>
+              <p className="activity-context">{event.category} · {book.name}{project && ` / ${project.name}`}</p>
               {event.detail?.split("\n").map((detail, i) => <p key={i} className="activity-context">{detail}</p>)}
               {!!event.evidence?.length&&<details className="activity-evidence"><summary>View evidence</summary>{event.evidence.map(ref=><p key={JSON.stringify(ref)}>{evidenceLabels[ref.kind]} · {ref.id}{ref.sourceId&&` · ${ref.sourceId}`}</p>)}</details>}
               {(event.before || event.after) && <p className="activity-delta"><span>{event.before || "No record"}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-label="changed to" role="img"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
                 <span>{event.after || "Removed"}</span></p>}
             </div>
+            <time dateTime={event.at}>{time}</time>
           </li>;
         })}</ol>
       </section>)}
