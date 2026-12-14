@@ -12,7 +12,7 @@
 .board-record-history li > small { display:block; }
 .board-row-actions { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
 .board-row-actions .folio-preview { flex:1 1 150px; }
-.folio-board .folio-grid-node.board-income-band { container-type:inline-size; padding:0; border:0; background:transparent; box-shadow:none; }
+.folio-board .folio-grid-node.signal-overview.board-income-band { container-type:inline-size; padding:0; border:0; background:transparent; box-shadow:none; }
 .board-budget-income { display:grid !important; grid-template-columns:minmax(0,1fr); gap:16px; }
 .board-card-content { min-width:0; }
 .board-budget-income > .board-card-content { padding:16px; border:1px solid var(--folio-line); border-radius:20px; background:var(--signal-card-tint,var(--surface)); }

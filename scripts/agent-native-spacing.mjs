@@ -147,6 +147,7 @@ export async function auditAgentNative() {
           const budget=await page.locator(".board-budget-income > .board-card-content").boundingBox();
           const income=await page.getByRole("region",{name:"Income and members"}).boundingBox();
           assert.ok(budget.x+budget.width<income.x && Math.abs(budget.y-income.y)<2,"Budget and Income are side by side");
+          assert.equal(await page.locator(".board-income-band").evaluate(node=>getComputedStyle(node).backgroundColor),"rgba(0, 0, 0, 0)","No shared shell behind the peer cards");
         }
         await page.locator(".folio-preview").filter({hasText:mode.receipt}).click();
         await page.getByRole("region",{name:"Record history"}).getByText("Evidence",{exact:true}).waitFor();
