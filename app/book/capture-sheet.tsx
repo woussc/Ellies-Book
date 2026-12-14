@@ -182,7 +182,7 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
             <button type="button" className="secondary" disabled={saving} onClick={() => void approve([draft.id])}><CaptureGlyph name="check"/>Approve item</button>}</div>
         {open && <div className="capture-evidence">
           {draft.kind === "receipt" && draft.assets?.map(asset => <DraftPhoto key={asset.id} id={asset.id}/>)}
-          {draft.kind === "statement" && <ul>{draft.request.rows.filter(row => row.checked).map(row => <li key={row.id}>{row.originalDescription ?? row.description} · {displayDate(row.date)} · {money(row.amount)} · {row.sourceId}</li>)}</ul>}
+          {draft.kind === "statement" && <ul>{draft.request.rows.filter(row => row.checked).map(row => <li key={row.id}>{row.originalDescription ?? row.description} · {displayDate(row.date)} · {money(row.amount)} · {row.sourceId}{row.decision === "skip" && " · Excluded from approval"}</li>)}</ul>}
           {draft.kind === "paste" && <p className="capture-note-change">{draft.text}</p>}
           {draft.kind === "agent" && <ul>{draft.proposal.operations.map((operation, index) => <li key={index}>{String(operation.type)} · {String(operation.description ?? operation.name ?? operation.note ?? operation.targetId ?? "")}{typeof operation.amount === "number" && <> · <span className="money">{money(operation.amount)}</span></>}</li>)}</ul>}
         </div>}
