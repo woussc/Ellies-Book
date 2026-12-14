@@ -10,6 +10,9 @@ import {displayDate,RepeatTiming} from './repeat-entry';
 import {ReceiptEntryDetail} from './receipt-photos';
 import {budgetMonth,carryoverStatus,previousBudgetPeriod} from './carryover-model.mjs';
 import {SignalIcon,SignalStage} from './signal-display';
+import {entryProvenance} from "./provenance-model.mjs";
+import {IncomeSummary, RecordHistory} from "./board-provenance";
+import type {Library, LocalBook} from "./library-model.mjs";
 import "./project-garden.css";
 
 const marks: Record<string,ReactNode> = {
@@ -46,16 +49,17 @@ export function BudgetStatus({budget}:{budget:Budget}) {
 type Props = {
   periodControls: ReactNode;
   captureActions: ReactNode;
-  budget: Budget; book: {id:string;name:string}; onBooks:()=>void; onEntries:()=>void; storageError: boolean;
+  budget: Budget; library: Library; book: Pick<LocalBook,"id"|"name"|"owner"|"members">; onBooks:()=>void; onEntries:()=>void; onIncome:()=>void; storageError: boolean;
   setBudget: (next: SetStateAction<Budget>)=>boolean;
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
   onExpense:(entry:Expense)=>void; onPayPart:(entry:Expense)=>void; onAskAi:()=>void; onCreateAi:()=>void; onExport:()=>void; plan:import('./library-model.mjs').Plan;
 };
-export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,onPlan,onSettings,onSpend,onExpense,onPayPart,onAskAi,onCreateAi,onExport,plan,storageError,onCarryover,periodControls,captureActions}:Props) {
+export default function ProjectGarden({budget,library,book,onBooks,onEntries,onIncome,setBudget,onPlan,onSettings,onSpend,onExpense,onPayPart,onAskAi,onCreateAi,onExport,plan,storageError,onCarryover,periodControls,captureActions}:Props) {
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
+  const recordFor=(entry:Expense)=>entryProvenance(library,budget.id,entry.id);
   return <div className="project-garden">
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onAskAi={onAskAi} onCreateAi={onCreateAi} onExport={onExport} periodControls={periodControls} captureActions={captureActions} tools={<>
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onBooks={onBooks} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onAskAi={onAskAi} onCreateAi={onCreateAi} onExport={onExport} periodControls={periodControls} captureActions={captureActions} recordFor={recordFor} onPayPart={onPayPart} incomeSummary={<IncomeSummary budget={budget} book={book} owner={library.profile.name} onIncome={onIncome}/>} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
     </>}/>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
@@ -64,10 +68,11 @@ export default function ProjectGarden({budget,book,onBooks,onEntries,setBudget,o
       <h2>Entry stages</h2><ul className="garden-legend"><li><Stage value="planned"/>Uncommitted estimate; included in forecast.</li><li><Stage value="committed"/>Agreed or billed; still to pay.</li><li><Stage value="paid"/>Money already paid.</li></ul>
       <h2>Balances & relationships</h2><p>Room left = Approved Budget − Paid − Committed. Planned estimates do not reduce Room left. Allocation is not planned spending.</p><p><span className="negative"><NodeGlyph kind="alert"/>Over by</span> is a warning, not an entry stage. Orange marks actions and selections; green marks confirmed outcomes only. Stage colors always have a label and a glyph.</p><p>Book and parent labels show ownership and entry membership. Notes and Markdown links belong to their entry, not a separate Board node.</p>
     </GardenDialog>}
-    {detail && <GardenDialog key={detail} className={detail.startsWith('entry:')?'receipt-entry-dialog':''} actions={detail.startsWith('entry:')?<button className="outline-button receipt-desktop-edit" onClick={()=>{const entry=budget.expenses.find(e=>e.id===detail.slice(6));if(entry){setDetail(null);onExpense(entry);}}}>Edit entry</button>:undefined} title={detail==='project'?budget.name:detail==='budget'?'Budget details':detail.startsWith('entry:')?budget.expenses.find(e=>e.id===detail.slice(6))?.description??'Entry':budget.categories.find(c=>c.id===detail.slice(9))?.name??'Category'} onClose={()=>setDetail(null)}>
+    {detail && <GardenDialog key={detail} className={detail.startsWith('entry:')?'receipt-entry-dialog quick-look-provenance':''} actions={detail.startsWith('entry:')?<button className="outline-button receipt-desktop-edit" onClick={()=>{const entry=budget.expenses.find(e=>e.id===detail.slice(6));if(entry){setDetail(null);onExpense(entry);}}}>Edit entry</button>:undefined} title={detail==='project'?budget.name:detail==='budget'?'Budget details':detail.startsWith('entry:')?budget.expenses.find(e=>e.id===detail.slice(6))?.description??'Entry':budget.categories.find(c=>c.id===detail.slice(9))?.name??'Category'} onClose={()=>setDetail(null)}>
       {detail.startsWith('entry:')?(()=>{
         const e=budget.expenses.find(x=>x.id===detail.slice(6));if(!e)return <p>This entry is no longer available.</p>;
-        return <>{e.payee&&<p>{e.payee}</p>}<div className="receipt-entry-summary"><p className="garden-detail-money money">{money(e.amount)}</p><Stage value={e.status}/></div><p className="receipt-entry-category">{budget.categories.find(c=>c.id===e.categoryId)?.name} · <time dateTime={e.date}>{displayDate(e.date)}</time></p>{e.status!=="paid"&&<button type="button" className="outline-button" onClick={()=>{setDetail(null);onPayPart(e);}}>Pay part</button>}<RepeatTiming budget={budget} entry={e}/><ReceiptEntryDetail budget={budget} entry={e} onEdit={()=>{setDetail(null);onExpense(e);}}>{e.notes?<div className="eb-md garden-note">{renderMarkdownDocument(e.notes, {onWikilink:(target)=>{
+        const record=recordFor(e);
+        return <><div>{e.payee&&<p>{e.payee}</p>}<div className="receipt-entry-summary"><p className="garden-detail-money money">{money(e.amount)}</p><Stage value={e.status}/></div><p className="receipt-entry-category">{budget.categories.find(c=>c.id===e.categoryId)?.name} · <time dateTime={e.date}>{displayDate(e.date)}</time></p>{e.status!=="paid"&&<button type="button" className="outline-button" onClick={()=>{setDetail(null);onPayPart(e);}}>Pay part</button>}<RepeatTiming budget={budget} entry={e}/>{record&&<RecordHistory record={record} solo={budget.profile==="Just me"}/>}</div><ReceiptEntryDetail budget={budget} entry={e} onEdit={()=>{setDetail(null);onExpense(e);}}>{e.notes?<div className="eb-md garden-note">{renderMarkdownDocument(e.notes, {onWikilink:(target)=>{
           const record=resolveNoteLink(budget,target);if(record)setDetail((budget.categories.some(c=>c.id===record.id)?'category:':'entry:')+record.id);else setMessage(`No record named “${target}” in this project.`);
         },onTag:(tag)=>setMessage(`Tag: #${tag}. This note stays attached to its entry.`)})}</div>:<p>No note attached. Add one in Edit entry.</p>}</ReceiptEntryDetail>{message&&<p role="status">{message}</p>}</>;
       })():detail.startsWith('category:')?(()=>{

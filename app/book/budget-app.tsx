@@ -1454,6 +1454,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     plan={plan}
                     onBooks={()=>go('books')}
                     onEntries={()=>go('spend')}
+                    onIncome={()=>go('income')}
+                    library={library}
                     key={`${budget.id}:${periodId(budget)}`}
                     budget={budget}
                     setBudget={setBudget}

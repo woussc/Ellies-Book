@@ -153,6 +153,15 @@ journeys.push(await runJourney(browser,'pay-part-committed-bill',async({page,cli
  assert.deepEqual((await saved()).expenses,before.expenses);
  return {target:4};
 }));
+journeys.push(await runJourney(browser,'board-entry-provenance',async({page,click})=>{
+ const button=page.locator('.folio-preview').first();
+ await click(button);
+ const record=page.getByRole('region',{name:'Record history'});
+ for(const item of ['Income context','Approved budget','Category','Entry','Evidence','No approval recorded'])
+  await record.getByText(item,{exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Board',exact:true}).first().getAttribute('aria-current'),'page');
+ return {target:2};
+}));
 await browser.close();
 const artifact={at:new Date().toISOString(),baseUrl,results:journeys};
 await mkdir(out.split('/').slice(0,-1).join('/')||'.',{recursive:true});

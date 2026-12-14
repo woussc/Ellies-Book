@@ -1,0 +1,30 @@
+.board-income-summary { padding:24px; border:1px solid #d9ded3; border-radius:16px; background:#e7ece2; color:#28352e; font-family:Manrope,var(--font); }
+.board-income-summary h2,.board-income-summary h3,.board-income-summary p { margin:0 0 8px; }
+.board-income-summary .money { display:block; font-size:clamp(1.5rem,3vw,3rem); margin-bottom:16px; overflow-wrap:anywhere; }
+.board-income-summary ul { display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; }
+.board-income-summary li { border-radius:12px; background:#fffef9; padding:4px 8px; overflow-wrap:anywhere; }
+.board-income-summary button,.board-row-actions button { min-height:44px; }
+.entry-source { display:flex; align-items:center; gap:4px; min-width:0; overflow-wrap:anywhere; }
+.entry-source svg { width:14px; height:14px; flex:none; }
+.board-record-history ol { margin:0; padding:0 0 0 24px; }
+.board-record-history li { padding:8px 0; border-top:1px solid #d9ded3; overflow-wrap:anywhere; }
+.board-record-history li > :first-child { display:block; }
+.board-record-history li > small { display:block; }
+.board-row-actions { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+.board-row-actions .folio-preview { flex:1 1 150px; }
+.folio-board .folio-grid-node.board-income-band { container-type:inline-size; padding:0; border:0; background:transparent; box-shadow:none; }
+.board-budget-income { display:grid !important; grid-template-columns:minmax(0,1fr); gap:16px; }
+.board-card-content { min-width:0; }
+.board-budget-income > .board-card-content { padding:16px; border:1px solid var(--folio-line); border-radius:20px; background:var(--signal-card-tint,var(--surface)); }
+@container (min-width:740px) { .board-budget-income { grid-template-columns:minmax(0,7fr) minmax(0,5fr); align-items:start; } }
+.quick-look-provenance .garden-dialog-body { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:16px; }
+.quick-look-provenance .receipt-entry-detail { display:block; min-width:0; }
+@media (max-width:640px) {
+  .garden-dialog.receipt-entry-dialog.quick-look-provenance {
+    position:fixed; inset:auto 16px calc(80px + env(safe-area-inset-bottom)) 16px;
+    width:auto; height:auto; max-height:calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border:1px solid #d9ded3; border-radius:16px;
+  }
+  .quick-look-provenance::backdrop { inset:0 0 calc(72px + env(safe-area-inset-bottom)); }
+  .quick-look-provenance .garden-dialog-body { grid-template-columns:minmax(0,1fr); }
+}

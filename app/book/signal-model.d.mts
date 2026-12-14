@@ -16,4 +16,4 @@ export function safeDisplay(budget:Budget, owner:string, choice:Display, section
 export function displayAvailability(budget:Budget, owner:string, choice:Display, section?:string):string|null;
 export function usableCardColor(color?:string):boolean;
 export const plannedCardId: 'budget/section:planned';
-export function signalRects(ids:string[], phone:boolean, heights:Record<string,number>, columns?:number):import('./folio-layout.mjs').FolioRect[];
+export function signalRects(ids:string[], phone:boolean, heights:Record<string,number>, columns?:number, incomeSummary?:boolean):import('./folio-layout.mjs').FolioRect[];
