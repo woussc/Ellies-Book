@@ -4,12 +4,6 @@
 .board-income-heading h2 { justify-content:flex-start; margin:0; font-size:1.25rem; }
 .board-income-heading > span { font-size:.75rem; color:#59665c; }
 .app-shell.project-app-shell.board-page main { max-width:1280px; padding:40px 24px; }
-.app-shell.board-page .product-topbar { min-height:72px; padding:8px max(24px,calc((100% - 1232px)/2)); justify-content:space-between; gap:16px; background:var(--surface); }
-.board-page .product-topbar .brand,.board-page .product-topbar .nav-item { border-color:transparent; }
-.board-page .product-topbar .brand { padding-inline:0; }
-.board-page .product-topbar .account-control { margin-left:0; }
-.board-page .product-topbar .nav-item.active,.app-shell.board-page .mobile-nav button.active { background:#e8ede3; color:#28352e; border-color:transparent; }
-.board-page .product-topbar .quick-add-launch:not(.quick-add-mobile) { min-width:48px; width:48px; height:48px; }
 .folio-board .board-main-value { display:grid; gap:8px; margin:16px 0; }
 .folio-board .board-main-value > span { display:flex; align-items:center; gap:4px; font-size:.875rem; font-weight:700; }
 .folio-board :is(.board-main-value,.board-budget-metrics,.board-forecast,.board-category-amount,.board-allocation,.board-income-summary) .money,
@@ -23,16 +17,16 @@
 .board-budget-metrics dt { font-size:.8125rem; font-weight:700; }
 .board-budget-metrics dd { margin:4px 0 0; font-size:clamp(.75rem,1.4vw,1rem); white-space:nowrap; }
 .board-forecast { margin:16px 0 0; padding-top:8px; border-top:1px solid #cdd5c9; font-size:.8125rem; }
-.board-allocation { font-size:.8125rem; color:#4e5b53; margin:0 0 8px; }
-.board-category-row { display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center; gap:12px; border-top:1px solid #cdd5c9; }
-.folio-board .board-category-row .board-category-source { border:0; min-width:0; grid-template-columns:minmax(0,1fr); text-align:left; justify-items:start; padding:6px 0; min-height:48px; background:none; }
-.folio-board .board-category-source strong { justify-self:start; text-align:left; }
+.folio-board .board-allocation { font-size:.8125rem; color:#4e5b53; margin:4px 0 8px; }
+.board-category-row { display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:start; gap:12px; border-top:1px solid #cdd5c9; padding-block:8px 4px; }
+.folio-board .board-category-row .board-category-source { border:0; min-width:0; grid-template-columns:minmax(0,1fr); text-align:left; align-content:start; justify-items:start; gap:2px; padding:0; min-height:44px; background:none; }
+.folio-board .board-category-source strong { justify-self:start; text-align:left; line-height:20px; }
 .board-category-source small { font-weight:700; }
 .board-category-amount { display:grid; justify-items:end; text-align:right; }
-.folio-board :is(.board-category-amount.money,.board-category-amount .money) { font:500 .875rem/1.3 PlexMono,monospace; font-variant-numeric:tabular-nums; white-space:nowrap; overflow-wrap:normal; }
+.folio-board :is(.board-category-amount.money,.board-category-amount .money) { font:500 .875rem/20px PlexMono,monospace; font-variant-numeric:tabular-nums; white-space:nowrap; overflow-wrap:normal; }
 .folio-board .board-quiet-action { display:flex; align-items:center; justify-content:center; gap:4px; min-height:44px; padding:0; border:0; background:transparent; color:inherit; font-size:.8125rem; font-weight:750; }
 .folio-board .board-quiet-action:hover { text-decoration:underline; }
-.folio-board .board-category-amount .board-quiet-action { color:#9f411b; white-space:nowrap; }
+.folio-board .board-category-amount .board-quiet-action { align-items:start; padding-top:2px; color:#9f411b; white-space:nowrap; }
 .folio-board .folio-grid-node.category-grid-node:not(.folded) { border:1px solid #d9ded3; border-radius:16px; background:#fffdf6; }
 .folio-board .folio-grid-node.category-grid-node.signal-category-everyday:not(.folded) { background:#eef1f6; }
 .folio-board .folio-grid-node.category-grid-node:is(.signal-category-together,.signal-category-travel):not(.folded) { background:#f3efe3; }
@@ -67,7 +61,6 @@
 }
 @media (max-width:640px) {
   .app-shell.project-app-shell.board-page main { padding:24px 16px; }
-  .app-shell.board-page .product-topbar { min-height:56px; padding:4px 16px; border-bottom:1px solid #d9ded3; }
   .folio-board .board-budget-income > .board-card-content,.board-income-summary { padding:16px; }
   .board-budget-metrics dt,.board-budget-metrics .signal-stage { font-size:.6875rem; }
   .board-budget-metrics .signal-stage svg { width:12px; height:12px; }

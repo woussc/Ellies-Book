@@ -156,6 +156,15 @@ export async function auditAgentNative() {
         if(width===1440){
           const budget=await page.locator(".board-budget-income > .board-card-content").boundingBox();
           const income=await page.getByRole("region",{name:"Income and members"}).boundingBox();
+          const records=await page.locator(".board-category-row").evaluateAll(rows=>rows.map(row=>({
+            name:row.querySelector(".board-category-source strong").getBoundingClientRect().top,
+            amount:row.querySelector(".money").getBoundingClientRect().top,
+            divider:row.getBoundingClientRect().top,
+          })));
+          assert.ok(records.length>0 && records.every(({name,amount,divider})=>Math.abs(name-amount)<1 && amount-divider>=8),"Category names and amounts share the top line below the divider");
+          const allocationGaps=await page.locator(".board-allocation + .board-category-records > .board-category-row:first-child").evaluateAll(rows=>rows.map(row=>
+            row.getBoundingClientRect().top-row.parentElement.previousElementSibling.getBoundingClientRect().bottom));
+          assert.ok(allocationGaps.length>0 && allocationGaps.every(gap=>gap>=8),"The divider has at least 8px of space below Allocation");
           assert.ok(budget.x+budget.width<income.x && Math.abs(budget.y-income.y)<2,"Budget and Income are side by side");
           assert.equal(await page.locator(".board-income-band").evaluate(node=>getComputedStyle(node).backgroundColor),"rgba(0, 0, 0, 0)","No shared shell behind the peer cards");
         }
