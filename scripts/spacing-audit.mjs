@@ -339,14 +339,15 @@ for(const engine of engines){
    const textInsets=[];
    for(const heading of document.querySelectorAll('.signal-card-heading')){
     if(!visible(heading))continue;
-    const node=heading.closest('.folio-grid-node'),button=rr(heading),card=rr(node);
+    const node=heading.closest('.folio-grid-node'),button=rr(heading),card=rr(heading.closest('.board-budget-income > .board-card-content')??node);
     const category=node.classList.contains('category-grid-node');
     const compact=category&&innerWidth<=640&&Number(node.dataset.folioColumns)<=2;
-    const inset=compact?8:12;
+    const style=getComputedStyle(heading);
+    const leftInset=parseFloat(style.paddingLeft),rightInset=parseFloat(style.paddingRight);
     for(const el of heading.querySelectorAll('h2>svg,h2>span,.signal-meta,.signal-display-name')){
      if(!visible(el))continue;
      const r=rr(el);
-     if(r.x<button.x+inset-.5||r.right>button.right-inset+.5||r.x<card.x+15.5||r.right>card.right-15.5)textInsets.push('Board heading: '+text(heading));
+     if(r.x<button.x+leftInset-.5||r.right>button.right-rightInset+.5||r.x<card.x+15.5||r.right>card.right-15.5)textInsets.push('Board heading: '+text(heading));
     }
     if(category){
      const title=heading.querySelector('h2>span'),range=document.createRange();
