@@ -167,6 +167,8 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
           {(entries.length ? entries : input ? [{before:null,after:input}] : []).map(({before, after}, index) => <dl className="capture-changes" key={index}>
             {multiple && <div><dt>Entry</dt><dd>{after.description}</dd></div>}
             {"categoryId" in after && <div><dt>Category</dt><dd>{before && "categoryId" in before && before.categoryId !== after.categoryId ? `${budget.categories.find(item => item.id === before.categoryId)?.name ?? before.categoryId} → ` : ""}{budget.categories.find(item => item.id === after.categoryId)?.name ?? after.categoryId}</dd></div>}
+            {"source" in after && after.source && <div><dt>Source</dt><dd>{after.source}</dd></div>}
+            {"stream" in after && after.stream && <div><dt>Stream</dt><dd>{after.stream}</dd></div>}
             <div><dt>Stage</dt><dd className="capture-stage">{before && before.status !== after.status ? `${before.status} → ` : ""}{after.status}</dd></div>
             <div><dt>Date</dt><dd>{before && before.date !== after.date ? `${displayDate(before.date)} → ` : ""}{displayDate(after.date)}</dd></div>
             {(multiple || before && before.amount !== after.amount) && <div><dt>Amount</dt><dd className="money">{before && before.amount !== after.amount ? `${money(before.amount)} → ` : ""}{money(after.amount)}</dd></div>}
@@ -184,7 +186,7 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
           {draft.kind === "receipt" && draft.assets?.map(asset => <DraftPhoto key={asset.id} id={asset.id}/>)}
           {draft.kind === "statement" && <ul>{draft.request.rows.filter(row => row.checked).map(row => <li key={row.id}>{row.originalDescription ?? row.description} · {displayDate(row.date)} · {money(row.amount)} · {row.sourceId}{row.decision === "skip" && " · Excluded from approval"}</li>)}</ul>}
           {draft.kind === "paste" && <p className="capture-note-change">{draft.text}</p>}
-          {draft.kind === "agent" && <ul>{draft.proposal.operations.map((operation, index) => <li key={index}>{String(operation.type)} · {String(operation.description ?? operation.name ?? operation.note ?? operation.targetId ?? "")}{typeof operation.amount === "number" && <> · <span className="money">{money(operation.amount)}</span></>}</li>)}</ul>}
+          {draft.kind === "agent" && <ul>{draft.proposal.operations.map((operation, index) => <li key={index}>{String(operation.type)} · {String(operation.description ?? operation.name ?? operation.note ?? operation.targetId ?? "")}{typeof operation.amount === "number" && <> · <span className="money">{money(operation.amount)}</span></>}{operation.type === "createExpectedIncome" && <>{typeof operation.source === "string" && operation.source.trim() && ` · Source: ${operation.source.trim()}`}{typeof operation.stream === "string" && operation.stream.trim() && ` · Stream: ${operation.stream.trim()}`}</>}</li>)}</ul>}
         </div>}
       </article>;
     })}</div>
