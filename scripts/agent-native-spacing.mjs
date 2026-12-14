@@ -119,9 +119,12 @@ export async function auditAgentNative() {
       } else if (layer === "pay-part") {
         await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Entries",exact:true}).first().click();
         await button(`Pay part of ${mode.bill}`).click();
+        const panel=page.locator(".pay-part-sheet");
+        if(width===1440) assert.equal((await panel.boundingBox()).width,1232,"Pay part matches the approved desktop panel width");
         await page.getByLabel("Payment amount").fill("200.01");
         await snap("pay", ".pay-part-sheet");
         await button("Review payment").click();
+        if(width===1440) assert.equal((await panel.boundingBox()).width,1232,"Payment review keeps the same panel width");
         await snap("pay-review", ".pay-part-sheet");
       }
       await context.close();
