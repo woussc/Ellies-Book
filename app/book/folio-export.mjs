@@ -66,8 +66,7 @@ export function folioSnapshot(budget, book={id:'example-book',name:'Example book
   const nodeLocals=['budget',...budget.categories.map(c=>parentId(c.id))];
   for(const owner of ['budget',...budget.categories.map(c=>c.id)])for(const section of sections(budget,owner))nodeLocals.push(sourceId(owner,section));
   nodeLocals.push('income');
-  const nodeIds=new Map(nodeLocals.map((local,index)=>[local,`ND${String(index+1).padStart(4,'0')}`]));
-  const id=local=>nodeIds.get(local)??ledgerBaseId('node',local);
+  const id=ledgerResolver('node',[...nodeLocals].sort());
   const meta=local=>({...custom(local)?.code&&{customCode:custom(local).code},...custom(local)?.color&&{color:custom(local).color}});
   const entryRef=ledgerResolver('expense',budget.expenses.map(e=>e.id));
   const incomeRef=ledgerResolver('income',(budget.incomeEntries??[]).map(e=>e.id));
