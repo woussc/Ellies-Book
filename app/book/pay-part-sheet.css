@@ -5,6 +5,10 @@
 .pay-part-sheet .primary { flex:1; }
 .project-app-shell main:has(> .pay-part-sheet) > :not(.pay-part-sheet) { display:none; }
 .capture-dialog.pay-part-sheet { width:min(1232px,100%); max-height:none; margin:24px auto 0; border-radius:16px; }
+@media (max-width:640px) {
+  .app-shell.project-app-shell main:has(> .pay-part-sheet) { padding-top:24px; }
+  .capture-dialog.pay-part-sheet { margin-top:0; }
+}
 @media (min-width:641px) {
   .pay-part-sheet .capture-head { padding:32px 32px 24px; }
   .pay-part-sheet .capture-panes { gap:32px; align-items:start; border:0; padding:0 32px 32px; }

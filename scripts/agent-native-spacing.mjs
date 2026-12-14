@@ -121,6 +121,11 @@ export async function auditAgentNative() {
         await button(`Pay part of ${mode.bill}`).click();
         const panel=page.locator(".pay-part-sheet");
         if(width===1440) assert.equal((await panel.boundingBox()).width,1232,"Pay part matches the approved desktop panel width");
+        if(width===390){
+          const header=await page.locator(".product-topbar").boundingBox();
+          const sheet=await panel.boundingBox();
+          assert.ok(Math.abs(sheet.y-header.y-header.height-24)<1,"Phone Pay part starts 24px below the header");
+        }
         await page.getByLabel("Payment amount").fill("200.01");
         await snap("pay", ".pay-part-sheet");
         await button("Review payment").click();
