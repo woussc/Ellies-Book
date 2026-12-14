@@ -19,6 +19,7 @@ import {
 } from "./library-model.mjs";
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
+import {approveDrafts, stageDraft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
 import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
 import {saveAutoSortRules} from './auto-sort-storage.mjs';
@@ -234,6 +235,20 @@ async function receiptTransaction(assets: LocalReceipt[], change: (library: Libr
   return true;
 }
 
+async function captureDraft(input: DraftInput, assets: LocalReceipt[], projectId: string, period: string) {
+  if (!navigator.locks) throw new Error('Safe capture is unavailable in this browser.');
+  return navigator.locks.request('ellies-book:statement-import', async () => {
+    if (assets.length) {
+      const {writeReceipts} = await import('./receipt-storage');
+      await writeReceipts(assets);
+    }
+    const before = getSnapshot(), fresh = readLibrary(localStorage), project = activeBudget(fresh);
+    if (before.blocked || before.status === 'error' || project?.id !== projectId || periodId(project) !== period)
+      throw new Error('The destination changed or your book has unsaved changes. Nothing was added to To check.');
+    return stageDraft(localStorage, fresh, input);
+  });
+}
+
 export function useBook() {
   const snapshot = useSyncExternalStore(
     subscribe,
@@ -244,6 +259,15 @@ export function useBook() {
     ...snapshot,
     setBudget,
     saveAutoSort,
+    captureDraft,
+    approveCapture: async (review: DraftReview, ids: string[]) => {
+      const change = (library: Library) => approveDrafts(library, localStorage, review, ids, library.profile.name || 'Local owner');
+      const items = review.visible.flatMap(({draft}) => draft.kind === 'receipt' && ids.includes(draft.id) ? draft.assets ?? [] : []);
+      if (!items.length) return statementTransaction(change);
+      const {readReceipt} = await import('./receipt-storage');
+      const assets = await Promise.all(items.map(async meta => ({meta: {...meta, entryId: ''}, blob: await readReceipt(meta.id)})));
+      return receiptTransaction(assets, change);
+    },
     saveReceiptEntry: (change: (budget: Budget) => Budget, assets: LocalReceipt[], projectId: string, expectedPeriod: string) => receiptTransaction(assets, library => {
       const budget = activeBudget(library);
       if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
