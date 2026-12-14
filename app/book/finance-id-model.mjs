@@ -12,7 +12,8 @@ const hash=value=>{
 };
 export function ledgerBaseId(type,id){
  const prefix=typePrefix(type),raw=String(id??''),upper=raw.toUpperCase();
- const generated=new RegExp(`(?:^|[-_])${prefix}\\d+$`).test(upper)||new RegExp(`^${prefix}\\d+$`).test(upper);
+ const generated=new RegExp(`(?:^|[-_])${prefix}\\d+$`).test(upper)
+  ||(type==='expense'&&raw===upper&&/EX\d{2,}$/.test(raw));
  if(validLedgerId(upper)&&generated)return upper;
  return `${prefix}${hash(raw)}`;
 }
