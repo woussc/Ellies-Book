@@ -1408,7 +1408,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               {activeCapture === "queue" && <ToCheck budget={budget} actor={budget.profile === "Just me" ? "you" : library.profile.name || "you"} review={queue.review} loadingError={queue.error} onClose={() => setCapture(null)} onApprove={async ids => {
                 if (!queue.review) throw new Error("Review the drafts before approving.");
                 await book.approveCapture(queue.review, ids);
-              }}/>}
+              }} onDiscard={async draft => { await book.discardCapture(draft); refreshDrafts(value => value + 1); }}/>}
               {activeCapture === "statement" && <StatementImport key={budget.id + periodId(budget)} book={book} onClose={() => setCapture("choose")} onStage={request => stageCapture({ kind: "statement", request })}/>}
               {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} onSource={setCapture} onStage={stageCapture} onClose={() => setCapture(null)} onQuickAdd={() => {setCapture(null); openQuickAdd();}}/>}
               {budget.created && (

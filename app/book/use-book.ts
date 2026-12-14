@@ -19,7 +19,7 @@ import {
 } from "./library-model.mjs";
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
-import {approveDrafts, stageDraft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import {approveDrafts, discardDraft, stageDraft, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
 import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
 import {saveAutoSortRules} from './auto-sort-storage.mjs';
@@ -260,6 +260,10 @@ export function useBook() {
     setBudget,
     saveAutoSort,
     captureDraft,
+    discardCapture: async (draft: Draft) => {
+      if (!navigator.locks) throw new Error('Safe discard is unavailable in this browser.');
+      return navigator.locks.request('ellies-book:statement-import', () => discardDraft(localStorage, readLibrary(localStorage), draft));
+    },
     approveCapture: async (review: DraftReview, ids: string[]) => {
       const change = (library: Library) => approveDrafts(library, localStorage, review, ids, library.profile.name || 'Local owner');
       const items = review.visible.flatMap(({draft}) => draft.kind === 'receipt' && ids.includes(draft.id) ? draft.assets ?? [] : []);

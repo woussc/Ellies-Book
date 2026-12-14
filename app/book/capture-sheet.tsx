@@ -126,12 +126,21 @@ function DraftPhoto({ id }: { id: string }) {
   return error ? <p role="alert">{error}</p> : url ? <img className="capture-receipt" src={url} alt="Captured receipt"/> : <p role="status">Opening photo…</p>;
 }
 
-export function ToCheck({ budget, actor, review, loadingError, onClose, onApprove }: {
-  budget: Budget; actor: string; review: DraftReview | null; loadingError: string; onClose: () => void; onApprove: (ids: string[]) => Promise<void>;
+export function ToCheck({ budget, actor, review, loadingError, onClose, onApprove, onDiscard }: {
+  budget: Budget; actor: string; review: DraftReview | null; loadingError: string; onClose: () => void; onApprove: (ids: string[]) => Promise<void>; onDiscard: (draft: DraftReview["visible"][number]["draft"]) => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [saving, setSaving] = useState(false), [feedback, setFeedback] = useState(""), [error, setError] = useState("");
   const visible = review?.visible ?? [];
+  const ready = visible.filter(row => !row.error).map(row => row.draft.id);
+  const blocked = visible.length - ready.length;
+  async function discard(draft: DraftReview["visible"][number]["draft"]) {
+    if (saving) return;
+    setSaving(true); setError(""); setFeedback("");
+    try { await onDiscard(draft); setFeedback("Draft discarded. Nothing was saved to the ledger."); }
+    catch (problem) { setError(problem instanceof Error ? problem.message : "The draft was not discarded."); }
+    finally { setSaving(false); }
+  }
   async function approve(ids: string[]) {
     if (saving) return;
     setSaving(true); setError(""); setFeedback("");
@@ -169,7 +178,8 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
         </>}
         {error && <p className="error">{error}</p>}
         <div className="capture-actions"><button type="button" className="outline-button" aria-expanded={open} onClick={() => setExpanded(current => open ? current.filter(id => id !== draft.id) : [...current, draft.id])}>View evidence</button>
-          <button type="button" className="secondary" disabled={saving || !!error} onClick={() => void approve([draft.id])}><CaptureGlyph name="check"/>Approve item</button></div>
+          {error ? <button type="button" className="secondary" disabled={saving} onClick={() => void discard(draft)}>Discard draft</button> :
+            <button type="button" className="secondary" disabled={saving} onClick={() => void approve([draft.id])}><CaptureGlyph name="check"/>Approve item</button>}</div>
         {open && <div className="capture-evidence">
           {draft.kind === "receipt" && draft.assets?.map(asset => <DraftPhoto key={asset.id} id={asset.id}/>)}
           {draft.kind === "statement" && <ul>{draft.request.rows.filter(row => row.checked).map(row => <li key={row.id}>{row.originalDescription ?? row.description} · {displayDate(row.date)} · {money(row.amount)} · {row.sourceId}</li>)}</ul>}
@@ -178,7 +188,7 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
         </div>}
       </article>;
     })}</div>
-    {visible.length > 1 && <div className="capture-batch"><div><h2>Approve these {visible.length} drafts</h2><p>Approving as {actor}. All drafts save together or not at all.</p></div>
-      <button type="button" className="primary" disabled={saving || visible.some(row => !!row.error)} onClick={() => void approve(visible.map(row => row.draft.id))}><CaptureGlyph name="check"/>{visible.length === 2 ? "Approve both" : "Approve visible"}</button></div>}
+    {ready.length > 1 && <div className="capture-batch"><div><h2>Approve these {ready.length} drafts</h2><p>Approving as {actor}. All ready drafts save together or not at all.{blocked > 0 && ` ${blocked} blocked ${blocked === 1 ? "draft stays" : "drafts stay"} in To check.`}</p></div>
+      <button type="button" className="primary" disabled={saving} onClick={() => void approve(ready)}><CaptureGlyph name="check"/>{!blocked && ready.length === 2 ? "Approve both" : blocked ? "Approve ready drafts" : "Approve visible"}</button></div>}
   </section>;
 }

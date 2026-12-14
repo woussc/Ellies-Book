@@ -32,6 +32,13 @@ export function listDrafts(storage, library) {
   return read(storage, project.id).filter(draft => draft.period === periodId(project) && !applied.has(draft.id));
 }
 
+export function discardDraft(storage, library, draft) {
+  const project = projectOf(library);
+  const current = listDrafts(storage, library).find(item => item.id === draft.id);
+  if (!same(current, draft)) throw new Error("This draft changed. Reopen To check before discarding it.");
+  storage.setItem(key(project.id), JSON.stringify(read(storage, project.id).filter(item => item.id !== draft.id)));
+}
+
 export function stageDraft(storage, library, input) {
   const project = projectOf(library);
   const id = crypto.randomUUID();
