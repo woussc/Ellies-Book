@@ -1,5 +1,5 @@
 // UI/storage adapter. Financial lineage and headroom belong to the canonical engine.
-import {validateRepeatData,repeatTiming,validRepeatDate} from './repeat-model.mjs';
+import {validateRepeatData,repeatTiming,validRepeatDate,periodId,periodRange} from './repeat-model.mjs';
 import {validateCarryoverData,carryoverStatus,budgetMonth} from './carryover-model.mjs';
 import {validateStatementData} from './statement-data.mjs';
 import {validateAutoSort} from './auto-sort-model.mjs';
@@ -527,7 +527,9 @@ export function editBudgetDetails(budget, details) {
   const value = (key, data) => key === "total" ? money(data[key]) : data[key];
   const next = {
     ...budget,
+    ...(budget.created && changed.includes("period") && !budget.startDate && /^\d{4}-(0[1-9]|1[0-2])$/.test(budget.period) ? periodRange(budget.period) : {}),
     ...after,
+    ...(budget.created && changed.includes("period") ? {periodId: periodId(budget)} : {}),
     budgetSet: true,
     categories: !budget.created && budget.profile !== details.profile
       ? blankBudget(details.profile).categories : budget.categories,

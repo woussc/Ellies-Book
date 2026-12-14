@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { blankBudget, editExpense, totals } from "../app/book/model.mjs";
+import { blankBudget, editBudgetDetails, editExpense, totals } from "../app/book/model.mjs";
 import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
 import { makeActivity, validActivityEvent } from "../app/book/activity-model.mjs";
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
@@ -18,6 +18,20 @@ const fixture = (entry = bill) => changeLibrary(emptyLibrary(), { type: "book", 
 } });
 const undoPayment = (library, project, id, actor) =>
   activeBudget(undoPartPayment(changeLibrary(library, {type: "update", project}), id, actor));
+
+test("renaming a legacy period preserves its queue and date range across reload", () => {
+  const library = fixture(), storage = store(), project = activeBudget(library);
+  assert.equal(project.periodId, undefined);
+  const draft = stageDraft(storage, library, pasted("Cable"));
+  const renamed = editBudgetDetails(project, {period:"Holiday December"});
+  const reopened = parseLibrary(serializeLibrary(changeLibrary(library, {type:"update", project:renamed})));
+  assert.equal(activeBudget(reopened).period, "Holiday December");
+  assert.equal(activeBudget(reopened).periodId, project.period);
+  assert.deepEqual(listDrafts(storage, reopened).map(item => item.id), [draft.id]);
+  assert.throws(() => reviewPartPayment(activeBudget(reopened), bill.id, 100, "2027-01-01"), /open budget period/);
+  const approved = approveDrafts(reopened, storage, reviewDrafts(reopened, storage, [draft.id]), [draft.id], "Maya");
+  assert.equal(activeBudget(approved).expenses.at(-1).description, "Cable");
+});
 
 test("legacy activity loads alongside validated agent attribution", () => {
   const old = { id: "old", at: date, actor: "Maya", category: "Tools", subject: "Printer", verb: "added" };
