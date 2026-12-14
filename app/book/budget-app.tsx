@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -40,6 +41,9 @@ import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
 import AskAiSheet from "./ask-ai-sheet";
 import AgentInputSheet from "./agent-input-sheet";
+import { CaptureGlyph, CaptureSheet, ToCheck } from "./capture-sheet";
+import { listDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
+import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
 import ProjectGarden, {Stage} from "./project-garden";
 import PeriodSwitcher from './period-switcher';
@@ -241,12 +245,32 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const [membersBookId, setMembersBookId] = useState<string | null>(null);
   const [addingEntry, setAddingEntry] = useState(false);
   const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null } | null>(null);
+  const [capture, setCapture] = useState<"choose" | "receipt" | "paste" | "statement" | "agent" | "queue" | null>(null);
+  const [draftRevision, refreshDrafts] = useState(0);
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => { if (event.key?.startsWith("ellies-book:draft-queue:")) refreshDrafts(value => value + 1); };
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
+  const queue = useMemo(() => {
+    if (!budget.created || status === "loading" || typeof window === "undefined") return { count: 0, review: null, error: "" };
+    try {
+      const ids = listDrafts(localStorage, library).map(draft => draft.id);
+      return { count: ids.length, review: capture === "queue" ? reviewDrafts(library, localStorage, ids) : null, error: "" };
+    } catch (problem) { return { count: 0, review: null, error: problem instanceof Error ? problem.message : "Could not open To check." }; }
+  }, [budget.created, capture, status, library, draftRevision]);
+  async function stageCapture(input: DraftInput, assets: LocalReceipt[] = []) {
+    await book.captureDraft(input, assets, budget.id, periodId(budget));
+    refreshDrafts(value => value + 1);
+    setCapture("queue");
+  }
   const [spendPulse, setSpendPulse] = useState<SpendPulse>(null);
   const [spendUndo, setSpendUndo] = useState<{ id: string; left: number; budgetSet: boolean } | null>(null);
   const launchQuietUntil = useRef(0);
   const boardScroll = useRef(0);
   const goRef = useRef<(next: Page) => void>(() => {});
   const page = activePage ?? (budget.created ? "home" : "start");
+  const activeCapture = page === "home" ? capture : null;
   const navigationPage=page==='carryover'?'home':page==='statement'?'spend':page==='report'?'books':page;
   async function download(content: string, name: string, type = "text/markdown") {
     try {
@@ -344,6 +368,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     });
   }
   function go(next: Page, showMembers: string | null = null) {
+    setCapture(null);
     if (next !== "spend" && editingId) closeExpense(false);
     if (next !== "spend" && next !== "statement") setAddingEntry(false);
     if (page === "home") boardScroll.current = window.scrollY;
@@ -1380,9 +1405,15 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                   </div>)}</AutoSort>
                 </>
               )}
+              {activeCapture === "queue" && <ToCheck budget={budget} actor={budget.profile === "Just me" ? "you" : library.profile.name || "you"} review={queue.review} loadingError={queue.error} onClose={() => setCapture(null)} onApprove={async ids => {
+                if (!queue.review) throw new Error("Review the drafts before approving.");
+                await book.approveCapture(queue.review, ids);
+              }}/>}
+              {activeCapture === "statement" && <StatementImport key={budget.id + periodId(budget)} book={book} onClose={() => setCapture("choose")} onStage={request => stageCapture({ kind: "statement", request })}/>}
               {budget.created && (
-                <section hidden={page !== "home"}>
+                <section hidden={page !== "home" || activeCapture === "queue" || activeCapture === "statement"}>
                   <ProjectGarden
+                    captureActions={<div className="board-capture-actions"><button type="button" className="outline-button" onClick={() => setCapture("queue")}><CaptureGlyph name="check"/>To check <span>{queue.count}</span></button><button type="button" className="primary" onClick={() => setCapture("choose")}><CaptureGlyph name="plus"/>Capture</button></div>}
                     periodControls={page==='home'?periodControls:null}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
@@ -1615,6 +1646,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
         {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
       </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
+      {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} onSource={setCapture} onStage={stageCapture} onClose={() => setCapture(null)} onQuickAdd={() => {setCapture(null); openQuickAdd();}}/>}
+      {activeCapture === "agent" && <AgentInputSheet budget={budget} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
       {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onApply={(next, applied, skipped) => {
         const saved = setBudget(() => next);
         notify(saved ? `AI proposal applied: ${applied.length} operation${applied.length === 1 ? "" : "s"} saved${skipped.length ? `; ${skipped.length} draft-only item${skipped.length === 1 ? "" : "s"} left unsaved` : ""}.` : "AI proposal changed this page only. Download a book backup before leaving.", saved ? "success" : "error");

@@ -1,0 +1,87 @@
+import { chromium } from "playwright";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { blankBudget } from "../app/book/model.mjs";
+import { activeBudget, changeLibrary, emptyLibrary, serializeLibrary } from "../app/book/library-model.mjs";
+import { stageDraft } from "../app/book/draft-queue-model.mjs";
+import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
+
+const modes = [
+  {name:"Household", slug:"household", book:"Chen family", project:"December at home", actor:"Maya", people:["Leo"], income:"Household salaries", categories:["Home & bills","Everyday","Family plans"], bill:"Internet installation", receipt:"Corner Hardware", amount:620, proposal:"Shelf deposit"},
+  {name:"Just me", slug:"solo", book:"Personal book", project:"Freelance December", actor:"", people:[], income:"Client payments", categories:["Studio costs","Everyday","Learning"], bill:"Laptop repair", receipt:"Print shop", amount:310, proposal:"Course deposit"},
+  {name:"Team", slug:"team", book:"Northline Studio", project:"Winter campaign", actor:"Nina", people:["Omar","Jules"], income:"Client retainer", categories:["Production","Travel","Design"], bill:"Sound crew invoice", receipt:"Proof prints", amount:1800, proposal:"Set build deposit"},
+];
+const widths = [[320,700],[390,844],[430,932],[768,1024],[1440,900]];
+const date = "2026-12-14";
+function fixture(mode) {
+  const categories = mode.categories.map((name,i)=>({id:`group-${i}`,name,amount:1200+i*500,owner:mode.people[i] ?? "",glCode:""}));
+  const project = {
+    ...blankBudget(mode.name, {id:`audit-${mode.slug}`}), name:mode.project, created:true, budgetSet:true, total:7400, period:"2026-12",
+    startDate:"2026-12-01",endDate:"2026-12-31", categories,
+    expenses:[{id:"EX0042",categoryId:categories[0].id,description:mode.bill,amount:mode.amount,status:"committed",history:["committed"],date}],
+    incomeEntries:[{id:"IN0001",description:mode.income,amount:6100,date,status:"received",history:["received"]}],
+  };
+  let library=changeLibrary(emptyLibrary(),{type:"profile",name:mode.actor});
+  library=changeLibrary(library,{type:"book",name:mode.book,project});
+  for (const [i,name] of mode.people.entries()) library=changeLibrary(library,{type:"member",bookId:library.books[0].id,name,role:i?"Viewer":"Editor"});
+  const values=new Map();
+  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+  const budget=activeBudget(library);
+  stageDraft(storage,library,{kind:"receipt",entry:{description:mode.receipt,amount:42.8,date,status:"paid",categoryId:categories[1].id}});
+  stageDraft(storage,library,{kind:"agent",proposal:validateAndNormalizeAgentProposal(budget,{id:"AP0032",provider:"Anthropic",model:"Sonnet 4.5",
+    inputHash:"audit-fixture",operations:[{type:"createPlannedExpense",description:mode.proposal,amount:90,date,categoryId:categories[2].id}]})});
+  values.set("ellies-book:library:v1.md",serializeLibrary(library));
+  return [...values];
+}
+
+export async function auditAgentNative() {
+  const base = process.env.BASE_URL ?? "http://localhost:3000/";
+  const out = process.env.SPACING_OUT ?? "artifacts/agent-native";
+  const layer = process.env.FENU_LAYER ?? "capture";
+  await mkdir(out,{recursive:true});
+  const browser=await chromium.launch();
+  const rows=[];
+  try {
+    for (const mode of modes) for (const [width,height] of widths) {
+      const context=await browser.newContext({viewport:{width,height}});
+      const page=await context.newPage(), errors=[];
+      page.on("pageerror",error=>errors.push(error.message));
+      await context.addInitScript(values=>{for(const [key,value] of values) if(localStorage.getItem(key)===null) localStorage.setItem(key,value);},fixture(mode));
+      await page.goto(base);
+      const button = name => page.getByRole("button",{name,exact:true});
+      await button("Capture").waitFor();
+      async function snap(state, selector) {
+        await page.locator(selector).waitFor();
+        await page.evaluate(()=>document.fonts.ready);
+        const data=await page.locator(selector).evaluate(root=>{
+          const elements=[...root.querySelectorAll("button, input:not([type=hidden]), select, textarea")].filter(element=>{
+            const rect=element.getBoundingClientRect();
+            return rect.height>0&&rect.width>0&&getComputedStyle(element).visibility==="visible";
+          });
+          const small=elements.filter(element=>element.getBoundingClientRect().height<43.5).map(element=>element.innerText||element.getAttribute("aria-label")||element.tagName);
+          return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,root.scrollWidth-root.clientWidth),small};
+        });
+        const screenshot=width===390||width===1440 ? join(out,`${state}-${mode.slug}-${width}.png`) : null;
+        if (screenshot) await page.screenshot({path:screenshot,animations:"disabled"});
+        rows.push({state,mode:mode.name,width,...data,errors:[...errors],screenshot});
+      }
+      if (layer === "capture") {
+        await snap("board", ".project-garden");
+        await button("Capture").click();
+        await snap("capture", ".capture-dialog");
+        await button("Close").click();
+        await page.getByRole("button",{name:/To check 2/}).click();
+        await snap("to-check", ".capture-queue");
+      }
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    await writeFile(join(out,"spacing.json"),JSON.stringify(rows,null,2));
+  }
+  const overflow=rows.filter(row=>row.overflow>1).length;
+  const small=rows.reduce((sum,row)=>sum+row.small.length,0);
+  const errors=rows.reduce((sum,row)=>sum+row.errors.length,0);
+  console.log(`${rows.length} viewport checks: ${overflow} horizontal overflows, ${small} tap-size misses, ${errors} browser exceptions`);
+  if (overflow||small||errors) process.exitCode=1;
+}

@@ -103,7 +103,7 @@ function operationDetails(operation: Record<string, unknown>, budget?: Budget) {
   return rows;
 }
 
-export default function AgentInputSheet({ budget, onClose, onApply, initialPrompt = "", requireProjectShell = false }: { budget: Budget; onClose: () => void; onApply: (budget: Budget, applied: string[], skipped: unknown[]) => void; initialPrompt?: string; requireProjectShell?: boolean }) {
+export default function AgentInputSheet({ budget, onClose, onApply, onStage, initialPrompt = "", requireProjectShell = false }: { budget: Budget; onClose: () => void; onApply?: (budget: Budget, applied: string[], skipped: unknown[]) => void; onStage?: (proposal: AgentProposal) => Promise<void>; initialPrompt?: string; requireProjectShell?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const proposalRef = useRef<HTMLElement>(null);
   const [profiles, setProfiles] = useState<AiProviderProfile[]>(loadProfiles);
@@ -171,12 +171,13 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       setConnectorProposals(loadConnectorProposals(budget.id));
     } catch { /* Review persistence is helpful but must not block the local apply flow. */ }
   }
-  function openConnectorProposal(id: string) {
+  async function openConnectorProposal(id: string) {
     setError(""); setMessage("");
     try {
       const stored = getAgentProposal(undefined, budget.id, id);
       if (!stored) throw new Error("That connector proposal is no longer stored on this device.");
       const validation = validateAgentProposal(budget, stored);
+      if (onStage && validation.valid) { await onStage(stored); return; }
       setGenerated({
         proposal: { ...stored, operations: validation.operations, validation: { valid: validation.valid, errors: validation.errors, warnings: validation.warnings } },
         responseMetrics: { approxInputTokens: 0, approxOutputTokens: 0 },
@@ -192,6 +193,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       if (!key && selected.kind !== "local-http") throw new Error("Enter the provider key. It is used only for this device’s provider request.");
       if (keyInput) await storeProviderKey(selected, keyInput);
       const result = await generateAgentProposal({ budget, prompt, scope, provider: selected, key, fetcher: nativeAiFetch as typeof fetch, requireProjectShell });
+      if (onStage && result.proposal.validation?.valid) { await onStage(result.proposal); return; }
       setGenerated(result);
       setMessage(result.proposal.validation?.valid
         ? `Proposal ready. About ${result.responseMetrics.approxInputTokens} input tokens were sent.`
@@ -218,7 +220,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not approve this proposal."); }
   }
   function applyProposal() {
-    if (!generated) return;
+    if (!generated || !onApply) return;
     setBusy(true); setError("");
     try {
       const result = applyApprovedAgentProposal(budget, generated.proposal);
@@ -237,7 +239,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
 
   return <dialog ref={dialog} className="ai-sheet agent-input-sheet" aria-labelledby="agent-input-title" onClose={onClose}>
     <div className="ai-sheet-heading">
-      <h2 id="agent-input-title">Create with AI</h2>
+      <h2 id="agent-input-title">{onStage ? "Agent message" : "Create with AI"}</h2>
       <button className="text-button" onClick={() => dialog.current?.close()}>Close</button>
     </div>
     <p>Fenu uses your provider to create a reviewed proposal. AI cannot write, delete, mark paid or mark received directly.</p>
@@ -246,7 +248,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       <div className="agent-section-head"><h3 id="connector-proposals-title">Connector proposals</h3><span>{connectorProposals.length} stored</span></div>
       <ul>{connectorProposals.map((proposal) => {
         const expired = agentProposalExpired(proposal);
-        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => openConnectorProposal(proposal.id)}>Review</button></li>;
+        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => void openConnectorProposal(proposal.id)}>Review</button></li>;
       })}</ul>
       <p className="hint">External MCP agents can store proposals here only. They cannot apply, overwrite or delete financial records.</p>
     </section>}
@@ -301,7 +303,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, initialPromp
       </div>
       {exactPayload && <details className="agent-context-preview"><summary>See exactly what will be sent</summary><textarea readOnly rows={10} value={typeof exactPayload.init.body === "string" ? exactPayload.init.body : ""}/></details>}
       <p className="hint">Policy: proposals only; no delete, overwrite, direct write, paid/received transitions or auto-approval.</p>
-      <button type="button" className="primary" disabled={busy || !selected || !prompt.trim()} onClick={() => void generate()}>{busy ? "Generating…" : "Generate proposal"}</button>
+      <button type="button" className="primary" disabled={busy || !selected || !prompt.trim()} onClick={() => void generate()}>{busy ? "Generating…" : onStage ? "Review agent draft" : "Generate proposal"}</button>
     </section>
 
     {generated && <section ref={proposalRef} className="agent-proposal" aria-labelledby="agent-proposal-title">

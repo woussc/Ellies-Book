@@ -10,6 +10,11 @@ import {carryoverFixture} from './carryover-fixtures.mjs';
 import {newProjectActivity} from '../app/book/activity-model.mjs';
 import {setEntryReceipts} from '../app/book/receipt-model.mjs';
 import {receiptHash,createReceiptBackup} from '../app/book/receipt-files.mjs';
+if (process.argv.includes('--agent-native')) {
+ const {auditAgentNative} = await import('./agent-native-spacing.mjs');
+ await auditAgentNative();
+ process.exit(process.exitCode ?? 0);
+}
 const receiptBytes=await fs.readFile(new URL('../tests/fixtures/receipt-local.jpg',import.meta.url));
 const receiptBlob=new Blob([receiptBytes],{type:'image/jpeg'}),receiptSha=await receiptHash(receiptBlob);
 const root=process.env.SPACING_OUT||'artifacts/spacing';
