@@ -144,7 +144,8 @@ for(const engine of engines){
     if(tabExtra)nav.style.paddingBottom=(parseFloat(getComputedStyle(nav).paddingBottom)+tabExtra)+'px';
     scrollTo(scrollLeft,doc.scrollHeight);
     await new Promise(requestAnimationFrame);
-    const atMax=doc.scrollHeight-doc.clientHeight-doc.scrollTop<1;
+    const viewportHeight=Math.min(doc.clientHeight,visualViewport?.height??doc.clientHeight);
+    const atMax=Math.abs(Math.max(0,doc.scrollHeight-viewportHeight)-doc.scrollTop)<1;
     const bar=nav.getBoundingClientRect(),mainStyle=getComputedStyle(main);
     const gap=bar.top-(main.getBoundingClientRect().bottom-parseFloat(mainStyle.paddingBottom));
     const obscured=[];
@@ -156,7 +157,7 @@ for(const engine of engines){
      range.selectNodeContents(node);
      if([...range.getClientRects()].some(rect=>rect.width>0&&rect.height>0&&rect.bottom>bar.top&&rect.top<bar.bottom))obscured.push(node.textContent.trim());
     }
-    return {atMax,gap,obscured,barOffset:Math.abs(bar.bottom-doc.clientHeight)};
+    return {atMax,gap,obscured,barOffset:Math.abs(bar.bottom-viewportHeight)};
    }finally{
     nav.style.paddingBottom=originalPadding;
     scrollTo(scrollLeft,scrollTop);
@@ -164,7 +165,7 @@ for(const engine of engines){
   },tabExtra);
   const label=state+(tabExtra?' with taller bottom tabs':'');
   assert.equal(data.atMax,true,label+' must be checked at maximum scroll');
-  assert.ok(data.barOffset<=1,label+' needs visible bottom tabs at maximum scroll');
+  assert.ok(data.barOffset<=1,label+' needs visible bottom tabs at maximum scroll; offset '+data.barOffset);
   assert.deepEqual(data.obscured,[],label+' has content behind the bottom tabs');
   assert.ok(data.gap>=15,label+' needs a 16px bottom tab gap; got '+data.gap);
  }
