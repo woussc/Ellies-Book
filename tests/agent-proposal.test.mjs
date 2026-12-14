@@ -1,9 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blankBudget, exampleBudget, totals} from '../app/book/model.mjs';
-import {agentPolicyVersion, agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, reviewAgentProposal, validateAgentProposal, validateAndNormalizeAgentProposal} from '../app/book/agent-proposal-model.mjs';
+import {agentPolicyVersion, agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, resolveCategory, reviewAgentProposal, validateAgentProposal, validateAndNormalizeAgentProposal} from '../app/book/agent-proposal-model.mjs';
 
 const budget=exampleBudget();
+test('a stale category ID never falls back to malformed agent category text',()=>{
+ const input={...validInput(),operations:[{type:'createPlannedExpense',description:'Draft',amount:2,date:'2026-11-21',categoryId:'category-1',categoryName:42}]};
+ const proposal=validateAndNormalizeAgentProposal(budget,input,'2026-11-20T12:00:00.000Z');
+ assert.equal(proposal.validation.valid,false);
+ assert.match(JSON.stringify(proposal.validation.errors),/Category name must be text/);
+ const removed={...budget,categories:budget.categories.filter(item=>item.id!=='category-1')};
+ assert.equal(resolveCategory(removed,input.operations[0]),'');
+});
+
 const validInput=()=>({
  provider:'local-test-provider',model:'policy-fixture',inputHash:'a'.repeat(64),
  operations:[

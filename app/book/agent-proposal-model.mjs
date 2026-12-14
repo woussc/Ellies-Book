@@ -49,6 +49,8 @@ const secretKeys=(value,path='proposal')=>{
  return errors;
 };
 const category=(budget,operation,path,errors)=>{
+ if(operation.categoryName!==undefined&&typeof operation.categoryName!=='string')
+  errors.push(schemaError(`${path}.categoryName`,'Category name must be text.'));
  if(operation.categoryId&&typeof operation.categoryId==='string'){
   if(operation.categoryId.startsWith('proposed-category-'))errors.push(schemaError(`${path}.categoryId`,'Use categoryName for a category created earlier in the same proposal; proposed-category IDs are validation internals.'));
   else if(!budget.categories.some(item=>item.id===operation.categoryId))errors.push(schemaError(`${path}.categoryId`,'Choose an existing category in the open project.'));
@@ -209,12 +211,13 @@ const nextCategoryId=categories=>{
  return `category-${index}`;
 };
 export const resolveCategory=(budget,operation)=>{
- if(operation.categoryId&&budget.categories.some(category=>category.id===operation.categoryId))return operation.categoryId;
- if(operation.categoryName){
+ if(typeof operation.categoryId==='string'&&operation.categoryId)
+  return budget.categories.some(category=>category.id===operation.categoryId)?operation.categoryId:'';
+ if(typeof operation.categoryName==='string'&&operation.categoryName){
   const matches=budget.categories.filter(category=>category.name.trim().toLowerCase()===operation.categoryName.trim().toLowerCase());
   if(matches.length===1)return matches[0].id;
  }
- return operation.categoryId??'';
+ return '';
 };
 const audit=(budget,text,before,after)=>({...budget,events:[...budget.events,{text,at:new Date().toISOString(),before,after}]});
 // This is the explicit user-apply boundary. It is never called by validation,
