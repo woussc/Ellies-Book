@@ -54,6 +54,14 @@ export async function auditAgentNative() {
       async function snap(state, selector) {
         await page.locator(selector).waitFor();
         await page.evaluate(()=>document.fonts.ready);
+        const active=["pay","pay-review"].includes(state)?"Entries":state==="activity"?"Activity":"Board";
+        const nav=page.locator('.product-topbar nav:visible, .mobile-nav:visible');
+        assert.deepEqual(await nav.locator('[aria-current="page"]').allTextContents(),[active],`${state}: selected workspace tab`);
+        const navPaint=await page.locator('.product-topbar .brand, .product-topbar nav:visible .nav-item, .mobile-nav:visible button').evaluateAll(nodes=>nodes.map(node=>{
+          const style=getComputedStyle(node);
+          return [style.borderTopColor,style.boxShadow,style.backgroundColor,node.getAttribute("aria-current")];
+        }));
+        assert.ok(navPaint.every(([border,shadow,background,current])=>border==="rgba(0, 0, 0, 0)"&&shadow==="none"&&background===(current?"rgb(232, 237, 227)":"rgba(0, 0, 0, 0)")),`${state}: shared flat navigation paint`);
         const data=await page.locator(selector).evaluate(root=>{
           const visible=element=>{
             const rect=element.getBoundingClientRect();
