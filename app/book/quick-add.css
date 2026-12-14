@@ -307,13 +307,16 @@
 }
 .quick-add-key:active { background: var(--quick-add-key-pressed); }
 .quick-add-key svg { width: 26px; height: 26px; }
-.quick-add-save {
+.primary.quick-add-save {
   position: sticky;
   bottom: var(--quick-add-keyboard, 0px);
   z-index: 1;
   width: 100%;
   min-height: 52px;
   font-size: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 .quick-add-save[aria-disabled="true"] {
   background: var(--soft);
