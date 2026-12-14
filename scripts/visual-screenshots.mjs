@@ -402,13 +402,15 @@ async function checkRestoreFeedback(page) {
 
 async function checkSetupToastTapThrough(page) {
   const toast = page.locator(".toast").filter({ hasText: "Your project is ready. Welcome to your board." });
-  const spend = page.locator(".quick-add-floating");
-  const [t, s] = await Promise.all([toast.boundingBox(), spend.boundingBox()]);
+  const spend = page.getByRole("button", { name: "Add a spend", exact: true });
+  const s = await spend.boundingBox();
+  await toast.evaluate((element, y) => Object.assign(element.style, { animation: "none", bottom: "auto", top: `${y}px` }), s.y);
+  const t = await toast.boundingBox();
   const left = Math.max(t.x, s.x), right = Math.min(t.x + t.width, s.x + s.width);
   const top = Math.max(t.y, s.y), bottom = Math.min(t.y + t.height, s.y + s.height);
   assert.ok(left < right && top < bottom, "Setup toast should overlap Add a spend at 390px");
   const x = (left + right) / 2, y = (top + bottom) / 2;
-  const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".quick-add-floating"), [x, y]);
+  const hit = await spend.evaluate((button, [x, y]) => button.contains(document.elementFromPoint(x, y)), [x, y]);
   assert.equal(hit, true, "Setup toast must let taps through to Add a spend");
   await page.touchscreen.tap(x, y);
   await page.getByRole("heading", { name: "Add a spend", exact: true }).waitFor();

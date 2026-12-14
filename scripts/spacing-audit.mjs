@@ -619,6 +619,18 @@ for(const engine of engines){
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
    await openReport();await snap('report',md,w,{shot:shots});
    const incomeTable=p.getByRole('table',{name:'Income and balance',exact:true});
+   if(w===390){
+    const addSpend=p.getByRole('button',{name:'Add a spend',exact:true});
+    assert.ok(await addSpend.evaluate(button=>{
+     const header=button.closest('.product-topbar')?.getBoundingClientRect();
+     const add=button.getBoundingClientRect();
+     return header&&add.top>=header.top&&add.bottom<=header.bottom;
+    }), 'Add a spend must stay in the top bar, outside the report');
+    const lastAmount=p.locator('.report-income .money').last();
+    await lastAmount.evaluate(amount=>amount.scrollIntoView({block:'center'}));
+    const [amount,header,nav]=await Promise.all([lastAmount.boundingBox(),p.locator('.product-topbar').boundingBox(),p.locator('.mobile-nav').boundingBox()]);
+    assert.ok(amount.y>=header.y+header.height&&amount.y+amount.height<=nav.y, 'The final income amount must scroll clear of the navigation');
+   }
    assert.equal(await incomeTable.getByRole('rowheader').count(),4);
    assert.ok(await incomeTable.evaluate(table=>{
     const bounds=table.getBoundingClientRect();
