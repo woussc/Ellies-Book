@@ -161,7 +161,7 @@ export function saveRepeatingEntry(budget,entry,options={frequency:'none'}) {
   const replaced=new Set(old?(next.repeatRules??[]).filter(r=>(r.seriesId??r.id)===series&&(!r.endDate||r.endDate>=cutoff)).map(r=>r.id):[]);
   const rule={id,seriesId:old?.seriesId??old?.id??id,frequency:options.frequency,startDate,
     anchorDate:old&&old.frequency===options.frequency&&entry.date===before.date?old.anchorDate??old.startDate:startDate,
-    ...(options.endDate?{endDate:options.endDate}:{}),description:entry.description.trim(),amount:entry.amount,categoryId:entry.categoryId,
+    ...(options.endDate?{endDate:options.endDate}:{}),description:entry.description.trim(),amount:old&&entry.amount===before.amount?old.amount:entry.amount,categoryId:entry.categoryId,
     skipped:old?[...new Set((next.repeatRules??[]).filter(r=>(r.seriesId??r.id)===series).flatMap(r=>r.skipped??[]).filter(d=>d>=startDate))]:[]};
   next={...next,repeatRules:[...(next.repeatRules??[]).map(r=>replaced.has(r.id)?{...r,endDate:dayAfter(cutoff,-1)}:r),rule]};
   const changedOccurrences=[];

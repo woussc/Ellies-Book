@@ -242,6 +242,15 @@ test("review rejects overpay, subcent amounts and stale terms; full Planned paym
   assert.deepEqual(undoPayment(library, paid, review.id, "Maya").expenses, project.expenses);
 });
 
+test("editing the schedule of a partially paid repeat keeps future amounts and the current balance", () => {
+  const project = saveRepeatingEntry(activeBudget(fixture()), bill, {frequency:"weekly"});
+  const paid = payPart(project, reviewPartPayment(project, bill.id, 200, date), "Maya");
+  const balance = paid.expenses.find(entry => entry.id === bill.id);
+  const edited = saveRepeatingEntry(paid, balance, {frequency:"weekly", scope:"future", endDate:"2026-12-28"});
+  assert.equal(edited.expenses.find(entry => entry.id === bill.id).amount, 420);
+  assert.deepEqual(edited.expenses.filter(entry => entry.date > date).map(entry => entry.amount), [620, 620]);
+});
+
 test("provenance follows period context and identifies only a recorded approval by entry ID", () => {
   const library = fixture();
   let project = activeBudget(library);
