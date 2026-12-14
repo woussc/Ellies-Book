@@ -771,6 +771,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       <div className="main-column">
         {status === "loading" && <p role="status" className="opening-book">Opening book…</p>}
         <main id="main" tabIndex={-1}>
+          {paymentHere && <PayPartSheet budget={budget} entry={paymentHere.entry} onClose={() => setPayment(null)} onSave={async review => {
+            await book.savePartPayment(review);
+            setPaymentUndo({id: review.id, projectId: review.projectId, period: review.period, amount: review.amount, remaining: review.remaining});
+            setPayment(null);
+          }}/>}
           {undoHere && <div className="payment-undo" role="status"><p>Recorded {money(undoHere.amount)} · {money(undoHere.remaining)} remaining.</p><button type="button" className="outline-button" disabled={undoingPayment} onClick={() => void undoPayment()}>Undo payment</button></div>}
           {budget.sample && (
             <div className="sample-banner">
@@ -1672,11 +1677,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       </div>
       {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
       {activeCapture === "agent" && <AgentInputSheet budget={budget} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
-      {paymentHere && <PayPartSheet budget={budget} entry={paymentHere.entry} onClose={() => setPayment(null)} onSave={async review => {
-        await book.savePartPayment(review);
-        setPaymentUndo({id: review.id, projectId: review.projectId, period: review.period, amount: review.amount, remaining: review.remaining});
-        setPayment(null);
-      }}/>}
       {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onStage={async proposal => {
         await book.captureDraft({kind:"agent",proposal}, [], budget.id, periodId(budget));
         refreshDrafts(value => value + 1);

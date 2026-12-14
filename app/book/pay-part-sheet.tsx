@@ -10,16 +10,16 @@ import "./pay-part-sheet.css";
 export default function PayPartSheet({budget, entry, onClose, onSave}: {
   budget: Budget; entry: Expense; onClose: () => void; onSave: (review: PartPaymentReview) => Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(() => quickAddDate(budget));
   const [review, setReview] = useState<PartPaymentReview | null>(null);
   const [saving, setSaving] = useState(false), [error, setError] = useState("");
   useEffect(() => {
-    const element = dialog.current;
     const trigger = document.activeElement as HTMLElement | null;
-    element?.showModal();
-    return () => { element?.close(); trigger?.focus({preventScroll:true}); };
+    window.scrollTo(0,0);
+    heading.current?.focus({preventScroll:true});
+    return () => { trigger?.focus({preventScroll:true}); };
   }, []);
   let remaining = entry.amount;
   if (review) remaining = review.remaining;
@@ -40,9 +40,9 @@ export default function PayPartSheet({budget, entry, onClose, onSave}: {
     finally { setSaving(false); }
   }
 
-  return <dialog className="capture-dialog pay-part-sheet" ref={dialog} aria-labelledby="pay-part-title" onCancel={event => {event.preventDefault(); if (!saving) onClose();}}>
+  return <section className="capture-dialog pay-part-sheet" aria-labelledby="pay-part-title">
     <header className="capture-head">
-      <div><p className="capture-brow">{entry.status} bill · {entry.id}</p><h1 id="pay-part-title">{review ? "Review payment" : "Pay part"}</h1><p>{entry.description} · {displayDate(entry.date)}</p></div>
+      <div><p className="capture-brow">{entry.status} bill · {entry.id}</p><h1 id="pay-part-title" ref={heading} tabIndex={-1}>{review ? "Review partial payment" : "Pay part"}</h1><p>{entry.description} · {displayDate(entry.date)}</p></div>
       <button className="outline-button" disabled={saving} onClick={onClose}>Close</button>
     </header>
     <div className="capture-panes">
@@ -57,5 +57,5 @@ export default function PayPartSheet({budget, entry, onClose, onSave}: {
       </form>
       <aside className="capture-side"><h2>Bill record</h2><p>{category?.name ?? "Uncategorised"}{category?.owner ? ` · ${category.owner}` : ""}</p><p>A partial payment gets its own entry ID. The remainder stays on this bill.</p></aside>
     </div>
-  </dialog>;
+  </section>;
 }
