@@ -807,7 +807,14 @@ for(const engine of engines){
     assert.match((await budget.locator('.signal-headline').innerText()).trim(),/^Over by\s+\$250\.00$/);
     assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
     assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
-    const editBorder=await p.locator('.signal-edit').evaluate(el=>getComputedStyle(el).borderTopColor);
+    const editBorder=await budget.evaluate(el=>{
+     const probe=document.createElement('span');
+     probe.style.color='var(--accent)';
+     el.append(probe);
+     const color=getComputedStyle(probe).color;
+     probe.remove();
+     return color;
+    });
     const routineControls=p.locator('.signal-card-heading,.folio-preview,.folio-grid-open-tail');
     assert.ok(await routineControls.evaluateAll((nodes,accent)=>nodes.every(el=>getComputedStyle(el).borderTopColor!==accent),editBorder),'Routine Board controls do not share the primary action outline');
     await snap('qa-over-budget',md,w);
