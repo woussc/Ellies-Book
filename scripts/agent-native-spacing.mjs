@@ -55,12 +55,35 @@ export async function auditAgentNative() {
         await page.locator(selector).waitFor();
         await page.evaluate(()=>document.fonts.ready);
         const data=await page.locator(selector).evaluate(root=>{
-          const elements=[...root.querySelectorAll("button, input:not([type=hidden]), select, textarea")].filter(element=>{
+          const visible=element=>{
             const rect=element.getBoundingClientRect();
-            return rect.height>0&&rect.width>0&&getComputedStyle(element).visibility==="visible";
-          });
+            return rect.height>0&&rect.width>0&&element.checkVisibility();
+          };
+          const elements=[...root.querySelectorAll("button, input:not([type=hidden]), select, textarea")].filter(visible);
           const small=elements.filter(element=>element.getBoundingClientRect().height<43.5).map(element=>element.innerText||element.getAttribute("aria-label")||element.tagName);
-          return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,root.scrollWidth-root.clientWidth),small};
+          const cards=".folio-grid-node, .board-budget-income > .board-card-content, .board-income-summary, .capture-dialog, .capture-draft, .capture-batch, .quick-look-provenance, .connect-card, .ai-connect, .activity-timeline";
+          const spilled=[...elements,...root.querySelectorAll("a[href], summary")].filter(visible).flatMap(control=>{
+            const inner=control.getBoundingClientRect();
+            for(let card=control.parentElement?.closest(cards);card;card=card.parentElement?.closest(cards)){
+              const outer=card.getBoundingClientRect();
+              const scrolling=/^(auto|scroll)$/.test(getComputedStyle(card).overflowY);
+              const bottom=scrolling ? outer.top+Math.max(outer.height,card.scrollHeight)-card.scrollTop : outer.bottom;
+              if(inner.left<outer.left-1||inner.right>outer.right+1||inner.top<outer.top-card.scrollTop-1||inner.bottom>bottom+1)
+                return [control.getAttribute("aria-label")||control.textContent.trim().replace(/\s+/g," ").slice(0,80)||control.tagName];
+            }
+            return [];
+          });
+          const wrapped=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),range=document.createRange();
+          for(let node; (node=walker.nextNode());){
+            for(const match of node.textContent.matchAll(/-?\$\d[\d,.]*/g)){
+              if(!visible(node.parentElement))continue;
+              range.setStart(node,match.index);
+              range.setEnd(node,match.index+match[0].length);
+              const lines=new Set([...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).map(rect=>Math.round(rect.top)));
+              if(lines.size>1)wrapped.push(match[0]);
+            }
+          }
+          return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,root.scrollWidth-root.clientWidth),small,spilled,wrapped};
         });
         const screenshot=width===390||width===1440 ? join(out,`${state}-${mode.slug}-${width}.png`) : null;
         if (screenshot) await page.screenshot({path:screenshot,animations:"disabled"});
@@ -95,6 +118,9 @@ export async function auditAgentNative() {
   const overflow=rows.filter(row=>row.overflow>1).length;
   const small=rows.reduce((sum,row)=>sum+row.small.length,0);
   const errors=rows.reduce((sum,row)=>sum+row.errors.length,0);
-  console.log(`${rows.length} viewport checks: ${overflow} horizontal overflows, ${small} tap-size misses, ${errors} browser exceptions`);
-  if (overflow||small||errors) process.exitCode=1;
+  const wrapped=rows.reduce((sum,row)=>sum+row.wrapped.length,0);
+  const spilled=rows.reduce((sum,row)=>sum+row.spilled.length,0);
+  for(const row of rows)if(row.wrapped.length||row.spilled.length)console.error(`${row.state} / ${row.mode} / ${row.width}: wrapped [${row.wrapped.join(", ")}]; spilled [${row.spilled.join(", ")}]`);
+  console.log(`${rows.length} viewport checks: ${overflow} horizontal overflows, ${small} tap-size misses, ${errors} browser exceptions, ${wrapped} wrapped money figures, ${spilled} controls outside cards`);
+  if (overflow||small||errors||wrapped||spilled) process.exitCode=1;
 }
