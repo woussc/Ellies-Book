@@ -141,6 +141,14 @@ test("discard only removes the reviewed pending draft and cannot write to the le
   assert.equal(serializeLibrary(library), original);
 });
 
+test("draft review made before reloading a newly created project approves the same saved book", () => {
+  const library = fixture(), storage = store(), saved = parseLibrary(serializeLibrary(library));
+  const draft = stageDraft(storage, saved, pasted("Cable"));
+  const review = reviewDrafts(library, storage, [draft.id]);
+  const approved = approveDrafts(saved, storage, review, [draft.id], "Maya");
+  assert.ok(activeBudget(approved).expenses.some(entry => entry.description === "Cable"));
+});
+
 test("payments, pasted drafts and receipt drafts cannot book dates outside the open period", () => {
   const library = fixture(), project = activeBudget(library), storage = store();
   assert.throws(() => reviewPartPayment(project, bill.id, 100, "2026-11-30"), /open budget period/);

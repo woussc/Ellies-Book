@@ -8,7 +8,11 @@ import { includesPeriodDate, periodId } from "./repeat-model.mjs";
 import { applyStatement, reviewStatement } from "./statement-model.mjs";
 
 const key = projectId => `ellies-book:draft-queue:v1:${projectId}`;
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const stable = value => JSON.stringify(value, (_key, item) =>
+  item && typeof item === "object" && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
+    : item);
+const same = (a, b) => stable(a) === stable(b);
 const destination = project => ({ projectId: project.id, period: periodId(project) });
 
 function projectOf(library) {
