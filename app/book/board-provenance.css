@@ -73,3 +73,8 @@
   .quick-look-provenance .garden-dialog-body { grid-template-columns:minmax(0,1fr); }
   .quick-look-provenance .board-record-history li { padding-block:4px; }
 }
+@media (max-width:359px) {
+  .folio-board .category-grid-node:not(.folded)[data-folio-columns="2"] .signal-card-heading-row:has(> .signal-card-log) { display:grid; gap:0; }
+  .folio-board .category-grid-node:not(.folded)[data-folio-columns="2"] .signal-card-heading-row > .signal-card-log.signal-card-heading { padding-inline:0; }
+  .folio-board .category-grid-node:not(.folded)[data-folio-columns="2"] .signal-card-heading-row > .signal-card-details.folio-grid-open { position:static; justify-self:end; }
+}

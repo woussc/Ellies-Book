@@ -77,6 +77,7 @@ for(const [i,profile] of modes.entries()){
  library=lm.changeLibrary(library,{type:'book',name:'Long currency '+profile+' book',project:negative});
  const half={...structuredClone(b),id:'spacing-half-currency-'+i,name:'Half width currency '+profile,total:1200};
  half.expenses=half.expenses.map((e,j)=>{const status=j===0?'paid':'planned';return {...e,amount:j===0?1000:.01,status,history:[status]};});
+ half.board={...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:half.categories[0].id,x:0,y:1,w:2,h:1,heightEdited:false}]}}};
  library=lm.changeLibrary(library,{type:'book',name:'Half width currency '+profile+' book',project:half});
  const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],
   board:{...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:'budget',x:2,y:0,w:2,h:1}]}}}};
@@ -801,6 +802,12 @@ for(const engine of engines){
      }
      return false;
     }),'The whole word groceries fits on one line');
+    const card=heading.locator('xpath=ancestor::*[@data-folio-columns][1]');
+    for(const [name,control] of [['Quick Add',card.getByRole('button',{name:/Log a spend/})],['Open category',card.getByRole('button',{name:'Open Food & groceries',exact:true})]]){
+     const box=await control.boundingBox(),bounds=await card.boundingBox();
+     assert.ok(box&&bounds&&box.width>=44&&box.height>=44&&box.x>=bounds.x&&box.x+box.width<=bounds.x+bounds.width,`${name} fits in the compact card with a 44px target`);
+     await control.click({trial:true});
+    }
     await snap('qa-categories',md,320);
    }
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
