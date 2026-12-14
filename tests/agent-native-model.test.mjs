@@ -131,6 +131,24 @@ test("a conflict discovered while preparing the second visible draft leaves the 
   assert.equal(entryProvenance(approved, "project", imported.id).approval.actor, "Maya");
 });
 
+test("checked transfers, unselected credits and previously imported rows do not block new transactions", () => {
+  const library = fixture(), storage = store();
+  const row = {id:"first",sourceId:"manual:fixture:1",date,description:"Ink",amount:10,currency:"USD",
+    direction:"out",checked:true,categoryId:"tools",decision:"new"};
+  const request = {id:"import1",projectId:"project",period:"2026-12",account:{id:"bank",label:"Checking"},rows:[row]};
+  const previous = applyStatement(library, request);
+  const draft = stageDraft(storage, previous, {kind:"statement",request:{...request,id:"import2",rows:[row,
+    {...row,id:"transfer",sourceId:"manual:fixture:2",direction:"transfer"},
+    {...row,id:"credit",sourceId:"manual:fixture:3",direction:"in"},
+    {...row,id:"new",sourceId:"manual:fixture:4",description:"USB cable",amount:25},
+  ]}});
+  const review = reviewDrafts(previous, storage, [draft.id]);
+  assert.equal(review.visible[0].error, null);
+  const approved = activeBudget(approveDrafts(previous, storage, review, [draft.id], "Maya"));
+  assert.deepEqual(approved.expenses.map(entry => entry.description), ["Printer", "Ink", "USB cable"]);
+  assert.equal(approved.incomeEntries.length, 1);
+});
+
 test("receipt and agent approvals join evidence and separate drafter from human approver", () => {
   const library = fixture(), storage = store();
   const proposal = validateAndNormalizeAgentProposal(activeBudget(library), { provider: "Anthropic", model: "Sonnet", inputHash: "fixture",

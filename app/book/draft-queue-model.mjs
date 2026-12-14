@@ -101,7 +101,7 @@ function prepare(library, draft, actor) {
   let project, affected, evidenceFor;
   if (draft.kind === "statement") {
     const reviews = reviewStatement(library, draft.request);
-    if (!draft.request.rows.every((row, index) => !row.checked || row.decision === "skip" || reviews[index].state === "ready"))
+    if (reviews.some((row, index) => draft.request.rows[index].checked && row.state === "needs"))
       throw new Error("The statement matches changed. Review the statement again.");
     const next = applyStatement(library, draft.request);
     if (next === library) throw new Error("This statement was already applied.");
@@ -185,6 +185,10 @@ export function approveDrafts(library, storage, review, selectedIds, actor) {
   const touched = new Set();
   for (const { draft, error } of selected) {
     if (error || !same(draft, fresh.find(item => item.id === draft.id))) throw new Error(error || "The draft changed or was already approved.");
+    if (draft.kind === "statement" && next !== library) {
+      const ready = snapshot => reviewStatement(snapshot, draft.request).filter(row => row.state === "ready").map(row => row.id);
+      if (!same(ready(library), ready(next))) throw new Error("The statement matches changed. Review the statement again.");
+    }
     const { before, project, affected, evidenceFor } = prepare(next, draft, actor);
     for (const key of recordsChanged(before, project)) {
       if (touched.has(key)) throw new Error("Two drafts change the same record. Review and approve them separately.");
