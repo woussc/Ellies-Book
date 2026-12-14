@@ -257,11 +257,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     return () => window.removeEventListener("storage", refresh);
   }, []);
   const queue = useMemo(() => {
-    if (!budget.created || status === "loading" || typeof window === "undefined") return { count: 0, review: null, error: "" };
+    if (!budget.created || status === "loading" || typeof window === "undefined") return { count: 0, review: null, error: "", drafts: [] };
     try {
-      const ids = listDrafts(localStorage, library).map(draft => draft.id);
-      return { count: ids.length, review: capture === "queue" ? reviewDrafts(library, localStorage, ids) : null, error: "" };
-    } catch (problem) { return { count: 0, review: null, error: problem instanceof Error ? problem.message : "Could not open To check." }; }
+      const drafts = listDrafts(localStorage, library);
+      return { count: drafts.length, review: capture === "queue" ? reviewDrafts(library, localStorage, drafts.map(draft=>draft.id)) : null, error: "", drafts };
+    } catch (problem) { return { count: 0, review: null, error: problem instanceof Error ? problem.message : "Could not open To check.", drafts: [] }; }
   }, [budget.created, capture, status, library, draftRevision]);
   async function stageCapture(input: DraftInput, assets: LocalReceipt[] = []) {
     await book.captureDraft(input, assets, budget.id, periodId(budget));
@@ -1448,12 +1448,16 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               {budget.created && (
                 <section className="capture-board" hidden={page !== "home" || activeCapture === "queue" || activeCapture === "statement"}>
                   <ProjectGarden
+                    drafts={queue.drafts}
+                    onCheck={() => {setCapture("queue");window.scrollTo(0,0);}}
                     captureActions={<div className="board-capture-actions"><button type="button" className="outline-button" onClick={() => setCapture("choose")}><CaptureGlyph name="plus"/>Capture</button><button type="button" className="primary" onClick={() => setCapture("queue")}><CaptureGlyph name="check"/>To check <span>{queue.count}</span></button></div>}
                     periodControls={page==='home'?periodControls:null}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
                     onBooks={()=>go('books')}
                     onEntries={()=>go('spend')}
+                    onIncome={()=>go('income')}
+                    library={library}
                     key={`${budget.id}:${periodId(budget)}`}
                     budget={budget}
                     setBudget={setBudget}

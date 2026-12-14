@@ -10,12 +10,14 @@ import FolioCanvas, {cardTint} from './folio-canvas';
 import {SignalChart,SignalIcon,SignalStage,SignalWarning} from './signal-display';
 import {categoryKind} from './signal-model.mjs';
 import {nativeMcpStatus,nativeSystemAvailable} from './native-system';
+import {EntrySource} from './board-provenance';
+import type {EntryProvenance} from './provenance-model.mjs';
 
 function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'add'}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M6 18 18 6M6 6h12v12',back:'M19 12H5m6-6-6 6 6 6',arrange:'m4 17 12-12 4 4L8 21H4ZM14 7l4 4',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
-type Props={periodControls:ReactNode;tools:ReactNode;captureActions:ReactNode;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onAskAi:()=>void;onCreateAi:()=>void;onExport:()=>void};
-export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onAskAi,onCreateAi,onExport,periodControls,captureActions,tools}:Props){
+type Props={periodControls:ReactNode;tools:ReactNode;captureActions:ReactNode;incomeSummary:ReactNode;recordFor:(entry:Expense)=>EntryProvenance|null;onPayPart:(entry:Expense)=>void;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onAskAi:()=>void;onCreateAi:()=>void;onExport:()=>void};
+export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onAskAi,onCreateAi,onExport,periodControls,captureActions,incomeSummary,recordFor,onPayPart,tools}:Props){
   const [editingLayout,setEditingLayout]=useState(false),[toolsOpen,setToolsOpen]=useState(false),[owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
   const [aiDockOpen,setAiDockOpen]=useState(false),[aiMessage,setAiMessage]=useState(''),[mcpState,setMcpState]=useState<'web'|'ready'|'running'>('web'),[mcpPort,setMcpPort]=useState(0);
@@ -97,7 +99,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   function move(e:PointerEvent<HTMLButtonElement>){const g=gesture.current;if(!g||g.cancelled)return;if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>10)g.moved=true;if(g.moved)setGhost({x:Math.min(e.clientX+12,window.innerWidth-220),y:e.clientY+12,text:`${sectionLabel(g.section)} · from ${parentName(g.owner)}`});}
   function release(){const g=gesture.current;gesture.current=null;setGhost(null);if(g?.moved&&!g.cancelled){ignoreClick.current=true;lift(g.owner,g.section);}}
   function entryRows(id:string,section:string){const all=sectionEntries(budget,id,section),offset=Math.min(page[id+section]??0,Math.max(0,Math.ceil(all.length/4)-1))*4;return <div className="folio-records">
-    {all.slice(offset,offset+4).map(e=><button className="folio-record outline-button" key={e.id} onClick={()=>onDetail('entry:'+e.id)}><span>{e.description}</span><strong className="money">{money(e.amount)}</strong><small>{id==='budget'&&<>{categories.find(c=>c.id===e.categoryId)?.name??'Uncategorised'} · </>}<SignalStage stage={e.status}/> · {displayDate(e.date)}{e.notes?' · Attached note':''}</small></button>)}
+    {all.slice(offset,offset+4).map(e=><div className="board-row-actions" key={e.id}><button className="folio-record outline-button" onClick={()=>onDetail('entry:'+e.id)}><span>{e.description}</span><strong className="money">{money(e.amount)}</strong><small>{id==='budget'&&<>{categories.find(c=>c.id===e.categoryId)?.name??'Uncategorised'} · </>}<SignalStage stage={e.status}/> · {displayDate(e.date)}{e.notes?' · Attached note':''}<EntrySource record={recordFor(e)} solo={budget.profile==='Just me'}/></small></button>{e.status!=='paid'&&<button type="button" className="outline-button" aria-label={`Pay part of ${e.description}`} onClick={()=>onPayPart(e)}>Pay part</button>}</div>)}
     {!all.length&&<p>No entries here yet.</p>}
     {all.length>4&&<div className="folio-pagination"><p>{offset+1}–{Math.min(offset+4,all.length)} of {all.length} entries</p><div><button className="outline-button" disabled={!offset} onClick={()=>setPage(p=>({...p,[id+section]:offset/4-1}))}>Previous 4</button><button className="outline-button" disabled={offset+4>=all.length} onClick={()=>setPage(p=>({...p,[id+section]:offset/4+1}))}>Next 4</button></div></div>}
     <button className="outline-button" onClick={()=>onSpend(id==='budget'?undefined:id)}>Add entry{ id==='budget'?'':` in ${parentName(id)}`}</button>
@@ -157,7 +159,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
         {captureActions}
       </header>
       {editingLayout&&<button className="outline-button signal-edit" aria-pressed="true" onClick={()=>setEditingLayout(false)}><Glyph kind="arrange"/>Finish editing layout</button>}
-      <FolioCanvas editing={editingLayout} budget={budget} customization={custom} setBudget={setBudget} onOpen={open} onPlanned={openPlanned} onEntries={onEntries} onQuickAdd={onSpend} onEntry={id=>onDetail("entry:"+id)}/>
+      <FolioCanvas editing={editingLayout} budget={budget} customization={custom} setBudget={setBudget} onOpen={open} onPlanned={openPlanned} onEntries={onEntries} onQuickAdd={onSpend} onEntry={id=>onDetail("entry:"+id)} incomeSummary={incomeSummary} recordFor={recordFor} onPayPart={onPayPart}/>
       {!categories.length&&<button className="outline-button" onClick={onPlan}>Add category allocations</button>}
       {!!view.windows.length&&<nav className="folio-open-cards" aria-label="Open cards"><h3>Open cards</h3>{view.windows.filter(w=>w.owner==='budget'||categories.some(c=>c.id===w.owner)).map(w=><button className="outline-button" key={w.sourceNodeId} onClick={()=>{focusTarget.current=w.sourceNodeId;open(w.owner);}}>{parentName(w.owner)} · {sectionLabel(w.section)}</button>)}</nav>}
     </>}

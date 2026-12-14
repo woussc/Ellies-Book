@@ -6,6 +6,7 @@ import { blankBudget } from "../app/book/model.mjs";
 import { activeBudget, changeLibrary, emptyLibrary, serializeLibrary } from "../app/book/library-model.mjs";
 import { stageDraft } from "../app/book/draft-queue-model.mjs";
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
+import { approveDrafts, reviewDrafts } from "../app/book/draft-queue-model.mjs";
 
 const modes = [
   {name:"Household", slug:"household", book:"Chen family", project:"December at home", actor:"Maya", people:["Leo"], income:"Household salaries", categories:["Home & bills","Everyday","Family plans"], bill:"Internet installation", receipt:"Corner Hardware", amount:620, proposal:"Shelf deposit"},
@@ -14,7 +15,7 @@ const modes = [
 ];
 const widths = [[320,700],[390,844],[430,932],[768,1024],[1440,900]];
 const date = "2026-12-14";
-function fixture(mode) {
+function fixture(mode,layer) {
   const categories = mode.categories.map((name,i)=>({id:`group-${i}`,name,amount:1200+i*500,owner:mode.people[i] ?? "",glCode:""}));
   const project = {
     ...blankBudget(mode.name, {id:`audit-${mode.slug}`}), name:mode.project, created:true, budgetSet:true, total:7400, period:"2026-12",
@@ -28,9 +29,18 @@ function fixture(mode) {
   const values=new Map();
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
   const budget=activeBudget(library);
+  if(layer==="board"){
+    const addApproved=(input,actor)=>{
+      const draft=stageDraft(storage,library,input);
+      library=approveDrafts(library,storage,reviewDrafts(library,storage,[draft.id]),[draft.id],actor);
+    };
+    addApproved({kind:"receipt",entry:{description:mode.receipt,amount:42.8,date,status:"paid",categoryId:categories[1].id},evidence:[{kind:"receipt",id:"receipt-audit"}]},mode.people[0]||"You");
+    addApproved({kind:"agent",proposal:validateAndNormalizeAgentProposal(activeBudget(library),{id:"AP0031",provider:"Anthropic",model:"Sonnet 4.5",
+      inputHash:"approved-audit-fixture",operations:[{type:"createPlannedExpense",description:mode.proposal,amount:90,date,categoryId:categories[2].id}]})},mode.people[1]||mode.actor||"You");
+  }
   stageDraft(storage,library,{kind:"receipt",entry:{description:mode.receipt,amount:42.8,date,status:"paid",categoryId:categories[1].id}});
   stageDraft(storage,library,{kind:"agent",proposal:validateAndNormalizeAgentProposal(budget,{id:"AP0032",provider:"Anthropic",model:"Sonnet 4.5",
-    inputHash:"audit-fixture",operations:[{type:"createPlannedExpense",description:mode.proposal,amount:90,date,categoryId:categories[2].id}]})});
+    inputHash:"audit-fixture",operations:[{type:"createPlannedExpense",description:mode.proposal,amount:90,date,categoryName:categories[2].name.toUpperCase()}]})});
   values.set("ellies-book:library:v1.md",serializeLibrary(library));
   return [...values];
 }
@@ -47,7 +57,7 @@ export async function auditAgentNative() {
       const context=await browser.newContext({viewport:{width,height},reducedMotion:"reduce"});
       const page=await context.newPage(), errors=[];
       page.on("pageerror",error=>errors.push(error.message));
-      await context.addInitScript(values=>{for(const [key,value] of values) if(localStorage.getItem(key)===null) localStorage.setItem(key,value);},fixture(mode));
+      await context.addInitScript(values=>{for(const [key,value] of values) if(localStorage.getItem(key)===null) localStorage.setItem(key,value);},fixture(mode,layer));
       await page.goto(base);
       const button = name => page.getByRole("button",{name,exact:true});
       await button("Capture").waitFor();
@@ -131,6 +141,42 @@ export async function auditAgentNative() {
         await button("Review payment").click();
         if(width===1440) assert.equal((await panel.boundingBox()).width,1232,"Payment review keeps the same panel width");
         await snap("pay-review", ".pay-part-sheet");
+      } else if (layer === "board") {
+        await snap("board", ".project-garden");
+        const heading=page.locator(".folio-project-heading");
+        await heading.getByRole("button",{name:"Capture",exact:true}).waitFor();
+        await heading.getByRole("button",{name:"To check 2"}).waitFor();
+        assert.equal(await heading.getByRole("button").count(),2,"Only capture and review sit in the title row");
+        const budgetValue=page.locator(".board-budget-income .board-card-content .board-main-value .money");
+        const incomeValue=page.locator(".board-income-summary .board-main-value .money");
+        const font=locator=>locator.evaluate(node=>[getComputedStyle(node).fontSize,getComputedStyle(node).fontFamily]);
+        assert.deepEqual(await font(budgetValue),await font(incomeValue),"Budget and Income use the same amount typography");
+        assert.match((await font(budgetValue))[1],/PlexMono/);
+        await page.getByText("Claude draft · To check",{exact:true}).waitFor();
+        if(width===1440){
+          const budget=await page.locator(".board-budget-income > .board-card-content").boundingBox();
+          const income=await page.getByRole("region",{name:"Income and members"}).boundingBox();
+          const records=await page.locator(".board-category-row").evaluateAll(rows=>rows.map(row=>({
+            name:row.querySelector(".board-category-source strong").getBoundingClientRect().top,
+            amount:row.querySelector(".money").getBoundingClientRect().top,
+            divider:row.getBoundingClientRect().top,
+          })));
+          assert.ok(records.length>0 && records.every(({name,amount,divider})=>Math.abs(name-amount)<1 && amount-divider>=8),"Category names and amounts share the top line below the divider");
+          const allocationGaps=await page.locator(".board-allocation + .board-category-records > .board-category-row:first-child").evaluateAll(rows=>rows.map(row=>
+            row.getBoundingClientRect().top-row.parentElement.previousElementSibling.getBoundingClientRect().bottom));
+          assert.ok(allocationGaps.length>0 && allocationGaps.every(gap=>gap>=8),"The divider has at least 8px of space below Allocation");
+          assert.ok(budget.x+budget.width<income.x && Math.abs(budget.y-income.y)<2,"Budget and Income are side by side");
+          assert.equal(await page.locator(".board-income-band").evaluate(node=>getComputedStyle(node).backgroundColor),"rgba(0, 0, 0, 0)","No shared shell behind the peer cards");
+        }
+        await page.locator(".folio-preview").filter({hasText:mode.receipt}).click();
+        await page.getByRole("region",{name:"Record history"}).getByText("Evidence",{exact:true}).waitFor();
+        if(width<=430){
+          const dialog=await page.locator(".quick-look-provenance").boundingBox();
+          const nav=await page.locator(".mobile-nav").boundingBox();
+          assert.ok(dialog.y+dialog.height<=nav.y,"Quick Look leaves the mobile navigation visible");
+          assert.equal(await page.locator(".mobile-nav [aria-current=page]").innerText(),"Board");
+        }
+        await snap("quick-look", ".quick-look-provenance");
       }
       await context.close();
     }

@@ -74,14 +74,25 @@ export function signalSegments(data, budget) {
 
 export const plannedCardId = 'budget/section:planned';
 
-export function signalRects(ids, phone, heights, columns = phone ? 4 : 12) {
+export function signalRects(ids, phone, heights, columns = phone ? 4 : 12, incomeSummary = false) {
   const height = id => heights[id] ?? 1;
   const rect = (id, x, y, w, h = height(id)) => ({ id, x, y, w, h, heightEdited:false });
   const categories = ids.filter(id=>id!==plannedCardId);
   const top=categories.slice(0,2), lower=categories.slice(2);
   const result=[];
   let y=0;
-  if(columns===12){
+  if(incomeSummary){
+    result.push(rect('budget',0,0,columns));
+    y=height('budget');
+    if(ids.includes(plannedCardId))categories.push(plannedCardId);
+    const perRow=phone?1:columns===8?2:3;
+    for(let i=0;i<categories.length;i+=perRow){
+      const group=categories.slice(i,i+perRow),span=columns/perRow;
+      group.forEach((id,index)=>result.push(rect(id,index*span,y,span)));
+      y+=Math.max(...group.map(height));
+    }
+    return result;
+  }else if(columns===12){
     const h=Math.max(height('budget'),...top.map(height));
     result.push(rect('budget',0,0,top.length?6:12,h));
     top.forEach((id,i)=>result.push(rect(id,6+i*3,0,top.length===1?6:3,h)));

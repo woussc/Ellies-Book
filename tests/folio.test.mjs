@@ -102,6 +102,17 @@ test('Signal Objects keep responsive source cards collision-free and saved views
  assert.ok(clear(signalRects([],false,{})),'Empty books keep Budget');
 });
 
+test('Board income summary shares the Budget band above category cards',()=>{
+ const ids=['home','everyday','travel',plannedCardId],heights={budget:3,home:2,everyday:4,travel:1};
+ for(const columns of [4,8,12]){
+  const rects=signalRects(ids,columns===4,heights,columns,true);
+  assert.ok(clear(rects));
+  assert.deepEqual(rects[0],{id:'budget',x:0,y:0,w:columns,h:3,heightEdited:false});
+  assert.ok(rects.slice(1).every(rect=>rect.y>=3&&rect.x+rect.w<=columns));
+  assert.deepEqual(rects.map(rect=>rect.id),['budget',...ids]);
+ }
+});
+
 test('wide compact names get clean unsaved default groups rather than displaced singleton holes',()=>{
  const ids=['home','food','cloud','contractors','operations'],heights={budget:3,home:4,food:3,cloud:1,contractors:1,operations:1};
  const desktop=defaultFolioRects(ids,false,heights,2);

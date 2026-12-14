@@ -77,8 +77,9 @@ for(const [i,profile] of modes.entries()){
  library=lm.changeLibrary(library,{type:'book',name:'Long currency '+profile+' book',project:negative});
  const half={...structuredClone(b),id:'spacing-half-currency-'+i,name:'Half width currency '+profile,total:1200};
  half.expenses=half.expenses.map((e,j)=>{const status=j===0?'paid':'planned';return {...e,amount:j===0?1000:.01,status,history:[status]};});
+ half.board={...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:half.categories[0].id,x:0,y:1,w:2,h:1,heightEdited:false}]}}};
  library=lm.changeLibrary(library,{type:'book',name:'Half width currency '+profile+' book',project:half});
- const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],
+ const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],incomeEntries:[],
   board:{...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:'budget',x:2,y:0,w:2,h:1}]}}}};
  library=lm.changeLibrary(library,{type:'book',name:compact.name+' book',project:compact});
  const signal={...m.blankBudget(profile),id:'spacing-clear-signal-'+i,name:'Clear Signal QA '+profile,total:4800,budgetSet:true,created:true,period:b.period,startDate:b.startDate,endDate:'2027-01-31'};
@@ -88,8 +89,9 @@ for(const [i,profile] of modes.entries()){
   {...b.expenses[1],categoryId:everyday.id,date:'2026-11-05',amount:1200},
   ...[720,180,2950].map((amount,j)=>({...b.expenses[2+j],categoryId:j===2?signal.categories[2].id:everyday.id,date:['2026-11-10','2026-11-17','2026-11-20'][j],amount})),
  ].map(({categoryId,date,description,amount,status},j)=>({categoryId,date,description,amount,status,id:`signal-qa-entry-${j}`,history:[status]}));
- const historyDisplays={['category:'+everyday.id]:'history','budget/section:paid':'history'};
- signal.board={...boardLayout(signal),folio:{windows:[],orders:{},displays:{phone:historyDisplays,web:historyDisplays}}};
+ const historyDisplays={budget:'ring',['category:'+everyday.id]:'history','budget/section:paid':'history'};
+ signal.board={...boardLayout(signal),folio:{windows:[],orders:{},displays:{phone:historyDisplays,web:historyDisplays},
+  layouts:{phone:[{id:everyday.id,x:0,y:1,w:2,h:1,heightEdited:false}]}}};
  library=lm.changeLibrary(library,{type:'book',name:signal.name+' book',project:signal});
  const future={...openPeriod(structuredClone(b),'2026-12',{startDate:'2026-12-01',endDate:'2026-12-31'}),id:'spacing-future-'+i,name:'Future '+profile};
  library=lm.changeLibrary(library,{type:'book',name:'Future '+profile+' book',project:future});
@@ -339,14 +341,15 @@ for(const engine of engines){
    const textInsets=[];
    for(const heading of document.querySelectorAll('.signal-card-heading')){
     if(!visible(heading))continue;
-    const node=heading.closest('.folio-grid-node'),button=rr(heading),card=rr(node);
+    const node=heading.closest('.folio-grid-node'),button=rr(heading),card=rr(heading.closest('.board-budget-income > .board-card-content')??node);
     const category=node.classList.contains('category-grid-node');
     const compact=category&&innerWidth<=640&&Number(node.dataset.folioColumns)<=2;
-    const inset=compact?8:12;
+    const style=getComputedStyle(heading);
+    const leftInset=parseFloat(style.paddingLeft),rightInset=parseFloat(style.paddingRight);
     for(const el of heading.querySelectorAll('h2>svg,h2>span,.signal-meta,.signal-display-name')){
      if(!visible(el))continue;
      const r=rr(el);
-     if(r.x<button.x+inset-.5||r.right>button.right-inset+.5||r.x<card.x+15.5||r.right>card.right-15.5)textInsets.push('Board heading: '+text(heading));
+     if(r.x<button.x+leftInset-.5||r.right>button.right-rightInset+.5||r.x<card.x+15.5||r.right>card.right-15.5)textInsets.push('Board heading: '+text(heading));
     }
     if(category){
      const title=heading.querySelector('h2>span'),range=document.createRange();
@@ -799,6 +802,12 @@ for(const engine of engines){
      }
      return false;
     }),'The whole word groceries fits on one line');
+    const card=heading.locator('xpath=ancestor::*[@data-folio-columns][1]');
+    for(const [name,control] of [['Quick Add',card.getByRole('button',{name:/Log a spend/})],['Open category',card.getByRole('button',{name:'Open Food & groceries',exact:true})]]){
+     const box=await control.boundingBox(),bounds=await card.boundingBox();
+     assert.ok(box&&bounds&&box.width>=44&&box.height>=44&&box.x>=bounds.x&&box.x+box.width<=bounds.x+bounds.width,`${name} fits in the compact card with a 44px target`);
+     await control.click({trial:true});
+    }
     await snap('qa-categories',md,320);
    }
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
