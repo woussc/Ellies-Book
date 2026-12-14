@@ -616,7 +616,7 @@ for(const engine of engines){
    await activityCategory.selectOption(categoryLabel);
    await p.getByText(`${actor} set: ${categoryLabel} code and color`,{exact:true}).waitFor();
    await p.locator('.activity-delta').getByText('No custom code · Default color',{exact:true}).waitFor();
-   const selectedCategory=p.locator('.activity-filters .wrapping-select > span');
+   const selectedCategory=activityCategory.locator('..').locator(':scope > span');
    assert.equal(await selectedCategory.innerText(),categoryLabel);
    await snap('activity-customization',md,w,{shot:shots});
    await activityCategory.selectOption(longCategory);
