@@ -180,6 +180,7 @@ export async function auditAgentNative() {
       } else if (layer === "connect") {
         await button("Connect").click();
         await page.getByRole("heading",{name:"Local MCP"}).waitFor();
+        assert.equal(await page.getByRole("link",{name:"Jump to local MCP"}).isVisible(),width<=850,"MCP jump is shown only on narrow layouts");
         await snap("connect", ".connect-page");
         await page.locator(".connect-page .ai-connect").evaluate(node=>node.scrollIntoView({block:"center"}));
         await snap("connect-local-mcp", ".connect-page .ai-connect");

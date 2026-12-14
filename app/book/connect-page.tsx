@@ -96,7 +96,7 @@ export default function ConnectPage({ pack, book, onClose }: { pack: string; boo
 
   return (
     <div className="library-page connect-page">
-      <header className="library-heading"><div><p>{book.name}</p><h1>Connect</h1><p>Use your own provider key or let a local MCP client read and propose.</p></div><button type="button" className="outline-button" onClick={onClose}>Back to Board</button></header>
+      <header className="library-heading"><div><p>{book.name}</p><h1>Connect</h1><p>Use your own provider key or let a local MCP client read and propose.</p></div><button type="button" className="connect-back" aria-label="Back to Board" onClick={onClose}><CaptureGlyph name="back"/>Board</button></header>
       <a className="connect-jump" href="#local-mcp"><CaptureGlyph name="arrow"/>Jump to local MCP</a>
       <div className="connect-grid">
         <section className="connect-card" aria-label="Provider keys">

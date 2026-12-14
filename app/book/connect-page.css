@@ -1,10 +1,13 @@
 .app-shell.project-app-shell main:has(.connect-page,.activity-page) { max-width:1280px; padding:40px 24px; }
 .app-shell:has(.connect-page,.activity-page) { background:#f6f4ed; }
-.app-shell:has(.connect-page,.activity-page) .product-topbar { min-height:72px; padding-inline:max(24px,calc((100% - 1232px)/2)); background:var(--surface); }
 .library-page:is(.connect-page,.activity-page) .library-heading { align-items:end; margin-bottom:24px; }
 .library-page:is(.connect-page,.activity-page) .library-heading h1 { font-size:clamp(32px,4vw,48px); line-height:1.1; }
 .library-page:is(.connect-page,.activity-page) .library-heading p:first-child { text-transform:uppercase; letter-spacing:.1em; font-size:.6875rem; font-weight:800; }
-.connect-jump { display:flex; align-items:center; gap:8px; width:fit-content; min-height:44px; margin-bottom:8px; font-size:.8125rem; font-weight:800; }
+.connect-back,.connect-jump { align-items:center; gap:8px; width:fit-content; min-height:44px; font-size:.8125rem; font-weight:800; }
+.connect-back { display:inline-flex; background:none; border:1px solid transparent; border-radius:10px; padding:0 12px; }
+.connect-back:hover,.connect-jump:hover { text-decoration:underline; }
+.connect-jump { display:none; margin-bottom:8px; }
+@media(max-width:850px) { .connect-jump { display:inline-flex; } }
 .connect-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
 .connect-page .connect-card,.connect-page .ai-connect { min-width:0; margin:0; border:1px solid var(--line); border-radius:16px; background:var(--surface); padding:24px; }
 .connect-page .agent-provider { margin:0; border:0; padding:0; background:none; }
@@ -25,5 +28,4 @@
 @media(max-width:768px) { .connect-grid { grid-template-columns:minmax(0,1fr); } .connect-page .connect-card,.connect-page .ai-connect { padding:16px; } }
 @media(max-width:640px) {
   .app-shell.project-app-shell main:has(.connect-page,.activity-page) { padding:24px 16px; }
-  .app-shell:has(.connect-page,.activity-page) .product-topbar { min-height:56px; padding-inline:16px; }
 }
