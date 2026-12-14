@@ -51,6 +51,9 @@
 @container (max-width:460px) {
   .board-budget-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px; }
 }
+@container (max-width:220px) {
+  .board-budget-metrics { grid-template-columns:minmax(0,1fr); }
+}
 @container (min-width:740px) { .board-budget-income { grid-template-columns:minmax(0,7fr) minmax(0,5fr); align-items:start; } }
 .quick-look-provenance .garden-dialog-body { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:16px; }
 .quick-look-provenance .receipt-entry-detail { display:block; min-width:0; }
@@ -74,6 +77,8 @@
   .quick-look-provenance .board-record-history li { padding-block:4px; }
 }
 @media (max-width:359px) {
+  .folio-board .board-budget-income .board-main-value .money { font-size:1.625rem; }
+  .folio-board .category-grid-node[data-folio-columns="2"] .board-category-row { grid-template-columns:minmax(0,1fr); gap:4px; }
   .folio-board .category-grid-node:not(.folded)[data-folio-columns="2"] .signal-card-heading-row:has(> .signal-card-log) { display:grid; gap:0; }
   .folio-board .category-grid-node:not(.folded)[data-folio-columns="2"] .signal-card-heading-row > .signal-card-log.signal-card-heading { padding-inline:0; }
   .folio-board .category-grid-node:not(.folded)[data-folio-columns="2"] .signal-card-heading-row > .signal-card-details.folio-grid-open { position:static; justify-self:end; }

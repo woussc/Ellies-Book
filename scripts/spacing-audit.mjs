@@ -79,7 +79,7 @@ for(const [i,profile] of modes.entries()){
  half.expenses=half.expenses.map((e,j)=>{const status=j===0?'paid':'planned';return {...e,amount:j===0?1000:.01,status,history:[status]};});
  half.board={...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:half.categories[0].id,x:0,y:1,w:2,h:1,heightEdited:false}]}}};
  library=lm.changeLibrary(library,{type:'book',name:'Half width currency '+profile+' book',project:half});
- const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],
+ const compact={...structuredClone(half),id:'spacing-compact-budget-'+i,name:'Compact budget '+profile,total:8,expenses:[],incomeEntries:[],
   board:{...boardLayout(half),folio:{windows:[],orders:{},layouts:{phone:[{id:'budget',x:2,y:0,w:2,h:1}]}}}};
  library=lm.changeLibrary(library,{type:'book',name:compact.name+' book',project:compact});
  const signal={...m.blankBudget(profile),id:'spacing-clear-signal-'+i,name:'Clear Signal QA '+profile,total:4800,budgetSet:true,created:true,period:b.period,startDate:b.startDate,endDate:'2027-01-31'};
