@@ -9,18 +9,16 @@ import './folio-board.css';
 import FolioCanvas, {cardTint} from './folio-canvas';
 import {SignalChart,SignalIcon,SignalStage,SignalWarning} from './signal-display';
 import {categoryKind} from './signal-model.mjs';
-import {nativeMcpStatus,nativeSystemAvailable} from './native-system';
 import {EntrySource} from './board-provenance';
 import type {EntryProvenance} from './provenance-model.mjs';
 
 function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'add'}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M6 18 18 6M6 6h12v12',back:'M19 12H5m6-6-6 6 6 6',arrange:'m4 17 12-12 4 4L8 21H4ZM14 7l4 4',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
-type Props={periodControls:ReactNode;tools:ReactNode;captureActions:ReactNode;incomeSummary:ReactNode;recordFor:(entry:Expense)=>EntryProvenance|null;onPayPart:(entry:Expense)=>void;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onAskAi:()=>void;onCreateAi:()=>void;onExport:()=>void};
-export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onAskAi,onCreateAi,onExport,periodControls,captureActions,incomeSummary,recordFor,onPayPart,tools}:Props){
+type Props={periodControls:ReactNode;tools:ReactNode;captureActions:ReactNode;incomeSummary:ReactNode;recordFor:(entry:Expense)=>EntryProvenance|null;onPayPart:(entry:Expense)=>void;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onConnect:()=>void;onExport:()=>void};
+export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onConnect,onExport,periodControls,captureActions,incomeSummary,recordFor,onPayPart,tools}:Props){
   const [editingLayout,setEditingLayout]=useState(false),[toolsOpen,setToolsOpen]=useState(false),[owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
-  const [aiDockOpen,setAiDockOpen]=useState(false),[aiMessage,setAiMessage]=useState(''),[mcpState,setMcpState]=useState<'web'|'ready'|'running'>('web'),[mcpPort,setMcpPort]=useState(0);
   const [ghost,setGhost]=useState<{x:number;y:number;text:string}|null>(null);
   const gesture=useRef<{x:number;y:number;owner:string;section:string;cancelled?:boolean;moved?:boolean}|null>(null),ignoreClick=useRef(false);
   const root=useRef<HTMLDivElement>(null),focusTarget=useRef<string|null>(null),returnToPlanned=useRef(false);
@@ -76,12 +74,6 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
     });
     return()=>cancelAnimationFrame(frame);
   },[view,owner,active]);
-  useEffect(()=>{
-    if(!aiDockOpen||!nativeSystemAvailable())return;
-    let active=true;
-    void nativeMcpStatus().then(status=>{if(!active)return;setMcpState(status?.running?'running':'ready');setMcpPort(status?.port??0);}).catch(()=>{if(active)setMcpState('ready');});
-    return()=>{active=false;};
-  },[aiDockOpen,budget.id]);
   if(owner && owner!=='budget' && !categories.some(c=>c.id===owner)){setOwner(null);setArranging(false);setNotice('');}
 
   function save(action:FolioAction){const ok=setBudget(b=>changeFolio(b,action));setNotice(ok?'Layout saved. Money is unchanged.':'Layout is only on this page. Download a backup before leaving.');}
@@ -143,15 +135,6 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       {breakdown(id,w.section)}
     </article>;}}}/></div>}
   </div></>;}
-  const aiPrompts=[
-    `Explain why ${money(Math.abs(t.left))} is ${t.left<0?'over budget':'left'} in ${budget.name}.`,
-    'Which Planned entries can move without affecting Committed bills?',
-    'Prepare a weekly review using Planned, Committed, and Paid entries.'
-  ];
-  async function copyAiPrompt(prompt:string){
-    try{await navigator.clipboard.writeText(prompt);setAiMessage('Prompt copied. Paste it into your connected AI app.');}
-    catch{setAiMessage('Could not copy the prompt. Open the connector for the full AI copy.');}
-  }
   return <div className="folio-board" ref={root}>
     {owner?workspace(owner):<>
       <header className="folio-project-heading">
@@ -167,19 +150,12 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       {!owner&&<div className="folio-project-period">{periodControls}</div>}
       <div className="folio-scope-actions">
         {!owner&&!editingLayout&&<button className="outline-button signal-edit" aria-pressed="false" onClick={()=>{setEditingLayout(true);root.current?.scrollIntoView({block:'start'});}}><Glyph kind="arrange"/>Edit layout</button>}
-        <button className="outline-button folio-ai-trigger" aria-expanded={aiDockOpen} onClick={()=>setAiDockOpen(!aiDockOpen)}>Ask AI</button>
+        <button className="outline-button" onClick={onConnect}>Connect</button>
         <button className="outline-button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>More</button>
         <button className="outline-button" onClick={onBooks}>Books</button>
       </div>
       {toolsOpen&&<div className="folio-project-tools" role="group" aria-label="Project tools"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button><button className="outline-button" onClick={onExport}>Export audit</button>{tools}</div>}
     </div>
-    {aiDockOpen&&<aside className="folio-ai-dock" aria-label="Board AI connector">
-      <header><div><h2>AI connector</h2><p>{mcpState==='running'?`MCP running${mcpPort?` · localhost:${mcpPort}`:''}`:mcpState==='ready'?'MCP ready on this iPhone':'Manual copy or local connector'}</p></div><button className="outline-button" aria-label="Close AI connector" onClick={()=>setAiDockOpen(false)}><Glyph kind="close"/></button></header>
-      <p>Connect your own AI app through the open MCP connector. Fenu keeps this book local and read-only for AI access.</p>
-      <div className="folio-ai-prompts" role="group" aria-label="Suggested AI prompts">{aiPrompts.map(prompt=><button key={prompt} onClick={()=>void copyAiPrompt(prompt)}>{prompt}</button>)}</div>
-      <div className="folio-ai-actions"><button className="primary" onClick={()=>{setAiDockOpen(false);onCreateAi();}}>Create with AI</button><button className="outline-button" onClick={onAskAi}>Open connector</button><span>Board · live book context</span></div>
-      <p className="folio-ai-message" role="status">{aiMessage}</p>
-    </aside>}
     <p className="folio-notice" role="status">{notice}</p>
     {ghost&&<div className="folio-drag-ghost" style={{left:ghost.x,top:ghost.y}}>{ghost.text}</div>}
   </div>;

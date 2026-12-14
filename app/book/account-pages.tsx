@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { projectActivity } from "./activity-model.mjs";
+import { projectActivity, type ActivityEvent } from "./activity-model.mjs";
+import type { Draft } from "./draft-queue-model.mjs";
+import { CaptureGlyph } from "./capture-sheet";
+import { agentName, evidenceLabels } from "./board-provenance";
 import { customizationTargets, type NodeCustomization } from "./customization-model.mjs";
 import { sectionLabel } from "./folio-model.mjs";
 import type { Library, LocalBook, MemberRole, Plan } from "./library-model.mjs";
@@ -79,7 +82,7 @@ function projectOptions(book: LocalBook) {
   });
 }
 
-export function ActivityPage({ library, currentBook }: { library: Library; currentBook?: LocalBook }) {
+export function ActivityPage({ library, currentBook, drafts, onBoard }: { library: Library; currentBook?: LocalBook; drafts: Draft[]; onBoard: () => void }) {
   const books = booksWithExample(library);
   const [scope, setScope] = useState("");
   const scopes = books.flatMap(book => [
@@ -90,40 +93,56 @@ export function ActivityPage({ library, currentBook }: { library: Library; curre
     scopes.find(option => !option.project && option.book.id === (currentBook?.id ?? (library.activeProjectId === "example" ? "example-book" : ""))) ??
     scopes[0];
   return <div className="library-page activity-page">
-    <header className="library-heading"><div><h1>Activity</h1><p>Who changed what, and in which category.</p></div></header>
-    {selected ? <ActivityTimeline book={selected.book} project={selected.project} profileName={library.profile.name} selector={reset =>
-      <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
-        {scopes.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
-      </select>
+    <header className="library-heading"><div>{selected && <p>{selected.book.name}</p>}<h1>Activity</h1><p>Who made the draft, who approved it, and which record changed.</p></div><button type="button" className="outline-button" onClick={onBoard}>Back to Board</button></header>
+    {selected ? <ActivityTimeline book={selected.book} project={selected.project} profileName={library.profile.name} drafts={drafts} selector={reset =>
+      <WrappingSelectLabel selected={selected.label}>
+        <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
+          {scopes.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </WrappingSelectLabel>
     } /> : <section className="empty-library"><h2>No activity yet</h2><p>Create a book and save a change to start its audit trail.</p></section>}
   </div>;
 }
 
-function ActivityTimeline({ book, project, profileName, selector }: { book: LocalBook; project: Budget | null; profileName: string; selector: (reset: () => void) => ReactNode }) {
+function ActivityTimeline({ book, project, profileName, selector, drafts }: { book: LocalBook; project: Budget | null; profileName: string; selector: (reset: () => void) => ReactNode; drafts: Draft[] }) {
   const [person, setPerson] = useState("");
   const [category, setCategory] = useState("");
   const projects = project ? [project] : book.projects;
   const owner = book.owner ?? (profileName || "Local owner");
+  const pending = drafts.flatMap(draft => {
+    const project=projects.find(item=>item.id===draft.projectId);
+    if(!project||draft.kind!=="agent")return [];
+    const {proposal}=draft;
+    const op=proposal.operations[0];
+    const event:ActivityEvent={id:draft.id,at:draft.createdAt,actor:proposal.provider,actorType:"agent",provider:proposal.provider,model:proposal.model,proposalId:proposal.id,
+      verb:"drafted",subject:String(op?.description??op?.name??"Agent proposal"),category:"To check",detail:"Not approved",evidence:draft.evidence};
+    return [{event,project}];
+  });
   const entries = [
     ...(project ? [] : (book.activity ?? [])).map(event => ({ event, project: null })),
     ...projects.flatMap(project => projectActivity(project).map(event => ({ event, project }))),
+    ...pending,
   ].reverse().sort((a, b) => Date.parse(b.event.at) - Date.parse(a.event.at));
-  const names = new Set([owner, ...(book.members ?? []).map(member => member.name), ...entries.map(({ event }) => event.actor)]);
+  const solo = projects.length > 0 && projects.every(item=>item.profile==="Just me");
+  const actorName = (event:ActivityEvent, project:Budget|null) => event.actorType==="agent" ? agentName(event.provider || event.actor,event.model || "") : solo||project?.profile==="Just me" ? "You" : event.actor;
+  const names = new Set([...(solo?["You"]:[owner, ...(book.members ?? []).map(member => member.name)]), ...entries.map(({ event,project }) => actorName(event,project))]);
   const categories = new Set([...projects.flatMap(p => p.categories.map(c => c.name)), ...entries.map(({ event }) => event.category)]);
   const formatDay = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
   const formatTime = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
   const days = new Map<string, typeof entries>();
   for (const row of entries) {
-    if (person && row.event.actor !== person || category && row.event.category !== category) continue;
+    if (person && actorName(row.event,row.project) !== person || category && row.event.category !== category) continue;
     const day = formatDay.format(new Date(row.event.at));
     days.set(day, [...(days.get(day) ?? []), row]);
   }
   return <>
     <div className="activity-filters">
       {selector(() => { setPerson(""); setCategory(""); })}
-      <select aria-label="Activity person" value={person} onChange={e => setPerson(e.target.value)}>
-        <option value="">Everyone</option>{[...names].map(name => <option key={name}>{name}</option>)}
-      </select>
+      <WrappingSelectLabel selected={person || "Everyone"}>
+        <select aria-label="Activity actor" value={person} onChange={e => setPerson(e.target.value)}>
+          <option value="">Everyone</option>{[...names].map(name => <option key={name}>{name}</option>)}
+        </select>
+      </WrappingSelectLabel>
       <WrappingSelectLabel selected={category || "All categories"}>
         <select aria-label="Activity category" value={category} onChange={e => setCategory(e.target.value)}>
           <option value="">All categories</option>{[...categories].map(name => <option key={name}>{name}</option>)}
@@ -137,17 +156,21 @@ function ActivityTimeline({ book, project, profileName, selector }: { book: Loca
         <h2>{day}</h2>
         <ol>{rows.map(({ event, project }) => {
           const time = formatTime.format(new Date(event.at));
+          const actor=actorName(event,project);
+          const role=event.actorType==="agent"||actor==="You"?null:event.actor===owner?"Owner":book.members?.find(member=>member.name===event.actor)?.role;
           return <li key={`${project?.id ?? book.id}:${event.id}`}>
-            <time dateTime={event.at}>{time}</time>
-            <span className="member-avatar" aria-hidden="true">{initials(event.actor)}</span>
+            <span className="member-avatar" aria-hidden="true">{event.actorType==="agent"?<CaptureGlyph name="agent"/>:initials(actor)}</span>
             <div>
-              <p><strong>{event.actor}</strong> {event.verb} {event.subject}</p>
-              <p className="activity-context">{event.category} · {book.name}{project && ` / ${project.name}`} · {time}</p>
+              <h3>{actor} {event.verb}: {event.subject}</h3>
+              {(event.provider||event.model||event.proposalId||role) && <p className="activity-context">{[role,event.provider,event.model,event.proposalId].filter(Boolean).join(" · ")}</p>}
+              <p className="activity-context">{event.category} · {book.name}{project && ` / ${project.name}`}</p>
               {event.detail?.split("\n").map((detail, i) => <p key={i} className="activity-context">{detail}</p>)}
+              {!!event.evidence?.length&&<details className="activity-evidence"><summary>View evidence</summary>{event.evidence.map(ref=><p key={JSON.stringify(ref)}>{evidenceLabels[ref.kind]} · {ref.id}{ref.sourceId&&` · ${ref.sourceId}`}</p>)}</details>}
               {(event.before || event.after) && <p className="activity-delta"><span>{event.before || "No record"}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-label="changed to" role="img"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
                 <span>{event.after || "Removed"}</span></p>}
             </div>
+            <time dateTime={event.at}>{time}</time>
           </li>;
         })}</ol>
       </section>)}

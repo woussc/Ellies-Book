@@ -32,8 +32,13 @@ function read(storage, projectId) {
 const appliedIds = project => new Set(project.events.filter(event => event.after?.action === "approved-draft").map(event => event.after.draftId));
 
 export function listDrafts(storage, library) {
-  const project = projectOf(library), applied = appliedIds(project);
-  return read(storage, project.id).filter(draft => draft.period === periodId(project) && !applied.has(draft.id));
+  const project = projectOf(library);
+  return listProjectDrafts(storage, project).filter(draft => draft.period === periodId(project));
+}
+
+export function listProjectDrafts(storage, project) {
+  const applied = appliedIds(project);
+  return read(storage, project.id).filter(draft => !applied.has(draft.id));
 }
 
 export function discardDraft(storage, library, draft) {

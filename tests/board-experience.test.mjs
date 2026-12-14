@@ -49,15 +49,12 @@ test("folio measurement is bounded and input-driven so resize cannot feedback-lo
   assert.doesNotMatch(canvas, /new ResizeObserver\(measure\)/);
 });
 
-test("AI connector is prominent on the board and uses read-only local context", () => {
+test("Connect is prominent on the board and replaces the separate AI dock", () => {
   const board = read("app/book/folio-board.tsx");
   const garden = read("app/book/project-garden.tsx");
-  const css = read("app/book/folio-board.css");
-  for (const text of ["folio-ai-dock", "AI connector", "Open connector", "Suggested AI prompts", "read-only", "nativeMcpStatus", "copyAiPrompt"]) assert.ok(board.includes(text), text);
-  assert.match(board, /<button className="outline-button folio-ai-trigger"/);
-  assert.match(garden, /onAskAi=\{onAskAi\}/);
-  assert.match(css, /\.folio-ai-dock[\s\S]*position:fixed/);
-  assert.match(css, /@media\(max-width:640px\)[\s\S]*\.folio-ai-dock/);
+  assert.doesNotMatch(board, /folio-ai-dock|nativeMcpStatus|copyAiPrompt/);
+  assert.match(board, /onClick=\{onConnect\}>Connect/);
+  assert.match(garden, /onConnect=\{onConnect\}/);
 });
 
 test("widget actions deep-link to board and AI while refresh stays non-mutating", () => {

@@ -2,31 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-test("Ask AI leads with the open MCP connector and keeps the exact copy collapsed", () => {
-  const sheet = readFileSync(new URL("../app/book/ask-ai-sheet.tsx", import.meta.url), "utf8");
+test("Connect combines provider keys and local MCP and keeps the exact copy collapsed", () => {
+  const sheet = readFileSync(new URL("../app/book/connect-page.tsx", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
-  for (const text of ["Ask AI", "Open MCP connector", "Model Context Protocol", "Financial record access is read-only", "optional proposal access can create review drafts only", "never exposes a write or apply tool", "Read and propose", "Include private notes", "Off by default", "This iPhone only", "Devices on this network", "Start MCP connector", "Copy connection details", "While Fenu is open, plus a short iOS-granted app-switching window", "What AI can read", "Budget totals", "Project notes", "Project notes (none added yet)", "Try asking through your AI app", "Where am I overspending?", "What’s left for the rest of the month?", "Write a short update for my partner.", "Share to AI app", "Copy for AI", "Download AI copy", "Only share with an app you trust.", "See exactly what’s shared"]) assert.ok(sheet.includes(text), text);
+  for (const text of ["Connect", "Local MCP", "It cannot approve drafts or settle bills", "Read and propose", "Include private notes", "Off by default", "This iPhone only", "Devices on this network", "Start MCP connector", "Copy connection details", "While Fenu is open, plus a short iOS-granted app-switching window", "What leaves this device", "No hosted MCP endpoint", "Share to AI app", "Copy for AI", "Download AI copy", "Only share with an app you trust.", "See exactly what’s shared"]) assert.ok(sheet.includes(text), text);
   assert.match(sheet, /startNativeMcpConnector\(scope === "network", access === "propose", includeNotes\)/);
   assert.match(sheet, /stopNativeMcpConnector\(\)/);
   assert.match(sheet, /Authorization: `Bearer \$\{status\.token\}`/);
-  assert.match(sheet, /book\.categories\.length/);
-  assert.match(sheet, /book\.expenses\.length/);
-  assert.match(sheet, /book\.notes\.trim\(\)/);
   assert.match(sheet, /book\.expenses\.filter\(entry => entry\.notes\)\.length/);
   assert.match(sheet, /\{entryNotes\} entry/);
   assert.match(sheet, /<details className="ai-exact-copy">/);
-  assert.ok(sheet.indexOf("What AI can read") < sheet.indexOf("Open MCP connector"));
-  assert.ok(sheet.indexOf("Open MCP connector") < sheet.indexOf('<div className="ai-sheet-actions">'));
+  assert.ok(sheet.indexOf("What leaves this device") < sheet.indexOf("Local MCP"));
+  assert.ok(sheet.indexOf("Local MCP") < sheet.indexOf('<div className="ai-sheet-actions">'));
   assert.ok(sheet.indexOf('<div className="ai-sheet-actions">') < sheet.indexOf('<details className="ai-exact-copy">'));
-  assert.match(sheet, /<dialog[^>]+aria-labelledby="ask-ai-title"/);
+  assert.match(sheet, /<AgentInputSheet budget=\{book\} configureOnly/);
   assert.match(sheet, /<textarea[^>]+readOnly value=\{pack\}/);
   assert.match(sheet, /role="status"/);
-  assert.match(app, /setAiPack\(buildAiReadyPack\(budget\)\)/);
+  assert.match(app, /<ConnectPage pack=\{buildAiReadyPack\(budget\)\}/);
   assert.doesNotMatch(sheet, /aiProviderPresets|askProvider|saveProviderConnection|Connection key|Your question/);
 });
 
 test("MCP scope radios remain compact and expose accessible names", () => {
-  const sheet = readFileSync(new URL("../app/book/ask-ai-sheet.tsx", import.meta.url), "utf8");
+  const sheet = readFileSync(new URL("../app/book/connect-page.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(sheet, /htmlFor="mcp-scope-device"/);
   assert.match(sheet, /htmlFor="mcp-scope-network"/);
@@ -49,7 +46,7 @@ test("agentic input exposes provider setup, exact context, detailed review and e
   assert.match(providerStore, /sessionStorage\.setItem/);
   assert.match(providerStore, /saveNativeSecret/);
   assert.doesNotMatch(sheet, /applyApprovedAgentProposal\(budget, generated\.proposal\)[\s\S]{0,120}reviewAgentProposal/, "apply must not precede explicit approval");
-  assert.ok(board.includes("Create with AI"));
+  assert.match(board, /onClick=\{onConnect\}>Connect/);
   assert.ok(setup.includes("Generate board with AI"));
   assert.ok(income.includes("AI assist"));
   assert.match(app, /<AgentInputSheet budget=\{budget\}/);

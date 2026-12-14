@@ -95,7 +95,7 @@
 .custom-color button { min-height: 44px; }
 .activity-filters { margin-bottom: 16px; }
 .activity-filters > * { flex: 0 1 220px; }
-.activity-filters > select:first-child { flex-basis: 275px; }
+.activity-filters > :first-child { flex-basis: 275px; }
 .activity-filters select, .profile-members-head select, .customization-panel :is(input, select), .member-editor :is(input, select) {
   min-height: 44px;
   border: 1px solid var(--control-boundary);
@@ -129,10 +129,12 @@
 .activity-timeline h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); }
 .activity-timeline p { margin: 0; overflow-wrap: anywhere; }
 .activity-timeline > section + section { margin-top: 20px; }
-.activity-timeline li { display: grid; grid-template-columns: 76px 36px minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--line); padding: 16px 0; align-items: start; }
+.activity-timeline li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; border-top: 1px solid var(--line); padding: 16px 0; align-items: start; }
+.activity-timeline li h3 { margin:0; font-size:1rem; overflow-wrap:anywhere; }
 .activity-timeline li:last-child { padding-bottom: 0; }
 .activity-timeline time, .activity-context { color: var(--muted); font-size: 13px; }
 .activity-timeline .activity-context { margin-top: 3px; }
+.activity-evidence summary { display:list-item; width:fit-content; min-height:44px; padding:12px 0; cursor:pointer; }
 .activity-timeline .activity-delta { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: 14px; }
 .activity-delta span { padding: 3px 8px; border-radius: 6px; background: var(--soft); }
 .activity-delta svg { flex-shrink: 0; }
@@ -147,11 +149,10 @@
   .profile-preferences { grid-row: 3; }
   .profile-members { grid-row: 4; }
   .person-page .profile-person, .activity-timeline { padding: 16px; }
-  .activity-timeline li { grid-template-columns: 36px minmax(0, 1fr); }
-  .activity-timeline li > time { display: none; }
-  .activity-filters > select { flex: 1 1 110px; }
-  .activity-filters > select:first-child { flex-basis: 100%; }
-  .activity-filters > .wrapping-select { flex: 1 1 100%; }
+  .activity-timeline li { grid-template-columns: 32px minmax(0, 1fr) auto; gap:8px; }
+  .activity-timeline li > time { font-size:.6875rem; }
+  .activity-filters > .wrapping-select { flex: 1 1 0; }
+  .activity-filters > .wrapping-select:last-child { flex-basis: 100%; }
 }
 
 .native-status-card {

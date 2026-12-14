@@ -39,11 +39,11 @@ import { syncNativeBudgetStatus } from "./native-system";
 import { registerNativeMcpBook } from "./native-mcp";
 import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
-import AskAiSheet from "./ask-ai-sheet";
+import ConnectPage from "./connect-page";
 import AgentInputSheet from "./agent-input-sheet";
 import { CaptureGlyph, CaptureSheet, ToCheck } from "./capture-sheet";
 import PayPartSheet from "./pay-part-sheet";
-import { listDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
+import { listDrafts, listProjectDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
 import ProjectGarden, {Stage} from "./project-garden";
@@ -75,7 +75,7 @@ import "./signal-objects.css";
 import "./apple-system.css";
 import { renderMarkdownDocument } from "../markdown-render";
 import type { Budget, Category, Expense } from "./model.mjs";
-type Page = "start" | "settings" | "plan" | "spend" | "income" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement";
+type Page = "start" | "settings" | "plan" | "spend" | "income" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement" | "connect";
 type ToastKind = "success" | "error" | "info";
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
   { id: "home", label: "Your board", short: "Board", icon: "flow" },
@@ -274,6 +274,14 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const boardScroll = useRef(0);
   const goRef = useRef<(next: Page) => void>(() => {});
   const page = activePage ?? (budget.created ? "home" : "start");
+  const activityDrafts = useMemo(() => {
+    if (page !== "activity" || status === "loading" || typeof window === "undefined") return [];
+    const projects = [...library.books.flatMap(book => book.projects), ...(library.example ? [library.example] : [])];
+    return projects.flatMap(project => {
+      try { return listProjectDrafts(localStorage, project); }
+      catch { return []; }
+    });
+  }, [page, status, library, draftRevision]);
   const activeCapture = page === "home" ? capture : null;
   const paymentHere = payment?.projectId === budget.id && payment.period === periodId(budget) ? payment : null;
   const undoHere = paymentUndo?.projectId === budget.id && paymentUndo.period === periodId(budget) ? paymentUndo : null;
@@ -291,7 +299,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       notify(problem instanceof Error ? problem.message : "Could not undo this payment.", "error");
     } finally { setUndoingPayment(false); }
   }
-  const navigationPage=page==='carryover'?'home':page==='statement'?'spend':page==='report'?'books':page;
+  const navigationPage=(page==='carryover'||page==='connect')?'home':page==='statement'?'spend':page==='report'?'books':page;
   async function download(content: string, name: string, type = "text/markdown") {
     try {
       await saveFile(content, name, type);
@@ -303,7 +311,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       return false;
     }
   }
-  const [aiPack, setAiPack] = useState<string | null>(null);
   const [agentInput, setAgentInput] = useState<{ prompt: string } | null>(null);
   const storageError = status === "error";
   const [newCategory, setNewCategory] = useState("");
@@ -424,11 +431,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   }, [page, editingId]);
   useEffect(() => {
     function openAiConnector() {
-      setAiPack(buildAiReadyPack(budget));
+      if (editingId && !window.confirm("Open Connect and discard these unsaved edits?")) return;
+      goRef.current("connect");
     }
     window.addEventListener("fenu:open-ai", openAiConnector);
     return () => window.removeEventListener("fenu:open-ai", openAiConnector);
-  }, [budget]);
+  }, [editingId]);
   function openExpense(expense: Expense, trigger?: HTMLButtonElement) {
     if (editingId === expense.id) {
       spendingForm.current?.scrollIntoView({ block: "start" });
@@ -857,7 +865,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                 onRestore={restore} onBackup={backupAll} onMarkdown={markdownBackupAll} backupBusy={backupBusy}
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
-              {page === "activity" && <ActivityPage library={library} currentBook={currentBook} />}
+              {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} onClose={() => go("home")} />}
+              {page === "activity" && <ActivityPage library={library} currentBook={currentBook} drafts={activityDrafts} onBoard={()=>go("home")}/>}
               {page === "profile" && <ProfilePage library={library} currentBook={currentBook} budget={budget}
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
                 onPlan={plan => showAccountResult(saveAccount({ type: "plan", plan }, `${plan} plan selected.`))}
@@ -1468,8 +1477,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onPayPart={openPayment}
-                    onAskAi={() => setAiPack(buildAiReadyPack(budget))}
-                    onCreateAi={() => setAgentInput({ prompt: "" })}
+                    onConnect={() => go("connect")}
                     onExport={() => void exportProject(budget, currentBook ?? {id:'example-book',name:'Example book'}, 'md')}
                   />
                 </section>
@@ -1599,8 +1607,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                         Send this check-in to your partner, your team, or your
                         future self.
                       </p>
-                      <button className="secondary full" onClick={() => setAiPack(buildAiReadyPack(budget))}>
-                        Ask AI <Icon name="share" size={18} />
+                      <button className="secondary full" onClick={() => go("connect")}>
+                        Connect <Icon name="share" size={18} />
                       </button>
                       <button
                         className="secondary full"
@@ -1685,9 +1693,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       <div className="quick-add-announce" aria-live="polite" aria-atomic="true">
         {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
       </div>
-      {aiPack !== null && <AskAiSheet pack={aiPack} book={budget} onClose={() => setAiPack(null)} />}
-      {activeCapture === "agent" && <AgentInputSheet budget={budget} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
-      {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onStage={async proposal => {
+      {activeCapture === "agent" && <AgentInputSheet budget={budget} onConnect={() => go("connect")} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
+      {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onConnect={() => { setAgentInput(null); go("connect"); }} onStage={async proposal => {
         await book.captureDraft({kind:"agent",proposal}, [], budget.id, periodId(budget));
         refreshDrafts(value => value + 1);
         setAgentInput(null);

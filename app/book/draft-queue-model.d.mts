@@ -30,5 +30,6 @@ type DraftStorage = Pick<Storage, "getItem" | "setItem">;
 export function stageDraft(storage: DraftStorage, library: Library, input: DraftInput): Draft;
 export function listDrafts(storage: DraftStorage, library: Library): Draft[];
 export function discardDraft(storage: DraftStorage, library: Library, draft: Draft): void;
+export function listProjectDrafts(storage: DraftStorage, project: import("./model.mjs").Budget): Draft[];
 export function reviewDrafts(library: Library, storage: DraftStorage, visibleIds: string[]): DraftReview;
 export function approveDrafts(library: Library, storage: DraftStorage, review: DraftReview, selectedIds: string[], actor: string): Library;

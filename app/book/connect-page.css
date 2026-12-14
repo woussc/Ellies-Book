@@ -1,0 +1,33 @@
+.app-shell.project-app-shell main:has(.connect-page,.activity-page) { max-width:1280px; padding:40px 24px; }
+.app-shell:has(.connect-page,.activity-page) { background:#f6f4ed; }
+.library-page:is(.connect-page,.activity-page) .library-heading { align-items:end; margin-bottom:24px; }
+.library-page:is(.connect-page,.activity-page) .library-heading h1 { font-size:clamp(32px,4vw,48px); line-height:1.1; }
+.library-page:is(.connect-page,.activity-page) .library-heading p:first-child { text-transform:uppercase; letter-spacing:.1em; font-size:.6875rem; font-weight:800; }
+.connect-back,.connect-jump { align-items:center; gap:8px; width:fit-content; min-height:44px; font-size:.8125rem; font-weight:800; }
+.connect-back { display:inline-flex; background:none; border:1px solid transparent; border-radius:10px; padding:0 12px; }
+.connect-back:hover,.connect-jump:hover { text-decoration:underline; }
+.connect-jump { display:none; margin-bottom:8px; }
+@media(max-width:850px) { .connect-jump { display:inline-flex; } }
+.connect-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.connect-page .connect-card,.connect-page .ai-connect { min-width:0; margin:0; border:1px solid var(--line); border-radius:16px; background:var(--surface); padding:24px; }
+.connect-page .agent-provider { margin:0; border:0; padding:0; background:none; }
+.connect-page .ai-connect h2,.connect-page .agent-provider h3 { margin:0; font-size:20px; }
+.connect-page button,.connect-page select,.connect-page input:not([type=checkbox]) { min-height:44px; }
+.connect-page summary,.connect-page .agent-checks label { min-height:44px; }
+.connect-page summary { cursor:pointer; padding:12px 0; }
+.connect-providers { padding:0; margin:8px 0 16px; list-style:none; }
+.connect-providers li { border-bottom:1px solid var(--line); }
+.connect-providers button { width:100%; min-height:64px; display:grid; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; gap:12px; text-align:left; padding:8px 0; border:0; background:none; color:var(--text); }
+.connect-provider-mark { width:40px; height:40px; display:grid; place-items:center; border-radius:10px; background:#e7ece2; }
+.connect-providers small { display:block; color:var(--muted); }
+.connect-disclosure { background:#e7ece2; color:#28352e; border-radius:12px; padding:16px; margin-top:16px; }
+.connect-disclosure p { margin:8px 0 0; }
+.connect-grid + details { margin-top:16px !important; }
+.connect-page .ai-pack-preview { width:100%; }
+.connect-page pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:768px) { .connect-grid { grid-template-columns:minmax(0,1fr); } .connect-page .connect-card,.connect-page .ai-connect { padding:16px; } }
+@media(max-width:640px) {
+  .app-shell.project-app-shell main:has(.connect-page,.activity-page) { padding:24px 16px; }
+  .library-page.connect-page .library-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; }
+  .connect-back { padding-inline:0; }
+}

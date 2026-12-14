@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CaptureGlyph } from "./capture-sheet";
 import type { Budget } from "./model.mjs";
 import type { AgentProposal } from "./agent-proposal-model.mjs";
 import type { AiProviderProfile } from "./ai-provider-model.mjs";
@@ -27,6 +28,12 @@ type ProviderDraft = {
   headersText: string;
 };
 const blankProvider = (): ProviderDraft => ({ name: "", kind: "openai-compatible", endpoint: "", model: "", visionEnabled: false, persistKey: false, key: "", headersText: "" });
+const providerChoices = [
+  { label: "Claude", vendor: "Anthropic", endpoint: "https://api.anthropic.com", kind: "anthropic-compatible" },
+  { label: "GPT", vendor: "OpenAI", endpoint: "https://api.openai.com", kind: "openai-compatible" },
+  { label: "Grok", vendor: "xAI", endpoint: "https://api.x.ai", kind: "openai-compatible" },
+  { label: "OpenAI-compatible", vendor: "Choose endpoint and model", endpoint: "", kind: "openai-compatible" },
+] as const;
 function parseHeaders(text: string) {
   const headers: Record<string, string> = {};
   for (const line of text.split("\n")) {
@@ -103,7 +110,7 @@ function operationDetails(operation: Record<string, unknown>, budget?: Budget) {
   return rows;
 }
 
-export default function AgentInputSheet({ budget, onClose, onApply, onStage, initialPrompt = "", requireProjectShell = false }: { budget: Budget; onClose: () => void; onApply?: (budget: Budget, applied: string[], skipped: unknown[]) => void; onStage?: (proposal: AgentProposal) => Promise<void>; initialPrompt?: string; requireProjectShell?: boolean }) {
+export default function AgentInputSheet({ budget, onClose, onApply, onStage, onConnect, configureOnly = false, initialPrompt = "", requireProjectShell = false }: { budget: Budget; onClose?: () => void; onApply?: (budget: Budget, applied: string[], skipped: unknown[]) => void; onStage?: (proposal: AgentProposal) => Promise<void>; onConnect?: () => void; configureOnly?: boolean; initialPrompt?: string; requireProjectShell?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const proposalRef = useRef<HTMLElement>(null);
   const [profiles, setProfiles] = useState<AiProviderProfile[]>(loadProfiles);
@@ -111,7 +118,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, ini
   const selected = profiles.find((profile) => profile.id === selectedId) ?? profiles[0];
   const [providerDraft, setProviderDraft] = useState<ProviderDraft>(blankProvider);
   const [connectorProposals, setConnectorProposals] = useState<AgentProposal[]>(() => loadConnectorProposals(budget.id));
-  const [showProviderForm, setShowProviderForm] = useState(() => loadProfiles().length === 0);
+  const [showProviderForm, setShowProviderForm] = useState(() => !configureOnly && !onConnect && loadProfiles().length === 0);
   const [keyInput, setKeyInput] = useState("");
   const [prompt, setPrompt] = useState(initialPrompt);
   const [scope, setScope] = useState("summary");
@@ -123,10 +130,11 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, ini
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
+    if (configureOnly) return;
     const refresh = () => setConnectorProposals(loadConnectorProposals(budget.id));
     const interval = window.setInterval(refresh, 1500);
     return () => window.clearInterval(interval);
-  }, [budget.id]);
+  }, [budget.id, configureOnly]);
   useEffect(() => {
     if (generated) proposalRef.current?.scrollIntoView({ block: "start" });
   }, [generated]);
@@ -237,34 +245,28 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, ini
     catch (problem) { return { items: [], error: problem instanceof Error ? problem.message : "This proposal no longer matches the current book." }; }
   })();
 
-  return <dialog ref={dialog} className="ai-sheet agent-input-sheet" aria-labelledby="agent-input-title" onClose={onClose}>
-    <div className="ai-sheet-heading">
-      <h2 id="agent-input-title">{onStage ? "Agent message" : "Create with AI"}</h2>
-      <button className="text-button" onClick={() => dialog.current?.close()}>Close</button>
-    </div>
-    <p>Fenu uses your provider to create a reviewed proposal. AI cannot write, delete, mark paid or mark received directly.</p>
-
-    {connectorProposals.length > 0 && <section className="agent-connector-proposals" aria-labelledby="connector-proposals-title">
-      <div className="agent-section-head"><h3 id="connector-proposals-title">Connector proposals</h3><span>{connectorProposals.length} stored</span></div>
-      <ul>{connectorProposals.map((proposal) => {
-        const expired = agentProposalExpired(proposal);
-        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => void openConnectorProposal(proposal.id)}>Review</button></li>;
-      })}</ul>
-      <p className="hint">External MCP agents can store proposals here only. They cannot apply, overwrite or delete financial records.</p>
-    </section>}
-
-    <section className="agent-provider" aria-labelledby="agent-provider-title">
+  const providerControls = <section className="agent-provider" aria-labelledby="agent-provider-title">
       <div className="agent-section-head">
-        <h3 id="agent-provider-title">Provider</h3>
-        {selected && <button type="button" className="text-button" onClick={() => setShowProviderForm(!showProviderForm)}>{showProviderForm ? "Hide provider setup" : "Add provider"}</button>}
+        <h3 id="agent-provider-title">{configureOnly ? "Provider keys" : "Provider"}</h3>
+        {configureOnly && <span>On this device</span>}
+        {selected && !configureOnly && !onConnect && <button type="button" className="text-button" onClick={() => setShowProviderForm(!showProviderForm)}>{showProviderForm ? "Hide provider setup" : "Add provider"}</button>}
       </div>
+      {configureOnly && <ul className="connect-providers">{providerChoices.map(choice=>{
+        const existing=choice.endpoint && profiles.find(profile=>new URL(profile.endpoint).origin===choice.endpoint);
+        return <li key={choice.label}><button type="button" onClick={()=>{
+          if(existing){setSelectedId(existing.id);setShowProviderForm(false);return;}
+          setProviderDraft({...blankProvider(),name:choice.label,kind:choice.kind,endpoint:choice.endpoint,visionEnabled:!!choice.endpoint});
+          setShowProviderForm(true);setMessage("");setError("");
+        }}><span className="connect-provider-mark" aria-hidden="true"><CaptureGlyph name="agent"/></span><span><strong>{choice.label}</strong><small>{choice.vendor}</small></span><span>{existing ? "Configured" : "Add key"} ›</span></button></li>;
+      })}</ul>}
+      {onConnect && <button type="button" className="text-button" onClick={onConnect}>Manage connections</button>}
       {selected && !showProviderForm && <>
         <div className="form-pair">
           <label className="field">Connected provider<select value={selected.id} onChange={(event) => { setSelectedId(event.target.value); setKeyInput(""); }}>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name} · {profile.model}</option>)}</select></label>
-          <label className="field">Provider key<input type="password" autoComplete="off" value={keyInput} onChange={(event) => setKeyInput(event.target.value)} placeholder="Leave blank to use a saved or session key" /></label>
+          {!configureOnly && <label className="field">Provider key<input type="password" autoComplete="off" value={keyInput} onChange={(event) => setKeyInput(event.target.value)} placeholder="Leave blank to use a saved or session key" /></label>}
         </div>
         <p className="hint">{native ? "On iPhone, saved keys use Keychain. Session keys stay in memory." : selected.persistKey ? "You explicitly chose browser persistence. Session use is the safer default." : "The key is session-only on this browser."}</p>
-        <button type="button" className="text-button" onClick={() => void removeProvider()}>Remove provider</button>
+        {!onConnect && <button type="button" className="text-button" onClick={() => void removeProvider()}>Remove provider</button>}
       </>}
       {showProviderForm && <div className="agent-provider-form">
         <div className="form-pair">
@@ -287,8 +289,28 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, ini
           <label><input type="checkbox" checked={providerDraft.persistKey} onChange={(event) => setProviderDraft({ ...providerDraft, persistKey: event.target.checked })}/> Remember key on this device</label>
         </div>
         <button type="button" className="secondary" onClick={() => void addProvider()}>Save provider</button>
+        {configureOnly && <button type="button" className="outline-button" onClick={()=>{setProviderDraft(blankProvider());setShowProviderForm(false);}}>Cancel provider setup</button>}
       </div>}
-    </section>
+    </section>;
+  if (configureOnly) return <>{providerControls}{error && <p className="error" role="alert">{error}</p>}<p role="status">{message}</p></>;
+
+  return <dialog ref={dialog} className="ai-sheet agent-input-sheet" aria-labelledby="agent-input-title" onClose={onClose}>
+    <div className="ai-sheet-heading">
+      <h2 id="agent-input-title">{onStage ? "Agent message" : "Create with AI"}</h2>
+      <button className="text-button" onClick={() => dialog.current?.close()}>Close</button>
+    </div>
+    <p>Fenu uses your provider to create a reviewed proposal. AI cannot write, delete, mark paid or mark received directly.</p>
+
+    {connectorProposals.length > 0 && <section className="agent-connector-proposals" aria-labelledby="connector-proposals-title">
+      <div className="agent-section-head"><h3 id="connector-proposals-title">Connector proposals</h3><span>{connectorProposals.length} stored</span></div>
+      <ul>{connectorProposals.map((proposal) => {
+        const expired = agentProposalExpired(proposal);
+        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => void openConnectorProposal(proposal.id)}>Review</button></li>;
+      })}</ul>
+      <p className="hint">External MCP agents can store proposals here only. They cannot apply, overwrite or delete financial records.</p>
+    </section>}
+
+    {providerControls}
 
     <section className="agent-input" aria-labelledby="agent-request-title">
       <h3 id="agent-request-title">What should the board do?</h3>

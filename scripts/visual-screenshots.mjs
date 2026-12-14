@@ -107,7 +107,7 @@ async function checkCategoryEdit(page) {
   await amount.fill("");
   await amount.pressSequentially("375");
   await amount.press("Enter");
-  const changes = (category) => page.locator(".activity-timeline li").filter({ hasText: `changed ${category} allocation` })
+  const changes = (category) => page.locator(".activity-timeline li").filter({ has: page.getByRole("heading", { level: 3, name: new RegExp(` changed: ${category} allocation$`) }) })
     .locator(".activity-delta span").allTextContents();
   const expected = ["Home & bills · $2,000.00", "Home & bills · $375.00"];
   await navigate(page, "Activity", "Activity");
@@ -259,12 +259,6 @@ async function checkReportAndAudit(page) {
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.startDate));
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.endDate));
   assert.match(await page.locator(".report-entry-notes").innerText(),/November rent[\s\S]*Home repairs[\s\S]*Keep this edit/);
-  await page.getByRole("button",{name:"Ask AI",exact:true}).click();
-  const entryNoteCount=budget.expenses.filter(entry=>entry.notes).length;
-  assert.equal(await page.locator(".ai-share-contents").getByText(`${entryNoteCount} entry ${entryNoteCount===1?"note":"notes"}`,{exact:true}).count(),1,"Sharing disclosure must count entry-owned notes, not only project notes");
-  await page.locator(".ai-exact-copy summary").click();
-  assert.match(await page.getByRole("textbox",{name:"Exact copy",exact:true}).inputValue(),/Home repairs[\s\S]*Keep this edit/);
-  await page.locator(".ai-sheet").getByRole("button",{name:"Close",exact:true}).click();
   assert.equal(await page.getByLabel("Viewing period",{exact:true}).isVisible(),true);
   await page.emulateMedia({media:"print"});
   assert.equal(await page.locator(".report-entry-notes").isVisible(),true);
@@ -273,6 +267,13 @@ async function checkReportAndAudit(page) {
     assert.equal(await page.locator(selector).isVisible(), false, `${selector} must not consume space on the first printed page`);
   }
   await page.emulateMedia({media:"screen"});
+  await page.getByRole("button",{name:"Connect",exact:true}).click();
+  await page.getByText("Share a read-only copy manually",{exact:true}).click();
+  const entryNoteCount=budget.expenses.filter(entry=>entry.notes).length;
+  assert.equal(await page.locator(".connect-page").getByText(`${entryNoteCount} entry ${entryNoteCount===1?"note":"notes"}`).count(),1,"Sharing disclosure must count entry-owned notes, not only project notes");
+  await page.getByText("See exactly what’s shared",{exact:true}).click();
+  assert.match(await page.getByRole("textbox",{name:"Exact copy",exact:true}).inputValue(),/Home repairs[\s\S]*Keep this edit/);
+  await page.getByRole("button",{name:"Back to Board",exact:true}).click();
   await navigate(page,"Activity","Activity");
   const mobileNav=page.locator(".mobile-nav");
   if(await mobileNav.isVisible()) {

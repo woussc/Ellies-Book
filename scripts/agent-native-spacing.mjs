@@ -29,7 +29,7 @@ function fixture(mode,layer) {
   const values=new Map();
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
   const budget=activeBudget(library);
-  if(layer==="board"){
+  if(layer==="board"||layer==="connect"){
     const addApproved=(input,actor)=>{
       const draft=stageDraft(storage,library,input);
       library=approveDrafts(library,storage,reviewDrafts(library,storage,[draft.id]),[draft.id],actor);
@@ -103,7 +103,7 @@ export async function auditAgentNative() {
           }
           return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,root.scrollWidth-root.clientWidth),small,spilled,wrapped};
         });
-        const screenshot=width===390||width===1440 ? join(out,`${state}-${mode.slug}-${width}.png`) : null;
+        const screenshot=(state==="connect-local-mcp"?width===390:width===390||width===1440) ? join(out,`${state}-${mode.slug}-${width}.png`) : null;
         if (screenshot) await page.screenshot({path:screenshot,animations:"disabled"});
         rows.push({state,mode:mode.name,width,...data,errors:[...errors],screenshot});
       }
@@ -177,6 +177,18 @@ export async function auditAgentNative() {
           assert.equal(await page.locator(".mobile-nav [aria-current=page]").innerText(),"Board");
         }
         await snap("quick-look", ".quick-look-provenance");
+      } else if (layer === "connect") {
+        await button("Connect").click();
+        await page.getByRole("heading",{name:"Local MCP"}).waitFor();
+        assert.equal(await page.getByRole("link",{name:"Jump to local MCP"}).isVisible(),width<=850,"MCP jump is shown only on narrow layouts");
+        await snap("connect", ".connect-page");
+        await page.locator(".connect-page .ai-connect").evaluate(node=>node.scrollIntoView({block:"center"}));
+        await snap("connect-local-mcp", ".connect-page .ai-connect");
+        await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Activity",exact:true}).first().click();
+        const trail=page.getByRole("region",{name:"Audit trail"});
+        await trail.getByText("Not approved",{exact:true}).waitFor();
+        await trail.getByText(/Anthropic · Sonnet 4\.5 · AP0031/).waitFor();
+        await snap("activity", ".activity-page");
       }
       await context.close();
     }
