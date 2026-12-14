@@ -8,7 +8,7 @@ import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-pa
 import { entryProvenance } from "../app/book/provenance-model.mjs";
 import { stageDraft, listDrafts, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
 import { applyStatement, undoStatement } from "../app/book/statement-model.mjs";
-import { nextPeriodId, openPeriod, periodId } from "../app/book/repeat-model.mjs";
+import { nextPeriodId, openPeriod, periodId, saveRepeatingEntry } from "../app/book/repeat-model.mjs";
 
 const date = "2026-12-14";
 const bill = { id: "EX0042", description: "Printer", categoryId: "tools", status: "committed", history: ["planned", "committed"], amount: 620, date };
@@ -49,6 +49,18 @@ test("date correction does not let a legacy ID consume the next calendar month",
   const december = openPeriod(january,periodId(corrected));
   assert.equal(nextPeriodId(december),next);
   assert.deepEqual(listDrafts(storage,changeLibrary(library,{type:"update",project:december})).map(item=>item.id),[draft.id]);
+});
+
+test("next period and repeat generation reuse a custom range spanning the next month", () => {
+  const november = {...activeBudget(fixture()),period:"2026-11",startDate:"2026-11-01",endDate:"2026-11-15",expenses:[]};
+  const december = openPeriod(november,"2026-12",{startDate:"2026-11-16",endDate:"2026-12-15"});
+  const current = openPeriod(december,"2026-11");
+  assert.equal(nextPeriodId(current),"2026-12");
+  assert.equal(openPeriod(current,nextPeriodId(current)).startDate,"2026-11-16");
+  const withRepeat = saveRepeatingEntry(current,{...bill,date:"2026-11-08",status:"planned",history:["planned"]},{frequency:"weekly"});
+  assert.deepEqual(withRepeat.periods.map(period=>period.periodId),["2026-12"]);
+  assert.deepEqual(withRepeat.periods[0].expenses.map(entry=>entry.occurrenceDate),
+    ["2026-11-22","2026-11-29","2026-12-06","2026-12-13"]);
 });
 
 test("legacy activity loads alongside validated agent attribution", () => {

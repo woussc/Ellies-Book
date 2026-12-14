@@ -30,7 +30,11 @@ export function nextPeriodId(budget) {
   const base=budget.endDate??(/^\d{4}-\d{2}$/.test(budget.period)?budget.period+'-01':null);
   if(!validRepeatDate(base))throw new Error('Confirm this period’s dates in Settings first.');
   const month=monthDate(monthIndex(base)+1).slice(0,7);
-  const existing=(budget.periods??[]).find(period=>period.startDate?.slice(0,7)===month);
+  const {startDate,endDate}=periodRange(month);
+  const existing=(budget.periods??[]).filter(period=>{
+    const range=bounds(period);
+    return range&&range.startDate>base&&range.startDate<=endDate&&range.endDate>=startDate;
+  }).sort((a,b)=>Number(periodId(b)===month)-Number(periodId(a)===month)||bounds(a).startDate.localeCompare(bounds(b).startDate))[0];
   if(existing)return periodId(existing);
   const used=new Set([budget,...(budget.periods??[])].map(periodId));
   let id=month;
