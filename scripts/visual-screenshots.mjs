@@ -400,8 +400,24 @@ async function checkRestoreFeedback(page) {
   assert.equal(after.books.length, before.books.length + 1);
 }
 
+async function checkSetupToastTapThrough(page) {
+  const toast = page.locator(".toast").filter({ hasText: "Your project is ready. Welcome to your board." });
+  const spend = page.locator(".quick-add-floating");
+  const [t, s] = await Promise.all([toast.boundingBox(), spend.boundingBox()]);
+  const left = Math.max(t.x, s.x), right = Math.min(t.x + t.width, s.x + s.width);
+  const top = Math.max(t.y, s.y), bottom = Math.min(t.y + t.height, s.y + s.height);
+  assert.ok(left < right && top < bottom, "Setup toast should overlap Add a spend at 390px");
+  const x = (left + right) / 2, y = (top + bottom) / 2;
+  const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".quick-add-floating"), [x, y]);
+  assert.equal(hit, true, "Setup toast must let taps through to Add a spend");
+  await page.touchscreen.tap(x, y);
+  await page.getByRole("heading", { name: "Add a spend", exact: true }).waitFor();
+  assert.equal(await toast.isVisible(), true);
+  await page.getByRole("button", { name: "Close add a spend", exact: true }).click();
+}
+
 async function checkStarterSetup(browser, starter) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   try {
     const page = await context.newPage();
     const click = (name) => page.getByRole("button", { name, exact: true }).click();
@@ -432,6 +448,7 @@ async function checkStarterSetup(browser, starter) {
     assert.equal(await allocation.inputValue(), "19");
     await click("Open my board");
     await page.getByText("Your project is ready. Welcome to your board.", { exact: true }).waitFor();
+    await checkSetupToastTapThrough(page);
     await page.reload();
     const library = parseLibrary(await page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md")));
     assert.equal(library.profile.plan ?? "Free", "Free");
