@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type SetStateAction,type PointerEvent as ReactPointerEvent,type TouchEvent as ReactTouchEvent} from 'react';
 import {incomeTotals,money,totals,type Budget,type Expense} from './model.mjs';
-import {folioCategories,folioView,parentId,sectionEntries,categoryOverage} from './folio-model.mjs';
+import {folioCategories,folioView,parentId,sectionEntries,sourceId,categoryOverage} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
 import {boardAllowedSizes,boardColumns,boardGap,boardGridState,boardMaxWidth,boardRows,boardSizes,boardUnit,incomeCardId,moveBoardCard,nearestBoardSize,packBoard,saveBoardGrid,stepBoardSize,type BoardGrid as Grid,type BoardSize} from './board-grid.mjs';
 import {categoryKind,plannedCardId,signalData} from './signal-model.mjs';
@@ -17,7 +17,7 @@ type Drag={id:string;mode:'move'|'size';x:number;y:number;scroll:number;lastX:nu
 
 const HOLD=200;
 // Rows a card can list are a property of its frame, not of its content.
-const rowsFor=(size:BoardSize,unit:number)=>size==='large'?Math.max(2,Math.floor((unit*4+boardGap*3-178)/36)):size==='medium'?Math.max(2,Math.floor((unit*2+boardGap-28)/36)):0;
+const rowsFor=(size:BoardSize,unit:number)=>size==='large'?Math.max(2,Math.floor((unit*4+boardGap*3-178)/36)):size==='medium'?Math.max(2,Math.floor((unit*2+boardGap-28)/40)):0;
 
 export default function BoardGrid({budget,customization,setBudget,editing,income,onOpen,onPlanned,onEntry,onEntries,onQuickAdd}:Props){
  const wrap=useRef<HTMLDivElement>(null),root=useRef<HTMLDivElement>(null),[width,setWidth]=useState(1040);
@@ -103,8 +103,10 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   if(!editing||e.target!==e.currentTarget||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
   e.preventDefault();setSelected(id);const forward=e.key==='ArrowRight'||e.key==='ArrowDown';
   if(e.shiftKey){const allowed=boardAllowedSizes(id),next=allowed[allowed.indexOf(saved.sizes[id])+(forward?1:-1)];if(next)resize(id,next);return;}
-  const visible=shown(saved),index=visible.indexOf(id),target=index+(forward?1:-1);if(target<0||target>=visible.length)return;
-  const order=[...visible];order.splice(index,1);order.splice(target,0,id);
+  const visible=shown(saved),index=visible.indexOf(id),rest=visible.filter(other=>other!==id),before=JSON.stringify(packBoard(visible,saved.sizes,columns));
+  let order:string[]|null=null;
+  for(let target=index+(forward?1:-1);target>=0&&target<=rest.length;target+=forward?1:-1){const next=[...rest.slice(0,target),id,...rest.slice(target)];if(JSON.stringify(packBoard(next,saved.sizes,columns))!==before){order=next;break;}}
+  if(!order){setNotice(`${cardName(id)} is already ${forward?'last':'first'}.`);return;}
   commit({order:[...order,...saved.order.filter(other=>hidden.includes(other))],sizes:saved.sizes},`${cardName(id)} moved ${forward?'later':'earlier'}.`);
  }
 
@@ -134,12 +136,12 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
  }
  function content(id:string,size:BoardSize){
   const f=face(id,rowsFor(size,unit)),category=categories.some(c=>c.id===id);
-  const primary=()=>id==='budget'?onOpen('budget'):id===plannedCardId?onPlanned():id===incomeCardId?income.onIncome():onQuickAdd(id);
+  const primary=()=>id==='budget'?onOpen('budget'):id===plannedCardId?onPlanned():id===incomeCardId?income.onIncome():size==='icon'?onOpen(id):onQuickAdd(id);
   const summary=`${f.label} ${f.value}`;
   const head=<div className="bg-head">
    <span className="bg-glyph"><SignalIcon kind={f.icon} size={18}/></span>
-   <button type="button" className={`bg-primary${category?'':' folio-grid-open'}`} onClick={primary}>
-    <h2>{f.name}</h2>{(size==='icon'||size==='pill')&&<span className="sr-only">. {summary}</span>}{category&&<span className="sr-only">. Log a spend</span>}
+   <button type="button" className={`bg-primary${category?'':' folio-grid-open'}`} data-source-id={id===plannedCardId?sourceId('budget','planned')+':source':undefined} onClick={primary}>
+    <h2>{f.name}</h2>{(size==='icon'||size==='pill')&&<span className="sr-only">. {summary}</span>}{category&&<span className="sr-only">{size==='icon'?'. Open':'. Log a spend'}</span>}
    </button>
    {category&&size!=='icon'&&<button type="button" className="folio-grid-open bg-open" onClick={()=>onOpen(id)} aria-label={`Open ${f.name}`}><SignalIcon kind="chevron" size={16}/></button>}
   </div>;
@@ -152,8 +154,8 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
    {f.foot&&<span className="bg-foot money">{f.foot}</span>}
   </div>;
   const list=size==='small'?null:<div className="bg-rows">
-   {f.rows.map(row=>row.onClick?<button type="button" className="bg-row" key={row.key} onClick={row.onClick}><span className="bg-row-name"><span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money">{row.amount}</strong>}</button>
-    :<div className="bg-row" key={row.key}><span className="bg-row-name">{row.swatch&&<i className={`bg-swatch bg-swatch-${row.swatch}`} aria-hidden="true"/>}<span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money">{row.amount}</strong>}</div>)}
+   {f.rows.map(row=>row.onClick?<button type="button" className={`bg-row${row.note?" bg-row-noted":""}`} key={row.key} onClick={row.onClick}><span className="bg-row-name"><span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money">{row.amount}</strong>}</button>
+    :<div className={`bg-row${row.note?" bg-row-noted":""}`} key={row.key}><span className="bg-row-name">{row.swatch&&<i className={`bg-swatch bg-swatch-${row.swatch}`} aria-hidden="true"/>}<span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money">{row.amount}</strong>}</div>)}
    {!f.rows.length&&!f.more&&f.empty&&<p className="bg-empty">{f.empty}</p>}
    {f.more&&<button type="button" className="bg-more" onClick={f.more.onClick}>{f.more.count} more {f.more.label}</button>}
   </div>;
@@ -161,7 +163,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
  }
 
  const slot=held&&layout.find(item=>item.i===held.id);
- const style={'--board-columns':columns,'--board-rows':rows,'--board-max':boardMaxWidth(columns)+'px'} as CSSProperties;
+ const style={'--board-columns':columns,'--board-rows':rows,'--board-unit':unit+'px','--board-max':boardMaxWidth(columns)+'px'} as CSSProperties;
  return <section className="folio-grid-section board-grid-section">
   {editing&&<div className="folio-layout-toolbar board-grid-toolbar"><p>{columns===4?'Hold a card to move it. Drag the corner to change its size.':'Drag a card to move it. Drag the corner to change its size.'}<span>Cards snap to fixed sizes and close any gaps.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move it; Shift and arrow keys change its size. Escape cancels a drag.</span></p><button className="outline-button" disabled={!undo.length} onClick={undoLayout}>Undo layout</button><button className="outline-button" onClick={()=>{setCardDraft(saved.order.filter(id=>!hidden.includes(id)));cardsDialog.current?.showModal();}}>Show cards</button></div>}
   <dialog ref={cardsDialog} className="folio-cards-dialog" aria-labelledby="folio-cards-title"><div><h2 id="folio-cards-title">Show cards</h2><p>Choose what you see, not what your book contains.</p><label><span>Budget</span><input type="checkbox" checked disabled readOnly/></label>{saved.order.filter(id=>id!=='budget').map(id=><label key={id}><span>{cardName(id)}</span><input type="checkbox" checked={cardDraft.includes(id)} onChange={e=>setCardDraft(ids=>e.target.checked?[...ids,id]:ids.filter(other=>other!==id))}/></label>)}<div className="folio-cards-actions"><button className="outline-button" onClick={()=>cardsDialog.current?.close()}>Cancel</button><button className="outline-button" onClick={saveCards}>Done</button></div></div></dialog>

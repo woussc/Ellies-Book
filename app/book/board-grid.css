@@ -1,8 +1,8 @@
 /* Board card grid: square slots, five fixed card frames. A card's frame comes
    from its size name only; content is laid out inside and clipped, never the
    other way round. */
-.board-grid-wrap{container-type:inline-size;min-width:0}
-.board-grid.folio-grid{--board-unit:calc((min(100cqw,var(--board-max)) - 16px*(var(--board-columns) - 1))/var(--board-columns));display:grid;gap:16px;grid-template-columns:repeat(var(--board-columns),var(--board-unit));grid-template-rows:repeat(var(--board-rows),var(--board-unit));grid-auto-rows:var(--board-unit);align-items:stretch;max-width:var(--board-max);position:relative;isolation:isolate}
+.board-grid-wrap{min-width:0}
+.board-grid.folio-grid{display:grid;gap:16px;grid-template-columns:repeat(var(--board-columns),var(--board-unit));grid-template-rows:repeat(var(--board-rows),var(--board-unit));grid-auto-rows:var(--board-unit);align-items:stretch;max-width:var(--board-max);position:relative;isolation:isolate}
 .board-grid .board-card{position:relative;min-width:0;min-height:0;padding:0;border:1px solid var(--folio-line);border-radius:22px;background:var(--surface);overflow:hidden;container-type:size;box-shadow:0 1px 2px rgb(20 30 25/4%)}
 .board-grid .board-card-budget{background:var(--signal-card-tint,var(--surface))}
 .board-grid .money{font-family:PlexMono,ui-monospace,monospace;font-variant-numeric:tabular-nums}
@@ -88,3 +88,10 @@
 .board-grid .bg-small .bg-open{margin-left:auto}
 .board-grid .bg-small .bg-value{font-size:20px;line-height:26px}
 @container (max-height:150px){.board-grid .bg-small .bg-foot{display:none}}
+/* Medium rows: the name gets the full line; stage and amount sit under it. */
+.board-grid .bg-medium .bg-row{height:40px}
+.board-grid .bg-medium .bg-row-noted{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;column-gap:8px;row-gap:0}
+.board-grid .bg-medium .bg-row-noted .bg-row-name{display:contents}
+.board-grid .bg-medium .bg-row-noted .bg-row-name>span{grid-column:1/-1;font-size:13px;line-height:17px}
+.board-grid .bg-medium .bg-row-noted small{grid-column:1;font-size:11px;line-height:14px;color:var(--muted)}
+.board-grid .bg-medium .bg-row-noted strong{grid-column:2;grid-row:2;font-size:12px;line-height:14px}
