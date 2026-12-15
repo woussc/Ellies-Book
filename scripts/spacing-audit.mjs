@@ -557,8 +557,19 @@ for(const engine of engines){
    await p.getByLabel('Payee (optional)',{exact:true}).fill('Netflix');await snap('auto-sort-suggested',md,w,{shot:shots});
    await p.getByLabel('Payee (optional)',{exact:true}).fill('');
    await click('Import statement');await p.getByLabel('Account label',{exact:true}).fill('Statement spacing account');await snap('statement-source-choice',md,w,{shot:shots});
-   await p.getByLabel('Choose CSV file',{exact:true}).setInputFiles('tests/fixtures/statement-import/statement.csv');
-   await p.getByRole('heading',{name:'Check your columns',exact:true}).waitFor();await snap('statement-csv-columns',md,w,{shot:shots});
+   const csvColumns=p.getByRole('heading',{name:'Check your columns',exact:true});
+   const csvError=p.locator('.statement-flow .statement-error');
+   await p.getByLabel('Choose CSV file',{exact:true}).setInputFiles({
+    name:'statement.csv',mimeType:'text/csv',buffer:await fs.readFile('tests/fixtures/statement-import/statement.csv'),
+   });
+   try{
+    await csvColumns.or(csvError).waitFor();
+   }catch(cause){
+    const state=await p.locator('.statement-flow h1,.statement-flow h2,.statement-progress p').allTextContents();
+    throw new Error(`CSV did not reach column review (${engine} ${md} ${w}px): ${state.join(' | ')||'import not visible'}`,{cause});
+   }
+   assert.equal(await csvError.count(),0,'CSV rejected: '+(await csvError.allTextContents()).join(' '));
+   await snap('statement-csv-columns',md,w,{shot:shots});
    await click('Check extracted rows');await snap('statement-reading',md,w,{shot:shots});
    await p.getByLabel('Payee (optional)',{exact:true}).fill('Netflix');await snap('auto-sort-import-suggested',md,w,{shot:shots});
    await p.getByLabel('Payee (optional)',{exact:true}).fill('NETFL1X');await snap('auto-sort-import-uncertain',md,w,{shot:shots});
