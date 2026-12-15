@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { LIBRARY_KEY, activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
-import { blankBudget, serializeBook } from "../app/book/model.mjs";
+import { balanceProfile, blankBudget, money, serializeBook } from "../app/book/model.mjs";
 import { folioSnapshot } from "../app/book/folio-export.mjs";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000/";
@@ -210,6 +210,17 @@ async function checkEntriesTimeline(page, viewport) {
   const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   await navigate(page, "Entries", "Entries");
   const before = await stored();
+  assert.equal(before.incomeEntries?.length ?? 0, 0, "The example period has spending and no income");
+  const balance = balanceProfile(before);
+  assert.ok(balance.projectedPosition < balance.cashPosition && balance.cashPosition < 0);
+  const segments = page.getByRole("group", { name: "Entry type" });
+  await segments.getByRole("button", { name: "Income", exact: true }).click();
+  const summary = page.locator(".income-summary");
+  await summary.waitFor();
+  for (const [label, amount] of [["Cash position", balance.cashPosition], ["Projected position", balance.projectedPosition]]) {
+    assert.equal(await summary.locator("div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd").innerText(), money(amount));
+  }
+  await segments.getByRole("button", { name: "All", exact: true }).click();
   const timeline = page.locator('.spending-timeline');
   await timeline.waitFor();
   assert.equal(await page.getByLabel('Viewing period',{exact:true}).count(),0,'Entries must not repeat the Plan period switcher');

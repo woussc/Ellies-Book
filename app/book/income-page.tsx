@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { displayDate, incomeTotals, localDate, money, type Budget, type IncomeEntry } from './model.mjs';
+import { balanceProfile, displayDate, localDate, money, type Budget, type IncomeEntry } from './model.mjs';
 import { addIncome, advanceIncome, editIncome, removeIncome } from './income-model.mjs';
 import './income.css';
 
@@ -34,7 +34,7 @@ export default function IncomePage({ budget, setBudget, notify, renderHeader, ch
   const form = useRef<HTMLFormElement>(null);
   const editNotesBaseline = useRef<string | null>(null);
   const entries = [...(budget.incomeEntries ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
-  const income = incomeTotals(budget);
+  const balance = showBalance ? balanceProfile(budget) : null;
   const editing = entries.find(entry => entry.id === editingId);
   const formOpen = adding || !!editing;
 
@@ -118,9 +118,11 @@ export default function IncomePage({ budget, setBudget, notify, renderHeader, ch
     {renderHeader(showBalance ? <button type="button" className="primary" onClick={openNew}>Add income</button> : undefined)}
     {children}
     <div hidden={hidden}><div className="income-page">
-    {showBalance && <dl className="income-summary" aria-label="Income totals">
-      <div><dt><span aria-hidden="true">✓</span> Received</dt><dd className="money">{money(income.received)}</dd></div>
-      <div><dt><span aria-hidden="true">◷</span> Expected</dt><dd className="money">{money(income.expected)}</dd></div>
+    {balance && <dl className="income-summary" aria-label="Income and balance">
+      <div><dt><span aria-hidden="true">✓</span> Received</dt><dd className="money">{money(balance.receivedIncome)}</dd></div>
+      <div><dt><span aria-hidden="true">◷</span> Expected</dt><dd className="money">{money(balance.expectedIncome)}</dd></div>
+      <div className="income-position"><dt>Cash position</dt><dd className="money">{money(balance.cashPosition)}</dd></div>
+      <div className="income-position"><dt>Projected position</dt><dd className="money">{money(balance.projectedPosition)}</dd></div>
     </dl>}
 
     <div className={`income-workspace${formOpen ? ' editing' : ''}`}>

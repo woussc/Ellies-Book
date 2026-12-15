@@ -84,7 +84,7 @@ test('Statement destination guidance points to the Board project switcher',()=>{
 test('Entries summarizes income, while the report retains cash position and projection',()=>{
  const page=read('app/book/income-page.tsx');
  for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);
- assert.match(page,/className="income-summary"[\s\S]*money\(income\.received\)[\s\S]*money\(income\.expected\)/);
+ assert.match(page,/className="income-summary"[\s\S]*money\(balance\.receivedIncome\)[\s\S]*money\(balance\.expectedIncome\)/);
  assert.doesNotMatch(page,/Full balance profile|AI assist/);
  const app=read('app/book/budget-app.tsx');
  assert.match(app,/Cash position[\s\S]*balance\.cashPosition/);
