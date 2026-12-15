@@ -120,4 +120,7 @@
 .board-grid .bg-medium .bg-row,.board-grid .bg-large .bg-row,.board-grid .bg-large .bg-more{flex:1 1 44px;height:auto;min-height:44px;max-height:64px}
 .board-grid .bg-medium .bg-row{max-height:none}
 /* Budget's lines are read, not tapped, so the Large card keeps all five on a phone. */
-.board-grid .board-card-budget .bg-large .bg-row{flex:1 1 24px;min-height:24px}
+.board-grid .board-card-budget .bg-large .bg-row,.board-grid .board-card-budget .bg-medium .bg-row{flex:1 1 24px;min-height:24px}
+.board-grid .board-card-budget .bg-medium .bg-row{flex-wrap:nowrap}
+.board-grid .board-card-budget .bg-medium .bg-row-name{flex:1 1 auto}
+@container (max-width:300px){.board-grid .board-card-budget .bg-medium .bg-lead{flex-basis:40%}.board-grid .board-card-budget .bg-medium .bg-row{gap:0 6px}.board-grid .board-card-budget .bg-medium .bg-swatch{display:none}}

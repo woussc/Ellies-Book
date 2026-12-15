@@ -19,7 +19,7 @@ The Board lays cards out on square slots, like iOS Control Center and the Home S
 - **Allowed sizes per card.** Budget is Medium or Large only. Planned and Income stop at Medium.
 - **Default layout.** Until someone arranges the Board, each card takes the size its content fills (a list only when it has entries, Large only with four or more) and the sizes are picked together so the cards tile a solid block with no empty slot on that screen. Sizes a person chose are never changed. Only those chosen sizes are stored: after a move or a resize the cards nobody sized re-fit around them, so the block stays solid wherever the fixed sizes allow it.
 
-A category card opens its category when tapped, like every other card; its outlined plus button logs a spend. The Large Budget card lists all five lines (Paid, Committed, Planned, Approved, Forecast) on every screen.
+A category card opens its category when tapped, like every other card; its outlined plus button logs a spend. The Large Budget card lists all five lines (Paid, Committed, Planned, Approved, Forecast) on every screen. The Medium Budget card lists Paid, Committed, Planned and Forecast, with Approved under Room left. A Small category card with entries shows their count beside its allowance.
 - **Saved as order plus size** (`board.folio.grid`), not x/y per screen. Positions are packed first-fit from that order on every screen width, so gaps close and one layout serves phone, tablet and desktop. Older saved layouts keep their reading order.
 - **Editing:** drag (hold first on touch) to move; the corner handle snaps to the nearest allowed size, and a tap on it steps to the next. Arrow keys move, Shift+arrow resizes. Layout edits never change money.
 

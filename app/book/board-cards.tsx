@@ -12,7 +12,7 @@ import './board-grid.css';
 export type BoardIncome={people:{id:string;name:string;role:string}[];onIncome:()=>void};
 type Props={budget:Budget;customization?:Budget['customization'];setBudget:(next:SetStateAction<Budget>)=>boolean;editing:boolean;income:BoardIncome;onOpen:(id:string)=>void;onPlanned:()=>void;onEntry:(id:string)=>void;onEntries:()=>void;onQuickAdd:(id:string)=>void};
 type Row={key:string;label:string;note?:string;amount?:string;swatch?:string;onClick?:()=>void};
-type Face={name:string;icon:string;label:string;value:string;over?:boolean;ratio?:number[];foot?:string;rows:Row[];empty:string;more?:{count:number;label:string;onClick:()=>void}};
+type Face={name:string;icon:string;label:string;value:string;over?:boolean;ratio?:number[];foot?:string;count?:number;rows:Row[];empty:string;more?:{count:number;label:string;onClick:()=>void}};
 type Drag={id:string;mode:'move'|'size';x:number;y:number;scroll:number;lastX:number;lastY:number;armed:boolean;moved:boolean;next:Grid|null;cleanup:()=>void;timer?:ReturnType<typeof setTimeout>;frame?:number};
 
 const HOLD=200;
@@ -133,7 +133,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   if(id==='budget'){
    const data=signalData(budget,'budget'),over=data.left!==null&&data.left<0,approved=data.approved??0;
    const rows:Row[]=[{key:'paid',label:'Paid',amount:money(data.paid),swatch:'paid'},{key:'committed',label:'Committed',amount:money(data.committed),swatch:'committed'},{key:'planned',label:'Planned',amount:money(data.planned),swatch:'planned'},{key:'approved',label:'Approved',amount:data.approved===null?'Not set':money(data.approved)},{key:'forecast',label:'Forecast',amount:money(totals(budget).forecast)}];
-   return {name:'Budget',icon:'budget',label:over?'Over by':'Room left',value:data.left===null?'Not set':money(Math.abs(data.left)),over,ratio:approved>0?[data.paid/approved,data.committed/approved]:undefined,foot:data.approved===null?'Set an approved budget':`of ${money(data.approved)} approved`,rows:rows.slice(0,limit),empty:''};
+   return {name:'Budget',icon:'budget',label:over?'Over by':'Room left',value:data.left===null?'Not set':money(Math.abs(data.left)),over,ratio:approved>0?[data.paid/approved,data.committed/approved]:undefined,foot:data.approved===null?'Set an approved budget':`of ${money(data.approved)} approved`,rows:limit<5?rows.filter(row=>row.key!=='approved'):rows,empty:''};
   }
   if(id===plannedCardId){
    const entries=sectionEntries(budget,'budget','planned'),total=signalData(budget,'budget').planned;
@@ -147,16 +147,17 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   }
   const category=categories.find(c=>c.id===id)!,sum=totals(budget,id),overage=categoryOverage(budget,id),entries=budget.expenses.filter(e=>e.categoryId===id);
   const stage={planned:'Planned',committed:'Committed',paid:'Paid'} as Record<string,string>;
-  return {name:category.name,icon:categoryKind(category.name),label:overage>0?'Over by':'Room left',value:money(overage>0?overage:sum.left),over:overage>0,ratio:category.amount>0?[sum.spent/category.amount,sum.committed/category.amount]:undefined,foot:`of ${money(category.amount)}`,...listed(entries.map((e:Expense)=>({key:e.id,label:e.description,note:stage[e.status],amount:money(e.amount),onClick:()=>onEntry(e.id)})),limit,onEntries,'in Entries'),empty:'No entries yet'};
+  return {name:category.name,icon:categoryKind(category.name),label:overage>0?'Over by':'Room left',value:money(overage>0?overage:sum.left),over:overage>0,ratio:category.amount>0?[sum.spent/category.amount,sum.committed/category.amount]:undefined,foot:`of ${money(category.amount)}`,count:entries.length,...listed(entries.map((e:Expense)=>({key:e.id,label:e.description,note:stage[e.status],amount:money(e.amount),onClick:()=>onEntry(e.id)})),limit,onEntries,'in Entries'),empty:'No entries yet'};
  }
  function listed(rows:Row[],limit:number,onClick:()=>void,where:string){
   if(rows.length<=limit)return {rows};
   return {rows:rows.slice(0,limit-1),more:{count:rows.length-limit+1,onClick,label:where}};
  }
  function content(id:string,size:BoardSize){
-  const f=face(id,id==='budget'&&size==='large'?5:rowsFor(size,unit)),category=categories.some(c=>c.id===id),compact=size==='icon'||size==='pill';
+  const f=face(id,id==='budget'?(size==='large'?5:4):rowsFor(size,unit)),category=categories.some(c=>c.id===id),compact=size==='icon'||size==='pill';
   const primary=()=>id==='budget'?onOpen('budget'):id===plannedCardId?onPlanned():id===incomeCardId?income.onIncome():onOpen(id);
   const summary=`${f.label} ${f.value}`;
+  const foot=size==='small'&&f.count?`${f.count} ${f.count===1?'entry':'entries'} · ${f.foot}`:f.foot??'';
   const head=<div className="bg-head">
    <button type="button" className="bg-primary folio-grid-open" aria-label={category&&!compact?`Open ${f.name}`:undefined} data-source-id={id===plannedCardId?sourceId('budget','planned')+':source':undefined} onClick={primary}>
     <span className="bg-glyph"><SignalIcon kind={f.icon} size={18}/></span>
@@ -171,7 +172,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
    <span className={`bg-label${f.over?' bg-over':''}`}>{f.over&&<SignalIcon kind="warning" size={14}/>}{f.label}</span>
    <strong className={`bg-value money${f.over?' bg-over':''}`} style={fit(f.value)}>{f.value}</strong>
    {f.ratio&&<span className="bg-bar" role="img" aria-label="Paid and committed as portions of the allowance"><span className="bg-bar-paid" style={{width:`${Math.min(100,Math.max(0,f.ratio[0]*100))}%`}}/><span className="bg-bar-committed" style={{width:`${Math.min(100-Math.min(100,f.ratio[0]*100),Math.max(0,f.ratio[1]*100))}%`}}/></span>}
-   {f.foot&&<span className="bg-foot money" style={fit(f.foot)}>{f.foot}</span>}
+   {f.foot&&<span className="bg-foot money" style={fit(foot)}>{foot}</span>}
   </div>;
   const list=size==='small'?null:<div className="bg-rows">
    {f.rows.map(row=>row.onClick?<button type="button" className={`bg-row${row.note?" bg-row-noted":""}`} key={row.key} onClick={row.onClick}><span className="bg-row-name"><span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money" style={fit(row.amount)}>{row.amount}</strong>}</button>
