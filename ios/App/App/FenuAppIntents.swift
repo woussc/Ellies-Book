@@ -14,8 +14,12 @@ struct FenuRoomLeftCategoryOptions: DynamicOptionsProvider {
     }
 
     static func key(for category: FenuIntentCategory, in snapshot: FenuWidgetSnapshot) -> String {
-        [snapshot.bookId ?? "", snapshot.periodId ?? "", category.id].map { "\($0.utf8.count):\($0)" }.joined()
+        fenuCategoryKey([snapshot.bookId ?? "", snapshot.periodId ?? "", category.id])
     }
+}
+
+private func fenuCategoryKey(_ parts: [String]) -> String {
+    parts.map { "\($0.utf8.count):\($0)" }.joined()
 }
 
 @available(iOS 17.0, *)
@@ -46,8 +50,11 @@ struct FenuShortcutCategory: AppEntity {
 @available(iOS 17.0, *)
 struct FenuShortcutCategoryQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [FenuShortcutCategory] {
-        let categories = Dictionary(suggestedCategories().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return identifiers.compactMap { categories[$0] }
+        guard let snapshot = FenuWidgetSnapshot.stored() else { return [] }
+        return identifiers.compactMap { id in
+            snapshot.categories?.first { Self.matches(id, category: $0, in: snapshot) }
+                .map { FenuShortcutCategory(id: id, name: $0.name) }
+        }
     }
 
     func suggestedEntities() async throws -> [FenuShortcutCategory] { suggestedCategories() }
@@ -60,8 +67,23 @@ struct FenuShortcutCategoryQuery: EntityStringQuery {
     private func suggestedCategories() -> [FenuShortcutCategory] {
         guard let snapshot = FenuWidgetSnapshot.stored() else { return [] }
         return (snapshot.categories ?? []).map {
-            FenuShortcutCategory(id: FenuRoomLeftCategoryOptions.key(for: $0, in: snapshot), name: $0.name)
+            FenuShortcutCategory(id: Self.key(for: $0, in: snapshot), name: $0.name)
         }
+    }
+
+    private static func key(for category: FenuIntentCategory, in snapshot: FenuWidgetSnapshot) -> String {
+        fenuCategoryKey([snapshot.bookId ?? "", category.id])
+    }
+
+    static func matches(_ id: String, category: FenuIntentCategory, in snapshot: FenuWidgetSnapshot) -> Bool {
+        if id == key(for: category, in: snapshot) { return true }
+        let project = fenuCategoryKey([snapshot.bookId ?? ""])
+        let suffix = fenuCategoryKey([category.id])
+        guard id.hasPrefix(project), id.hasSuffix(suffix),
+              id.utf8.count > project.utf8.count + suffix.utf8.count else { return false }
+        let formerPeriod = id.dropFirst(project.count).dropLast(suffix.count)
+        guard let colon = formerPeriod.firstIndex(of: ":") else { return false }
+        return formerPeriod[..<colon] == String(formerPeriod[formerPeriod.index(after: colon)...].utf8.count)
     }
 }
 
@@ -74,18 +96,22 @@ struct FenuCategoryRoomLeftIntent: AppIntent {
     var category: FenuShortcutCategory
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
-        let answer = try fenuRoomLeftAnswer(categoryKey: category.id)
+        let answer = try fenuRoomLeftAnswer(categoryKey: category.id, isShortcutCategory: true)
         return .result(value: answer, dialog: "\(answer)")
     }
 }
 
 @available(iOS 17.0, *)
-private func fenuRoomLeftAnswer(categoryKey: String?) throws -> String {
+private func fenuRoomLeftAnswer(categoryKey: String?, isShortcutCategory: Bool = false) throws -> String {
     guard let snapshot = FenuWidgetSnapshot.stored() else { throw FenuIntakeError.noProject }
     let name: String
     let left: Double?
     if let categoryKey {
-        guard let result = snapshot.categories?.first(where: { FenuRoomLeftCategoryOptions.key(for: $0, in: snapshot) == categoryKey })
+        guard let result = snapshot.categories?.first(where: {
+            isShortcutCategory
+                ? FenuShortcutCategoryQuery.matches(categoryKey, category: $0, in: snapshot)
+                : FenuRoomLeftCategoryOptions.key(for: $0, in: snapshot) == categoryKey
+        })
         else { throw FenuIntakeError.ambiguous }
         name = result.name
         left = result.left

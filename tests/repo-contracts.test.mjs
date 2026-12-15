@@ -140,6 +140,14 @@ test("the native Share extension advertises and accepts standard and Mail-specif
   }
 });
 
+test("saved shortcut category IDs resolve against the current period within the original project", () => {
+  const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
+  assert.ok(intents.includes('fenuCategoryKey([snapshot.bookId ?? "", category.id])'));
+  assert.match(intents, /func entities\(for identifiers:[\s\S]*?Self\.matches\(id, category: \$0, in: snapshot\)/);
+  assert.match(intents, /func matches\(_ id:[\s\S]*?id\.hasPrefix\(project\), id\.hasSuffix\(suffix\)/);
+  assert.match(intents, /FenuShortcutCategoryQuery\.matches\(categoryKey, category: \$0, in: snapshot\)/);
+});
+
 test("Room left can run without a category and uses native text options for category picks", () => {
   const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
   const roomLeft = intents.split("struct FenuRoomLeftIntent: AppIntent {")[1].split("struct FenuLogSpendIntent")[0];
