@@ -73,8 +73,11 @@ const tiled = new Map();
 function defaultSizes(budget, order, fixed, columns, hidden) {
   const shown = order.filter(id => !hidden.includes(id));
   const arranged = Object.keys(fixed).length > 0;
-  // Around a hand-picked size, an unsized card may take any size it allows; its content's sizes stay first.
-  const wide = id => { const first = defaultChoices(budget, id); return id === 'budget' ? first : [...first, ...boardAllowedSizes(id).filter(size => !first.includes(size))]; };
+  // Around a hand-picked size, an unsized card may also shrink to close a slot; it never grows past what its content fills.
+  const wide = id => {
+    const first = defaultChoices(budget, id), top = id === plannedCardId || id === incomeCardId ? 3 : boardSizeOrder.indexOf(first[0]);
+    return id === 'budget' ? first : [...first, ...boardAllowedSizes(id).filter(size => !first.includes(size) && boardSizeOrder.indexOf(size) <= top + 1)];
+  };
   const choices = order.map(id => fixed[id] ? [fixed[id]] : arranged ? wide(id) : defaultChoices(budget, id));
   const key = JSON.stringify([columns, order, choices, hidden]);
   if (tiled.has(key)) return tiled.get(key);
@@ -91,7 +94,7 @@ function defaultSizes(budget, order, fixed, columns, hidden) {
     for (let n = 0; n < choices[open[depth]].length; n++) { pick[open[depth]] = n; search(depth + 1); }
     pick[open[depth]] = 0;
   };
-  for (const reach of arranged ? [6] : [6, 8]) {
+  for (const reach of arranged ? [4, 6] : [6, 8]) {
     open = flexible.slice(-reach);
     search(0);
     if (bestCost < 100 || flexible.length <= reach) break;
