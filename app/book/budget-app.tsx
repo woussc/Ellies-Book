@@ -113,6 +113,7 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
         <path d="M12 8v8m-4-4h8" />
       </>
     ),
+    add: <path d="M12 5v14M5 12h14" />,
     share: (
       <>
         <path d="M12 15V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
@@ -885,7 +886,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
     }
   }
-  const launchSpend = (mobile = false) => budget.created ? <button type="button" className={`quick-add-launch${mobile ? " quick-add-mobile" : ""}`} onClick={() => openQuickAdd()}><Icon name="plus" size={mobile ? 24 : 20} /><span className={mobile ? "sr-only" : undefined}>Add a spend</span></button> : null;
+  const launchSpend = (mobile = false) => budget.created ? <button type="button" className={`quick-add-launch${mobile ? " quick-add-mobile" : ""}`} onClick={() => openQuickAdd()}><Icon name="add" size={mobile ? 24 : 20} /><span className={mobile ? "sr-only" : undefined}>Add a spend</span></button> : null;
   const desktopNav = (p: (typeof pages)[number]) => (
     <button key={p.id} className={navigationPage === p.id ? "nav-item active" : "nav-item"} aria-current={navigationPage === p.id ? "page" : undefined} onClick={() => go(p.id)}>
       <Icon name={p.icon} /><span>{p.short}</span>
@@ -915,7 +916,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           {launchSpend()}
         </nav>
         <div className="account-control">
-          {page !== "home" && page !== "books" && <button type="button" className="project-switch-trigger text-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}>{budget.created ? budget.name : "Books"} <span aria-hidden="true">⌄</span></button>}
+          {page !== "home" && page !== "books" && <button type="button" className="project-switch-trigger text-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
           <button className="account-avatar" aria-label="Open your profile" aria-current={page === "profile" ? "page" : undefined}
             onClick={() => go("profile")}>{initials(library.profile.name)}</button>
         </div>
@@ -1085,9 +1086,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     </section>
                     <section className="paper">
                       <div className="section-heading"><h2>Income streams</h2></div>
-                      {budget.incomeEntries?.length ? budget.incomeEntries.map(entry => <button key={entry.id} type="button" className="outline-button project-switch-item" onClick={() => setStreamEdit({ id: entry.id, value: entry.stream ?? "", error: "" })}>
-                        <span>{entry.stream || entry.description}{entry.stream && <small>{entry.description}</small>}</span><span>Edit</span>
-                      </button>) : <p>No income recorded this period.</p>}
+                      {budget.incomeEntries?.length ? budget.incomeEntries.map(entry => {
+                        const rule = budget.repeatRules?.find(rule => rule.id === entry.repeatId);
+                        return <button key={entry.id} type="button" className="plan-stream-row" onClick={() => setStreamEdit({ id: entry.id, value: entry.stream ?? "", error: "" })}>
+                          <span><strong>{entry.stream || entry.description}</strong><small>{rule?.frequency ?? "As received"}</small></span><span>Edit <span aria-hidden="true">›</span></span>
+                        </button>;
+                      }) : <p>No income recorded this period.</p>}
                     </section>
                     <section className="paper">
                       <div className="section-heading"><h2>Categories &amp; allocations</h2><button className="outline-button" onClick={() => setPlanEditor("allocations")}>Edit allocations</button></div>
@@ -1655,7 +1659,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                   <ProjectGarden
                     drafts={queue.drafts}
                     onCheck={() => {setCapture("queue");window.scrollTo(0,0);}}
-                    heading={<BoardHeading project={budget.name} period={budgetMonth(budget)} book={bookName} onSwitch={() => setSwitcherOpen(true)} actions={
+                    heading={<BoardHeading project={budget.name} period={budgetMonth(budget)} shortPeriod={new Intl.DateTimeFormat("en-US", {month: "short", year: "numeric", timeZone: "UTC"}).format(new Date(budget.startDate + "T00:00:00Z"))} book={bookName} onSwitch={() => setSwitcherOpen(true)} actions={
                       <div className="board-capture-actions">
                         <button type="button" className="outline-button" onClick={() => setCapture("choose")}>Capture</button>
                         <button type="button" className="outline-button" onClick={() => setCapture("queue")}>To check <span>{queue.count}</span></button>

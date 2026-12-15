@@ -30,6 +30,16 @@ test('Quick Add shares the keypad and saves received income through the audited 
  assert.match(app,/<StatementImport[^\n]*onStage=\{request => stageCapture/);
 });
 
+test('Board and Plan use the approved navigation controls',()=>{
+ const app=read('app/book/budget-app.tsx'),heading=read('app/book/board-heading.tsx'),css=read('app/book/workspace-navigation.css');
+ assert.match(app,/const launchSpend[^\n]*<Icon name="add"/);
+ assert.match(app,/add: <path d="M12 5v14M5 12h14"/);
+ assert.match(heading,/className="board-period-short">\{shortPeriod\}/);
+ assert.match(css,/\.workspace-board-heading\.folio-project-heading \.board-capture-actions \{[^}]*gap: 8px/);
+ assert.match(app,/className="plan-stream-row"[^\n]*setStreamEdit/);
+ assert.match(css,/\.plan-stream-row \{[^}]*border: 0;[^}]*border-top: 1px/);
+});
+
 test('income page renders balance semantics and explicit audited actions',()=>{
  const page=read('app/book/income-page.tsx');
  for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Full balance profile','Received income','Expected income','Approved budget','Allocated budget','Paid expenditure','Cash position','Projected position','Budget room','Income stream','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);

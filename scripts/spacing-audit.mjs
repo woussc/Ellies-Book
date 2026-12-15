@@ -136,7 +136,11 @@ for(const engine of engines){
    if(await books.isVisible())return;
    const browse=p.getByRole('button',{name:'Browse books',exact:true});
    if(await browse.isVisible())await browse.click();
-   else {await p.getByRole('button',{name:/^Switch book or project:/}).click();await click('Manage books');}
+   else {
+    const back=p.getByRole('button',{name:'Back to project',exact:true});
+    if(await back.isVisible())await back.click();
+    await p.getByRole('button',{name:/^Switch book or project:/}).click();await click('Manage books');
+   }
    await books.waitFor();
   }
   else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}

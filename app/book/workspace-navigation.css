@@ -40,6 +40,11 @@
   color: inherit;
 }
 
+.product-topbar .account-control { min-width: 0; flex-shrink: 1; }
+.product-topbar .account-avatar { flex: none; }
+.product-topbar .project-switch-trigger { display: flex; align-items: center; gap: 4px; }
+.product-topbar .project-switch-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .workspace-board-heading .project-switch-trigger {
   background: none;
   border: 0;
@@ -48,11 +53,14 @@
   text-align: start;
 }
 
+.folio-board .folio-project-heading.workspace-board-heading h1 { font-size: 32px; letter-spacing: -.045em; }
+.board-period-short { display: none; }
+
 .folio-board .workspace-board-heading.folio-project-heading .board-capture-actions {
   display: flex;
   flex-wrap: nowrap;
   width: auto;
-  gap: 4px;
+  gap: 8px;
 }
 
 .workspace-board-heading .board-capture-actions button { white-space: nowrap; }
@@ -86,6 +94,27 @@
   gap: 12px;
 }
 .app-shell .plan-overview .paper { min-width: 0; padding: 14px; }
+.plan-overview .section-heading { gap: 8px; }
+.plan-overview .section-heading h2 { font-size: 16px; }
+.plan-overview .section-heading button { flex-shrink: 0; white-space: nowrap; padding-inline: 10px; }
+.app-shell .plan-overview .plan-stream-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+}
+.plan-stream-row strong { overflow-wrap: anywhere; }
+.plan-stream-row small { display: block; color: var(--muted); text-transform: capitalize; }
+.plan-stream-row > span:last-child { flex-shrink: 0; color: var(--accent); }
 .plan-budget-values {
   display: flex;
   flex-wrap: wrap;
@@ -97,6 +126,8 @@
 
 .app-shell.project-app-shell .mobile-nav .quick-add-launch.quick-add-mobile { min-height: 50px; border-radius: 50%; }
 .app-shell.project-app-shell .mobile-nav .quick-add-launch > svg { padding: 0; }
+.app-shell .quick-add-launch > svg { color: white; flex-shrink: 0; }
+.app-shell .product-topbar .nav-item { font-size: 14px; font-weight: 750; }
 .quick-add-dialog .quick-add-sheet { gap: 8px; }
 .quick-add-dialog .quick-add-amount { min-height: 49px; font-size: clamp(20px, calc(100cqi / (var(--chars, 6) * 0.62)), 48px); }
 .quick-add-dialog .quick-add-keys { gap: 6px; }
@@ -104,15 +135,15 @@
 
 @media (max-width: 650px) {
   .plan-overview { grid-template-columns: minmax(0, 1fr); }
-  .folio-board .workspace-board-heading.folio-project-heading { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+  .folio-board .workspace-board-heading.folio-project-heading { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .folio-board .workspace-board-heading > div:first-child { display: block; min-width: 0; }
   .workspace-board-heading .project-switch-trigger { font-size: clamp(14px, 4vw, 20px); overflow-wrap: anywhere; }
-  .folio-board .workspace-board-heading p { margin: -4px 0 0; font-size: 10px; }
+  .folio-board .workspace-board-heading p { margin: -4px 0 0; font-size: 11px; }
+  .board-period-wide { display: none; }
+  .board-period-short { display: inline; }
+  .folio-board .workspace-board-heading.folio-project-heading .board-capture-actions { justify-content: stretch; }
+  .workspace-board-heading .board-capture-actions button { flex: 1; }
   .workspace-board-heading .board-capture-actions button,
   .quick-add-capture button { padding-inline: 7px; font-size: 11px; }
   .quick-add-capture > span { font-size: 11px; }
-}
-
-@media (max-width: 350px) {
-  .folio-board .workspace-board-heading.folio-project-heading { flex-wrap: wrap; }
 }
