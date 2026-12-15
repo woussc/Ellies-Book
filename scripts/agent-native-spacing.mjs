@@ -2,8 +2,8 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { blankBudget, money } from "../app/book/model.mjs";
-import { activeBudget, changeLibrary, emptyLibrary, serializeLibrary } from "../app/book/library-model.mjs";
+import { blankBudget, editExpense, money } from "../app/book/model.mjs";
+import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
 import { stageDraft, stageNativeDraft } from "../app/book/draft-queue-model.mjs";
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
 import { approveDrafts, reviewDrafts } from "../app/book/draft-queue-model.mjs";
@@ -169,6 +169,20 @@ export async function auditAgentNative() {
         await payment.getByText(`Record ${money(25)} against ${money(mode.amount)} open. No money will be sent.`,{exact:true}).waitFor();
         await snap("stage2-payment-review", ".capture-queue");
         assert.equal(await stored(),before,"Reviewing a native intake must not change the ledger");
+        if (width === 390) {
+          await queue.getByRole("button",{name:"Source details",exact:true}).click();
+          await queue.getByText("Saved as a source. You can add an entry separately in Fenu.",{exact:true}).waitFor();
+          const library = parseLibrary(before), open = mode.amount - 10;
+          const changed = editExpense(activeBudget(library),"EX0042",{amount:open});
+          await page.evaluate(value => localStorage.setItem("ellies-book:library:v1.md",value),
+            serializeLibrary(changeLibrary(library,{type:"update",project:changed})));
+          await page.reload();
+          await button("To check 3").click();
+          await payment.getByRole("button",{name:"Proposed change",exact:true}).click();
+          await payment.getByText("The open bill changed after the draft was created.",{exact:true}).waitFor();
+          await payment.getByText(`Drafted payment: ${money(25)}. Currently open: ${money(open)}. No money will be sent.`,{exact:true}).waitFor();
+          assert.equal(await payment.getByRole("button",{name:"Approve item",exact:true}).count(),0);
+        }
       } else if (layer === "pay-part") {
         await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Entries",exact:true}).first().click();
         await button(`Pay part of ${mode.bill}`).click();

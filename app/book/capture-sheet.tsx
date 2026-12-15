@@ -180,6 +180,9 @@ export function ToCheck({ budget, bookName, actor, review, loadingError, onClose
       const title = native ? native.kind === "share" ? native.name : native.description :
         first?.description ?? (draft.kind === "statement" ? draft.request.account.label : draft.kind === "agent" ? draft.proposal.model : source.label);
       const amount = native ? native.kind === "share" ? null : native.cents / 100 : first?.amount ?? null;
+      const currentBill = open && error && native?.kind === "part-payment"
+        ? budget.expenses.find(entry => entry.id === native.entryId && (entry.status === "committed" || entry.status === "planned"))
+        : null;
       const toggle = () => setExpanded(current => open ? current.filter(id => id !== draft.id) : [...current, draft.id]);
       return <article className={native ? "capture-draft capture-native-draft" : "capture-draft"} key={draft.id}>
         {native && <p className="capture-brow">{source.label}</p>}
@@ -220,7 +223,9 @@ export function ToCheck({ budget, bookName, actor, review, loadingError, onClose
             {native.attached && <button type="button" className="outline-button" disabled={saving}
               onClick={() => void updateDraft(() => onOpenSource(native.id, native.name, native.format))}>Open original</button>}</>}
           {native?.kind === "log-spend" && <p className="capture-note-change">Spend draft · {money(native.cents / 100)} · {displayDate(native.date)}</p>}
-          {native?.kind === "part-payment" && <p className="capture-note-change">Record {money(native.cents / 100)} against {money(native.openCents / 100)} open. No money will be sent.</p>}
+          {native?.kind === "part-payment" && <p className="capture-note-change">{error
+            ? <>Drafted payment: {money(native.cents / 100)}.{currentBill && <> Currently open: {money(currentBill.amount)}.</>}</>
+            : <>Record {money(native.cents / 100)} against {money(native.openCents / 100)} open.</>} No money will be sent.</p>}
           {draft.kind === "receipt" && draft.assets?.map(asset => <DraftPhoto key={asset.id} id={asset.id}/>)}
           {draft.kind === "statement" && <ul>{draft.request.rows.filter(row => row.checked).map(row => <li key={row.id}>{row.originalDescription ?? row.description} · {displayDate(row.date)} · {money(row.amount)} · {row.sourceId}{row.decision === "skip" && " · Excluded from approval"}</li>)}</ul>}
           {draft.kind === "paste" && <p className="capture-note-change">{draft.text}</p>}
