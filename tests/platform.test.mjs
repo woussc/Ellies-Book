@@ -9,7 +9,13 @@ const keyboardEvents = new Map();
 const removedListeners = [];
 mock.module("@capacitor/core", { namedExports: {
   Capacitor: { isNativePlatform: () => native },
-  registerPlugin: () => ({ print: async () => { calls.push("print"); } }),
+  registerPlugin: name => name === "FenuNative"
+    ? { readIncomingSource: async options => {
+      calls.push(options);
+      const source = { png: "\x89PNG\r\n\x1a\n", heic: "\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00heixmif1" }[options.id] ?? "\x00\xff";
+      return { base64: btoa(source) };
+    } }
+    : { print: async () => { calls.push("print"); } },
 } });
 mock.module("@capacitor/share", { namedExports: { Share: {
   share: async (options) => { calls.push(options); if (failure) throw failure; },
@@ -32,7 +38,7 @@ mock.module("@capacitor/keyboard", { namedExports: { Keyboard: {
     return { remove: () => removedListeners.push(event) };
   },
 } } });
-const { shareReport, saveFile, printReport, watchNativeKeyboard } = await import("../app/book/platform.ts");
+const { shareReport, saveFile, openNativeSource, printReport, watchNativeKeyboard } = await import("../app/book/platform.ts");
 const { shareAiPack, registerNativeShare } = await import("../app/book/ai-share.ts");
 
 test("web report sharing falls through to the existing browser flow", async () => {
@@ -61,6 +67,35 @@ test("native exports share cached UTF-8 files and remove them afterwards", async
     assert.equal(deleted.deleted, written.path.split("/")[0]);
     assert.equal(deleted.recursive, true);
   }
+});
+
+test("shared originals open with a native file URI and expose write failures", async () => {
+  await openNativeSource("draft", "../Receipt", "pdf");
+  const [read, written, shared, deleted] = calls.splice(0);
+  assert.deepEqual(read, { id: "draft" });
+  assert.match(written.path, /^[^/]+\/\.\._Receipt\.pdf$/);
+  assert.equal(written.data, "AP8=");
+  assert.equal(written.encoding, undefined);
+  assert.deepEqual(shared, { title: ".._Receipt.pdf", files: ["file:///cache/report.md"] });
+  assert.equal(deleted.deleted, written.path.split("/")[0]);
+  writeFailure = new Error("Cache full");
+  try {
+    await assert.rejects(openNativeSource("draft", "Receipt.pdf", "pdf"), /Cache full/);
+    assert.equal(calls.splice(0).length, 3);
+  } finally {
+    writeFailure = undefined;
+  }
+});
+
+test("extensionless shared photos are typed from their original bytes", async () => {
+  for (const format of ["png", "heic"]) {
+    await openNativeSource(format, "Photo", "photo");
+    const [, written, shared] = calls.splice(0);
+    assert.ok(written.path.endsWith(`/Photo.${format}`));
+    assert.equal(shared.title, `Photo.${format}`);
+  }
+  await assert.rejects(openNativeSource("unknown", "Photo", "photo"), /identify the shared photo format/);
+  assert.deepEqual(calls.splice(0), [{ id: "unknown" }]);
 });
 
 test("failed file sharing cleans up and propagates the error", async () => {

@@ -6,8 +6,9 @@ import { makeActivity, validActivityEvent } from "../app/book/activity-model.mjs
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
 import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-payment-model.mjs";
 import { entryProvenance } from "../app/book/provenance-model.mjs";
-import { stageDraft, stageMonthCloseDrafts, listDrafts, discardDraft, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
+import { stageDraft, stageNativeDraft, classifyNativeSpend, stageMonthCloseDrafts, listDrafts, discardDraft, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
 import { advanceCheckIns, checkInAlerts, draftMonthClose, monthCloseAlert, quietHoursEnd } from "../app/book/check-in-model.mjs";
+import { nativeIntakeRoute } from "../app/book/native-intake-model.mjs";
 import { applyStatement, undoStatement } from "../app/book/statement-model.mjs";
 import { nextPeriodId, openPeriod, periodId, saveRepeatingEntry } from "../app/book/repeat-model.mjs";
 
@@ -20,6 +21,57 @@ const fixture = (entry = bill) => changeLibrary(emptyLibrary(), { type: "book", 
 } });
 const undoPayment = (library, project, id, actor) =>
   activeBudget(undoPartPayment(changeLibrary(library, {type: "update", project}), id, actor));
+
+test("native Share and Siri writes replay into To check without altering the ledger", () => {
+  const library = fixture(), storage = store(), saved = serializeLibrary(library);
+  const base = { version: 1, projectId: "project", period: "2026-12" };
+  const payloads = [
+    { kind: "share", format: "photo", name: "Receipt.jpg" },
+    { kind: "share", format: "pdf", name: "Receipt.pdf", attached: true },
+    { kind: "share", format: "email", name: "Forwarded bill", text: "December bill" },
+    { kind: "log-spend", description: "Coffee", cents: 1200, date },
+    { kind: "part-payment", entryId: bill.id, description: bill.description, openCents: 62000, cents: 2500, date },
+  ].map(payload => ({ ...base, id: crypto.randomUUID(), ...payload }));
+  const drafts = payloads.map(payload => stageNativeDraft(storage, library, payload));
+  assert.deepEqual(payloads.map(payload => stageNativeDraft(storage, library, payload)), drafts);
+  assert.throws(() => stageNativeDraft(storage, library, { ...payloads[1], name: "Different.pdf" }), /already used/);
+  assert.throws(() => stageNativeDraft(storage, library, { ...payloads[1], period: "2026-11" }), /original project and period/);
+  assert.throws(() => stageNativeDraft(storage, library, { ...payloads[3], cents: 12.3 }), /could not be read safely/);
+  const review = reviewDrafts(library, storage, drafts.map(draft => draft.id));
+  assert.deepEqual(review.visible.map(row => row.draft.intake), payloads);
+  assert.ok(review.visible.slice(0, 4).every(row => row.error && row.changes === null));
+  assert.equal(review.visible[4].error, null);
+  assert.equal(serializeLibrary(library), saved);
+  assert.equal(listDrafts(storage, library).length, 5);
+  const paid = approveDrafts(library, storage, review, [drafts[4].id], "Maya");
+  assert.equal(activeBudget(paid).expenses.find(entry => entry.id === bill.id).amount, 595);
+  assert.equal(activeBudget(paid).expenses.find(entry => entry.status === "paid").amount, 25);
+  assert.equal(stageNativeDraft(storage, paid, payloads[4]), null);
+  assert.equal(listDrafts(storage, paid).length, 4);
+  assert.throws(() => classifyNativeSpend(storage, library, drafts[1], "tools"), /spend draft changed/);
+  assert.throws(() => classifyNativeSpend(storage, library, drafts[3], "missing"), /Choose a category/);
+  classifyNativeSpend(storage, library, drafts[3], "tools");
+  assert.equal(serializeLibrary(library), saved);
+  assert.equal(stageNativeDraft(storage, library, payloads[3]).reviewedCategoryId, "tools");
+  const classified = reviewDrafts(library, storage, [drafts[3].id]);
+  const withCoffee = approveDrafts(library, storage, classified, [drafts[3].id], "Maya");
+  assert.equal(activeBudget(withCoffee).expenses.find(entry => entry.description === "Coffee").categoryId, "tools");
+});
+
+test("a Siri part-payment draft cannot be approved against a changed balance", () => {
+  const library = fixture(), storage = store();
+  const draft = stageNativeDraft(storage, library, { version: 1, id: crypto.randomUUID(), projectId: "project", period: "2026-12",
+    kind: "part-payment", entryId: bill.id, description: bill.description, openCents: 61900, cents: 2500, date });
+  assert.match(reviewDrafts(library, storage, [draft.id]).visible[0].error, /open bill changed/);
+  assert.deepEqual(activeBudget(library).expenses, [bill]);
+});
+
+test("widget URLs only route explicitly supported local Capture and To check links", () => {
+  assert.equal(nativeIntakeRoute("fenu://capture"), "quick-add");
+  assert.equal(nativeIntakeRoute("fenu://to-check"), "queue");
+  for (const url of ["https://capture", "fenu://capture/path", "fenu://to-check?approve=1", "fenu://user@capture", "fenu://board/example", "fenu://capture:321", "bad", "fenu://capture?", "fenu://to-check#", " fenu://capture "])
+    assert.equal(nativeIntakeRoute(url), null);
+});
 
 test("renaming a legacy period preserves its queue and date range across reload", () => {
   const library = fixture(), storage = store(), project = activeBudget(library);

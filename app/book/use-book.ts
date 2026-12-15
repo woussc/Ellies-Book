@@ -19,8 +19,9 @@ import {
 } from "./library-model.mjs";
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
-import {approveDrafts, discardDraft, stageDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import {approveDrafts, classifyNativeSpend, discardDraft, stageDraft, stageNativeDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
 import type {MonthCloseDraft} from './check-in-model.mjs';
+import type { NativeIntake } from './native-intake-model.mjs';
 import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
 import {payPart, undoPartPayment, type PartPaymentReview} from './part-payment-model.mjs';
@@ -260,6 +261,15 @@ async function stageMonthClose(projectId: string, period: string, now: Date) {
   });
 }
 
+async function captureNativeDraft(input: NativeIntake) {
+  if (!navigator.locks) throw new Error('Safe capture is unavailable in this browser.');
+  return navigator.locks.request('ellies-book:statement-import', () => {
+    const before = getSnapshot();
+    if (before.blocked || before.status !== 'saved') throw new Error('The project is not ready to import drafts.');
+    return stageNativeDraft(localStorage, readLibrary(localStorage), input);
+  });
+}
+
 export function useBook() {
   const snapshot = useSyncExternalStore(
     subscribe,
@@ -272,6 +282,11 @@ export function useBook() {
     saveAutoSort,
     captureDraft,
     stageMonthClose,
+    captureNativeDraft,
+    classifyCapture: async (draft: Draft, categoryId: string) => {
+      if (!navigator.locks) throw new Error('Safe editing is unavailable in this browser.');
+      return navigator.locks.request('ellies-book:statement-import', () => classifyNativeSpend(localStorage, readLibrary(localStorage), draft, categoryId));
+    },
     discardCapture: async (draft: Draft | MonthCloseDraft) => {
       if (!navigator.locks) throw new Error('Safe discard is unavailable in this browser.');
       return navigator.locks.request('ellies-book:statement-import', () => discardDraft(localStorage, readLibrary(localStorage), draft));

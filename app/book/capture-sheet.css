@@ -65,6 +65,18 @@
 .capture-panel[open] ~ .capture-board { display:none; }
 .capture-queue .capture-actions .secondary { background:#e7ece2; color:#28352e; border-color:transparent; border-radius:10px; }
 .capture-panel .capture-head button,.capture-panel .capture-side button,.capture-batch .primary { border-radius:10px; }
+.capture-queue:has(.capture-native-draft) { max-inline-size:733px; }
+.capture-review-grid:has(> .capture-native-draft):not(:has(> .capture-draft:not(.capture-native-draft))) { grid-template-columns:minmax(0,1fr); }
+.capture-draft.capture-native-draft { padding:16px 20px 8px; }
+.capture-native-draft .capture-brow { margin-bottom:4px; }
+.capture-native-draft .capture-draft-head { align-items:baseline; gap:12px; }
+.capture-native-draft .capture-draft-head > div { min-width:0; }
+.capture-native-draft .capture-draft-head h2 { font-size:1.0625rem; margin:0; }
+.capture-native-draft .capture-draft-head .money { font-size:1.125rem; flex:none; }
+.capture-native-summary { font-size:.8125rem; color:var(--muted); margin:4px 0 10px; }
+.capture-native-disclosure { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; border:0; border-top:1px solid var(--line); border-radius:0; background:transparent; color:inherit; padding:0; text-align:start; font:800 .8125rem Manrope,var(--font); }
+.capture-native-disclosure:hover { color:var(--accent); }
+.capture-native-disclosure[aria-expanded="true"] svg { transform:rotate(90deg); }
 @media (min-width:641px) {
   .capture-panel { position:static; width:min(1232px,100%); max-width:none; max-height:none; margin:24px auto 0; border-radius:16px; }
   .capture-panel .capture-head { padding:32px 32px 24px; }
@@ -87,6 +99,8 @@
   .capture-queue .capture-head h1,.capture-draft h2,.capture-batch h2 { margin-bottom:4px; }
   .capture-queue .capture-head p:not(.capture-brow) { font-size:.875rem; }
   .capture-review-grid { gap:12px; }
+  .capture-queue:has(.capture-native-draft) .capture-head p:not(.capture-brow) { max-inline-size:15rem; }
+  .capture-review-grid:has(> .capture-native-draft) { gap:16px; }
   .capture-draft,.capture-batch { padding:8px 12px; line-height:1.25; }
   .capture-draft .capture-brow { margin-bottom:2px; }
   .capture-draft h2,.capture-batch h2 { margin-bottom:2px; font-size:1.125rem; line-height:1.2; }

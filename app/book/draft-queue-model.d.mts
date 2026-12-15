@@ -3,6 +3,7 @@ import type { AgentProposal } from "./agent-proposal-model.mjs";
 import type { MonthCloseDraft } from "./check-in-model.mjs";
 import type { Library } from "./library-model.mjs";
 import type { Category, Expense, IncomeEntry, totals } from "./model.mjs";
+import type { NativeIntake } from "./native-intake-model.mjs";
 import type { ReceiptAsset } from "./receipt-model.mjs";
 import type { StatementRequest } from "./statement-model.mjs";
 
@@ -13,6 +14,7 @@ export type DraftInput = { evidence?: EvidenceRef[] } & (
   | { kind: "receipt"; entry: EntryInput; assets?: DraftAsset[] }
   | { kind: "statement"; request: StatementRequest }
   | { kind: "agent"; proposal: AgentProposal }
+  | { kind: "native"; intake: NativeIntake; reviewedCategoryId?: string }
 );
 export type Draft = DraftInput & { id: string; projectId: string; period: string; createdAt: string; evidence: EvidenceRef[] };
 type QueueDraft = Draft | MonthCloseDraft;
@@ -32,6 +34,8 @@ export type DraftReview<T extends QueueDraft = Draft> = {
 type DraftStorage = Pick<Storage, "getItem" | "setItem">;
 export function stageDraft(storage: DraftStorage, library: Library, input: DraftInput): Draft;
 export function stageMonthCloseDrafts(storage: DraftStorage, library: Library, now: Date): MonthCloseDraft[];
+export function stageNativeDraft(storage: DraftStorage, library: Library, input: unknown): Draft | null;
+export function classifyNativeSpend(storage: DraftStorage, library: Library, draft: Draft, categoryId: string): void;
 export function listDrafts(storage: DraftStorage, library: Library): Draft[];
 export function listDrafts(storage: DraftStorage, library: Library, options: MonthCloseOption): QueueDraft[];
 export function discardDraft(storage: DraftStorage, library: Library, draft: QueueDraft): void;

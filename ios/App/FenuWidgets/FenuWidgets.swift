@@ -1,5 +1,6 @@
 import ActivityKit
 import AppIntents
+import CoreText
 import SwiftUI
 import WidgetKit
 
@@ -26,12 +27,21 @@ struct FenuWidgetProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (FenuWidgetEntry) -> Void) {
-        completion(FenuWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored()))
+        completion(currentEntry())
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FenuWidgetEntry>) -> Void) {
-        let entry = FenuWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored())
-        completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(30 * 60))))
+        completion(Timeline(entries: [currentEntry()], policy: .after(Date().addingTimeInterval(30 * 60))))
+    }
+
+    private func currentEntry() -> FenuWidgetEntry {
+        var snapshot = FenuWidgetSnapshot.stored()
+        if let projectId = snapshot?.bookId, let period = snapshot?.periodId,
+           let count = snapshot?.toCheckCount,
+           let incoming = try? FenuIntakeStore.pendingCount(projectId: projectId, period: period) {
+            snapshot?.toCheckCount = count + incoming
+        }
+        return FenuWidgetEntry(date: .now, snapshot: snapshot)
     }
 }
 
@@ -609,6 +619,204 @@ struct FenuHomeWidget: Widget {
     }
 }
 
+private let fenuCaptureURL = URL(string: "fenu://capture")!
+private let fenuToCheckURL = URL(string: "fenu://to-check")!
+
+private enum FenuStageTwoStyle {
+    static let cream = Color(hex: "#FDFCF7")!
+    static let ink = Color(hex: "#26362D")!
+    static let muted = Color(hex: "#53645B")!
+    static let line = Color(hex: "#D6DDD3")!
+    static let orange = Color(hex: "#F77930")!
+
+    private static let registerFonts: Void = {
+        for name in ["manrope-variable", "plex-mono-500"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
+    }()
+
+    static func label(_ size: CGFloat) -> Font {
+        _ = registerFonts
+        return .custom("Manrope-Regular", size: size).weight(.bold)
+    }
+
+    static func money(_ size: CGFloat) -> Font {
+        _ = registerFonts
+        return .custom("IBMPlexMono-Medium", size: size)
+    }
+
+    static func header(for snapshot: FenuWidgetSnapshot?, medium: Bool) -> String {
+        guard let snapshot else { return "Fenu" }
+        let book = snapshot.widgetBookName ?? snapshot.bookName
+        guard medium else { return book }
+        let period = snapshot.period
+        let month = if let match = period.range(of: #"^\d{4}-(0[1-9]|1[0-2])$"#, options: .regularExpression),
+                       let index = Int(period[match].suffix(2)) {
+            DateFormatter().monthSymbols[index - 1] + " budget"
+        } else {
+            period
+        }
+        return "\(book) · \(month)"
+    }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+private struct FenuStageTwoStatus: View {
+    let snapshot: FenuWidgetSnapshot?
+    var compact = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 1 : 2) {
+            Text(snapshot.map { $0.budgetSet && $0.remaining < 0 } == true ? "Over by" : "Room left")
+                .font(FenuStageTwoStyle.label(compact ? 12 : 13))
+                .foregroundStyle(compact ? Color.primary : FenuStageTwoStyle.muted)
+            Text(snapshot.map { $0.budgetSet ? $0.money(abs($0.remaining)) : "Not set" } ?? "—")
+                .font(FenuStageTwoStyle.money(compact ? 17 : 22))
+                .minimumScaleFactor(0.65)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+        .privacySensitive()
+    }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+struct FenuStageTwoWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "FenuStageTwoWidget", provider: FenuWidgetProvider()) { entry in
+            FenuStageTwoHomeView(snapshot: entry.snapshot)
+        }
+        .configurationDisplayName("Room left & Capture")
+        .description("See room left and open Capture from the Home Screen.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+private struct FenuStageTwoHomeView: View {
+    @Environment(\.widgetFamily) private var family
+    let snapshot: FenuWidgetSnapshot?
+    private var medium: Bool { family == .systemMedium }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image("FenuWidgetMark").resizable().scaledToFit()
+                    .frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
+                Text(FenuStageTwoStyle.header(for: snapshot, medium: medium))
+                    .font(FenuStageTwoStyle.label(12))
+                    .foregroundStyle(FenuStageTwoStyle.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if medium {
+                HStack(spacing: 12) {
+                    FenuStageTwoStatus(snapshot: snapshot)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Rectangle().fill(FenuStageTwoStyle.line).frame(width: 1)
+                        .accessibilityHidden(true)
+                    Link(destination: fenuToCheckURL) {
+                        HStack(spacing: 4) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("To check").font(FenuStageTwoStyle.label(13))
+                                    .foregroundStyle(FenuStageTwoStyle.muted)
+                                Text(snapshot?.toCheckCount.map { String($0) } ?? "—")
+                                    .font(FenuStageTwoStyle.money(20))
+                                    .privacySensitive()
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.forward").font(.system(size: 10, weight: .semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Link(destination: fenuCaptureURL) { captureLabel }
+            } else {
+                FenuStageTwoStatus(snapshot: snapshot)
+                Spacer(minLength: 4)
+                captureLabel
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .foregroundStyle(FenuStageTwoStyle.ink)
+        .modifier(FenuHomeCapturePadding())
+        .widgetURL(medium ? nil : fenuCaptureURL)
+    }
+
+    private var captureLabel: some View {
+        Label("Capture", systemImage: "plus")
+            .font(FenuStageTwoStyle.label(15))
+            .padding(.horizontal, 16)
+            .frame(maxWidth: medium ? nil : .infinity)
+            .frame(minHeight: 44)
+            .background(FenuStageTwoStyle.orange, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+private struct FenuHomeCapturePadding: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            content.containerBackground(FenuStageTwoStyle.cream, for: .widget)
+        } else {
+            content.padding(16).background(FenuStageTwoStyle.cream)
+        }
+    }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+struct FenuCaptureAccessory: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "FenuCaptureAccessory", provider: FenuWidgetProvider()) { entry in
+            FenuLockCaptureView(snapshot: entry.snapshot)
+        }
+        .configurationDisplayName("Fenu Lock Screen")
+        .description("See room left or open Capture from the Lock Screen.")
+        .supportedFamilies([.accessoryRectangular, .accessoryCircular])
+    }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+private struct FenuLockCaptureView: View {
+    @Environment(\.widgetFamily) private var family
+    let snapshot: FenuWidgetSnapshot?
+
+    var body: some View {
+        Group {
+            if family == .accessoryCircular {
+                ZStack {
+                    AccessoryWidgetBackground()
+                    Circle().strokeBorder(.primary.opacity(0.38), lineWidth: 1)
+                    Image(systemName: "plus").font(.system(size: 22, weight: .regular))
+                }
+                .accessibilityLabel("Capture")
+            } else {
+                ZStack(alignment: .leading) {
+                    let frame = RoundedRectangle(cornerRadius: 12)
+                    frame.fill(.primary.opacity(0.10))
+                    frame.strokeBorder(.primary.opacity(0.38), lineWidth: 1)
+                    VStack(alignment: .leading, spacing: 1) {
+                        FenuStageTwoStatus(snapshot: snapshot, compact: true)
+                        if let count = snapshot?.toCheckCount {
+                            Text("\(count) to check").font(FenuStageTwoStyle.label(12)).privacySensitive()
+                        }
+                    }
+                    .padding(.horizontal, 9)
+                }
+            }
+        }
+        .fenuWidgetBackground()
+        .widgetURL(family == .accessoryCircular ? fenuCaptureURL : fenuToCheckURL)
+    }
+}
+
 @available(iOSApplicationExtension 16.1, *)
 struct FenuLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
@@ -679,14 +887,38 @@ struct FenuLiveActivityWidget: Widget {
 }
 
 @main
-struct FenuWidgets: WidgetBundle {
+struct FenuWidgets {
+    @MainActor static func main() {
+        if #available(iOS 16.1, *) {
+            FenuModernWidgets.main()
+        } else if #available(iOS 16.0, *) {
+            FenuAccessoryWidgets.main()
+        } else {
+            FenuLegacyWidgets.main()
+        }
+    }
+}
+
+private struct FenuLegacyWidgets: WidgetBundle {
+    var body: some Widget { FenuHomeWidget() }
+}
+
+@available(iOS 16.0, *)
+private struct FenuAccessoryWidgets: WidgetBundle {
     var body: some Widget {
         FenuHomeWidget()
-        if #available(iOSApplicationExtension 17.0, *) {
+        FenuStageTwoWidget()
+        FenuCaptureAccessory()
+    }
+}
+
+@available(iOS 16.1, *)
+private struct FenuModernWidgets: WidgetBundle {
+    var body: some Widget {
+        FenuAccessoryWidgets().body
+        if #available(iOS 17.0, *) {
             FenuBlockWidget()
         }
-        if #available(iOSApplicationExtension 16.1, *) {
-            FenuLiveActivityWidget()
-        }
+        FenuLiveActivityWidget()
     }
 }

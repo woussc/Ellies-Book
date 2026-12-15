@@ -25,6 +25,7 @@ export function CaptureGlyph({ name }: { name: string }) {
     text: "M4 4h16v12H9l-5 4z M8 8h8 M8 12h6",
     agent: "M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z",
     arrow: "M4 12h16m-6-6 6 6-6 6",
+    next: "m9 6 6 6-6 6",
     back: "M20 12H4m6 6-6-6 6-6",
     check: "m4 12 5 5L20 6",
     lock: "M6 10h12v11H6z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3",
@@ -128,8 +129,10 @@ function DraftPhoto({ id }: { id: string }) {
   return error ? <p role="alert">{error}</p> : url ? <img className="capture-receipt" src={url} alt="Captured receipt"/> : <p role="status">Opening photo…</p>;
 }
 
-export function ToCheck({ budget, actor, review, monthCloseTarget, loadingError, onClose, onApprove, onDiscard, onCategory }: {
-  budget: Budget; actor: string; review: DraftReview<Draft | MonthCloseDraft> | null; loadingError: string; onClose: () => void; onApprove: (ids: string[]) => Promise<void>; onDiscard: (draft: Draft | MonthCloseDraft) => Promise<void>;
+export function ToCheck({ budget, bookName, actor, review, monthCloseTarget, loadingError, onClose, onApprove, onClassify, onOpenSource, onDiscard, onCategory }: {
+  budget: Budget; bookName: string; actor: string; review: DraftReview<Draft | MonthCloseDraft> | null; loadingError: string; onClose: () => void;
+  onApprove: (ids: string[]) => Promise<void>; onClassify: (draft: Draft, categoryId: string) => Promise<void>;
+  onOpenSource: (id: string, name: string, format: "photo" | "pdf" | "email") => Promise<void>; onDiscard: (draft: Draft | MonthCloseDraft) => Promise<void>;
   monthCloseTarget: string | null;
   onCategory: (draft: MonthCloseDraft, category: MonthCloseDraft["summary"]["flaggedCategories"][number]) => void;
 }) {
@@ -140,8 +143,16 @@ export function ToCheck({ budget, actor, review, monthCloseTarget, loadingError,
     .sort((a, b) => Number(b.draft.id === monthCloseTarget) - Number(a.draft.id === monthCloseTarget));
   const hasMonthClose = monthCloses.length > 0;
   const otherDrafts = visible.filter(row => row.draft.kind !== "month-close");
-  const ready = otherDrafts.filter(row => !row.error).map(row => row.draft.id);
-  const blocked = otherDrafts.length - ready.length;
+  const ready = otherDrafts.filter(row => !row.error && (row.draft.kind !== "native" || expanded.includes(row.draft.id))).map(row => row.draft.id);
+  const blocked = otherDrafts.filter(row => row.error).length;
+  const hasNative = otherDrafts.some(row => row.draft.kind === "native");
+  async function updateDraft(action: () => Promise<void>) {
+    if (saving) return;
+    setSaving(true); setError(""); setFeedback("");
+    try { await action(); }
+    catch (problem) { setError(problem instanceof Error ? problem.message : "The draft could not be updated."); }
+    finally { setSaving(false); }
+  }
   async function discard(draft: Draft | MonthCloseDraft) {
     if (saving) return;
     setSaving(true); setError(""); setFeedback("");
@@ -158,7 +169,7 @@ export function ToCheck({ budget, actor, review, monthCloseTarget, loadingError,
   }
   return <section className={hasMonthClose ? "capture-queue has-month-close" : "capture-queue"} aria-labelledby="capture-queue-title">
     {hasMonthClose && <button type="button" className="check-ins-link" onClick={onClose}><CaptureGlyph name="back"/>Back to Check-ins</button>}
-    <header className="capture-head"><div><p className="capture-brow">{budget.name}</p><h1 id="capture-queue-title">To check</h1><p>{visible.length ? `${visible.length} draft${visible.length === 1 ? "" : "s"} · Nothing here is in your ledger.` : "No drafts to check for this period."}</p></div>
+    <header className="capture-head"><div><p className="capture-brow">{hasNative ? `${bookName} · ${budget.name}` : budget.name}</p><h1 id="capture-queue-title">To check</h1><p>{visible.length ? `${visible.length} draft${visible.length === 1 ? "" : "s"} · Nothing here is in your ledger.` : "No drafts to check for this period."}</p></div>
       {!hasMonthClose && <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Board</button>}</header>
     {feedback && <p role="status" className="capture-confirmation"><CaptureGlyph name="check"/>{feedback}</p>}
     {(loadingError || error) && <p role="alert" className="error">{loadingError || error}</p>}
@@ -175,11 +186,28 @@ export function ToCheck({ budget, actor, review, monthCloseTarget, loadingError,
       const multiple = entries.length > 1;
       const first = changes?.expenses[0]?.after ?? input ?? changes?.income[0]?.after;
       const open = expanded.includes(draft.id);
-      const title = first?.description ?? (draft.kind === "statement" ? draft.request.account.label : draft.kind === "agent" ? draft.proposal.model : sources[draft.kind].label);
-      return <article className="capture-draft" key={draft.id}>
-        <div className="capture-draft-head"><div><p className="capture-brow">{sources[draft.kind].label} · {draft.kind === "agent" ? draft.proposal.id : draft.id.slice(0, 8)}</p><h2>{multiple ? `${entries.length} entry changes` : title}</h2></div>{first && !multiple && <strong className="money">{money(first.amount)}</strong>}</div>
-        <p className="capture-source"><CaptureGlyph name={sources[draft.kind].glyph}/>{draft.kind === "agent" ? `${draft.proposal.provider} · ${draft.proposal.model}` : sources[draft.kind].label}</p>
-        {changes && <>
+      const native = draft.kind === "native" ? draft.intake : null;
+      const source = draft.kind === "native"
+        ? { label: draft.intake.kind === "share" ? `Share to Fenu · ${{ photo: "Photo", pdf: "PDF", email: "Email" }[draft.intake.format]}` :
+          draft.intake.kind === "part-payment" ? "Siri · Record part payment" : "Siri · Log spend", glyph: "file" }
+        : sources[draft.kind];
+      const title = native ? native.kind === "share" ? native.name : native.description :
+        first?.description ?? (draft.kind === "statement" ? draft.request.account.label : draft.kind === "agent" ? draft.proposal.model : source.label);
+      const amount = native ? native.kind === "share" ? null : native.cents / 100 : first?.amount ?? null;
+      const currentBill = open && error && native?.kind === "part-payment"
+        ? budget.expenses.find(entry => entry.id === native.entryId && (entry.status === "committed" || entry.status === "planned"))
+        : null;
+      const toggle = () => setExpanded(current => open ? current.filter(id => id !== draft.id) : [...current, draft.id]);
+      return <article className={native ? "capture-draft capture-native-draft" : "capture-draft"} key={draft.id}>
+        {native && <p className="capture-brow">{source.label}</p>}
+        <div className="capture-draft-head"><div>{!native && <p className="capture-brow">{source.label} · {draft.kind === "agent" ? draft.proposal.id : draft.id.slice(0, 8)}</p>}<h2>{multiple && !native ? `${entries.length} entry changes` : title}</h2></div>{amount !== null && (!multiple || native) && <strong className="money">{money(amount)}</strong>}</div>
+        {native ? <>
+          <p className="capture-native-summary">{native.kind === "share" ? "Category and stage not set" :
+            native.kind === "log-spend" ? "Review category before approving" : error ? "Review the open bill" :
+              <>{money(native.openCents / 100)} open → {money((native.openCents - native.cents) / 100)} open if approved</>}</p>
+          <button type="button" className="capture-native-disclosure" aria-expanded={open} onClick={toggle}>{native.kind === "share" ? "Source details" : "Proposed change"}<CaptureGlyph name="next"/></button>
+        </> : <p className="capture-source"><CaptureGlyph name={source.glyph}/>{draft.kind === "agent" ? `${draft.proposal.provider} · ${draft.proposal.model}` : source.label}</p>}
+        {changes && (!native || open) && <>
           {(entries.length ? entries : input ? [{before:null,after:input}] : []).map(({before, after}, index) => <dl className="capture-changes" key={index}>
             {multiple && <div><dt>Entry</dt><dd>{after.description}</dd></div>}
             {"categoryId" in after && <div><dt>Category</dt><dd>{before && "categoryId" in before && before.categoryId !== after.categoryId ? `${budget.categories.find(item => item.id === before.categoryId)?.name ?? before.categoryId} → ` : ""}{budget.categories.find(item => item.id === after.categoryId)?.name ?? after.categoryId}</dd></div>}
@@ -194,11 +222,24 @@ export function ToCheck({ budget, actor, review, monthCloseTarget, loadingError,
           {changes.notes && <p className="capture-note-change">{changes.notes.after}</p>}
           <div className="capture-effect"><strong>Room left: {money(changes.totals.before.left)} → {money(changes.totals.after.left)}</strong><span>Forecast: {money(changes.totals.before.forecast)} → {money(changes.totals.after.forecast)}</span></div>
         </>}
-        {error && <p className="error">{error}</p>}
-        <div className="capture-actions"><button type="button" className="outline-button" aria-expanded={open} onClick={() => setExpanded(current => open ? current.filter(id => id !== draft.id) : [...current, draft.id])}>View evidence</button>
+        {open && native?.kind === "log-spend" && draft.kind === "native" && <label className="field">Category<select
+          value={budget.categories.some(category => category.id === (draft.reviewedCategoryId ?? native.categoryId)) ? draft.reviewedCategoryId ?? native.categoryId : ""}
+          disabled={saving} onChange={event => { const categoryId = event.target.value; void updateDraft(() => onClassify(draft, categoryId)); }}>
+          <option value="" disabled>Choose a category</option>
+          {budget.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </select></label>}
+        {error && (!native || open) && <p className="error">{error}</p>}
+        {(!native || open) && <div className="capture-actions">{!native && <button type="button" className="outline-button" aria-expanded={open} onClick={toggle}>View evidence</button>}
           {error ? <button type="button" className="secondary" disabled={saving} onClick={() => void discard(draft)}>Discard draft</button> :
-            <button type="button" className="secondary" disabled={saving} onClick={() => void approve([draft.id])}><CaptureGlyph name="check"/>Approve item</button>}</div>
+            <button type="button" className="secondary" disabled={saving} onClick={() => void approve([draft.id])}><CaptureGlyph name="check"/>Approve item</button>}</div>}
         {open && <div className="capture-evidence">
+          {native?.kind === "share" && <><p className="capture-note-change">{native.text ?? (native.attached ? `Shared ${native.format === "pdf" ? "PDF" : native.format} · Original attached` : native.name)}</p>
+            {native.attached && <button type="button" className="outline-button" disabled={saving}
+              onClick={() => void updateDraft(() => onOpenSource(native.id, native.name, native.format))}>Open original</button>}</>}
+          {native?.kind === "log-spend" && <p className="capture-note-change">Spend draft · {money(native.cents / 100)} · {displayDate(native.date)}</p>}
+          {native?.kind === "part-payment" && <p className="capture-note-change">{error
+            ? <>Drafted payment: {money(native.cents / 100)}.{currentBill && <> Currently open: {money(currentBill.amount)}.</>}</>
+            : <>Record {money(native.cents / 100)} against {money(native.openCents / 100)} open.</>} No money will be sent.</p>}
           {draft.kind === "receipt" && draft.assets?.map(asset => <DraftPhoto key={asset.id} id={asset.id}/>)}
           {draft.kind === "statement" && <ul>{draft.request.rows.filter(row => row.checked).map(row => <li key={row.id}>{row.originalDescription ?? row.description} · {displayDate(row.date)} · {money(row.amount)} · {row.sourceId}{row.decision === "skip" && " · Excluded from approval"}</li>)}</ul>}
           {draft.kind === "paste" && <p className="capture-note-change">{draft.text}</p>}
