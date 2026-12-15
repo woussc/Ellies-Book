@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import type { Budget } from "./model.mjs";
+import type { Budget, Expense } from "./model.mjs";
 import {
   keypadAmount,
   keypadDisplay,
@@ -13,9 +13,11 @@ import {
   quickAddSaveLabel,
   quickAddSelection,
 } from "./quick-add-model.mjs";
+import { SignalStage } from "./signal-display";
 import "./quick-add.css";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "backspace"] as const;
+const STAGES = ["planned", "committed", "paid"] as const;
 
 function keyLabel(key: string) {
   if (key === "backspace") return "Delete last digit";
@@ -32,7 +34,7 @@ function BackspaceGlyph() {
   );
 }
 
-export type QuickAddInput = { amount: number; label: string; categoryId: string };
+export type QuickAddInput = { amount: number; label: string; categoryId: string; status: Expense["status"] };
 
 export default function QuickAddSheet({
   budget,
@@ -58,6 +60,7 @@ export default function QuickAddSheet({
   const [label, setLabel] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
   const [categoryId, setCategoryId] = useState(selection.selectedId);
+  const [status, setStatus] = useState<Expense["status"]>("paid");
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(0);
   const gesture = useRef<{ y: number; distance: number } | null>(null);
@@ -163,7 +166,7 @@ export default function QuickAddSheet({
 
   function save() {
     if (!canSave || !category) return;
-    const message = onSave({ amount, label, categoryId: category.id });
+    const message = onSave({ amount, label, categoryId: category.id, status });
     if (message) setError(message);
   }
 
@@ -249,6 +252,13 @@ export default function QuickAddSheet({
               <span className="quick-add-caret" aria-hidden="true" />
             </p>
             {datePlan.clamped && <p className="quick-add-date">Logs to {datePlan.label}</p>}
+            <div className="quick-add-stages" role="group" aria-label="Stage">
+              {STAGES.map(stage => (
+                <button key={stage} type="button" aria-pressed={stage === status} onClick={() => setStatus(stage)}>
+                  <SignalStage stage={stage} />
+                </button>
+              ))}
+            </div>
             <div className="quick-add-chips-wrap">
               <div className="quick-add-chips" role="group" aria-label="Category" ref={chipsRef}>
                 {selection.chips.map((chip) => (

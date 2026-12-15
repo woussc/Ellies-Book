@@ -1934,10 +1934,6 @@ tbody th {
   display: none;
 }
 .toast {
-  position: fixed;
-  bottom: 25px;
-  left: calc(50% + 100px);
-  transform: translateX(-50%);
   background: var(--text);
   color: var(--surface);
   border-radius: 11px;
@@ -1946,15 +1942,14 @@ tbody th {
   gap: 10px;
   align-items: center;
   font-size: 13px;
-  max-width: calc(100vw - 40px);
-  z-index: 80;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 16px;
   box-shadow: 0 8px 25px #0002;
   animation: toast-in 0.25s ease-out;
   min-height: 48px;
-  pointer-events: none;
 }
 .toast > .icon-button {
-  pointer-events: auto;
   color: var(--surface);
   min-width: 44px;
   min-height: 44px;
@@ -1973,10 +1968,7 @@ tbody th {
 .toast-success {background:var(--signal-confirmed)}
 @keyframes toast-in {
   from {
-    translate: 0 8px;
-  }
-  to {
-    translate: 0 0;
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2493,11 +2485,6 @@ tbody th {
     min-height: 36px;
   }
   .toast {
-    bottom: 89px;
-    left: 20px;
-    right: 20px;
-    transform: none;
-    max-width: none;
     font-size: 12px;
     padding-left: 13px;
     gap: 9px;
