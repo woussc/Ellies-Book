@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { displayDate, money, type Budget } from "./model.mjs";
 import { quickAddDate } from "./quick-add-model.mjs";
-import type { DraftInput, DraftReview } from "./draft-queue-model.mjs";
+import type { Draft, DraftInput, DraftReview } from "./draft-queue-model.mjs";
+import type { MonthCloseDraft } from "./check-in-model.mjs";
+import { MonthCloseReview } from "./check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import ReceiptAiScanPanel from "./receipt-ai-scan";
 import "./capture-sheet.css";
@@ -127,19 +129,23 @@ function DraftPhoto({ id }: { id: string }) {
   return error ? <p role="alert">{error}</p> : url ? <img className="capture-receipt" src={url} alt="Captured receipt"/> : <p role="status">Opening photo…</p>;
 }
 
-type VisibleDraft = DraftReview["visible"][number]["draft"];
-
-export function ToCheck({ budget, bookName, actor, review, loadingError, onClose, onApprove, onClassify, onOpenSource, onDiscard }: {
-  budget: Budget; bookName: string; actor: string; review: DraftReview | null; loadingError: string; onClose: () => void;
-  onApprove: (ids: string[]) => Promise<void>; onClassify: (draft: VisibleDraft, categoryId: string) => Promise<void>;
-  onOpenSource: (id: string, name: string, format: "photo" | "pdf" | "email") => Promise<void>; onDiscard: (draft: VisibleDraft) => Promise<void>;
+export function ToCheck({ budget, bookName, actor, review, monthCloseTarget, loadingError, onClose, onApprove, onClassify, onOpenSource, onDiscard, onCategory }: {
+  budget: Budget; bookName: string; actor: string; review: DraftReview<Draft | MonthCloseDraft> | null; loadingError: string; onClose: () => void;
+  onApprove: (ids: string[]) => Promise<void>; onClassify: (draft: Draft, categoryId: string) => Promise<void>;
+  onOpenSource: (id: string, name: string, format: "photo" | "pdf" | "email") => Promise<void>; onDiscard: (draft: Draft | MonthCloseDraft) => Promise<void>;
+  monthCloseTarget: string | null;
+  onCategory: (draft: MonthCloseDraft, category: MonthCloseDraft["summary"]["flaggedCategories"][number]) => void;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [saving, setSaving] = useState(false), [feedback, setFeedback] = useState(""), [error, setError] = useState("");
   const visible = review?.visible ?? [];
-  const ready = visible.filter(row => !row.error && (row.draft.kind !== "native" || expanded.includes(row.draft.id))).map(row => row.draft.id);
-  const blocked = visible.filter(row => row.error).length;
-  const hasNative = visible.some(row => row.draft.kind === "native");
+  const monthCloses = visible.filter(row => row.draft.kind === "month-close")
+    .sort((a, b) => Number(b.draft.id === monthCloseTarget) - Number(a.draft.id === monthCloseTarget));
+  const hasMonthClose = monthCloses.length > 0;
+  const otherDrafts = visible.filter(row => row.draft.kind !== "month-close");
+  const ready = otherDrafts.filter(row => !row.error && (row.draft.kind !== "native" || expanded.includes(row.draft.id))).map(row => row.draft.id);
+  const blocked = otherDrafts.filter(row => row.error).length;
+  const hasNative = otherDrafts.some(row => row.draft.kind === "native");
   async function updateDraft(action: () => Promise<void>) {
     if (saving) return;
     setSaving(true); setError(""); setFeedback("");
@@ -147,7 +153,7 @@ export function ToCheck({ budget, bookName, actor, review, loadingError, onClose
     catch (problem) { setError(problem instanceof Error ? problem.message : "The draft could not be updated."); }
     finally { setSaving(false); }
   }
-  async function discard(draft: DraftReview["visible"][number]["draft"]) {
+  async function discard(draft: Draft | MonthCloseDraft) {
     if (saving) return;
     setSaving(true); setError(""); setFeedback("");
     try { await onDiscard(draft); setFeedback("Draft discarded. Nothing was saved to the ledger."); }
@@ -161,12 +167,20 @@ export function ToCheck({ budget, bookName, actor, review, loadingError, onClose
     catch (problem) { setError(problem instanceof Error ? problem.message : "Nothing was approved."); }
     finally { setSaving(false); }
   }
-  return <section className="capture-queue" aria-labelledby="capture-queue-title">
+  return <section className={hasMonthClose ? "capture-queue has-month-close" : "capture-queue"} aria-labelledby="capture-queue-title">
+    {hasMonthClose && <button type="button" className="check-ins-link" onClick={onClose}><CaptureGlyph name="back"/>Back to Check-ins</button>}
     <header className="capture-head"><div><p className="capture-brow">{hasNative ? `${bookName} · ${budget.name}` : budget.name}</p><h1 id="capture-queue-title">To check</h1><p>{visible.length ? `${visible.length} draft${visible.length === 1 ? "" : "s"} · Nothing here is in your ledger.` : "No drafts to check for this period."}</p></div>
-      <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Board</button></header>
+      {!hasMonthClose && <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Board</button>}</header>
     {feedback && <p role="status" className="capture-confirmation"><CaptureGlyph name="check"/>{feedback}</p>}
     {(loadingError || error) && <p role="alert" className="error">{loadingError || error}</p>}
-    <div className="capture-review-grid">{visible.map(({draft, changes, error}) => {
+    {monthCloses.map(({ draft, error }) => {
+      if (draft.kind !== "month-close") return null;
+      const label = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" }).format(new Date(draft.summary.endDate));
+      return <MonthCloseReview key={draft.id} draft={draft} label={label} error={error} saving={saving}
+        onApprove={() => void approve([draft.id])} onDiscard={() => void discard(draft)} onCategory={category => onCategory(draft, category)}/>;
+    })}
+    <div className="capture-review-grid">{otherDrafts.map(({draft, changes, error}) => {
+      if (draft.kind === "month-close") return null;
       const input = draft.kind === "receipt" || draft.kind === "paste" ? draft.entry : null;
       const entries = changes ? [...changes.expenses, ...changes.income] : [];
       const multiple = entries.length > 1;

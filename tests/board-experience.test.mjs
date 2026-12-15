@@ -73,6 +73,24 @@ test("widget actions deep-link to board and AI while refresh stays non-mutating"
   assert.doesNotMatch(widgets, /mark.*paid|update.*expense|mutat/i);
 });
 
+test("a widget opens the Board when a check-in destination is covering it", () => {
+  const app = read("app/book/budget-app.tsx");
+  const listener = app.slice(app.indexOf("function openBoard(event"), app.indexOf('window.addEventListener("fenu:open-board"'));
+  assert.match(listener, /if \(page === "home" && !checkInView\)/);
+  assert.match(listener, /goRef\.current\("home"\);\s*forward\(\);/);
+  assert.match(app, /}, \[page, editingId, checkInView\]\);/);
+  assert.match(app, /function go\([^\n]+\n\s*setCapture\(null\);\s*setCheckInView\(null\);/);
+});
+
+test("check-in bill details select Entries and check-in destinations theme the app shell", () => {
+  const app = read("app/book/budget-app.tsx");
+  const css = read("app/book/check-ins.css");
+  assert.match(app, /checkInDestination = page === "home" && checkInView/);
+  assert.match(app, /checkInDestination\.kind === "bill"\)\?'spend'/);
+  assert.match(app, /checkInDestination \|\| \(activeCapture === "queue" && queue\.monthClose\?\.length\) \? " check-in-page"/);
+  assert.match(css, /\.app-shell\.check-in-page\{background:#f6f4ed\}/);
+});
+
 
 test("board exposes direct audit export and empty timeline dates stay non-interactive", () => {
   const board = read("app/book/folio-board.tsx");

@@ -19,7 +19,8 @@ import {
 } from "./library-model.mjs";
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
-import {approveDrafts, classifyNativeSpend, discardDraft, stageDraft, stageNativeDraft, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import {approveDrafts, classifyNativeSpend, discardDraft, stageDraft, stageNativeDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import type {MonthCloseDraft} from './check-in-model.mjs';
 import type { NativeIntake } from './native-intake-model.mjs';
 import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
@@ -251,6 +252,15 @@ async function captureDraft(input: DraftInput, assets: LocalReceipt[], projectId
   });
 }
 
+async function stageMonthClose(projectId: string, period: string, now: Date) {
+  if (!navigator.locks) return [];
+  return navigator.locks.request('ellies-book:statement-import', () => {
+    const before = getSnapshot(), fresh = readLibrary(localStorage), project = activeBudget(fresh);
+    if (before.blocked || before.status !== 'saved' || project?.id !== projectId || periodId(project) !== period) return [];
+    return stageMonthCloseDrafts(localStorage, fresh, now);
+  });
+}
+
 async function captureNativeDraft(input: NativeIntake) {
   if (!navigator.locks) throw new Error('Safe capture is unavailable in this browser.');
   return navigator.locks.request('ellies-book:statement-import', () => {
@@ -271,16 +281,17 @@ export function useBook() {
     setBudget,
     saveAutoSort,
     captureDraft,
+    stageMonthClose,
     captureNativeDraft,
     classifyCapture: async (draft: Draft, categoryId: string) => {
       if (!navigator.locks) throw new Error('Safe editing is unavailable in this browser.');
       return navigator.locks.request('ellies-book:statement-import', () => classifyNativeSpend(localStorage, readLibrary(localStorage), draft, categoryId));
     },
-    discardCapture: async (draft: Draft) => {
+    discardCapture: async (draft: Draft | MonthCloseDraft) => {
       if (!navigator.locks) throw new Error('Safe discard is unavailable in this browser.');
       return navigator.locks.request('ellies-book:statement-import', () => discardDraft(localStorage, readLibrary(localStorage), draft));
     },
-    approveCapture: async (review: DraftReview, ids: string[]) => {
+    approveCapture: async (review: DraftReview<Draft | MonthCloseDraft>, ids: string[]) => {
       const change = (library: Library) => approveDrafts(library, localStorage, review, ids, library.profile.name || 'Local owner');
       const items = review.visible.flatMap(({draft}) => draft.kind === 'receipt' && ids.includes(draft.id) ? draft.assets ?? [] : []);
       if (!items.length) return statementTransaction(change);
