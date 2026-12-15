@@ -186,8 +186,10 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   target={...target,w:Math.max(target.id==='budget'?minWidths.budget:stack?minWidths[target.id]??2:compactSpan(target.id),target.w)};
   const seen=contentRects.find(r=>r.id===target.id)!;
   if(['x','y','w','h'].every(k=>seen[k as keyof FolioRect]===target[k as keyof FolioRect]))return candidate.filter(r=>!hidden.includes(r.id));
-  const next=cascadeFolioRects(contentRects,target,columns,maxRows);if(!next)return null;
-  return mergeFolioPlacement(candidate.filter(r=>!hidden.includes(r.id)),contentRects,next,target.id);
+  // An automatic card only borrowed its old row's height; it moves at its own size.
+  const moved=target.h===seen.h&&target.w===seen.w&&candidate.find(r=>r.id===target.id)?.heightEdited===false&&!foldedIds.has(target.id);
+  const next=cascadeFolioRects(contentRects,moved?{...target,h:Math.min(target.h,naturalMinimums[target.id]??target.h)}:target,columns,maxRows);if(!next)return null;
+  return mergeFolioPlacement(candidate.filter(r=>!hidden.includes(r.id)),contentRects,moved?next.map(r=>r.id===target.id?{...r,h:seen.h}:r):next,target.id);
  }
  const box=(r:FolioRect)=>({x:r.x*pitch,y:r.y*(row+16),w:r.w*pitch-16,h:folioCardHeight(r.h,row)});
  const drag=useFolioDrag({scope:historyKey,editing,width,columns,pitch,rows:rowStarts,rowPitch:row+16,maxRows,revision:budget,box,minW:id=>id==='budget'?minWidths.budget:stack?minWidths[id]??2:compactSpan(id),minH:id=>naturalMinimums[id]??1,select:setSelected,preview:setPreview,place,save:persist,notice:setNotice});
