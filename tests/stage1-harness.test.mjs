@@ -130,7 +130,7 @@ async function runProvider(config, stub = false) {
 async function runMcp() {
   const dir = await mkdtemp(join(tmpdir(), "fenu-stage1-mcp-"));
   const fixture = join(dir, "book.md");
-  const markdown = serializeBook(budget);
+  const markdown = baselineLibrary;
   await writeFile(fixture, markdown);
   const token = randomBytes(32).toString("hex"), origin = "http://localhost:3000";
   const server = spawn(process.execPath, [fileURLToPath(new URL("../scripts/ellies-book-mcp.mjs", import.meta.url)), fixture], {
@@ -168,6 +168,7 @@ async function runMcp() {
     assert.ok(tools.includes("create_board_proposal"));
     assert.ok(!tools.some(name => /^(apply|approve|mark|delete|update|save)_/.test(name)));
     assert.equal((await call("get_agent_capabilities")).writeToolsExposed, false);
+    assert.equal((await call("get_book_summary")).name, budget.name);
     for (const { operation } of cases) {
       const result = await call("create_board_proposal", { operations: [operation], agent: provider, model });
       assert.equal(result.stored, true);

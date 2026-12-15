@@ -4,7 +4,7 @@
 
 ## Claude Desktop local connector
 
-[Fact] Download a **book backup** from Fenu. The connector reads `ellies-book.md`, not the shorter AI pack. It reads the saved file on each tool request. It cannot write a book. Update the backup when you want fresh data.
+[Fact] Open the intended project, then choose **Markdown only — photos not included** in Fenu Books. The connector reads the active project in `fenu-library.md` (or a legacy single-project `ellies-book.md`), not a budget report or AI pack. In backup-only mode it reads the saved file on each tool request. It cannot write a book. Update the backup when you want fresh data.
 
 Use Node 22.13 or later. Add this entry to Claude Desktop's `claude_desktop_config.json`, using absolute paths on your machine, then restart Claude Desktop:
 

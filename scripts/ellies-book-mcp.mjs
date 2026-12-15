@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import { listAgentProposals } from "../app/book/agent-proposal-store.mjs";
 import { desktopMcpHost, desktopMcpPort, desktopMcpPath } from "../app/book/desktop-mcp-bridge.mjs";
+import { activeBudget, parseLibrary } from "../app/book/library-model.mjs";
 import { parseBook } from "../app/book/model.mjs";
 import { createMcpRequestHandler } from "../app/book/mcp-protocol.mjs";
 import { periodId } from "../app/book/repeat-model.mjs";
@@ -16,7 +17,14 @@ if (!file) {
 const proposalAccess = process.env.ELLIES_BOOK_MCP_PROPOSE === "1";
 const token = process.env.FENU_DESKTOP_MCP_TOKEN;
 const origin = process.env.FENU_DESKTOP_MCP_ORIGIN;
-const loadBook = () => parseBook(readFileSync(file, "utf8"));
+const backupHint = "In Fenu Books, choose Markdown only — photos not included. Do not use a budget report.";
+const loadBook = () => {
+  const markdown = readFileSync(file, "utf8");
+  if (!/^---\r?\nschema: ellies-book\/library-v1\r?\n/.test(markdown)) return parseBook(markdown);
+  const book = activeBudget(parseLibrary(markdown));
+  if (!book) throw new Error("Open a project in Fenu before downloading a Markdown backup.");
+  return book;
+};
 let inbox;
 let snapshot;
 if (token || origin) {
@@ -25,7 +33,12 @@ if (token || origin) {
     console.error("Use the desktop MCP settings copied from Fenu Connect.");
     process.exit(1);
   }
-  snapshot = loadBook();
+  try {
+    snapshot = loadBook();
+  } catch {
+    console.error(`Could not read an active project from the backup. ${backupHint}`);
+    process.exit(1);
+  }
   const expected = Buffer.from(`Bearer ${token}`);
   inbox = createServer((request, response) => {
     if (request.headers.host !== `${desktopMcpHost}:${desktopMcpPort}` ||
@@ -57,7 +70,7 @@ if (token || origin) {
     inbox.listen(desktopMcpPort, desktopMcpHost, resolve);
   });
 }
-const handle = createMcpRequestHandler(() => snapshot ?? loadBook(), "Could not read the saved book. Check the backup path and Markdown format.", { proposalAccess });
+const handle = createMcpRequestHandler(() => snapshot ?? loadBook(), `Could not read the saved book. ${backupHint}`, { proposalAccess });
 
 try {
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
