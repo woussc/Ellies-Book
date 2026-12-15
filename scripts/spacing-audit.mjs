@@ -372,6 +372,7 @@ for(const engine of engines){
     const range=document.createRange();range.selectNodeContents(el);
     const boxes=[...range.getClientRects()].filter(r=>r.width>0),card=rr(el.closest('.folio-grid-node'));
     if(boxes.some(r=>Math.abs(r.top-boxes[0].top)>1)||boxes.some(r=>r.left<card.x+15||r.right>card.right-15))currencyIssues.push(text(el));
+    if(el.matches('.board-budget-metrics dd')&&boxes.some(r=>r.right>rr(el).right+1))currencyIssues.push('Budget metric crosses its column: '+text(el));
    }
    for(const el of document.querySelectorAll('.garden-node h2,.garden-node h3,.garden-node .money')){
     if(!visible(el))continue;
