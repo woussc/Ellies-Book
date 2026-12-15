@@ -833,7 +833,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     notify('Receipt scan added to this unsaved draft. Check duplicates, category and stage before saving.', 'info');
   }
 
-  const periodControls = (budget.created&&['home','spend','plan','settings','report'].includes(page)&&<PeriodSwitcher budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
+  const periodControls = (budget.created&&['home','plan','settings','report'].includes(page)&&<PeriodSwitcher compact={page === "plan"} budget={budget} onSettings={()=>go('settings')} onStart={()=>go('carryover')} onOpen={(id,dates)=>{
       if((editingId||draft.description.trim()||draft.amount||draft.notes.trim()||receiptDraft.ids.length||receiptDraft.assets.length||photoBusy||savingReceipt)&&!window.confirm('Switch periods and discard these unsaved edits?'))return false;
       try {const saved=setBudget(b=>openPeriod(b,id,dates));if(!saved)notify('This period is open on this page only. Download all books before leaving.','error');return true;}
       catch(error){notify(error instanceof Error?error.message:'Could not open this period.','error');return false;}
@@ -841,10 +841,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const header = (title: string, subtitle: string, action?: ReactNode) => (
     <><header className="page-heading">
       <div>
+        {(page === "plan" || page === "spend") && <p className="workspace-eyebrow">{subtitle}</p>}
         <h1 tabIndex={-1} ref={titleRef}>
           {title}
         </h1>
-        <p>{subtitle}</p>
+        {page !== "plan" && page !== "spend" && <p>{subtitle}</p>}
       </div>
       {action}
     </header>{page !== "plan" && page !== "spend" && periodControls}</>
@@ -1083,10 +1084,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 </>
               )}
               {page === "plan" && (
-                <>
+                <div className="workspace-content workspace-plan">
                   {header(
                     "Plan",
-                    `${budget.name} · ${periodLabel}`,
+                    budget.name,
+                    periodControls,
                   )}
                   <div className="plan-overview">
                     <section className="paper">
@@ -1094,7 +1096,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       <dl className="plan-budget-values"><div><dt>Approved</dt><dd className="money">{budget.budgetSet === false ? "Not set" : money(budget.total)}</dd></div><div><dt>{totals(budget).left < 0 ? "Over by" : "Room left"}</dt><dd className="money">{budget.budgetSet === false ? "Not set" : money(Math.abs(totals(budget).left))}</dd></div></dl>
                     </section>
                     <section className="paper">
-                      <div className="section-heading"><h2>Income streams</h2></div>
+                      <div className="section-heading"><h2>Income streams</h2><button className="outline-button plan-income-assist" type="button" onClick={() => setAgentInput({ prompt: "Create expected income entries and explanatory notes for this project’s income stream." })}>AI assist</button></div>
                       {budget.incomeEntries?.length ? budget.incomeEntries.map(entry => {
                         const rule = budget.repeatRules?.find(rule => rule.id === entry.repeatId);
                         return <button key={entry.id} type="button" className="plan-stream-row" onClick={() => setStreamEdit({ id: entry.id, value: entry.stream ?? "", error: "" })}>
@@ -1104,12 +1106,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     </section>
                     <section className="paper">
                       <div className="section-heading"><h2>Categories &amp; allocations</h2><button className="outline-button" onClick={() => setPlanEditor("allocations")}>Edit allocations</button></div>
-                      <p>{budget.categories.length} categories · <span className="money">{money(allocated)}</span> allocated</p>
+                      {budget.categories.length ? <dl className="plan-allocations">{budget.categories.map(category => <div key={category.id}><dt>{category.name}</dt><dd className="money">{money(category.amount)}</dd></div>)}</dl> : <p>No categories allocated.</p>}
                     </section>
                     <section className="paper">
-                      <div className="section-heading"><h2>Carry over / repeats</h2>{sourcePeriod && <button className="outline-button" onClick={() => go("carryover")}>Review carryover</button>}</div>
-                      {budget.repeatRules?.length ? <ul>{budget.repeatRules.map(rule => <li key={rule.id}>{rule.description} · {rule.frequency}</li>)}</ul> : <p>No repeating entries.</p>}
-                      {periodControls}
+                      <div className="section-heading"><h2>Carry over &amp; repeats</h2></div>
+                      {sourcePeriod ? <button type="button" className="plan-stream-row" onClick={() => go("carryover")}><span><strong>Carry over</strong><small>{origin ? "On for this period" : "Off for this period"}</small></span><span>Review carryover <span aria-hidden="true">›</span></span></button> : <div className="plan-info-row"><strong>Carry over</strong><small>{origin ? "On for this period" : "Off for this period"}</small></div>}
+                      <div className="plan-info-row"><strong>Repeats</strong>{budget.repeatRules?.length ? budget.repeatRules.map(rule => <small key={rule.id}>{rule.description} · {rule.frequency}</small>) : <small>No repeating entries</small>}</div>
                     </section>
                   </div>
                   {planEditor === "budget" && <WorkspaceSheet title="Edit budget" onClose={() => setPlanEditor(null)}><BudgetForm initialBudget={budget} onSave={details => create(details, "plan")}/></WorkspaceSheet>}
@@ -1358,17 +1360,20 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       </button>
                     </aside>
                   </div></WorkspaceSheet>}
-                </>
+                </div>
               )}
               {page === "spend" && (
-                <>
+                <div className="workspace-content workspace-entries">
+                  <IncomePage budget={budget} setBudget={setBudget} notify={notify} showBalance={entriesSegment === "Income"} hidden={entriesSegment === "Spent"} renderHeader={addIncome => <>
                   {header(
                     "Entries",
-                    `${budget.name} · ${periodLabel}`,
+                    budget.name,
+                    addIncome,
                   )}
                   <div role="group" aria-label="Entry type" className="workspace-segments">
                     {(["All", "Spent", "Income"] as const).map(segment => <button type="button" key={segment} aria-pressed={entriesSegment === segment} onClick={() => setEntriesSegment(segment)}>{segment}</button>)}
                   </div>
+                  </>}>
                   {toast&&<div ref={entryNotice} tabIndex={-1} className={`entries-notice entries-notice-${toast.kind}`} role={toast.kind==='error'?'alert':'status'}>{toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}<span>{toast.text}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><Icon name="close" size={16}/></button></div>}
                   {entriesSegment !== "Income" && <>
                   <StatementImportHistory book={book}/>
@@ -1638,11 +1643,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     </section>
                   </div>)}</AutoSort>
                   </>}
-                  <div hidden={entriesSegment === "Spent"}>
-                    <IncomePage budget={budget} setBudget={setBudget} notify={notify} showBalance={entriesSegment === "Income"} onAiAssist={() => setAgentInput({ prompt: "Create expected income entries and explanatory notes for this project’s income stream." })}/>
-                  </div>
-                  {periodControls}
-                </>
+                  </IncomePage>
+                </div>
               )}
               {page === "home" && checkInView === "quiet" && <QuietHoursPage settings={checkIns.settings} lastDelivery={checkIns.lastDelivery} onSave={checkIns.saveQuietHours} onBack={() => setCheckInView(null)}/>}
               {page === "home" && checkInView && checkInView !== "quiet" && <CheckInRecord alert={checkInView} budget={budget} onBack={() => setCheckInView(null)}/>}

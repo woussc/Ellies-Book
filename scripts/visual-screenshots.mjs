@@ -212,7 +212,7 @@ async function checkEntriesTimeline(page, viewport) {
   const before = await stored();
   const timeline = page.locator('.spending-timeline');
   await timeline.waitFor();
-  assert.equal(await page.getByLabel('Viewing period',{exact:true}).inputValue(),'2026-11','The example period picker and spending timeline must describe the same period');
+  assert.equal(await page.getByLabel('Viewing period',{exact:true}).count(),0,'Entries must not repeat the Plan period switcher');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),'Entries timeline must not create horizontal page overflow');
   await timeline.getByRole('button',{name:/Nov 1, 2026: 1 entry/}).click();
   assert.equal(await page.locator('.expense-row').count(),1,'Timeline day selection filters the accessible entry list');

@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { balanceProfile, displayDate, localDate, money, type Budget, type IncomeEntry } from './model.mjs';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { displayDate, incomeTotals, localDate, money, type Budget, type IncomeEntry } from './model.mjs';
 import { addIncome, advanceIncome, editIncome, removeIncome } from './income-model.mjs';
 import './income.css';
 
@@ -16,23 +16,17 @@ type Props = {
   budget: Budget;
   setBudget: (next: Budget) => boolean;
   notify: (text: string, kind?: 'success' | 'error' | 'info') => void;
-  onAiAssist: () => void;
+  renderHeader: (addIncome: ReactNode) => ReactNode;
+  children: ReactNode;
   showBalance?: boolean;
+  hidden?: boolean;
 };
 const initialDate = (budget: Budget) => budget.startDate && localDate() < budget.startDate ? budget.startDate : budget.endDate && localDate() > budget.endDate ? budget.endDate : localDate();
 const blankDraft = (budget: Budget): IncomeDraft => ({ source: '', stream: '', description: '', amount: '', status: 'received', date: initialDate(budget), notes: '' });
 const draftFrom = (entry: IncomeEntry): IncomeDraft => ({ source: entry.source ?? '', stream: entry.stream ?? '', description: entry.description, amount: String(entry.amount), status: entry.status, date: entry.date, notes: entry.notes ?? '' });
 const statusLabel = (status: IncomeEntry['status']) => status === 'received' ? 'Received' : 'Expected';
 
-function BalanceMetric({ label, value, hint, tone = '' }: { label: string; value: number | null; hint: string; tone?: string }) {
-  return <div className={`income-metric ${tone}${value !== null && value < 0 ? ' negative' : ''}`}>
-    <span>{label}</span>
-    <strong className="money">{value === null ? 'Not set' : money(value)}</strong>
-    <small>{hint}</small>
-  </div>;
-}
-
-export default function IncomePage({ budget, setBudget, notify, onAiAssist, showBalance = true }: Props) {
+export default function IncomePage({ budget, setBudget, notify, renderHeader, children, showBalance, hidden }: Props) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -40,7 +34,7 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist, show
   const form = useRef<HTMLFormElement>(null);
   const editNotesBaseline = useRef<string | null>(null);
   const entries = [...(budget.incomeEntries ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
-  const balance = balanceProfile(budget);
+  const income = incomeTotals(budget);
   const editing = entries.find(entry => entry.id === editingId);
   const formOpen = adding || !!editing;
 
@@ -120,51 +114,28 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist, show
     }
   }
 
-  return <div className="income-page">
-    {showBalance && <details className="income-balance">
-      <summary>Full balance profile</summary>
-      <p>Income, approved budget and expenditure stay separate so cash and permission to spend are not confused.</p>
-      <div className="income-metrics">
-        <BalanceMetric label="Received income" value={balance.receivedIncome} hint="Cash in" tone="received"/>
-        <BalanceMetric label="Expected income" value={balance.expectedIncome} hint="Not cash yet" tone="expected"/>
-        <BalanceMetric label="Approved budget" value={balance.approvedBudget} hint="Spending authority" tone="budget"/>
-        <BalanceMetric label="Allocated budget" value={balance.allocatedBudget} hint="Assigned to categories" tone="budget"/>
-        <BalanceMetric label="Paid expenditure" value={balance.paidSpend} hint="Money out" tone="paid"/>
-        <BalanceMetric label="Committed" value={balance.committedSpend} hint="Still to pay" tone="committed"/>
-        <BalanceMetric label="Planned" value={balance.plannedSpend} hint="Estimates only" tone="planned"/>
-        <BalanceMetric label="Cash position" value={balance.cashPosition} hint="Received − paid" tone="position"/>
-        <BalanceMetric label="Projected position" value={balance.projectedPosition} hint="Includes expected, committed and planned" tone="position"/>
-        <BalanceMetric label="Budget room" value={balance.budgetRoom} hint="Approved − paid − committed" tone="budget"/>
-      </div>
-      <p className="income-equation">Cash position = received income − paid expenditure. Projected position also subtracts committed and planned spending. Budget room remains approved budget − paid − committed.</p>
-    </details>}
+  return <>
+    {renderHeader(showBalance ? <button type="button" className="primary" onClick={openNew}>Add income</button> : undefined)}
+    {children}
+    <div hidden={hidden}><div className="income-page">
+    {showBalance && <dl className="income-summary" aria-label="Income totals">
+      <div><dt><span aria-hidden="true">✓</span> Received</dt><dd className="money">{money(income.received)}</dd></div>
+      <div><dt><span aria-hidden="true">◷</span> Expected</dt><dd className="money">{money(income.expected)}</dd></div>
+    </dl>}
 
     <div className={`income-workspace${formOpen ? ' editing' : ''}`}>
-      <section className="income-ledger" aria-labelledby="income-ledger-title">
-        <div className="income-ledger-head">
-          <div>
-            <h2 id="income-ledger-title">Income stream</h2>
-            <p>{entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} in this period.` : 'No income recorded yet.'}</p>
-          </div>
-          {showBalance && <div className="income-heading-actions"><button className="secondary" type="button" onClick={onAiAssist}>AI assist</button><button className="primary" type="button" onClick={openNew}>Add income</button></div>}
-        </div>
+      <section className="income-ledger" aria-label="Income entries">
         {entries.length ? <div className="income-list">
           {entries.map(entry => <article className="income-row" key={entry.id}>
-            <div className="income-row-main">
-              <div>
+            <div className="income-row-copy">
                 <h3>{entry.description}</h3>
                 <p>{[entry.source, entry.stream].filter(Boolean).join(' · ') || 'No source'} · <time dateTime={entry.date}>{displayDate(entry.date)}</time></p>
-              </div>
-              <strong className="money">{money(entry.amount)}</strong>
+              <div><span className={`income-status income-${entry.status}`}><span aria-hidden="true">{entry.status === "received" ? "✓" : "◷"}</span> {statusLabel(entry.status)}</span>
+              {entry.notes && <span className="income-note-flag">Note</span>}</div>
             </div>
-            <div className="income-row-foot">
-              <span className={`income-status income-${entry.status}`}><span aria-hidden="true">{entry.status === "received" ? "✓" : "◷"}</span> {statusLabel(entry.status)}</span>
-              {entry.notes && <span className="income-note-flag">Note</span>}
-              <div className="income-row-actions">
-                {entry.status === 'expected' && <button type="button" className="text-button" onClick={() => receive(entry)}>Mark received</button>}
-                <button type="button" className="text-button" onClick={() => openEdit(entry)}>Edit</button>
-              </div>
-            </div>
+            <strong className="money">{money(entry.amount)}</strong>
+            <button type="button" className="income-row-action" onClick={() => openEdit(entry)}>Edit<span className="sr-only"> {entry.description}</span></button>
+            {entry.status === 'expected' && <button type="button" className="income-row-action income-receive" onClick={() => receive(entry)}>Mark received</button>}
           </article>)}
         </div> : <div className="income-empty">
           <h3>Start with the money coming in.</h3>
@@ -206,5 +177,5 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist, show
         </div>
       </form>}
     </div>
-  </div>;
+  </div></div></>;
 }

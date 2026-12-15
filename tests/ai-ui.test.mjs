@@ -37,7 +37,6 @@ test("agentic input exposes provider setup, exact context, detailed review and e
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
   const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
   const setup = readFileSync(new URL("../app/book/library-pages.tsx", import.meta.url), "utf8");
-  const income = readFileSync(new URL("../app/book/income-page.tsx", import.meta.url), "utf8");
   const providerStore = readFileSync(new URL("../app/book/ai-provider-profiles.ts", import.meta.url), "utf8");
   for (const text of ["Create with AI", "Connected provider", "Connector proposals", "External MCP agents can store proposals here only", "Provider key", "Context scope", "See exactly what will be sent", "Generate proposal", "Proposal review", "Approve proposal", "Apply proposal", "Reject proposal", "AI cannot write, delete, mark paid or mark received directly", "Nothing was saved", "Token use"]) assert.ok(sheet.includes(text), text);
   for (const text of ["operationDetails", "Before", "After", "Receipt confidence", "agent-operation-details"]) assert.ok(sheet.includes(text), text);
@@ -48,6 +47,6 @@ test("agentic input exposes provider setup, exact context, detailed review and e
   assert.doesNotMatch(sheet, /applyApprovedAgentProposal\(budget, generated\.proposal\)[\s\S]{0,120}reviewAgentProposal/, "apply must not precede explicit approval");
   assert.match(board, /onClick=\{onConnect\}>Connect/);
   assert.ok(setup.includes("Generate board with AI"));
-  assert.ok(income.includes("AI assist"));
+  assert.match(app, /className="outline-button plan-income-assist"[^\n]*>AI assist/);
   assert.match(app, /<AgentInputSheet budget=\{budget\}/);
 });

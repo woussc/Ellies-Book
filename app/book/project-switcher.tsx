@@ -1,5 +1,13 @@
 import { useEffect, useRef } from "react";
 import type { Library } from "./library-model.mjs";
+import type { Budget } from "./model.mjs";
+
+const projectMonth = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+function projectDates(project: Budget) {
+  if (!project.startDate || !project.endDate) return project.period;
+  return projectMonth.formatRange(new Date(project.startDate + "T00:00:00Z"), new Date(project.endDate + "T00:00:00Z"));
+}
 
 export function WorkspaceSheet({ title, onClose, children, className = "" }: {
   title: string;
@@ -37,16 +45,22 @@ export default function ProjectSwitcher({ library, activeId, onClose, onSelect, 
   onExport: () => void;
 }) {
   const example = library.example;
+  function projectRow(project: Budget, selection = project.id) {
+    const current = activeId === project.id;
+    return <button key={selection} type="button" className="project-switch-item" aria-current={current ? "true" : undefined} onClick={() => onSelect(selection)}>
+      <span><strong>{project.name}</strong><small>{projectDates(project)}</small></span>
+      {current ? <span className="project-switch-current">✓ Current</span> : <span aria-hidden="true">›</span>}
+    </button>;
+  }
   return <WorkspaceSheet title="Switch book or project" onClose={onClose} className="project-switcher">
       {example && <section>
         <h3>Example book</h3>
-        <button type="button" className="project-switch-item outline-button" aria-current={activeId === example.id ? "true" : undefined} onClick={() => onSelect("example")}>{example.name}{activeId === example.id && <span>✓ Current</span>}</button>
+        {projectRow(example, "example")}
       </section>}
       {library.books.map(book => <section key={book.id}>
         <div className="project-switch-group"><h3>{book.name}</h3><button type="button" className="outline-button" onClick={() => onNew(book.id)}>New project</button></div>
-        {book.projects.map(project => <button key={project.id} type="button" className="project-switch-item outline-button" aria-current={activeId === project.id ? "true" : undefined} onClick={() => onSelect(project.id)}>{project.name}{activeId === project.id && <span>✓ Current</span>}</button>)}
+        {book.projects.map(project => projectRow(project))}
       </section>)}
-      <div className="project-switch-group"><button type="button" className="primary" onClick={() => onNew()}>New book</button><button type="button" className="outline-button" onClick={onExport}>Export</button></div>
-      <button type="button" className="text-button" onClick={onManage}>Manage books</button>
+      <div className="project-switch-footer"><button type="button" className="primary" onClick={() => onNew()}>New book</button><button type="button" className="outline-button" onClick={onExport}>Export</button><button type="button" className="text-button" onClick={onManage}>Manage books</button></div>
   </WorkspaceSheet>;
 }

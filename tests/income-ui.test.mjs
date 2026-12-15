@@ -11,7 +11,7 @@ test('Entries contains Income and Quick Add sits between Entries and Plan on mob
  assert.match(app,/\{ id: "activity", label: "Activity"/);
  assert.match(app,/<nav className="mobile-nav"[^>]*>\s*\{pages\.slice\(0, 2\)\.map\(phoneNav\)\}\s*\{launchSpend\(true\)[^}]*\}\s*\{pages\.slice\(2\)\.map\(phoneNav\)\}/);
  assert.match(app,/\["All", "Spent", "Income"\]/);
- assert.match(app,/<div hidden=\{entriesSegment === "Spent"\}>\s*<IncomePage/);
+ assert.match(app,/<IncomePage[^\n]*hidden=\{entriesSegment === "Spent"\}/);
  assert.doesNotMatch(app,/go\(['"]statement['"]\)/);
  assert.match(app,/quick-add-mobile/);
  assert.match(app,/Income and balance/);
@@ -49,7 +49,10 @@ test('Workspace headings keep the saved period label for undated projects',()=>{
  assert.match(app,/const periodLabel = budget\.startDate \? budgetMonth\(budget\) : budget\.period/);
  assert.match(app,/const shortPeriodLabel = budget\.startDate[\s\S]*?: budget\.period/);
  assert.match(app,/period=\{periodLabel\} shortPeriod=\{shortPeriodLabel\}/);
- assert.equal(app.match(/\$\{budget\.name\} · \$\{periodLabel\}/g)?.length,3);
+ assert.match(app,/\$\{budget\.name\} · \$\{periodLabel\} · USD/);
+ assert.match(app,/<PeriodSwitcher compact=\{page === "plan"\}/);
+ assert.match(app,/"Plan",\s*budget\.name,\s*periodControls,/);
+ assert.doesNotMatch(app,/\['home','spend','plan'/);
 });
 
 test('Staging Quick Add capture releases its receipt before another capture can start',()=>{
@@ -59,13 +62,16 @@ test('Staging Quick Add capture releases its receipt before another capture can 
 
 test('The project switcher selects the example with the library key',()=>{
  const switcher=read('app/book/project-switcher.tsx');
- assert.match(switcher,/onClick=\{\(\) => onSelect\("example"\)\}>\{example\.name\}/);
+ assert.match(switcher,/projectRow\(example, "example"\)/);
+ assert.match(switcher,/onClick=\{\(\) => onSelect\(selection\)\}/);
+ assert.match(switcher,/<small>\{projectDates\(project\)\}<\/small>/);
 });
 
 test('Entry segment controls filter views without resetting the spend or unmounting the income draft',()=>{
  const app=read('app/book/budget-app.tsx');
  assert.match(app,/aria-pressed=\{entriesSegment === segment\} onClick=\{\(\) => setEntriesSegment\(segment\)\}/);
- assert.match(app,/<div hidden=\{entriesSegment === "Spent"\}>\s*<IncomePage/);
+ assert.match(app,/<IncomePage[^\n]*hidden=\{entriesSegment === "Spent"\}/);
+ assert.match(read('app/book/income-page.tsx'),/<div hidden=\{hidden\}>/);
 });
 
 test('Statement destination guidance points to the Board project switcher',()=>{
@@ -75,12 +81,14 @@ test('Statement destination guidance points to the Board project switcher',()=>{
  assert.doesNotMatch(statement,/open it in Books first/);
 });
 
-test('income page renders balance semantics and explicit audited actions',()=>{
+test('Entries summarizes income, while the report retains cash position and projection',()=>{
  const page=read('app/book/income-page.tsx');
- for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Full balance profile','Received income','Expected income','Approved budget','Allocated budget','Paid expenditure','Cash position','Projected position','Budget room','Income stream','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);
- assert.match(page,/Cash position = received income − paid expenditure/);
- assert.match(page,/value: number \| null/);
- assert.match(page,/value === null \? 'Not set' : money\(value\)/);
+ for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);
+ assert.match(page,/className="income-summary"[\s\S]*money\(income\.received\)[\s\S]*money\(income\.expected\)/);
+ assert.doesNotMatch(page,/Full balance profile|AI assist/);
+ const app=read('app/book/budget-app.tsx');
+ assert.match(app,/Cash position[\s\S]*balance\.cashPosition/);
+ assert.match(app,/Projected position[\s\S]*balance\.projectedPosition/);
  assert.match(page,/setDraft\(current => \(\{ \.\.\.current, status: 'received' \}\)\)/);
  assert.doesNotMatch(page,/editExpense|advanceExpense|removeExpense/);
 });
