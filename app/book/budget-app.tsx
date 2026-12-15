@@ -353,7 +353,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   async function stageCapture(input: DraftInput, assets: LocalReceipt[] = [], showQueue = true) {
     await book.captureDraft(input, assets, budget.id, periodId(budget));
     refreshDrafts(value => value + 1);
-    if (showQueue) setCapture("queue");
+    if (showQueue) {
+      setCaptureReceipt(undefined);
+      setCapture("queue");
+    }
   }
   const [desktopMcpToken, setDesktopMcpToken] = useState("");
   const [desktopMcpMessage, setDesktopMcpMessage] = useState("");
