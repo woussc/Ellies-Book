@@ -26,6 +26,7 @@ try {
   for (const [width, height, count] of [[390, 844, 10], [1440, 900, 1]]) {
     const context = await browser.newContext({ viewport: { width, height }, permissions: ["clipboard-read", "clipboard-write"] });
     const page = await context.newPage();
+    await page.clock.setFixedTime(new Date("2026-11-29T12:00:00Z"));
     await page.addInitScript(({ key, fixture }) => localStorage.setItem(key, fixture), { key, fixture });
     await page.goto(base);
     const button = name => page.getByRole("button", { name, exact: true });
@@ -59,7 +60,7 @@ try {
           name: "create_board_proposal",
           arguments: { model: "Fixed MCP model", operations: [{
             type: "createPlannedExpense", description, amount: 27 + index, date: "2026-11-29",
-            categoryId: index ? "category-1" : "category-0",
+            categoryId: index ? "category-1" : "category-2",
           }] },
         });
         assert.equal(result.structuredContent.stored, true);

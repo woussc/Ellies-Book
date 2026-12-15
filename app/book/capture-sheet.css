@@ -90,7 +90,7 @@
   .capture-panel .capture-panes > section { padding-top:0; }
   .capture-panel .capture-side { background:none; }
   .folio-board .folio-project-heading:has(.board-capture-actions) { grid-template-columns:minmax(0,1fr); gap:8px; margin-bottom:16px; }
-  .folio-board .folio-project-heading:has(.board-capture-actions) .board-capture-actions { justify-content:flex-start; }
+  .folio-board .folio-project-heading:has(.board-capture-actions) .board-capture-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); justify-self:stretch; }
   .capture-panes,.capture-review-grid { grid-template-columns:minmax(0,1fr); }
   .capture-head,.capture-panes > * { padding:16px; }
   .capture-head { gap:8px; }

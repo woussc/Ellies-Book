@@ -47,6 +47,9 @@ import AgentInputSheet from "./agent-input-sheet";
 import { CaptureGlyph, CaptureSheet, ToCheck } from "./capture-sheet";
 import PayPartSheet from "./pay-part-sheet";
 import { listDrafts, listProjectDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
+import { CheckInRecord, CheckInsCard, QuietHoursPage } from "./check-ins";
+import type { CheckInAlert } from "./check-in-model.mjs";
+import { useCheckIns } from "./use-check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
 import ProjectGarden, {Stage} from "./project-garden";
@@ -258,6 +261,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const [addingEntry, setAddingEntry] = useState(false);
   const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null } | null>(null);
   const [capture, setCapture] = useState<"choose" | "receipt" | "paste" | "statement" | "agent" | "queue" | null>(null);
+  const [checkInView, setCheckInView] = useState<"quiet" | Exclude<CheckInAlert, { kind: "month-close" }> | null>(null);
+  const [monthCloseError, setMonthCloseError] = useState("");
+  const [monthCloseTarget, setMonthCloseTarget] = useState<string | null>(null);
   const [payment, setPayment] = useState<{entry: Expense; projectId: string; period: string} | null>(null);
   const [paymentUndo, setPaymentUndo] = useState<{id: string; projectId: string; period: string; amount: number; remaining: number} | null>(null);
   const [undoingPayment, setUndoingPayment] = useState(false);
@@ -294,10 +300,42 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const queue = useMemo(() => {
     if (!budget.created || status === "loading" || typeof window === "undefined") return { count: 0, review: null, error: "", drafts: [] };
     try {
-      const drafts = listDrafts(localStorage, library);
-      return { count: drafts.length, review: capture === "queue" ? reviewDrafts(library, localStorage, drafts.map(draft=>draft.id)) : null, error: "", drafts };
+      const options = { includeMonthClose: true } as const;
+      const drafts = listDrafts(localStorage, library, options);
+      return { count: drafts.length, review: capture === "queue" ? reviewDrafts(library, localStorage, drafts.map(draft=>draft.id), options) : null,
+        error: "", drafts: drafts.filter(draft => draft.kind !== "month-close"), monthClose: drafts.filter(draft => draft.kind === "month-close") };
     } catch (problem) { return { count: 0, review: null, error: problem instanceof Error ? problem.message : "Could not open To check.", drafts: [] }; }
   }, [budget.created, capture, status, library, draftRevision]);
+  const checkIns = useCheckIns(budget, queue.monthClose, budget.created && status === "saved");
+  const stageMonthClose = book.stageMonthClose;
+  useEffect(() => {
+    if (!budget.created || budget.sample || status !== "saved") return;
+    let active = true, running = false;
+    async function stage() {
+      const now = new Date();
+      if (running) return;
+      running = true;
+      try {
+        const added = await stageMonthClose(budget.id, periodId(budget), now);
+        if (active) {
+          setMonthCloseError("");
+          if (added.length) refreshDrafts(value => value + 1);
+        }
+      } catch {
+        if (active) setMonthCloseError("Fenu couldn’t add the month-close summary to To check.");
+      } finally { running = false; }
+    }
+    const timer = setInterval(stage, 60_000);
+    window.addEventListener("focus", stage);
+    void stage();
+    return () => { active = false; clearInterval(timer); window.removeEventListener("focus", stage); };
+  }, [budget, status, stageMonthClose, queue.monthClose?.length]);
+  function openCheckIn(view: "quiet" | CheckInAlert) {
+    setMonthCloseTarget(view !== "quiet" && view.kind === "month-close" ? view.target.recordId : null);
+    setCapture(view !== "quiet" && view.kind === "month-close" ? "queue" : null);
+    setCheckInView(view === "quiet" || view.kind !== "month-close" ? view : null);
+    window.scrollTo(0, 0);
+  }
   async function stageCapture(input: DraftInput, assets: LocalReceipt[] = [], showQueue = true) {
     await book.captureDraft(input, assets, budget.id, periodId(budget));
     refreshDrafts(value => value + 1);
@@ -330,6 +368,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }, [desktopMcpToken, projectId, projectPeriod]);
   const [spendPulse, setSpendPulse] = useState<SpendPulse>(null);
   const [spendUndo, setSpendUndo] = useState<{ id: string; left: number; budgetSet: boolean } | null>(null);
+  const quickAddNotice = useRef<HTMLDivElement>(null);
   const launchQuietUntil = useRef(0);
   const boardScroll = useRef(0);
   const goRef = useRef<(next: Page) => void>(() => {});
@@ -359,7 +398,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       notify(problem instanceof Error ? problem.message : "Could not undo this payment.", "error");
     } finally { setUndoingPayment(false); }
   }
-  const navigationPage=(page==='carryover'||page==='connect')?'home':page==='statement'?'spend':page==='report'?'books':page;
+  const checkInDestination = page === "home" && checkInView;
+  const navigationPage=(page==='carryover'||page==='connect')?'home':page==='statement'||(checkInDestination && checkInDestination !== "quiet" && checkInDestination.kind === "bill")?'spend':page==='report'?'books':page;
   async function download(content: string, name: string, type = "text/markdown") {
     try {
       await saveFile(content, name, type);
@@ -447,6 +487,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     const id = setTimeout(() => setSpendPulse(null), 4500);
     return () => clearTimeout(id);
   }, [spendPulse]);
+  useEffect(() => {
+    if (spendUndo && quickAddNotice.current && quickAddNotice.current.getBoundingClientRect().top < 80) {
+      quickAddNotice.current.scrollIntoView({ block: "start" });
+    }
+  }, [spendUndo]);
   function change(next: Budget, action: string) {
     return setBudget({
       ...next,
@@ -455,6 +500,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }
   function go(next: Page, showMembers: string | null = null) {
     setCapture(null);
+    setCheckInView(null);
     setPayment(null);
     if (next !== "spend" && editingId) closeExpense(false);
     if (next !== "spend" && next !== "statement") setAddingEntry(false);
@@ -486,7 +532,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     function openBoard(event: Event) {
       const id = (event as CustomEvent<string>).detail;
       const forward = () => setTimeout(() => window.dispatchEvent(new CustomEvent("fenu:open-card", { detail: id })), 0);
-      if (page === "home") {
+      if (page === "home" && !checkInView) {
         forward();
         return;
       }
@@ -499,7 +545,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     }
     window.addEventListener("fenu:open-board", openBoard);
     return () => window.removeEventListener("fenu:open-board", openBoard);
-  }, [page, editingId]);
+  }, [page, editingId, checkInView]);
   useEffect(() => {
     function openAiConnector() {
       if (editingId && !window.confirm("Open Connect and discard these unsaved edits?")) return;
@@ -822,7 +868,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   );
   return (
     <SpendPulseProvider pulse={spendPulse}>
-    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}`} inert={status === "loading" ? true : undefined}>
+    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose?.length) ? " check-in-page" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -849,6 +895,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       <div className="main-column">
         {status === "loading" && <p role="status" className="opening-book">Opening book…</p>}
         <main id="main" tabIndex={-1}>
+          {page !== "start" && notification}
+          <div className="quick-add-announce" ref={quickAddNotice} aria-live="polite" aria-atomic="true">
+            {spendUndo && <QuickAddSnackbar key={spendUndo.id} left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
+          </div>
           {paymentHere && <PayPartSheet budget={budget} entry={paymentHere.entry} onClose={() => setPayment(null)} onSave={async review => {
             await book.savePartPayment(review);
             setPaymentUndo({id: review.id, projectId: review.projectId, period: review.period, amount: review.amount, remaining: review.remaining});
@@ -1180,6 +1230,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                               : "Your plan is not saved. Download a book backup before leaving.",
                             saved ? "success" : "error",
                           );
+                          boardScroll.current = 0;
                           go("home");
                         }}
                       >
@@ -1514,7 +1565,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                   </div>)}</AutoSort>
                 </>
               )}
-              {activeCapture === "queue" && <ToCheck budget={budget} bookName={bookName} actor={budget.profile === "Just me" ? "you" : library.profile.name || "you"} review={queue.review} loadingError={queue.error} onClose={() => setCapture(null)} onApprove={async ids => {
+              {page === "home" && checkInView === "quiet" && <QuietHoursPage settings={checkIns.settings} lastDelivery={checkIns.lastDelivery} onSave={checkIns.saveQuietHours} onBack={() => setCheckInView(null)}/>}
+              {page === "home" && checkInView && checkInView !== "quiet" && <CheckInRecord alert={checkInView} budget={budget} onBack={() => setCheckInView(null)}/>}
+              {activeCapture === "queue" && <ToCheck budget={budget} bookName={bookName} actor={budget.profile === "Just me" ? "you" : library.profile.name || "you"} review={queue.review} monthCloseTarget={monthCloseTarget} loadingError={queue.error} onClose={() => {setCapture(null); setMonthCloseTarget(null);}} onCategory={(draft, category) => openCheckIn({
+                ...category, id: draft.id, kind: "category", target: { projectId: draft.projectId, period: draft.period, kind: "category", recordId: category.categoryId },
+              })} onApprove={async ids => {
                 if (!queue.review) throw new Error("Review the drafts before approving.");
                 await book.approveCapture(queue.review, ids);
               }} onClassify={async (draft, categoryId) => { await book.classifyCapture(draft, categoryId); refreshDrafts(value => value + 1); }}
@@ -1528,11 +1583,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
               {activeCapture === "statement" && <StatementImport key={budget.id + periodId(budget)} book={book} onClose={() => setCapture("choose")} onStage={request => stageCapture({ kind: "statement", request })}/>}
               {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} onSource={setCapture} onStage={stageCapture} onClose={() => setCapture(null)} onQuickAdd={() => {setCapture(null); openQuickAdd();}}/>}
               {budget.created && (
-                <section className="capture-board" hidden={page !== "home" || activeCapture === "queue" || activeCapture === "statement"}>
+                <section className="capture-board" hidden={page !== "home" || !!checkInView || activeCapture === "queue" || activeCapture === "statement"}>
                   <ProjectGarden
                     drafts={queue.drafts}
                     onCheck={() => {setCapture("queue");window.scrollTo(0,0);}}
                     captureActions={<div className="board-capture-actions"><button type="button" className="outline-button" onClick={() => setCapture("choose")}><CaptureGlyph name="plus"/>Capture</button><button type="button" className="primary" onClick={() => setCapture("queue")}><CaptureGlyph name="check"/>To check <span>{queue.count}</span></button></div>}
+                    checkIns={<CheckInsCard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
                     periodControls={page==='home'?periodControls:null}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
@@ -1763,9 +1819,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           onPlan={() => { setQuickAdd(null); go("plan"); }}
         />
       )}
-      <div className="quick-add-announce" aria-live="polite" aria-atomic="true">
-        {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
-      </div>
       {activeCapture === "agent" && <AgentInputSheet budget={budget} onConnect={() => go("connect")} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
       {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onConnect={() => { setAgentInput(null); go("connect"); }} onStage={async proposal => {
         await book.captureDraft({kind:"agent",proposal}, [], budget.id, periodId(budget));
@@ -1774,7 +1827,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         go("home");
         setCapture("queue");
       }}/>}
-      {page !== "start" && notification}
     </div>
     </SpendPulseProvider>
   );

@@ -49,7 +49,7 @@ jobs:
         run: pnpm run typecheck
 
       - name: Domain and repo-contract gate (dependency-free)
-        run: node --test tests/repo-contracts.test.mjs tests/budget-domain.test.mjs tests/book-model.test.mjs tests/agent-native-model.test.mjs tests/board-model.test.mjs tests/canvas-model.test.mjs tests/library-model.test.mjs tests/markdown-render.test.mjs tests/project-garden.test.mjs tests/ai-portal.test.mjs tests/ai-connector.test.mjs tests/ai-share.test.mjs tests/ai-ui.test.mjs tests/repeat-model.test.mjs tests/carryover-model.test.mjs tests/entry-date.test.mjs tests/folio.test.mjs tests/folio-drag.test.mjs
+        run: node --test tests/repo-contracts.test.mjs tests/budget-domain.test.mjs tests/book-model.test.mjs tests/agent-native-model.test.mjs tests/board-model.test.mjs tests/canvas-model.test.mjs tests/library-model.test.mjs tests/markdown-render.test.mjs tests/project-garden.test.mjs tests/ai-portal.test.mjs tests/ai-connector.test.mjs tests/ai-share.test.mjs tests/ai-ui.test.mjs tests/repeat-model.test.mjs tests/carryover-model.test.mjs tests/entry-date.test.mjs tests/folio.test.mjs tests/folio-drag.test.mjs tests/quick-add.test.mjs
 
       - name: Build (vinext / Vite production build)
         run: pnpm run build
@@ -149,6 +149,7 @@ jobs:
           cat artifacts/spacing-webkit.log
           node scripts/visual-screenshots.mjs || CAPTURE_FAILED=1
           MCP_EVIDENCE_OUT=artifacts/mcp node scripts/stage1-mcp-browser.mjs || CAPTURE_FAILED=1
+          STAGE1_UI_OUT=artifacts/stage1 node scripts/stage1-ui-audit.mjs || CAPTURE_FAILED=1
           # Always stop the server.
           kill "$SERVER_PID" 2>/dev/null || true
           if [ "$CAPTURE_FAILED" != "0" ]; then
