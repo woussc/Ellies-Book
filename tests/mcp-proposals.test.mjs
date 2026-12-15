@@ -36,6 +36,28 @@ test('read scope hides proposal tools and stdio-style proposal access is explici
  assert.equal(JSON.parse(proposalHandler(JSON.stringify(request(2)))).result.tools.some(tool=>tool.name==='create_board_proposal'),true);
  assert.match(JSON.parse(proposalHandler(JSON.stringify(request(3)))).result.tools.find(tool=>tool.name==='create_board_proposal').description,/never writes/i);
 });
+test('MCP request storage isolates proposals even for the same project ID',()=>{
+ const first=storage(),second=storage(),book=exampleBudget(),before=structuredClone(book);
+ const handle=createMcpRequestHandler(()=>book,undefined,{proposalAccess:true,storage:first.storage});
+ const call=(id,name,args={})=>({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}});
+ const batch=[
+  call(1,'create_board_proposal',{operations:validOperations}),
+  call(2,'list_proposals'),
+ ];
+ const [created,listed]=JSON.parse(handle(JSON.stringify(batch),{storage:second.storage}));
+ assert.equal(created.result.structuredContent.stored,true);
+ assert.equal(created.result.structuredContent.applied,false);
+ assert.equal(listed.result.structuredContent.proposals[0].id,created.result.structuredContent.proposal.id);
+ assert.deepEqual(JSON.parse(handle(JSON.stringify(call(3,'list_proposals')))).result.structuredContent.proposals,[]);
+ const denied=JSON.parse(handle(JSON.stringify(batch[0]),{proposalAccess:false,storage:first.storage}));
+ assert.equal(denied.error.code,-32602);
+ assert.equal(first.map.size,0);
+ const other=JSON.parse(handle(JSON.stringify(call(4,'create_board_proposal',{operations:validOperations,agent:'default-store'}))));
+ assert.equal(other.result.structuredContent.stored,true);
+ assert.equal(first.map.size,1);
+ assert.equal(JSON.parse(handle(JSON.stringify(call(5,'list_proposals')),{storage:second.storage})).result.structuredContent.proposals.length,1);
+ assert.deepEqual(book,before);
+});
 test('proposal validation rejects direct paid writes oversized operations and secrets before storage',()=>{
  const store=storage(),mcp=adapter(store);
  for(const operations of [

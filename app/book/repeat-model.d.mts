@@ -5,6 +5,7 @@ export type BudgetPeriod=Pick<Budget,'period'|'startDate'|'endDate'|'total'|'cat
 export type RepeatOptions={frequency:RepeatFrequency|'none';startDate?:string;endDate?:string;scope?:'this'|'future'};
 export function validRepeatDate(value:unknown):boolean;
 export function periodRange(month:string):{startDate:string;endDate:string};
+export function periodDateBounds(budget:Pick<Budget,'period'|'startDate'|'endDate'>):{startDate:string;endDate:string}|null;
 export function periodId(budget:Pick<Budget,'period'|'periodId'>):string;
 export function nextPeriodId(budget:Budget):string;
 export function freshPeriod(budget:Budget,id:string):BudgetPeriod;

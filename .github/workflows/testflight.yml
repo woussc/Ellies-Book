@@ -49,9 +49,10 @@ jobs:
           IOS_DISTRIBUTION_CERT_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERT_PASSWORD }}
           IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_APP_PROFILE_BASE64 }}
           IOS_WIDGET_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROFILE_BASE64 }}
+          IOS_SHARE_PROFILE_BASE64: ${{ secrets.IOS_SHARE_PROFILE_BASE64 }}
         run: |
           set -euo pipefail
-          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY_BASE64 IOS_DISTRIBUTION_CERT_BASE64 IOS_DISTRIBUTION_CERT_PASSWORD IOS_APP_PROFILE_BASE64 IOS_WIDGET_PROFILE_BASE64; do
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY_BASE64 IOS_DISTRIBUTION_CERT_BASE64 IOS_DISTRIBUTION_CERT_PASSWORD IOS_APP_PROFILE_BASE64 IOS_WIDGET_PROFILE_BASE64 IOS_SHARE_PROFILE_BASE64; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Missing required TestFlight secret: $name"
               exit 1
@@ -72,6 +73,7 @@ jobs:
           printf %s "$IOS_DISTRIBUTION_CERT_BASE64" | base64 -D > "$signing/certificate.p12"
           printf %s "$IOS_APP_PROFILE_BASE64" | base64 -D > "$signing/app.mobileprovision"
           printf %s "$IOS_WIDGET_PROFILE_BASE64" | base64 -D > "$signing/widget.mobileprovision"
+          printf %s "$IOS_SHARE_PROFILE_BASE64" | base64 -D > "$signing/share.mobileprovision"
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
@@ -81,7 +83,7 @@ jobs:
 
           export SIGNING_DIR="$signing"
           mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-          for target in app widget; do
+          for target in app widget share; do
             security cms -D -i "$signing/$target.mobileprovision" -o "$signing/$target.plist"
           done
           python3 - <<'PY'
@@ -94,7 +96,11 @@ jobs:
           team = os.environ["APPLE_TEAM_ID"]
           install = Path.home() / "Library/Developer/Xcode/UserData/Provisioning Profiles"
           profiles = {}
-          for target, bundle in (("app", "com.woussc.elliesbook"), ("widget", "com.woussc.elliesbook.widgets")):
+          for target, bundle in (
+              ("app", "com.woussc.elliesbook"),
+              ("widget", "com.woussc.elliesbook.widgets"),
+              ("share", "com.woussc.elliesbook.share"),
+          ):
               profile = plistlib.loads((signing / f"{target}.plist").read_bytes())
               entitlements = profile["Entitlements"]
               if (
@@ -129,6 +135,7 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath "$signing/Fenu.xcarchive" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             FENU_APP_PROFILE="$(<"$signing/app.uuid")" FENU_WIDGET_PROFILE="$(<"$signing/widget.uuid")" \
+            FENU_SHARE_PROFILE="$(<"$signing/share.uuid")" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
           xcodebuild -exportArchive -archivePath "$signing/Fenu.xcarchive" \
             -exportPath "$signing/export" -exportOptionsPlist "$signing/ExportOptions.plist" \

@@ -6,7 +6,7 @@ import { usableCardColor } from "../app/book/signal-model.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-test("TestFlight is a manual signed release with a profile and matching build number for both targets", () => {
+test("TestFlight is a manual signed release with a profile and matching build number for all three targets", () => {
   const workflow = fs.readFileSync(path.join(ROOT, ".github/workflows/testflight.yml"), "utf8");
   const project = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
   assert.match(workflow, /^on:\n {2}workflow_dispatch:/m);
@@ -14,13 +14,16 @@ test("TestFlight is a manual signed release with a profile and matching build nu
   assert.match(workflow, /xcodebuild archive[\s\S]+xcodebuild -exportArchive/);
   assert.match(workflow, /"destination": "upload"/);
   assert.match(workflow, /CURRENT_PROJECT_VERSION="\$BUILD_NUMBER"/);
-  for (const target of ["APP", "WIDGET"]) {
+  for (const [target, suffix] of [["APP", ""], ["WIDGET", ".widgets"], ["SHARE", ".share"]]) {
+    const key = target.toLowerCase();
     assert.ok(workflow.includes(`secrets.IOS_${target}_PROFILE_BASE64`));
+    assert.ok(workflow.includes(`("${key}", "com.woussc.elliesbook${suffix}")`));
+    assert.ok(workflow.includes(`FENU_${target}_PROFILE="$(<"$signing/${key}.uuid")"`));
     assert.ok(project.includes(`PROVISIONING_PROFILE_SPECIFIER = "$(FENU_${target}_PROFILE)"`));
   }
-  for (const target of ["App", "FenuWidgets"]) {
+  for (const target of ["App", "FenuWidgets", "FenuShare"]) {
     const plist = fs.readFileSync(path.join(ROOT, "ios/App", target, "Info.plist"), "utf8");
-    assert.match(plist, /<key>CFBundleVersion<\/key>\s+<string>\$\(CURRENT_PROJECT_VERSION\)<\/string>/);
+    assert.match(plist, /<key>CFBundleVersion<\/key>\s*<string>\$\(CURRENT_PROJECT_VERSION\)<\/string>/);
   }
 });
 
@@ -148,6 +151,76 @@ test("native iOS capabilities are declared consistently", () => {
   }
 });
 
+
+test("the native Share extension advertises and accepts standard and Mail-specific email", () => {
+  const plist = fs.readFileSync(path.join(ROOT, "ios/App/FenuShare/Info.plist"), "utf8");
+  const share = fs.readFileSync(path.join(ROOT, "ios/App/FenuShare/ShareViewController.swift"), "utf8");
+  for (const type of ["public.email-message", "com.apple.mail.email"]) {
+    assert.ok(plist.includes(`UTI-CONFORMS-TO "${type}"`));
+    assert.ok(share.includes(`("${type}", "email")`));
+  }
+});
+
+test("saved shortcut category IDs resolve against the current period within the original project", () => {
+  const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
+  assert.ok(intents.includes('fenuCategoryKey([snapshot.bookId ?? "", category.id])'));
+  assert.match(intents, /func entities\(for identifiers:[\s\S]*?Self\.matches\(id, category: \$0, in: snapshot\)/);
+  assert.match(intents, /func matches\(_ id:[\s\S]*?id\.hasPrefix\(project\), id\.hasSuffix\(suffix\)/);
+  assert.match(intents, /FenuShortcutCategoryQuery\.matches\(categoryKey, category: \$0, in: snapshot\)/);
+});
+
+test("shortcut category name lookup trims both names before case-insensitive matching", () => {
+  const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
+  assert.match(intents, /func entities\(matching string:[\s\S]*?string\.trimmingCharacters\(in: \.whitespacesAndNewlines\)[\s\S]*?\$0\.name\.trimmingCharacters\(in: \.whitespacesAndNewlines\)\.caseInsensitiveCompare\(query\) == \.orderedSame/);
+});
+
+test("Room left can run without a category and uses native text options for category picks", () => {
+  const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
+  const roomLeft = intents.split("struct FenuRoomLeftIntent: AppIntent {")[1].split("struct FenuLogSpendIntent")[0];
+  assert.match(intents, /struct FenuRoomLeftCategoryOptions: DynamicOptionsProvider\s*\{\s*func results\(\) async throws -> IntentItemCollection<String>/);
+  assert.match(roomLeft, /optionsProvider: FenuRoomLeftCategoryOptions\(\)\)\s*var category: String\?/);
+  assert.match(roomLeft, /else \{\s*name = "the whole budget"\s*left = snapshot\.budgetSet \? snapshot\.remaining : nil/);
+});
+
+test("Room left donates both general and snapshot-backed category phrases", () => {
+  const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
+  assert.ok(intents.includes('AppShortcut(intent: FenuRoomLeftIntent(), phrases: ["How much room is left in \\(.applicationName)"'));
+  assert.ok(intents.includes('AppShortcut(intent: FenuCategoryRoomLeftIntent(), phrases: ["How much room left in \\(\\.$category) in \\(.applicationName)"'));
+  assert.match(intents, /struct FenuShortcutCategory: AppEntity[\s\S]*?static let defaultQuery = FenuShortcutCategoryQuery\(\)/);
+  assert.match(intents, /struct FenuShortcutCategoryQuery: EntityStringQuery[\s\S]*?FenuWidgetSnapshot\.stored\(\)/);
+});
+
+test("widget timelines combine the snapshot count with pending drafts for its project and period", () => {
+  const store = fs.readFileSync(path.join(ROOT, "ios/App/Shared/FenuIncomingDraft.swift"), "utf8");
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  const count = store.split("static func pendingCount")[1].split("static func source")[0];
+  assert.match(count, /index\.pathExtension == "pending"[\s\S]*?Data\(contentsOf: index\)[\s\S]*?entry\.projectId == projectId, entry\.period == period/);
+  assert.doesNotMatch(count, /pending\(\)|Data\(contentsOf: payload\)/);
+  assert.match(store, /func enqueue[\s\S]*?WidgetCenter\.shared\.reloadTimelines\(ofKind: "FenuStageTwoWidget"\)\s*WidgetCenter\.shared\.reloadTimelines\(ofKind: "FenuCaptureAccessory"\)/);
+  assert.match(widgets, /let incoming = try\? FenuIntakeStore\.pendingCount\(projectId: projectId, period: period\) \{\s*snapshot\?\.toCheckCount = count \+ incoming/);
+});
+
+test("native draft index is readable after first unlock without relaxing payload protection", () => {
+  const store = fs.readFileSync(path.join(ROOT, "ios/App/Shared/FenuIncomingDraft.swift"), "utf8");
+  assert.match(store, /encode\(entry\)\.write\(to: index, options: \[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]\)/);
+  assert.match(store, /encode\(draft\)\.write\(to: pending, options: \[\.atomic, \.completeFileProtection\]\)/);
+  assert.match(store, /attachment\.write\(to: original, options: \[\.atomic, \.completeFileProtection\]\)/);
+  assert.match(store, /func acknowledge[\s\S]*?try remove\(payload\)\s*try remove\(payload\.deletingPathExtension\(\)\.appendingPathExtension\("pending"\)\)/);
+});
+
+test("Stage 2 widgets bundle the Fenu fonts and mark and support all four approved sizes", () => {
+  const project = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
+  const plist = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/Info.plist"), "utf8");
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  const resources = project.split("F1000000000000000000000F /* Resources */ = {")[1].split("runOnlyForDeploymentPostprocessing")[0];
+  assert.match(plist, /<key>UIAppFonts<\/key>\s*<array>\s*<string>manrope-variable\.ttf<\/string>\s*<string>plex-mono-500\.ttf<\/string>/);
+  for (const filename of ["manrope-variable.ttf", "plex-mono-500.ttf", "Widget Assets.xcassets"]) {
+    assert.ok(resources.includes(`${filename} in Resources`));
+  }
+  assert.match(widgets, /Image\("FenuWidgetMark"\)/);
+  assert.match(widgets, /\.supportedFamilies\(\[\.systemSmall, \.systemMedium\]\)/);
+  assert.match(widgets, /\.supportedFamilies\(\[\.accessoryRectangular, \.accessoryCircular\]\)/);
+});
 
 test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
   const css = fs.readFileSync(path.join(ROOT, "app/book/apple-system.css"), "utf8");

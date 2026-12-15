@@ -44,6 +44,7 @@ export function nextPeriodId(budget) {
 function bounds(period) {
   return period.startDate&&period.endDate?{startDate:period.startDate,endDate:period.endDate}:/^\d{4}-\d{2}$/.test(period.period)?periodRange(period.period):null;
 }
+export { bounds as periodDateBounds };
 function snapshot(budget) {return Object.fromEntries(periodFields.filter(k=>budget[k]!==undefined).map(k=>[k,budget[k]]));}
 function applyPeriod(budget,period) {
   const next={...budget};for(const key of periodFields)delete next[key];return {...next,...period};

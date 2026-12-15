@@ -1,6 +1,7 @@
 import { round, totals, incomeTotals, balanceProfile } from "./model.mjs";
 import { folioView, sectionAmount, sectionEntries, sectionLabel } from "./folio-model.mjs";
 import { categoryKind, comparisonRows, paidHistory, safeDisplay, signalData, signalDisplay, signalRing, usableCardColor } from "./signal-model.mjs";
+import { periodDateBounds, periodId, validRepeatDate } from "./repeat-model.mjs";
 
 const widgetEntry = (entry, budget) => ({
   description: entry.description,
@@ -103,14 +104,23 @@ export function nativeWidgetBlocks(budget) {
   return [...blocks, overviewBlock(budget)];
 }
 
-export function nativeBudgetSnapshot(budget, now = Date.now()) {
+export function nativeBudgetSnapshot(budget, now = Date.now(), toCheckCount = null, widgetBookName) {
   const total = totals(budget);
   const income = incomeTotals(budget);
   const balance = balanceProfile(budget);
+  const invalidMonthLabel = /^\d{4}-\d{2}$/.test(budget.period) && !validRepeatDate(`${budget.period}-01`);
+  const periodDates = invalidMonthLabel && !(budget.startDate && budget.endDate) ? undefined : periodDateBounds(budget) ?? {};
   return {
     bookId: budget.id || "",
     bookName: budget.name || "Fenu budget",
+    widgetBookName,
     period: budget.period || "Current period",
+    periodId: periodId(budget),
+    periodDates,
+    toCheckCount,
+    categories: budget.categories.map(({ id, name }) => ({ id, name, left: signalData(budget, id).left })),
+    openBills: budget.expenses.filter(entry => entry.status === "committed" || entry.status === "planned")
+      .map(({ id, description, amount }) => ({ id, description, openCents: Math.round(amount * 100) })),
     currency: "USD",
     budgetSet: budget.budgetSet !== false,
     remaining: round(total.left),
@@ -125,4 +135,13 @@ export function nativeBudgetSnapshot(budget, now = Date.now()) {
     updatedAt: Math.floor(now / 1000),
     blocks: nativeWidgetBlocks(budget),
   };
+}
+
+export function nativeRoomLeft(snapshot, category) {
+  const query = category.trim().toLowerCase();
+  if (!query) return null;
+  const exact = snapshot.categories.find(item => item.id === category);
+  const named = snapshot.categories.filter(item => item.name.trim().toLowerCase() === query);
+  const match = exact ?? (named.length === 1 ? named[0] : null);
+  return match ? { ...match, bookName: snapshot.bookName, period: snapshot.period, currency: snapshot.currency } : null;
 }

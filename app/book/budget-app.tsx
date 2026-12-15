@@ -34,8 +34,9 @@ import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./q
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
-import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
-import { syncNativeBudgetStatus } from "./native-system";
+import { openNativeSource, printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
+import { discardNativeSource, importNativeDrafts, syncNativeBudgetStatus } from "./native-system";
+import { nativeIntakeRoute } from "./native-intake-model.mjs";
 import { registerNativeMcpBook } from "./native-mcp";
 import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
@@ -211,12 +212,18 @@ function openNativeLink(url: string) {
 }
 
 export default function BudgetApp() {
+  const [nativeCapture, setNativeCapture] = useState<{ target: "quick-add" | "queue" } | null>(null);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
+    const route = (url: string) => {
+      const target = nativeIntakeRoute(url);
+      if (target) setNativeCapture({ target });
+      else openNativeLink(url);
+    };
     let handle: { remove: () => Promise<void> } | undefined;
-    void CapacitorApp.addListener("appUrlOpen", ({ url }) => openNativeLink(url)).then((listener) => { handle = listener; });
+    void CapacitorApp.addListener("appUrlOpen", ({ url }) => route(url)).then((listener) => { handle = listener; });
     void CapacitorApp.getLaunchUrl().then((result) => {
-      if (result?.url) openNativeLink(result.url);
+      if (result?.url) route(result.url);
     }).catch(() => {});
     return () => { void handle?.remove(); };
   }, []);
@@ -225,20 +232,22 @@ export default function BudgetApp() {
   useEffect(() => {
     if (book.status !== "saved") return;
     registerNativeMcpBook(book.budget);
-    void syncNativeBudgetStatus(book.budget).catch(() => {});
   }, [book.budget, book.status]);
   const [activePage, setPage] = useState<Page | null>(null);
   const [toast, setToast] = useState<{text: string; kind: ToastKind} | null>(null);
-  return <ProjectWorkspace key={`${book.budget.id}:${periodId(book.budget)}:${book.budget.startDate}:${book.budget.endDate}`} book={book} activePage={activePage} setPage={setPage} toast={toast} setToast={setToast} />;
+  return <ProjectWorkspace key={`${book.budget.id}:${periodId(book.budget)}:${book.budget.startDate}:${book.budget.endDate}`} book={book} activePage={activePage} setPage={setPage} toast={toast} setToast={setToast} nativeCapture={nativeCapture} clearNativeCapture={() => setNativeCapture(null)} />;
 }
-function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
+function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCapture, clearNativeCapture}: {
   book: ReturnType<typeof useBook>;
   activePage: Page | null;
   setPage: (page: Page | null) => void;
   toast: {text: string; kind: ToastKind} | null;
   setToast: (toast: {text: string; kind: ToastKind} | null) => void;
+  nativeCapture: { target: "quick-add" | "queue" } | null;
+  clearNativeCapture: () => void;
 }) {
   const { budget, library, libraryAction, restoreBooks, setBudget: saveBudget, removeExample, status, error, legacy, recovery } = book;
+  const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   function setBudget(next: SetStateAction<Budget>) {
     return saveBudget(next, budget.id,periodId(budget));
   }
@@ -251,6 +260,30 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const [paymentUndo, setPaymentUndo] = useState<{id: string; projectId: string; period: string; amount: number; remaining: number} | null>(null);
   const [undoingPayment, setUndoingPayment] = useState(false);
   const [draftRevision, refreshDrafts] = useState(0);
+  const captureNativeDraft = book.captureNativeDraft;
+  useEffect(() => {
+    if (status !== "saved") return;
+    void syncNativeBudgetStatus(budget, undefined, bookName).catch(() => {});
+  }, [budget, status, draftRevision, bookName]);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || status !== "saved" || !budget.created) return;
+    let disposed = false;
+    let running = false;
+    const drain = async () => {
+      if (running || disposed) return;
+      running = true;
+      try {
+        if (await importNativeDrafts(budget, captureNativeDraft) && !disposed) refreshDrafts(value => value + 1);
+      } catch {
+        // The native inbox remains intact if it is unavailable.
+      } finally {
+        running = false;
+      }
+    };
+    void drain();
+    const handle = CapacitorApp.addListener("appStateChange", ({ isActive }) => { if (isActive) void drain(); });
+    return () => { disposed = true; void handle.then(listener => listener.remove()); };
+  }, [budget, status, captureNativeDraft]);
   useEffect(() => {
     const refresh = (event: StorageEvent) => { if (event.key?.startsWith("ellies-book:draft-queue:")) refreshDrafts(value => value + 1); };
     window.addEventListener("storage", refresh);
@@ -338,7 +371,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const quietPayees=useRef(new Set<string>());
   const suggestion=!categoryManual&&!editingId?suggestCategory(budget,draft.payee):null;
   const draftCategory=suggestion?.categoryId||draft.categoryId||budget.categories[0]?.id||'';
-  const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   const [entryFilter, setEntryFilter] = useState("all");
   const [selectedEntryDate, setSelectedEntryDate] = useState<string | null>(null);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
@@ -411,6 +443,18 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     }, 0);
   }
   goRef.current = go;
+  useEffect(() => {
+    if (!nativeCapture || status !== "saved") return;
+    clearNativeCapture();
+    if (!budget.created) return;
+    if (nativeCapture.target === "quick-add") {
+      setQuickAdd(current => current ?? { key: 1, categoryId: null });
+      return;
+    }
+    if (editingId && !window.confirm("Open Capture and discard these unsaved edits?")) return;
+    if (page !== "home") goRef.current("home");
+    setCapture(nativeCapture.target);
+  }, [nativeCapture, clearNativeCapture, status, budget.created, editingId, page]);
   useEffect(() => {
     function openBoard(event: Event) {
       const id = (event as CustomEvent<string>).detail;
@@ -1448,10 +1492,17 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                   </div>)}</AutoSort>
                 </>
               )}
-              {activeCapture === "queue" && <ToCheck budget={budget} actor={budget.profile === "Just me" ? "you" : library.profile.name || "you"} review={queue.review} loadingError={queue.error} onClose={() => setCapture(null)} onApprove={async ids => {
+              {activeCapture === "queue" && <ToCheck budget={budget} bookName={bookName} actor={budget.profile === "Just me" ? "you" : library.profile.name || "you"} review={queue.review} loadingError={queue.error} onClose={() => setCapture(null)} onApprove={async ids => {
                 if (!queue.review) throw new Error("Review the drafts before approving.");
                 await book.approveCapture(queue.review, ids);
-              }} onDiscard={async draft => { await book.discardCapture(draft); refreshDrafts(value => value + 1); }}/>}
+              }} onClassify={async (draft, categoryId) => { await book.classifyCapture(draft, categoryId); refreshDrafts(value => value + 1); }}
+                onOpenSource={openNativeSource}
+                onDiscard={async draft => {
+                  await book.discardCapture(draft);
+                  refreshDrafts(value => value + 1);
+                  if (draft.kind === "native" && draft.intake.kind === "share" && draft.intake.attached)
+                    await discardNativeSource(draft.intake.id);
+                }}/>}
               {activeCapture === "statement" && <StatementImport key={budget.id + periodId(budget)} book={book} onClose={() => setCapture("choose")} onStage={request => stageCapture({ kind: "statement", request })}/>}
               {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} onSource={setCapture} onStage={stageCapture} onClose={() => setCapture(null)} onQuickAdd={() => {setCapture(null); openQuickAdd();}}/>}
               {budget.created && (

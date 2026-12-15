@@ -1,13 +1,13 @@
 # Fenu on TestFlight
 
-The [Fenu iOS TestFlight workflow](https://github.com/woussc/Ellies-Book/actions/workflows/testflight.yml) runs only when manually dispatched. It builds the Capacitor app on a macOS runner, archives the app and embedded widget, and exports and uploads the signed build to App Store Connect. It does not submit the app for App Review or release it.
+The [Fenu iOS TestFlight workflow](https://github.com/woussc/Ellies-Book/actions/workflows/testflight.yml) runs only when manually dispatched. It builds the Capacitor app on a macOS runner, archives the app with its widget and Share extension, and exports and uploads the signed build to App Store Connect. It does not submit the app for App Review or release it.
 
 ## One-time setup
 
-1. In Apple Developer, register the explicit IDs `com.woussc.elliesbook` and `com.woussc.elliesbook.widgets`. Enable App Groups for both and assign `group.com.woussc.elliesbook.shared` to each.
+1. In Apple Developer, register the explicit IDs `com.woussc.elliesbook`, `com.woussc.elliesbook.widgets`, and `com.woussc.elliesbook.share`. Enable App Groups for all three and assign `group.com.woussc.elliesbook.shared` to each.
 2. Create the iOS app record for `com.woussc.elliesbook` in App Store Connect, an Apple Distribution certificate with its private key, and one **App Store Connect** distribution provisioning profile per ID using that certificate. Export the certificate and private key together as a password-protected `.p12`.
 3. In App Store Connect → Users and Access → Integrations, create a **team** API key with upload permission (the Developer role can upload builds). Download its `.p8` and record the Key ID and Issuer ID.
-4. In GitHub, create the [`testflight` environment](https://github.com/woussc/Ellies-Book/settings/environments), restrict deployment branches there as appropriate, and add these **environment secrets**. For file values, run `base64 < "path/to/file" | tr -d '\n'` on a trusted machine; paste directly into the corresponding secret, not into Git, a ticket, or a log.
+4. In GitHub, create the [`testflight` environment](https://github.com/woussc/Ellies-Book/settings/environments), restrict deployment branches there as appropriate, and add these **nine environment secrets**. For file values, run `base64 < "path/to/file" | tr -d '\n'` on a trusted machine; paste directly into the corresponding secret, not into Git, a ticket, or a log.
 
 | Secret | Value |
 | --- | --- |
@@ -19,10 +19,11 @@ The [Fenu iOS TestFlight workflow](https://github.com/woussc/Ellies-Book/actions
 | `IOS_DISTRIBUTION_CERT_PASSWORD` | Password used to export the `.p12` |
 | `IOS_APP_PROFILE_BASE64` | Base64-encoded App Store distribution profile for `com.woussc.elliesbook` |
 | `IOS_WIDGET_PROFILE_BASE64` | Base64-encoded App Store distribution profile for `com.woussc.elliesbook.widgets` |
+| `IOS_SHARE_PROFILE_BASE64` | Base64-encoded App Store distribution profile for `com.woussc.elliesbook.share` |
 
 ## Upload and install
 
-Once the workflow is on the default branch, choose **Run workflow**, select the approved ref, and enter a build number higher than the last one uploaded for the current app version. The same number is assigned to the app and widget. The runner installs the signing files only for this job and corrects the Swift package deployment minimum to iOS 15.4 after Capacitor sync.
+Once the workflow is on the default branch, choose **Run workflow**, select the approved ref, and enter a build number higher than the last one uploaded for the current app version. The same number is assigned to the app, widget, and Share extension. The runner installs the signing files only for this job and corrects the Swift package deployment minimum to iOS 15.4 after Capacitor sync.
 
 When Apple finishes processing, open **App Store Connect → Fenu → TestFlight**, complete any required export-compliance prompt, and add the build to Shuai’s internal testing group. Accept the invitation and install through the TestFlight app on his physical iPhone.
 
