@@ -41,9 +41,10 @@ function readResource(book, uri, notesAccess = true) {
 /** Create a newline/Streamable-HTTP MCP handler around the live read-only book.
  * The returned function accepts one JSON-RPC message body and returns one
  * serialized response, or null for notifications. It never writes the book.
+ * The caller can supply a proposal store for the handler or a single request.
  */
 export function createMcpRequestHandler(loadBook, unavailableMessage = "Could not read the current book.", defaults = {}) {
-  function handleOne(request, proposalAccess, notesAccess) {
+  function handleOne(request, { proposalAccess, notesAccess, storage }) {
     if (!request || Array.isArray(request) || request.jsonrpc !== "2.0" || typeof request.method !== "string" ||
         (Object.hasOwn(request, "id") && !validId(request.id))) {
       return jsonRpcError(null, -32600, "Invalid JSON-RPC request.");
@@ -71,7 +72,7 @@ export function createMcpRequestHandler(loadBook, unavailableMessage = "Could no
       } else if (method === "ping") {
         result = {};
       } else if (method === "tools/list" || method === "tools/call") {
-        const adapter = createMcpAdapter(loadBook(), { proposalAccess, notesAccess });
+        const adapter = createMcpAdapter(loadBook(), { proposalAccess, notesAccess, storage });
         if (method === "tools/list") result = { tools: adapter.listTools() };
         else {
           if (typeof params.name !== "string") throw new TypeError("Tool name is required.");
@@ -97,15 +98,16 @@ export function createMcpRequestHandler(loadBook, unavailableMessage = "Could no
   return (body, context = {}) => {
     const proposalAccess = context.proposalAccess ?? defaults.proposalAccess === true;
     const notesAccess = context.notesAccess ?? defaults.notesAccess ?? true;
+    const options = { proposalAccess, notesAccess, storage: context.storage ?? defaults.storage };
     let payload;
     try { payload = JSON.parse(body); }
     catch { return JSON.stringify(jsonRpcError(null, -32700, "Could not read JSON.")); }
     if (Array.isArray(payload)) {
       if (!payload.length) return JSON.stringify(jsonRpcError(null, -32600, "Invalid JSON-RPC request."));
-      const responses = payload.map((request) => handleOne(request, proposalAccess, notesAccess)).filter((response) => response !== null);
+      const responses = payload.map((request) => handleOne(request, options)).filter((response) => response !== null);
       return responses.length ? JSON.stringify(responses) : null;
     }
-    const response = handleOne(payload, proposalAccess, notesAccess);
+    const response = handleOne(payload, options);
     return response === null ? null : JSON.stringify(response);
   };
 }
