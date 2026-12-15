@@ -58,7 +58,10 @@ jobs:
         run: node --test tests/statement-*.test.mjs tests/auto-sort.test.mjs
 
       - name: Receipt photos (history, checked backups and durable transactions)
-        run: node --test tests/receipt-model.test.mjs tests/receipt-files.test.mjs
+        run: node --test tests/receipt-model.test.mjs tests/receipt-files.test.mjs tests/receipt-ai.test.mjs
+
+      - name: Stage 1 (provider stub, local MCP stdio and receipt OCR)
+        run: pnpm run stage1:harness
 
       - name: Native platform and receipt storage contracts
         run: pnpm run test:native
@@ -145,6 +148,7 @@ jobs:
           cat artifacts/spacing-chromium.log
           cat artifacts/spacing-webkit.log
           node scripts/visual-screenshots.mjs || CAPTURE_FAILED=1
+          MCP_EVIDENCE_OUT=artifacts/mcp node scripts/stage1-mcp-browser.mjs || CAPTURE_FAILED=1
           STAGE1_UI_OUT=artifacts/stage1 node scripts/stage1-ui-audit.mjs || CAPTURE_FAILED=1
           # Always stop the server.
           kill "$SERVER_PID" 2>/dev/null || true

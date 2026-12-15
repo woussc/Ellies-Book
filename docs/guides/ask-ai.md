@@ -4,7 +4,7 @@
 
 ## Claude Desktop local connector
 
-[Fact] Download a **book backup** from Fenu. The connector reads `ellies-book.md`, not the shorter AI pack. It reads the saved file on each tool request. It cannot write a book. Update the backup when you want fresh data.
+[Fact] Open the intended project, then choose **Markdown only — photos not included** in Fenu Books. The connector reads the active project in `fenu-library.md` (or a legacy single-project `ellies-book.md`), not a budget report or AI pack. In backup-only mode it reads the saved file on each tool request. It cannot write a book. Update the backup when you want fresh data.
 
 Use Node 22.13 or later. Add this entry to Claude Desktop's `claude_desktop_config.json`, using absolute paths on your machine, then restart Claude Desktop:
 
@@ -21,7 +21,7 @@ Use Node 22.13 or later. Add this entry to Claude Desktop's `claude_desktop_conf
 
 [Fact] Alternatively, set `env: { "ELLIES_BOOK_FILE": "/absolute/path/to/ellies-book.md" }` in the server entry and omit the second argument. Use the absolute Node executable path if the desktop app cannot find `node`.
 
-[Fact] The server uses newline-delimited JSON-RPC over stdio. It supports `initialize`, `notifications/initialized`, `ping`, `tools/list` and `tools/call`. It opens no network port and installs no SDK. It offers the five read-only tools from ADR 0010.
+[Fact] The backup-only configuration uses newline-delimited JSON-RPC over stdio and does not open a network port. It supports `initialize`, `notifications/initialized`, `ping`, `tools/list` and `tools/call`, and offers the five read-only tools from ADR 0010. To send proposals to Fenu’s To check instead, follow the [Claude Desktop opt-in setup](../stage1-harness.md#claude-desktop-local-mcp).
 
 [Inference] Local file access does not make an AI conversation offline. Claude Desktop may send tool results to its model provider. Give access only to a backup you intend to share.
 

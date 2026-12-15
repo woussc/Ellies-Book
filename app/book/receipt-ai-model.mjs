@@ -96,3 +96,18 @@ export function receiptFallbackExtraction(ocrText){
  if(!vendor||!date||!total)throw new Error('Local OCR could not read enough receipt details. Fill the entry manually or try a clearer photo.');
  return {extraction:{vendor:cleanVendor(vendor),date,total,currency:'USD',lineItems:[],paymentStatus:'unknown',confidence:0.35,evidenceSpans:lines.slice(0,3),notes:'Local OCR fallback. Check every field carefully.'},warnings:['This draft came from local OCR. Review every field carefully before use.']};
 }
+
+export function applyReceiptCaptureScan(entry, scan) {
+ return { ...entry, description: scan.vendor || entry.description, amount: scan.total, date: scan.date || entry.date };
+}
+
+export function autofillReceiptEntry(draft, scan) {
+ return {
+  ...draft,
+  payee: draft.payee.trim() ? draft.payee : scan.vendor,
+  description: draft.description.trim() ? draft.description : scan.vendor,
+  amount: draft.amount.trim() ? draft.amount : scan.total.toFixed(2),
+  date: scan.date,
+  notes: draft.notes.includes('AI receipt scan') ? draft.notes : [draft.notes.trim(), `AI receipt scan · confidence ${scan.confidence.toFixed(2)}. Verify before saving.`].filter(Boolean).join('\n\n'),
+ };
+}

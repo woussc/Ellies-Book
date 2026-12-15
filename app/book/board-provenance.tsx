@@ -83,7 +83,10 @@ export function RecordHistory({record, solo}: {record: EntryProvenance; solo: bo
       <li><strong>Approved budget</strong><span>{budget.name} · {budget.set ? money(budget.total) : "Not set"}</span></li>
       <li><strong>Category</strong><span>{category ? `${category.name} · ${money(category.amount)} allocated` : "Uncategorised"}</span></li>
       <li><strong>Entry</strong><span>{entry.id} · {money(entry.amount)} <SignalStage stage={entry.status}/></span></li>
-      <li><strong>Evidence</strong>{evidence.length ? evidence.map(ref => <span className="entry-source" key={JSON.stringify(ref)}><CaptureGlyph name={glyphs[ref.kind]}/>{evidenceLabels[ref.kind]} · {ref.id}{ref.sourceId && <> · {ref.sourceId}</>}</span>) : <span>No evidence attached</span>}</li>
+      <li><strong>Evidence</strong>{evidence.length ? evidence.map(ref => {
+        const source = ref.kind === "proposal" ? record.activity.find(event => event.actorType === "agent" && event.proposalId === ref.id) : undefined;
+        return <span className="entry-source" key={JSON.stringify(ref)}><CaptureGlyph name={glyphs[ref.kind]}/>{evidenceLabels[ref.kind]} · {ref.id}{ref.sourceId && <> · {ref.sourceId}</>}{source?.provider && source.model && <> · {source.provider} · {source.model}</>}</span>;
+      }) : <span>No evidence attached</span>}</li>
       <li><strong>{approval ? `Approved by ${solo ? "you" : approval.actor}` : "No approval recorded"}</strong>{approval && <time dateTime={approval.at}>{displayDate(approval.at.slice(0,10))}</time>}</li>
     </ol>
   </section>;

@@ -94,6 +94,8 @@ export function classifyNativeSpend(storage, library, draft, categoryId) {
     item.id === draft.id ? { ...current, reviewedCategoryId: categoryId } : item)));
 }
 
+export class InvalidAgentDraftError extends Error {}
+
 export function stageDraft(storage, library, input) {
   const project = projectOf(library);
   const intake = input.kind === "native" ? parseNativeIntake(input.intake) : null;
@@ -119,9 +121,11 @@ export function stageDraft(storage, library, input) {
     }) };
     draft = { ...base, kind: input.kind, request, evidence };
   } else if (input.kind === "agent") {
+    if (!Number.isFinite(Date.parse(input.proposal.createdAt)) || input.proposal.reviewState !== "proposed")
+      throw new InvalidAgentDraftError("Only valid, unreviewed proposals can be added to the queue.");
     const proposal = validateAndNormalizeAgentProposal(project, input.proposal, input.proposal.createdAt);
-    if (!proposal.validation.valid || !Number.isFinite(Date.parse(proposal.createdAt)) || input.proposal.reviewState !== "proposed")
-      throw new Error("Only valid, unreviewed proposals can be added to the queue.");
+    if (!proposal.validation.valid)
+      throw new InvalidAgentDraftError("Only valid, unreviewed proposals can be added to the queue.");
     draft = { ...base, kind: input.kind, proposal, evidence: [...evidence, { kind: "proposal", id: proposal.id }] };
   } else if (input.kind === "receipt" || input.kind === "paste") {
     const { description, categoryId, amount, status, date, payee, notes } = input.entry;
