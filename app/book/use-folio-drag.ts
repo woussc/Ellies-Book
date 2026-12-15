@@ -29,7 +29,7 @@ export function useFolioDrag(config:Config){
   finish(true);suppressClick.current=false;config.select(rect.id);
   const original=config.box(rect),at=(i:number)=>config.rows[i]??config.rows.at(-1)!+(i-config.rows.length+1)*config.rowPitch;
   const minW=config.minW(rect.id),minH=config.minH(rect.id);
-  const node=event.currentTarget.closest<HTMLElement>('.folio-grid-node');let targetKey='',asked=original,last:FolioBox|null=null,fresh=true;
+  const node=event.currentTarget.closest<HTMLElement>('.folio-grid-node');let targetKey='',asked=original,last:FolioBox|null=null,goal:FolioBox|null=null,drawn:FolioBox|null=null,fresh=true;
   const g:Drag={rect,edge,x:point.clientX,y:point.clientY,lastX:point.clientX,lastY:point.clientY,scroll:scrollY,armed:!touch||edge!=='move',moved:false,next:null,cleanup};
   active.current=g;
   function cleanup(){
@@ -70,8 +70,17 @@ export function useFolioDrag(config:Config){
     const l=pin(b.x,asked.x,s.x,edge.includes('w')),t=pin(b.y,asked.y,s.y,edge.includes('n')),r=pin(b.x+b.w,asked.x+asked.w,s.x+s.w,edge.includes('e')),u=pin(b.y+b.h,asked.y+asked.h,s.y+s.h,edge.includes('s'));
     b.x=l;b.y=t;b.w=r-l;b.h=u-t;
    }
-   node.style.transform=`translate(${b.x}px,${b.y}px)`;
-   if(edge!=='move'){node.style.width=b.w+'px';node.style.height=b.h+'px';}
+   // Touch input can skip a frame; the card eases to the finger every frame instead of jumping with it.
+   if(touch){goal=b;if(!drawn)drawn=b;if(rendered)draw(drawn);}else draw(b);
+  }
+  function draw(b:FolioBox){
+   node!.style.transform=`translate(${b.x}px,${b.y}px)`;
+   if(edge!=='move'){node!.style.width=b.w+'px';node!.style.height=b.h+'px';}
+  }
+  function ease(){
+   if(!goal||!drawn||!node?.classList.contains('held'))return;
+   const to=goal,from=drawn,step=(k:'x'|'y'|'w'|'h')=>Math.abs(to[k]-from[k])<.5?to[k]:from[k]+(to[k]-from[k])*.6;
+   draw(drawn={x:step('x'),y:step('y'),w:step('w'),h:step('h')});
   }
   g.write=write;
   function pointerMove(e:globalThis.PointerEvent){change(e.clientX,e.clientY);}
@@ -84,7 +93,7 @@ export function useFolioDrag(config:Config){
   window.addEventListener('keydown',key);
   if(touch){
    if(edge==='move')g.timer=setTimeout(()=>{if(active.current!==g)return;g.armed=true;setHeld({id:rect.id,box:original,resize:false});config.notice('Card picked up. Drag to move; release to place.');},380);
-   function tick(){if(active.current!==g)return;if(g.armed&&g.moved){const bottom=innerHeight-110,delta=g.lastY<95?-Math.min(9,(95-g.lastY)/5):g.lastY>bottom?Math.min(9,(g.lastY-bottom)/5):0;if(delta){const before=scrollY;window.scrollBy(0,delta);if(scrollY!==before)change(g.lastX,g.lastY);}}g.frame=requestAnimationFrame(tick);}
+   function tick(){if(active.current!==g)return;ease();if(g.armed&&g.moved){const bottom=innerHeight-110,delta=g.lastY<95?-Math.min(9,(95-g.lastY)/5):g.lastY>bottom?Math.min(9,(g.lastY-bottom)/5):0;if(delta){const before=scrollY;window.scrollBy(0,delta);if(scrollY!==before)change(g.lastX,g.lastY);}}g.frame=requestAnimationFrame(tick);}
    g.frame=requestAnimationFrame(tick);window.addEventListener('touchmove',touchMove,{passive:false});window.addEventListener('touchend',release);window.addEventListener('touchcancel',abort);
   }else{window.addEventListener('pointermove',pointerMove);window.addEventListener('pointerup',release);window.addEventListener('pointercancel',abort);}
  }
