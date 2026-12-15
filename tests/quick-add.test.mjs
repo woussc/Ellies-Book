@@ -98,6 +98,19 @@ test("undo removes the quick-add entry and restores left to spend", () => {
   assert.equal(undoQuickAdd(undone, "till"), undone);
 });
 
+test("all Quick Add stages save their own history and budget effect", () => {
+  const before = book();
+  for (const [status, delta] of [["planned", 0], ["committed", -12.4], ["paid", -12.4]]) {
+    const saved = applyQuickAdd(before, { id: "stage", amount: 12.4, categoryId: "category-1", date: "2026-12-07", status });
+    const entry = saved.expenses.find(item => item.id === "stage");
+    assert.equal(entry.status, status);
+    assert.deepEqual(entry.history, [status]);
+    assert.equal(leftToSpendDelta(before, saved), delta);
+    assert.equal(totals(undoQuickAdd(saved, "stage")).left, totals(before).left);
+  }
+  assert.throws(() => applyQuickAdd(before, { amount: 1, categoryId: "category-1", status: "received" }), /Choose a stage/);
+});
+
 test("a category card preset wins over the last-used category", () => {
   const budget = book();
   const lastUsed = quickAddSelection(budget, null);

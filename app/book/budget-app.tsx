@@ -303,6 +303,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }
   const [spendPulse, setSpendPulse] = useState<SpendPulse>(null);
   const [spendUndo, setSpendUndo] = useState<{ id: string; left: number; budgetSet: boolean } | null>(null);
+  const quickAddNotice = useRef<HTMLDivElement>(null);
   const launchQuietUntil = useRef(0);
   const boardScroll = useRef(0);
   const goRef = useRef<(next: Page) => void>(() => {});
@@ -420,6 +421,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     const id = setTimeout(() => setSpendPulse(null), 4500);
     return () => clearTimeout(id);
   }, [spendPulse]);
+  useEffect(() => {
+    if (spendUndo && quickAddNotice.current && quickAddNotice.current.getBoundingClientRect().top < 80) {
+      quickAddNotice.current.scrollIntoView({ block: "start" });
+    }
+  }, [spendUndo]);
   function change(next: Budget, action: string) {
     return setBudget({
       ...next,
@@ -829,6 +835,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       <div className="main-column">
         {status === "loading" && <p role="status" className="opening-book">Opening book…</p>}
         <main id="main" tabIndex={-1}>
+          {page !== "start" && notification}
+          <div className="quick-add-announce" ref={quickAddNotice} aria-live="polite" aria-atomic="true">
+            {spendUndo && <QuickAddSnackbar key={spendUndo.id} left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
+          </div>
           {paymentHere && <PayPartSheet budget={budget} entry={paymentHere.entry} onClose={() => setPayment(null)} onSave={async review => {
             await book.savePartPayment(review);
             setPaymentUndo({id: review.id, projectId: review.projectId, period: review.period, amount: review.amount, remaining: review.remaining});
@@ -1158,6 +1168,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                               : "Your plan is not saved. Download a book backup before leaving.",
                             saved ? "success" : "error",
                           );
+                          boardScroll.current = 0;
                           go("home");
                         }}
                       >
@@ -1741,9 +1752,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           onPlan={() => { setQuickAdd(null); go("plan"); }}
         />
       )}
-      <div className="quick-add-announce" aria-live="polite" aria-atomic="true">
-        {spendUndo && <QuickAddSnackbar left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
-      </div>
       {activeCapture === "agent" && <AgentInputSheet budget={budget} onConnect={() => go("connect")} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
       {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onConnect={() => { setAgentInput(null); go("connect"); }} onStage={async proposal => {
         await book.captureDraft({kind:"agent",proposal}, [], budget.id, periodId(budget));
@@ -1752,7 +1760,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         go("home");
         setCapture("queue");
       }}/>}
-      {page !== "start" && notification}
     </div>
     </SpendPulseProvider>
   );
