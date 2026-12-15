@@ -27,27 +27,78 @@ struct FenuRoomLeftIntent: AppIntent {
     var category: String?
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
-        guard let snapshot = FenuWidgetSnapshot.stored() else { throw FenuIntakeError.noProject }
-        let name: String
-        let left: Double?
-        if let category {
-            guard let result = snapshot.categories?.first(where: { FenuRoomLeftCategoryOptions.key(for: $0, in: snapshot) == category })
-            else { throw FenuIntakeError.ambiguous }
-            name = result.name
-            left = result.left
-        } else {
-            name = "the whole budget"
-            left = snapshot.budgetSet ? snapshot.remaining : nil
-        }
-        let scope = "\(snapshot.bookName) · \(snapshot.period)"
-        let answer: String
-        if let left {
-            let value = snapshot.money(abs(left))
-            answer = left < 0 ? "\(name) is over by \(value). \(scope)." : "\(value) left in \(name). \(scope)."
-        } else {
-            answer = "Room left is not set for \(name). \(scope)."
-        }
+        let answer = try fenuRoomLeftAnswer(categoryKey: category)
         return .result(value: answer, dialog: "\(answer)")
+    }
+}
+
+@available(iOS 17.0, *)
+struct FenuShortcutCategory: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Fenu category"
+    static let defaultQuery = FenuShortcutCategoryQuery()
+
+    let id: String
+    let name: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+@available(iOS 17.0, *)
+struct FenuShortcutCategoryQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [FenuShortcutCategory] {
+        let categories = Dictionary(suggestedCategories().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return identifiers.compactMap { categories[$0] }
+    }
+
+    func suggestedEntities() async throws -> [FenuShortcutCategory] { suggestedCategories() }
+
+    func entities(matching string: String) async throws -> [FenuShortcutCategory] {
+        let query = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        return suggestedCategories().filter { $0.name.caseInsensitiveCompare(query) == .orderedSame }
+    }
+
+    private func suggestedCategories() -> [FenuShortcutCategory] {
+        guard let snapshot = FenuWidgetSnapshot.stored() else { return [] }
+        return (snapshot.categories ?? []).map {
+            FenuShortcutCategory(id: FenuRoomLeftCategoryOptions.key(for: $0, in: snapshot), name: $0.name)
+        }
+    }
+}
+
+@available(iOS 17.0, *)
+struct FenuCategoryRoomLeftIntent: AppIntent {
+    static var title: LocalizedStringResource = "Get category Room left"
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: "Category", requestValueDialog: "Which category?")
+    var category: FenuShortcutCategory
+
+    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
+        let answer = try fenuRoomLeftAnswer(categoryKey: category.id)
+        return .result(value: answer, dialog: "\(answer)")
+    }
+}
+
+@available(iOS 17.0, *)
+private func fenuRoomLeftAnswer(categoryKey: String?) throws -> String {
+    guard let snapshot = FenuWidgetSnapshot.stored() else { throw FenuIntakeError.noProject }
+    let name: String
+    let left: Double?
+    if let categoryKey {
+        guard let result = snapshot.categories?.first(where: { FenuRoomLeftCategoryOptions.key(for: $0, in: snapshot) == categoryKey })
+        else { throw FenuIntakeError.ambiguous }
+        name = result.name
+        left = result.left
+    } else {
+        name = "the whole budget"
+        left = snapshot.budgetSet ? snapshot.remaining : nil
+    }
+    let scope = "\(snapshot.bookName) · \(snapshot.period)"
+    if let left {
+        let value = snapshot.money(abs(left))
+        return left < 0 ? "\(name) is over by \(value). \(scope)." : "\(value) left in \(name). \(scope)."
+    } else {
+        return "Room left is not set for \(name). \(scope)."
     }
 }
 
@@ -118,6 +169,8 @@ struct FenuAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: FenuRoomLeftIntent(), phrases: ["How much room is left in \(.applicationName)", "Get room left in \(.applicationName)"],
                     shortTitle: "Room left", systemImageName: "chart.pie")
+        AppShortcut(intent: FenuCategoryRoomLeftIntent(), phrases: ["How much room left in \(\.$category) in \(.applicationName)", "How much room is left in \(\.$category) in \(.applicationName)"],
+                    shortTitle: "Category room left", systemImageName: "chart.pie")
         AppShortcut(intent: FenuLogSpendIntent(), phrases: ["Draft a spend in \(.applicationName)"],
                     shortTitle: "Draft a spend", systemImageName: "plus.circle")
         AppShortcut(intent: FenuPartPaymentIntent(), phrases: ["Draft a part payment in \(.applicationName)"],

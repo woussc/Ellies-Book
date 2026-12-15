@@ -148,6 +148,14 @@ test("Room left can run without a category and uses native text options for cate
   assert.match(roomLeft, /else \{\s*name = "the whole budget"\s*left = snapshot\.budgetSet \? snapshot\.remaining : nil/);
 });
 
+test("Room left donates both general and snapshot-backed category phrases", () => {
+  const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
+  assert.ok(intents.includes('AppShortcut(intent: FenuRoomLeftIntent(), phrases: ["How much room is left in \\(.applicationName)"'));
+  assert.ok(intents.includes('AppShortcut(intent: FenuCategoryRoomLeftIntent(), phrases: ["How much room left in \\(\\.$category) in \\(.applicationName)"'));
+  assert.match(intents, /struct FenuShortcutCategory: AppEntity[\s\S]*?static let defaultQuery = FenuShortcutCategoryQuery\(\)/);
+  assert.match(intents, /struct FenuShortcutCategoryQuery: EntityStringQuery[\s\S]*?FenuWidgetSnapshot\.stored\(\)/);
+});
+
 test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
   const css = fs.readFileSync(path.join(ROOT, "app/book/apple-system.css"), "utf8");
   assert.match(css, /horizontal-viewport-segments:\s*2/, "dual-screen devices must receive an explicit two-pane layout hook");

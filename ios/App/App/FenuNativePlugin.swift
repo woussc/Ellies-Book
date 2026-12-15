@@ -449,7 +449,13 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("A valid budget snapshot is required.")
             return
         }
+        let previous = FenuWidgetSnapshot.stored()
         UserDefaults(suiteName: FenuWidgetStore.appGroup)?.set(json, forKey: FenuWidgetStore.snapshotKey)
+        if #available(iOS 17.0, *),
+           previous?.bookId != snapshot.bookId || previous?.periodId != snapshot.periodId ||
+           previous?.categories.map({ $0.map { [$0.id, $0.name] } }) != snapshot.categories.map({ $0.map { [$0.id, $0.name] } }) {
+            FenuAppShortcuts.updateAppShortcutParameters()
+        }
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuHomeWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuBlockWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuStageTwoWidget")
