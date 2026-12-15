@@ -809,18 +809,38 @@ struct FenuLiveActivityWidget: Widget {
 }
 
 @main
-struct FenuWidgets: WidgetBundle {
+struct FenuWidgets {
+    @MainActor static func main() {
+        if #available(iOS 16.1, *) {
+            FenuModernWidgets.main()
+        } else if #available(iOS 16.0, *) {
+            FenuAccessoryWidgets.main()
+        } else {
+            FenuLegacyWidgets.main()
+        }
+    }
+}
+
+private struct FenuLegacyWidgets: WidgetBundle {
+    var body: some Widget { FenuHomeWidget() }
+}
+
+@available(iOS 16.0, *)
+private struct FenuAccessoryWidgets: WidgetBundle {
     var body: some Widget {
         FenuHomeWidget()
-        if #available(iOSApplicationExtension 16.0, *) {
-            FenuStageTwoWidget()
-            FenuCaptureAccessory()
-        }
-        if #available(iOSApplicationExtension 17.0, *) {
+        FenuStageTwoWidget()
+        FenuCaptureAccessory()
+    }
+}
+
+@available(iOS 16.1, *)
+private struct FenuModernWidgets: WidgetBundle {
+    var body: some Widget {
+        FenuAccessoryWidgets().body
+        if #available(iOS 17.0, *) {
             FenuBlockWidget()
         }
-        if #available(iOSApplicationExtension 16.1, *) {
-            FenuLiveActivityWidget()
-        }
+        FenuLiveActivityWidget()
     }
 }
