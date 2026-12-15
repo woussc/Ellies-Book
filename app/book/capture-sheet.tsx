@@ -128,14 +128,17 @@ function DraftPhoto({ id }: { id: string }) {
   return error ? <p role="alert">{error}</p> : url ? <img className="capture-receipt" src={url} alt="Captured receipt"/> : <p role="status">Opening photo…</p>;
 }
 
-export function ToCheck({ budget, actor, review, loadingError, onClose, onApprove, onDiscard, onCategory }: {
+export function ToCheck({ budget, actor, review, monthCloseTarget, loadingError, onClose, onApprove, onDiscard, onCategory }: {
   budget: Budget; actor: string; review: DraftReview<Draft | MonthCloseDraft> | null; loadingError: string; onClose: () => void; onApprove: (ids: string[]) => Promise<void>; onDiscard: (draft: Draft | MonthCloseDraft) => Promise<void>;
+  monthCloseTarget: string | null;
   onCategory: (draft: MonthCloseDraft, category: MonthCloseDraft["summary"]["flaggedCategories"][number]) => void;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [saving, setSaving] = useState(false), [feedback, setFeedback] = useState(""), [error, setError] = useState("");
   const visible = review?.visible ?? [];
-  const monthClose = visible.find(row => row.draft.kind === "month-close");
+  const monthCloses = visible.filter(row => row.draft.kind === "month-close")
+    .sort((a, b) => Number(b.draft.id === monthCloseTarget) - Number(a.draft.id === monthCloseTarget));
+  const hasMonthClose = monthCloses.length > 0;
   const otherDrafts = visible.filter(row => row.draft.kind !== "month-close");
   const ready = otherDrafts.filter(row => !row.error).map(row => row.draft.id);
   const blocked = otherDrafts.length - ready.length;
@@ -153,18 +156,18 @@ export function ToCheck({ budget, actor, review, loadingError, onClose, onApprov
     catch (problem) { setError(problem instanceof Error ? problem.message : "Nothing was approved."); }
     finally { setSaving(false); }
   }
-  return <section className={monthClose ? "capture-queue has-month-close" : "capture-queue"} aria-labelledby="capture-queue-title">
-    {monthClose && <button type="button" className="check-ins-link" onClick={onClose}><CaptureGlyph name="back"/>Back to Check-ins</button>}
+  return <section className={hasMonthClose ? "capture-queue has-month-close" : "capture-queue"} aria-labelledby="capture-queue-title">
+    {hasMonthClose && <button type="button" className="check-ins-link" onClick={onClose}><CaptureGlyph name="back"/>Back to Check-ins</button>}
     <header className="capture-head"><div><p className="capture-brow">{budget.name}</p><h1 id="capture-queue-title">To check</h1><p>{visible.length ? `${visible.length} draft${visible.length === 1 ? "" : "s"} · Nothing here is in your ledger.` : "No drafts to check for this period."}</p></div>
-      {!monthClose && <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Board</button>}</header>
+      {!hasMonthClose && <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Board</button>}</header>
     {feedback && <p role="status" className="capture-confirmation"><CaptureGlyph name="check"/>{feedback}</p>}
     {(loadingError || error) && <p role="alert" className="error">{loadingError || error}</p>}
-    {monthClose?.draft.kind === "month-close" && (() => {
-      const { draft } = monthClose;
+    {monthCloses.map(({ draft, error }) => {
+      if (draft.kind !== "month-close") return null;
       const label = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" }).format(new Date(draft.summary.endDate));
-      return <MonthCloseReview draft={draft} label={label} error={monthClose.error} saving={saving}
+      return <MonthCloseReview key={draft.id} draft={draft} label={label} error={error} saving={saving}
         onApprove={() => void approve([draft.id])} onDiscard={() => void discard(draft)} onCategory={category => onCategory(draft, category)}/>;
-    })()}
+    })}
     <div className="capture-review-grid">{otherDrafts.map(({draft, changes, error}) => {
       if (draft.kind === "month-close") return null;
       const input = draft.kind === "receipt" || draft.kind === "paste" ? draft.entry : null;

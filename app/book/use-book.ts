@@ -19,7 +19,7 @@ import {
 } from "./library-model.mjs";
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
-import {approveDrafts, discardDraft, stageDraft, stageMonthCloseDraft, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import {approveDrafts, discardDraft, stageDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
 import type {MonthCloseDraft} from './check-in-model.mjs';
 import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
@@ -252,11 +252,11 @@ async function captureDraft(input: DraftInput, assets: LocalReceipt[], projectId
 }
 
 async function stageMonthClose(projectId: string, period: string, now: Date) {
-  if (!navigator.locks) return null;
+  if (!navigator.locks) return [];
   return navigator.locks.request('ellies-book:statement-import', () => {
     const before = getSnapshot(), fresh = readLibrary(localStorage), project = activeBudget(fresh);
-    if (before.blocked || before.status !== 'saved' || project?.id !== projectId || periodId(project) !== period) return null;
-    return stageMonthCloseDraft(localStorage, fresh, now);
+    if (before.blocked || before.status !== 'saved' || project?.id !== projectId || periodId(project) !== period) return [];
+    return stageMonthCloseDrafts(localStorage, fresh, now);
   });
 }
 

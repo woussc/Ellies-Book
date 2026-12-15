@@ -87,7 +87,7 @@ test("check-in bill details select Entries and check-in destinations theme the a
   const css = read("app/book/check-ins.css");
   assert.match(app, /checkInDestination = page === "home" && checkInView/);
   assert.match(app, /checkInDestination\.kind === "bill"\)\?'spend'/);
-  assert.match(app, /checkInDestination \|\| \(activeCapture === "queue" && queue\.monthClose\) \? " check-in-page"/);
+  assert.match(app, /checkInDestination \|\| \(activeCapture === "queue" && queue\.monthClose\?\.length\) \? " check-in-page"/);
   assert.match(css, /\.app-shell\.check-in-page\{background:#f6f4ed\}/);
 });
 

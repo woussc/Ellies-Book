@@ -31,7 +31,7 @@ export type DraftReview<T extends QueueDraft = Draft> = {
 };
 type DraftStorage = Pick<Storage, "getItem" | "setItem">;
 export function stageDraft(storage: DraftStorage, library: Library, input: DraftInput): Draft;
-export function stageMonthCloseDraft(storage: DraftStorage, library: Library, now: Date): MonthCloseDraft | null;
+export function stageMonthCloseDrafts(storage: DraftStorage, library: Library, now: Date): MonthCloseDraft[];
 export function listDrafts(storage: DraftStorage, library: Library): Draft[];
 export function listDrafts(storage: DraftStorage, library: Library, options: MonthCloseOption): QueueDraft[];
 export function discardDraft(storage: DraftStorage, library: Library, draft: QueueDraft): void;

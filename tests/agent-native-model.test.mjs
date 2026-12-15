@@ -6,7 +6,7 @@ import { makeActivity, validActivityEvent } from "../app/book/activity-model.mjs
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
 import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-payment-model.mjs";
 import { entryProvenance } from "../app/book/provenance-model.mjs";
-import { stageDraft, stageMonthCloseDraft, listDrafts, discardDraft, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
+import { stageDraft, stageMonthCloseDrafts, listDrafts, discardDraft, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
 import { advanceCheckIns, checkInAlerts, draftMonthClose, monthCloseAlert, quietHoursEnd } from "../app/book/check-in-model.mjs";
 import { applyStatement, undoStatement } from "../app/book/statement-model.mjs";
 import { nextPeriodId, openPeriod, periodId, saveRepeatingEntry } from "../app/book/repeat-model.mjs";
@@ -369,8 +369,8 @@ test("month close creates one queue batch and explicit approval saves only the s
     paid: 0, committed: 620, roomLeft: 380, flaggedCategories: [] });
   assert.deepEqual(listDrafts(storage, library, options), []);
   assert.equal(serializeLibrary(library), before);
-  assert.deepEqual(stageMonthCloseDraft(storage, library, now), draft);
-  assert.deepEqual(stageMonthCloseDraft(storage, library, new Date(2027, 0, 1)), draft);
+  assert.deepEqual(stageMonthCloseDrafts(storage, library, now), [draft]);
+  assert.deepEqual(stageMonthCloseDrafts(storage, library, new Date(2027, 0, 1)), []);
   assert.deepEqual(monthCloseAlert(draft).target, { projectId: project.id, period: project.period, kind: "draft", recordId: draft.id });
   assert.deepEqual(listDrafts(storage, library, options), [draft]);
   const review = reviewDrafts(library, storage, [draft.id], options);
@@ -384,18 +384,52 @@ test("month close creates one queue batch and explicit approval saves only the s
   assert.deepEqual({ ...saved, events: project.events, activity: project.activity }, { ...project, activity: project.activity });
   assert.deepEqual(saved.events.at(-1).after, { action: "approved-draft", draftId: draft.id, period: project.period, approvedBy: "Maya", summary: draft.summary });
   assert.deepEqual(listDrafts(storage, updated, options), []);
-  assert.equal(stageMonthCloseDraft(storage, updated, now), null);
+  assert.deepEqual(stageMonthCloseDrafts(storage, updated, now), []);
 });
 
 test("a restored project does not draft an already approved month close under its new ID", () => {
   const library = fixture(), storage = store();
   const now = new Date(2026, 11, 31, 12), options = { includeMonthClose: true };
-  const draft = stageMonthCloseDraft(storage, library, now);
+  const [draft] = stageMonthCloseDrafts(storage, library, now);
   const review = reviewDrafts(library, storage, [draft.id], options);
   const approved = approveDrafts(library, storage, review, [draft.id], "Maya", now);
   const restored = restoreLibrary(approved, serializeLibrary(approved));
   assert.notEqual(activeBudget(restored).id, draft.projectId);
   assert.deepEqual(activeBudget(restored).events.at(-1).after.summary, draft.summary);
-  assert.equal(stageMonthCloseDraft(storage, restored, now), null);
+  assert.deepEqual(stageMonthCloseDrafts(storage, restored, now), []);
   assert.deepEqual(listDrafts(storage, restored, options), []);
+});
+
+test("switching early keeps month-close drafts visible across periods until approved or dismissed", () => {
+  const library = fixture(), storage = store(), options = { includeMonthClose: true };
+  const beforeClose = new Date(2026, 11, 30, 12), decemberClose = new Date(2026, 11, 31, 12);
+  const januaryClose = new Date(2027, 0, 31, 12);
+  stageDraft(storage, library, pasted("December only"));
+  const january = openPeriod(activeBudget(library), "2027-01");
+  const switched = parseLibrary(serializeLibrary(changeLibrary(library, { type: "update", project: january })));
+  const snapshot = serializeLibrary(switched);
+  assert.deepEqual(stageMonthCloseDrafts(storage, switched, beforeClose), []);
+  const [decemberDraft] = stageMonthCloseDrafts(storage, switched, decemberClose);
+  assert.equal(decemberDraft.period, "2026-12");
+  assert.equal(decemberDraft.summary.committed, 620);
+  assert.equal(serializeLibrary(switched), snapshot);
+  assert.deepEqual(listDrafts(storage, switched, options), [decemberDraft]);
+  assert.deepEqual(listDrafts(storage, switched), []);
+
+  const [januaryDraft] = stageMonthCloseDrafts(storage, switched, januaryClose);
+  assert.deepEqual(listDrafts(storage, switched, options), [decemberDraft, januaryDraft]);
+  const review = reviewDrafts(switched, storage, [decemberDraft.id, januaryDraft.id], options);
+  assert.deepEqual(review.visible.map(row => row.error), [null, null]);
+  const approved = approveDrafts(switched, storage, review, [decemberDraft.id], "Maya", januaryClose);
+  assert.deepEqual(activeBudget(approved).events.at(-1).after.summary, decemberDraft.summary);
+  assert.deepEqual(activeBudget(approved).periods, activeBudget(switched).periods);
+  assert.equal(periodId(activeBudget(approved)), "2027-01");
+  assert.deepEqual(listDrafts(storage, approved, options), [januaryDraft]);
+
+  const approvedSnapshot = serializeLibrary(approved);
+  discardDraft(storage, approved, januaryDraft);
+  assert.equal(serializeLibrary(approved), approvedSnapshot);
+  const reopened = parseLibrary(approvedSnapshot);
+  assert.deepEqual(stageMonthCloseDrafts(storage, reopened, new Date(2027, 1, 1)), []);
+  assert.deepEqual(listDrafts(storage, reopened, options), []);
 });

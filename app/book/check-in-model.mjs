@@ -58,7 +58,7 @@ export function draftMonthClose(budget, now) {
 
 export function monthCloseAlert(draft) {
   return {
-    id: draft.id, kind: "month-close",
+    id: draft.id, kind: "month-close", endDate: draft.summary.endDate,
     target: targetFor(draft.projectId, draft.period, "draft", draft.id),
   };
 }

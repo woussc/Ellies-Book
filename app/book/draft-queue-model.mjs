@@ -9,6 +9,8 @@ import { includesPeriodDate, periodId } from "./repeat-model.mjs";
 import { applyStatement, reviewStatement } from "./statement-model.mjs";
 
 const key = projectId => `ellies-book:draft-queue:v1:${projectId}`;
+const dismissedKey = projectId => `ellies-book:draft-queue:dismissed-month-close:v1:${projectId}`;
+const dismissedIds = (storage, projectId) => new Set(JSON.parse(storage.getItem(dismissedKey(projectId)) ?? "[]"));
 const stable = value => JSON.stringify(value, (_key, item) =>
   item && typeof item === "object" && !Array.isArray(item)
     ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
@@ -33,20 +35,33 @@ function read(storage, projectId) {
 const appliedIds = project => new Set(project.events.filter(event => event.after?.action === "approved-draft")
   .map(({ after }) => after.summary && typeof after.period === "string" ? monthCloseId(project.id, after.period) : after.draftId));
 
+const findPeriod = (project, id) => [project, ...(project.periods ?? [])].find(item => periodId(item) === id);
+const monthCloseBudget = (project, period) => ({
+  ...project, ...period, startDate: period.startDate, endDate: period.endDate, budgetSet: period.budgetSet,
+});
+
 export function listDrafts(storage, library, options) {
   const project = projectOf(library);
-  return listProjectDrafts(storage, project, options).filter(draft => draft.period === periodId(project));
+  return listProjectDrafts(storage, project, options).filter(draft => draft.kind === "month-close" || draft.period === periodId(project));
 }
 
 export function listProjectDrafts(storage, project, { includeMonthClose = false } = {}) {
   const applied = appliedIds(project);
-  return read(storage, project.id).filter(draft => !applied.has(draft.id) && (includeMonthClose || draft.kind !== "month-close"));
+  const dismissed = includeMonthClose ? dismissedIds(storage, project.id) : null;
+  return read(storage, project.id).filter(draft => !applied.has(draft.id) &&
+    (draft.kind !== "month-close" || (dismissed && !dismissed.has(draft.id))));
 }
 
 export function discardDraft(storage, library, draft) {
   const project = projectOf(library);
   const current = listDrafts(storage, library, { includeMonthClose: true }).find(item => item.id === draft.id);
   if (!same(current, draft)) throw new Error("This draft changed. Reopen To check before discarding it.");
+  if (draft.kind === "month-close") {
+    const dismissed = dismissedIds(storage, project.id);
+    dismissed.add(draft.id);
+    storage.setItem(dismissedKey(project.id), JSON.stringify([...dismissed]));
+    return;
+  }
   storage.setItem(key(project.id), JSON.stringify(read(storage, project.id).filter(item => item.id !== draft.id)));
 }
 
@@ -90,19 +105,31 @@ export function stageDraft(storage, library, input) {
   return addDraft(storage, project, draft);
 }
 
-export function stageMonthCloseDraft(storage, library, now) {
+export function stageMonthCloseDrafts(storage, library, now) {
   const project = projectOf(library);
-  const draft = draftMonthClose(project, now);
-  if (!draft || appliedIds(project).has(draft.id)) return null;
-  const existing = listDrafts(storage, library, { includeMonthClose: true }).find(item => item.id === draft.id);
-  return existing ? structuredClone(existing) : addDraft(storage, project, draft);
+  if (!project.created || project.sample) return [];
+  const queued = listProjectDrafts(storage, project, { includeMonthClose: true });
+  const seen = new Set([...appliedIds(project), ...dismissedIds(storage, project.id), ...queued.map(draft => draft.id)]);
+  const added = [];
+  for (const period of [project, ...(project.periods ?? [])]) {
+    if (seen.has(monthCloseId(project.id, periodId(period)))) continue;
+    const draft = draftMonthClose(monthCloseBudget(project, period), now);
+    if (draft) added.push(draft);
+  }
+  if (queued.length + added.length > 100) throw new Error("Review your existing drafts before adding more.");
+  added.forEach(validateDraftSize);
+  if (added.length) storage.setItem(key(project.id), JSON.stringify([...queued, ...added]));
+  return added;
+}
+
+function validateDraftSize(draft) {
+  if (!validEvidence(draft.evidence) || JSON.stringify(draft).length > 512_000)
+    throw new Error("This draft is too large for the local review queue.");
 }
 
 function addDraft(storage, project, draft) {
-  if (!validEvidence(draft.evidence) || JSON.stringify(draft).length > 512_000)
-    throw new Error("This draft is too large for the local review queue.");
-  const applied = appliedIds(project);
-  const old = read(storage, project.id).filter(item => !applied.has(item.id));
+  validateDraftSize(draft);
+  const old = listProjectDrafts(storage, project, { includeMonthClose: true });
   if (old.length >= 100) throw new Error("Review your existing drafts before adding more.");
   storage.setItem(key(project.id), JSON.stringify([...old, draft]));
   return structuredClone(draft);
@@ -126,11 +153,13 @@ function stageExpense(project, draft) {
 
 function prepare(library, draft, actor) {
   const before = projectOf(library);
-  if (!same(destination(before), { projectId: draft.projectId, period: draft.period }) || appliedIds(before).has(draft.id))
+  if (before.id !== draft.projectId || appliedIds(before).has(draft.id) ||
+      (draft.kind !== "month-close" && draft.period !== periodId(before)))
     throw new Error("The draft destination changed or the draft was already approved.");
   if (draft.kind === "month-close") {
-    if (!same(draft, draftMonthClose(before, new Date(draft.createdAt))))
-      throw new Error("The month-close figures changed. Discard this draft and generate a new summary.");
+    const period = findPeriod(before, draft.period);
+    if (!period || !same(draft, draftMonthClose(monthCloseBudget(before, period), new Date(draft.createdAt))))
+      throw new Error("The month-close figures changed. Dismiss this draft if it is no longer useful.");
     return { before, project: before, affected: [], evidenceFor: () => [] };
   }
   let project, affected, evidenceFor;

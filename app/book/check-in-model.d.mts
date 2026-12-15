@@ -7,7 +7,7 @@ type BillAlert = {
   daysUntilDue: number; amount: number;
 };
 type CategoryAlert = CategoryFlag & { id: string; kind: "category"; target: Target<"category"> };
-type MonthCloseAlert = { id: string; kind: "month-close"; target: Target<"draft"> };
+type MonthCloseAlert = { id: string; kind: "month-close"; endDate: string; target: Target<"draft"> };
 export type CheckInAlert = BillAlert | CategoryAlert | MonthCloseAlert;
 export type MonthCloseDraft = {
   id: string; kind: "month-close"; projectId: string; period: string; createdAt: string; evidence: [];

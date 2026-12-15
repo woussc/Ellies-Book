@@ -45,7 +45,7 @@ import { CaptureGlyph, CaptureSheet, ToCheck } from "./capture-sheet";
 import PayPartSheet from "./pay-part-sheet";
 import { listDrafts, listProjectDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
 import { CheckInRecord, CheckInsCard, QuietHoursPage } from "./check-ins";
-import { draftMonthClose, type CheckInAlert } from "./check-in-model.mjs";
+import type { CheckInAlert } from "./check-in-model.mjs";
 import { useCheckIns } from "./use-check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
@@ -252,6 +252,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   const [capture, setCapture] = useState<"choose" | "receipt" | "paste" | "statement" | "agent" | "queue" | null>(null);
   const [checkInView, setCheckInView] = useState<"quiet" | Exclude<CheckInAlert, { kind: "month-close" }> | null>(null);
   const [monthCloseError, setMonthCloseError] = useState("");
+  const [monthCloseTarget, setMonthCloseTarget] = useState<string | null>(null);
   const [payment, setPayment] = useState<{entry: Expense; projectId: string; period: string} | null>(null);
   const [paymentUndo, setPaymentUndo] = useState<{id: string; projectId: string; period: string; amount: number; remaining: number} | null>(null);
   const [undoingPayment, setUndoingPayment] = useState(false);
@@ -267,21 +268,24 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       const options = { includeMonthClose: true } as const;
       const drafts = listDrafts(localStorage, library, options);
       return { count: drafts.length, review: capture === "queue" ? reviewDrafts(library, localStorage, drafts.map(draft=>draft.id), options) : null,
-        error: "", drafts: drafts.filter(draft => draft.kind !== "month-close"), monthClose: drafts.find(draft => draft.kind === "month-close") };
+        error: "", drafts: drafts.filter(draft => draft.kind !== "month-close"), monthClose: drafts.filter(draft => draft.kind === "month-close") };
     } catch (problem) { return { count: 0, review: null, error: problem instanceof Error ? problem.message : "Could not open To check.", drafts: [] }; }
   }, [budget.created, capture, status, library, draftRevision]);
   const checkIns = useCheckIns(budget, queue.monthClose, budget.created && status === "saved");
   const stageMonthClose = book.stageMonthClose;
   useEffect(() => {
-    if (!budget.created || budget.sample || status !== "saved" || queue.monthClose) return;
+    if (!budget.created || budget.sample || status !== "saved") return;
     let active = true, running = false;
     async function stage() {
       const now = new Date();
-      if (running || !draftMonthClose(budget, now)) return;
+      if (running) return;
       running = true;
       try {
-        const draft = await stageMonthClose(budget.id, periodId(budget), now);
-        if (active && draft) refreshDrafts(value => value + 1);
+        const added = await stageMonthClose(budget.id, periodId(budget), now);
+        if (active) {
+          setMonthCloseError("");
+          if (added.length) refreshDrafts(value => value + 1);
+        }
       } catch {
         if (active) setMonthCloseError("Fenu couldn’t add the month-close summary to To check.");
       } finally { running = false; }
@@ -290,8 +294,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     window.addEventListener("focus", stage);
     void stage();
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", stage); };
-  }, [budget, status, queue.monthClose, stageMonthClose]);
+  }, [budget, status, stageMonthClose]);
   function openCheckIn(view: "quiet" | CheckInAlert) {
+    setMonthCloseTarget(view !== "quiet" && view.kind === "month-close" ? view.target.recordId : null);
     setCapture(view !== "quiet" && view.kind === "month-close" ? "queue" : null);
     setCheckInView(view === "quiet" || view.kind !== "month-close" ? view : null);
     window.scrollTo(0, 0);
@@ -793,7 +798,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   );
   return (
     <SpendPulseProvider pulse={spendPulse}>
-    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose) ? " check-in-page" : ""}`} inert={status === "loading" ? true : undefined}>
+    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose?.length) ? " check-in-page" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -1485,7 +1490,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
               )}
               {page === "home" && checkInView === "quiet" && <QuietHoursPage settings={checkIns.settings} lastDelivery={checkIns.lastDelivery} onSave={checkIns.saveQuietHours} onBack={() => setCheckInView(null)}/>}
               {page === "home" && checkInView && checkInView !== "quiet" && <CheckInRecord alert={checkInView} budget={budget} onBack={() => setCheckInView(null)}/>}
-              {activeCapture === "queue" && <ToCheck budget={budget} actor={budget.profile === "Just me" ? "you" : library.profile.name || "you"} review={queue.review} loadingError={queue.error} onClose={() => setCapture(null)} onCategory={(draft, category) => openCheckIn({
+              {activeCapture === "queue" && <ToCheck budget={budget} actor={budget.profile === "Just me" ? "you" : library.profile.name || "you"} review={queue.review} monthCloseTarget={monthCloseTarget} loadingError={queue.error} onClose={() => {setCapture(null); setMonthCloseTarget(null);}} onCategory={(draft, category) => openCheckIn({
                 ...category, id: draft.id, kind: "category", target: { projectId: draft.projectId, period: draft.period, kind: "category", recordId: category.categoryId },
               })} onApprove={async ids => {
                 if (!queue.review) throw new Error("Review the drafts before approving.");
@@ -1499,7 +1504,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                     drafts={queue.drafts}
                     onCheck={() => {setCapture("queue");window.scrollTo(0,0);}}
                     captureActions={<div className="board-capture-actions"><button type="button" className="outline-button" onClick={() => setCapture("choose")}><CaptureGlyph name="plus"/>Capture</button><button type="button" className="primary" onClick={() => setCapture("queue")}><CaptureGlyph name="check"/>To check <span>{queue.count}</span></button></div>}
-                    checkIns={<CheckInsCard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
+                    checkIns={<CheckInsCard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
                     periodControls={page==='home'?periodControls:null}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}

@@ -11,7 +11,7 @@ type Delivery = { count: number; at: string };
 type Snapshot = { alerts: CheckInAlert[]; lastDelivery: Delivery | null; settings: QuietHours | null; error: string };
 const blank: Snapshot = { alerts: [], lastDelivery: null, settings: null, error: "" };
 
-export function useCheckIns(budget: Budget, draft: MonthCloseDraft | undefined, enabled: boolean) {
+export function useCheckIns(budget: Budget, drafts: MonthCloseDraft[] | undefined, enabled: boolean) {
   const [snapshot, setSnapshot] = useState<Snapshot>(blank);
   const [revision, tick] = useState(0);
   const key = deliveryKey(budget.id);
@@ -28,7 +28,7 @@ export function useCheckIns(budget: Budget, draft: MonthCloseDraft | undefined, 
         const store: { state: CheckInState; lastDelivery: Delivery | null } =
           previous ? JSON.parse(previous) : { state: empty, lastDelivery: null };
         const eligible: CheckInAlert[] = checkInAlerts(budget, now);
-        if (draft) eligible.push(monthCloseAlert(draft));
+        if (drafts) eligible.push(...drafts.map(monthCloseAlert));
         const next = advanceCheckIns(eligible, store.state, now, settings);
         const heldCount = next.delivered.filter(item => item.held).length;
         const lastDelivery = heldCount ? { count: heldCount, at: now.toISOString() } : store.lastDelivery;
@@ -56,7 +56,7 @@ export function useCheckIns(budget: Budget, draft: MonthCloseDraft | undefined, 
       window.removeEventListener("focus", evaluate);
       document.removeEventListener("visibilitychange", evaluate);
     };
-  }, [budget, draft, enabled, key, revision]);
+  }, [budget, drafts, enabled, key, revision]);
 
   function saveQuietHours(settings: QuietHours | null) {
     localStorage.setItem(settingsKey, JSON.stringify(settings));

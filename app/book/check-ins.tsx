@@ -41,7 +41,7 @@ export function CheckInsCard({ alerts, lastDelivery, error, onOpen, onSettings }
           <strong>{bill ? alert.description : category ? alert.name : "Month close"}</strong>
           <small>{bill ? <>{displayDate(alert.dueDate)} · <span className="money">{money(alert.amount)}</span></> :
             category ? <><span className="money">{money(alert.forecast)}</span> of <span className="money">{money(alert.allocation)}</span> · Forecast</> :
-            "1 batch · Awaiting your approval"}</small></span>
+            `${displayDate(alert.endDate)} · Awaiting your approval`}</small></span>
         <span className="check-in-next"><Glyph name="chevron"/></span>
       </button></li>;
     })}</ul>}
@@ -138,8 +138,9 @@ export function MonthCloseReview({ draft, label, error, saving, onApprove, onDis
           <button type="button" className="check-ins-link" onClick={() => onCategory(category)}>View category <Glyph name="chevron"/></button></span></li>)}</ul>}
     </section>
     <aside className="check-in-paper check-in-side"><h2>Review &amp; approve</h2><p>Approval saves the whole summary. It does not change entries, budgets or balances.</p>
-      {error ? <><p className="error">{error}</p><button type="button" className="outline-button" disabled={saving} onClick={onDiscard}>Discard stale draft</button></> :
+      {error ? <p className="error">{error}</p> :
         <button type="button" className="primary check-in-primary" disabled={saving} onClick={onApprove}><Glyph name="check"/>Approve &amp; save summary</button>}
+      <button type="button" className="outline-button" disabled={saving} onClick={onDiscard}>Dismiss draft</button>
     </aside>
   </article>;
 }
