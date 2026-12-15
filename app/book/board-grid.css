@@ -111,3 +111,4 @@
 @supports (width:1cqw){.board-grid .board-card .bg-face .money{font-size:min(var(--max),calc(var(--fit)/(var(--n)*.62)))}}
 /* A pill too narrow for glyph, name and figure keeps the name and figure. */
 @container (max-width:150px){.board-grid .bg-value{font-size:17px}.board-grid .bg-pill .bg-glyph{display:none}.board-grid .bg-pill{--fit:var(--w)}}
+@container (max-width:300px){.board-grid .bg-medium .bg-glyph{display:none}}
