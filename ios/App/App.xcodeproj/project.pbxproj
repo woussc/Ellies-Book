@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F20000000000000000000006 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001; };
+		F20000000000000000000007 /* FenuIncomingDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002; };
+		F20000000000000000000008 /* FenuIncomingDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002; };
+		F20000000000000000000009 /* FenuAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000003; };
+		F2000000000000000000000A /* FenuWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001; };
+		F2000000000000000000000B /* FenuShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F20000000000000000000005; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
         A10000000000000000000003 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* PrivacyInfo.xcprivacy */; };
         A10000000000000000000001 /* NativeBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* NativeBridgeViewController.swift */; };
         F10000000000000000000008 /* FenuNativePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* FenuNativePlugin.swift */; };
@@ -27,6 +33,12 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F20000000000000000000001 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		F20000000000000000000002 /* FenuIncomingDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuIncomingDraft.swift; sourceTree = "<group>"; };
+		F20000000000000000000003 /* FenuAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuAppIntents.swift; sourceTree = "<group>"; };
+		F20000000000000000000004 /* FenuShare-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F20000000000000000000005 /* FenuShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FenuShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F20000000000000000000014 /* FenuShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FenuShare.entitlements; sourceTree = "<group>"; };
         A10000000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
         A10000000000000000000002 /* NativeBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridgeViewController.swift; sourceTree = "<group>"; };
         F10000000000000000000001 /* FenuWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuWidgetShared.swift; sourceTree = "<group>"; };
@@ -76,6 +88,7 @@
 				504EC3061FED79650016851F /* App */,
 				F10000000000000000000015 /* Shared */,
 				F10000000000000000000016 /* FenuWidgets */,
+				F2000000000000000000000C /* FenuShare */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -85,6 +98,7 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				F10000000000000000000007 /* FenuWidgets.appex */,
+				F20000000000000000000005 /* FenuShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -93,6 +107,7 @@
 			isa = PBXGroup;
 			children = (
 				F10000000000000000000001 /* FenuWidgetShared.swift */,
+				F20000000000000000000002 /* FenuIncomingDraft.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -115,6 +130,7 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				F10000000000000000000006 /* FenuNativePlugin.swift */,
+				F20000000000000000000003 /* FenuAppIntents.swift */,
 				F10000000000000000000005 /* App.entitlements */,
                 A10000000000000000000002 /* NativeBridgeViewController.swift */,
                 A10000000000000000000004 /* PrivacyInfo.xcprivacy */,
@@ -126,6 +142,16 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		F2000000000000000000000C /* FenuShare */ = {
+			isa = PBXGroup;
+			children = (
+				F20000000000000000000001 /* ShareViewController.swift */,
+				F20000000000000000000004 /* FenuShare-Info.plist */,
+				F20000000000000000000014 /* FenuShare.entitlements */,
+			);
+			path = FenuShare;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -144,6 +170,7 @@
 			);
 			dependencies = (
 				F10000000000000000000017 /* PBXTargetDependency */,
+				F2000000000000000000000F /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -168,6 +195,17 @@
 			name = FenuWidgets;
 			productName = FenuWidgets;
 			productReference = F10000000000000000000007 /* FenuWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		F2000000000000000000000D /* FenuShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F20000000000000000000011;
+			buildPhases = (F2000000000000000000000E, );
+			buildRules = ();
+			dependencies = ();
+			name = FenuShare;
+			productName = FenuShare;
+			productReference = F20000000000000000000005;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -208,6 +246,7 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				F10000000000000000000011 /* FenuWidgets */,
+				F2000000000000000000000D /* FenuShare */,
 			);
 		};
 /* End PBXProject section */
@@ -246,6 +285,8 @@
                 A10000000000000000000001 /* NativeBridgeViewController.swift in Sources */,
 				F10000000000000000000008 /* FenuNativePlugin.swift in Sources */,
 				F10000000000000000000009 /* FenuWidgetShared.swift in Sources */,
+				F20000000000000000000007 /* FenuIncomingDraft.swift in Sources */,
+				F20000000000000000000009 /* FenuAppIntents.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -259,6 +300,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F2000000000000000000000E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F20000000000000000000006 /* ShareViewController.swift in Sources */,
+				F20000000000000000000008 /* FenuIncomingDraft.swift in Sources */,
+				F2000000000000000000000A /* FenuWidgetShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -269,6 +320,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				F1000000000000000000000C /* FenuWidgets.appex in Embed App Extensions */,
+				F2000000000000000000000B /* FenuShare.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -283,6 +335,13 @@
 			remoteGlobalIDString = F10000000000000000000011;
 			remoteInfo = FenuWidgets;
 		};
+		F20000000000000000000010 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F;
+			proxyType = 1;
+			remoteGlobalIDString = F2000000000000000000000D;
+			remoteInfo = FenuShare;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXTargetDependency section */
@@ -290,6 +349,11 @@
 			isa = PBXTargetDependency;
 			target = F10000000000000000000011 /* FenuWidgets */;
 			targetProxy = F10000000000000000000018 /* PBXContainerItemProxy */;
+		};
+		F2000000000000000000000F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F2000000000000000000000D;
+			targetProxy = F20000000000000000000010;
 		};
 /* End PBXTargetDependency section */
 
@@ -520,6 +584,42 @@
 			};
 			name = Release;
 		};
+		F20000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = FenuShare/FenuShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = FenuShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.4;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.woussc.elliesbook.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F20000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = FenuShare/FenuShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = FenuShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.4;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.woussc.elliesbook.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -547,6 +647,12 @@
 				F10000000000000000000012 /* Debug */,
 				F10000000000000000000013 /* Release */,
 			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F20000000000000000000011 /* Build configuration list for PBXNativeTarget "FenuShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F20000000000000000000012, F20000000000000000000013, );
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};

@@ -43,6 +43,10 @@ export interface NativeBudgetSnapshot {
   bookId: string;
   bookName: string;
   period: string;
+  periodId: string;
+  toCheckCount: number | null;
+  categories: { id: string; name: string; left: number | null }[];
+  openBills: { id: string; description: string; openCents: number }[];
   currency: string;
   budgetSet: boolean;
   remaining: number;
@@ -58,4 +62,5 @@ export interface NativeBudgetSnapshot {
   blocks: NativeWidgetBlock[];
 }
 export function nativeWidgetBlocks(budget: Budget): NativeWidgetBlock[];
-export function nativeBudgetSnapshot(budget: Budget, now?: number): NativeBudgetSnapshot;
+export function nativeBudgetSnapshot(budget: Budget, now?: number, toCheckCount?: number | null): NativeBudgetSnapshot;
+export function nativeRoomLeft(snapshot: NativeBudgetSnapshot, category: string): (NativeBudgetSnapshot["categories"][number] & Pick<NativeBudgetSnapshot, "bookName" | "period" | "currency">) | null;

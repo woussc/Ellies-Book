@@ -3,6 +3,8 @@ import { applyApprovedAgentProposal, reviewAgentProposal, validateAndNormalizeAg
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import { activeBudget, updateLibraryProject } from "./library-model.mjs";
 import { totals, validateBudget } from "./model.mjs";
+import { parseNativeIntake } from "./native-intake-model.mjs";
+import { payPart, reviewPartPayment } from "./part-payment-model.mjs";
 import { setEntryReceipts, validateReceiptAsset } from "./receipt-model.mjs";
 import { includesPeriodDate, periodId } from "./repeat-model.mjs";
 import { applyStatement, reviewStatement } from "./statement-model.mjs";
@@ -48,14 +50,46 @@ export function discardDraft(storage, library, draft) {
   storage.setItem(key(project.id), JSON.stringify(read(storage, project.id).filter(item => item.id !== draft.id)));
 }
 
+export function stageNativeDraft(storage, library, input) {
+  const intake = parseNativeIntake(input);
+  const project = projectOf(library);
+  if (!same(destination(project), { projectId: intake.projectId, period: intake.period }))
+    throw new Error("Open the draft’s original project and period before importing it.");
+  const id = `native:${intake.id}`;
+  if (appliedIds(project).has(id)) return null;
+  const existing = listDrafts(storage, library).find(draft => draft.id === id);
+  if (existing) {
+    if (existing.kind !== "native" || !same(existing.intake, intake)) throw new Error("This native draft ID was already used.");
+    return existing;
+  }
+  return stageDraft(storage, library, { kind: "native", intake });
+}
+
+export function classifyNativeSpend(storage, library, draft, categoryId) {
+  const project = projectOf(library);
+  const current = listDrafts(storage, library).find(item => item.id === draft.id);
+  if (!same(current, draft) || current?.kind !== "native" || current.intake.kind !== "log-spend")
+    throw new Error("This spend draft changed. Reopen To check before editing it.");
+  if (!project.categories.some(category => category.id === categoryId))
+    throw new Error("Choose a category in the open project.");
+  storage.setItem(key(project.id), JSON.stringify(read(storage, project.id).map(item =>
+    item.id === draft.id ? { ...current, reviewedCategoryId: categoryId } : item)));
+}
+
 export function stageDraft(storage, library, input) {
   const project = projectOf(library);
-  const id = crypto.randomUUID();
+  const intake = input.kind === "native" ? parseNativeIntake(input.intake) : null;
+  const id = intake ? `native:${intake.id}` : crypto.randomUUID();
   const base = { ...destination(project), id, createdAt: new Date().toISOString() };
   const evidence = input.evidence ?? [];
   if (!validEvidence(evidence)) throw new Error("The draft contains an invalid evidence reference.");
   let draft;
-  if (input.kind === "statement") {
+  if (intake) {
+    if (!same(destination(project), { projectId: intake.projectId, period: intake.period }) ||
+        appliedIds(project).has(id) || read(storage, project.id).some(item => item.id === id))
+      throw new Error("This native draft already exists or has another destination.");
+    draft = { ...base, kind: "native", intake, evidence };
+  } else if (input.kind === "statement") {
     if (!same(destination(project), { projectId: input.request.projectId, period: input.request.period }))
       throw new Error("The statement destination changed.");
     const { id, projectId, period, account, rows } = input.request;
@@ -125,12 +159,28 @@ function prepare(library, draft, actor) {
     const items = project.statementImports.batches.at(-1).items;
     affected = items.filter(item => item.kind !== "income");
     evidenceFor = item => [...draft.evidence, { kind: "statement", id: draft.request.id, sourceId: item.sourceId }];
-  } else if (["agent", "receipt", "paste"].includes(draft.kind)) {
+  } else if (["agent", "receipt", "paste", "native"].includes(draft.kind)) {
     if (draft.kind === "agent") {
       const proposal = reviewAgentProposal(draft.proposal, "approved", actor);
       const result = applyApprovedAgentProposal(before, proposal);
       if (!result.applied.length) throw new Error("This proposal contains only suggestions that cannot be saved to the ledger.");
       project = result.budget;
+    } else if (draft.kind === "native") {
+      const intake = parseNativeIntake(draft.intake);
+      if (intake.kind === "share") throw new Error("Review and classify the shared source before adding any entry.");
+      if (intake.kind === "part-payment") {
+        const review = reviewPartPayment(before, intake.entryId, intake.cents / 100, intake.date);
+        if (review.before.description !== intake.description || Math.round(review.before.amount * 100) !== intake.openCents)
+          throw new Error("The open bill changed after the draft was created.");
+        project = payPart(before, { ...review, id: draft.id }, actor);
+      } else {
+        const categoryId = draft.reviewedCategoryId ?? intake.categoryId;
+        if (!before.categories.some(category => category.id === categoryId))
+          throw new Error("Choose a category before approving this spend draft.");
+        project = stageExpense(before, { ...draft, assets: [], entry: {
+          description: intake.description, categoryId, amount: intake.cents / 100, status: "paid", date: intake.date,
+        } });
+      }
     } else {
       project = stageExpense(before, draft);
     }
@@ -210,13 +260,13 @@ export function approveDrafts(library, storage, review, selectedIds, actor) {
       if (touched.has(key)) throw new Error("Two drafts change the same record. Review and approve them separately.");
       touched.add(key);
     }
-    const title = draft.kind === "agent" ? draft.proposal.id : `${draft.kind} draft`;
+    const title = draft.kind === "agent" ? draft.proposal.id : draft.kind === "native" ? "Siri / Shortcuts draft" : `${draft.kind} draft`;
     let recorded = project;
     const targets = affected.length ? affected : [null];
     for (const item of targets) {
       const target = item && item.projectId !== project.id
         ? next.books.flatMap(book => book.projects).find(candidate => candidate.id === item.projectId) : recorded;
-      const fields = { category: "Draft", subject: item?.after.description ?? title,
+      const fields = { category: draft.kind === "native" ? "Siri / Shortcuts" : "Draft", subject: item?.after.description ?? title,
         ...(item ? { entryId: item.entryId } : {}), period: item?.period ?? draft.period, evidence: item ? evidenceFor(item) : draft.evidence,
         ...(draft.kind === "agent" ? { proposalId: draft.proposal.id } : {}),
       };

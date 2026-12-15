@@ -401,6 +401,10 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "syncSnapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "listIncomingDrafts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "acknowledgeIncomingDraft", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readIncomingSource", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "discardIncomingSource", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startLiveActivity", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopLiveActivity", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startMcp", returnType: CAPPluginReturnPromise),
@@ -448,6 +452,8 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         UserDefaults(suiteName: FenuWidgetStore.appGroup)?.set(json, forKey: FenuWidgetStore.snapshotKey)
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuHomeWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuBlockWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuStageTwoWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuCaptureAccessory")
         if #available(iOS 16.1, *) {
             let state = snapshot.state
             Task {
@@ -458,6 +464,29 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         _ = data
         call.resolve()
+    }
+
+    @objc func listIncomingDrafts(_ call: CAPPluginCall) {
+        do { call.resolve(["drafts": try FenuIntakeStore.pending()]) }
+        catch { call.reject("Could not read native drafts.", nil, error) }
+    }
+
+    @objc func acknowledgeIncomingDraft(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { call.reject("A draft ID is required."); return }
+        do { try FenuIntakeStore.acknowledge(id); call.resolve() }
+        catch { call.reject("Could not acknowledge a native draft.", nil, error) }
+    }
+
+    @objc func readIncomingSource(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { call.reject("A draft ID is required."); return }
+        do { call.resolve(["base64": try FenuIntakeStore.source(id).base64EncodedString()]) }
+        catch { call.reject("Could not open the shared original.", nil, error) }
+    }
+
+    @objc func discardIncomingSource(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { call.reject("A draft ID is required."); return }
+        do { try FenuIntakeStore.discardSource(id); call.resolve() }
+        catch { call.reject("Could not discard the shared original.", nil, error) }
     }
 
     @objc func startLiveActivity(_ call: CAPPluginCall) {

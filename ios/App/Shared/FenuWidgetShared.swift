@@ -91,6 +91,18 @@ struct FenuWidgetSnapshot: Codable, Hashable {
     var committedCount: Int
     var updatedAt: TimeInterval
     var blocks: [FenuWidgetBlock]?
+    var periodId: String?
+    var toCheckCount: Int?
+    var categories: [FenuIntentCategory]?
+    var openBills: [FenuIntentBill]?
+
+    func category(named name: String) -> FenuIntentCategory? {
+        let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty, let categories else { return nil }
+        if let exact = categories.first(where: { $0.id == name }) { return exact }
+        let matches = categories.filter { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(query) == .orderedSame }
+        return matches.count == 1 ? matches.first : nil
+    }
 
     var state: FenuActivityContentState {
         FenuActivityContentState(
@@ -128,6 +140,18 @@ struct FenuWidgetSnapshot: Codable, Hashable {
     var widgetBlocks: [FenuWidgetBlock] {
         blocks ?? []
     }
+}
+
+struct FenuIntentCategory: Codable, Hashable {
+    var id: String
+    var name: String
+    var left: Double?
+}
+
+struct FenuIntentBill: Codable, Hashable {
+    var id: String
+    var description: String
+    var openCents: Int
 }
 
 func fenuDecodeScopedBlockId(_ value: String) -> (bookId: String, blockId: String)? {

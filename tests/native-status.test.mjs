@@ -2,7 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { exampleBudget, totals, balanceProfile } from "../app/book/model.mjs";
 import { changeFolio } from "../app/book/folio-model.mjs";
-import { nativeBudgetSnapshot } from "../app/book/native-status-model.mjs";
+import { nativeBudgetSnapshot, nativeRoomLeft } from "../app/book/native-status-model.mjs";
+import { signalData } from "../app/book/signal-model.mjs";
+
+test("native Room left uses the Board category figure, handles ambiguity and preserves unset", () => {
+  const budget = exampleBudget(), category = budget.categories[0];
+  const snapshot = nativeBudgetSnapshot(budget, 0, 3);
+  assert.equal(snapshot.toCheckCount, 3);
+  assert.equal(snapshot.remaining, signalData(budget, "budget").left);
+  assert.equal(nativeRoomLeft(snapshot, ` ${category.name.toUpperCase()} `)?.left, signalData(budget, category.id).left);
+  assert.equal(nativeRoomLeft(snapshot, category.id)?.currency, snapshot.currency);
+  assert.equal(nativeRoomLeft(snapshot, "Missing"), null);
+  const ambiguous = nativeBudgetSnapshot({ ...budget, budgetSet: false, categories: [...budget.categories, { ...category, id: "duplicate" }] });
+  assert.equal(nativeRoomLeft(ambiguous, category.name), null);
+  assert.equal(nativeRoomLeft(ambiguous, category.id)?.left, null);
+  assert.equal(ambiguous.toCheckCount, null);
+});
 
 test("native budget snapshot mirrors exact totals without mutating the book", () => {
   const budget = exampleBudget();
