@@ -31,5 +31,5 @@ export function parseNativeIntake(value) {
 }
 
 export function nativeIntakeRoute(url) {
-  return url === "fenu://capture" ? "choose" : url === "fenu://to-check" ? "queue" : null;
+  return url === "fenu://capture" ? "quick-add" : url === "fenu://to-check" ? "queue" : null;
 }

@@ -212,7 +212,7 @@ function openNativeLink(url: string) {
 }
 
 export default function BudgetApp() {
-  const [nativeCapture, setNativeCapture] = useState<{ target: "choose" | "queue" } | null>(null);
+  const [nativeCapture, setNativeCapture] = useState<{ target: "quick-add" | "queue" } | null>(null);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const route = (url: string) => {
@@ -243,7 +243,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   setPage: (page: Page | null) => void;
   toast: {text: string; kind: ToastKind} | null;
   setToast: (toast: {text: string; kind: ToastKind} | null) => void;
-  nativeCapture: { target: "choose" | "queue" } | null;
+  nativeCapture: { target: "quick-add" | "queue" } | null;
   clearNativeCapture: () => void;
 }) {
   const { budget, library, libraryAction, restoreBooks, setBudget: saveBudget, removeExample, status, error, legacy, recovery } = book;
@@ -446,7 +446,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   useEffect(() => {
     if (!nativeCapture || status !== "saved") return;
     clearNativeCapture();
-    if (!budget.created || (editingId && !window.confirm("Open Capture and discard these unsaved edits?"))) return;
+    if (!budget.created) return;
+    if (nativeCapture.target === "quick-add") {
+      setQuickAdd(current => current ?? { key: 1, categoryId: null });
+      return;
+    }
+    if (editingId && !window.confirm("Open Capture and discard these unsaved edits?")) return;
     if (page !== "home") goRef.current("home");
     setCapture(nativeCapture.target);
   }, [nativeCapture, clearNativeCapture, status, budget.created, editingId, page]);

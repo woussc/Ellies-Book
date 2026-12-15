@@ -66,7 +66,7 @@ test("a Siri part-payment draft cannot be approved against a changed balance", (
 });
 
 test("widget URLs only route explicitly supported local Capture and To check links", () => {
-  assert.equal(nativeIntakeRoute("fenu://capture"), "choose");
+  assert.equal(nativeIntakeRoute("fenu://capture"), "quick-add");
   assert.equal(nativeIntakeRoute("fenu://to-check"), "queue");
   for (const url of ["https://capture", "fenu://capture/path", "fenu://to-check?approve=1", "fenu://user@capture", "fenu://board/example", "fenu://capture:321", "bad", "fenu://capture?", "fenu://to-check#", " fenu://capture "])
     assert.equal(nativeIntakeRoute(url), null);

@@ -6,4 +6,4 @@ export type NativeIntake = NativeDestination & (
   | (Spend & { kind: "part-payment"; entryId: string; openCents: number })
 );
 export function parseNativeIntake(value: unknown): NativeIntake;
-export function nativeIntakeRoute(url: string): "choose" | "queue" | null;
+export function nativeIntakeRoute(url: string): "quick-add" | "queue" | null;
