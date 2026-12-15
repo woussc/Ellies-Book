@@ -1365,11 +1365,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     `${budget.name} · ${periodLabel}`,
                   )}
                   <div role="group" aria-label="Entry type" className="workspace-segments">
-                    {(["All", "Spent", "Income"] as const).map(segment => <button type="button" key={segment} aria-pressed={entriesSegment === segment} onClick={() => {
-                      if (segment === "Income" && editingId && !window.confirm("Switch to income and discard these unsaved edits?")) return;
-                      if (segment === "Income") { closeExpense(false); setAddingEntry(false); }
-                      setEntriesSegment(segment);
-                    }}>{segment}</button>)}
+                    {(["All", "Spent", "Income"] as const).map(segment => <button type="button" key={segment} aria-pressed={entriesSegment === segment} onClick={() => setEntriesSegment(segment)}>{segment}</button>)}
                   </div>
                   {toast&&<div ref={entryNotice} tabIndex={-1} className={`entries-notice entries-notice-${toast.kind}`} role={toast.kind==='error'?'alert':'status'}>{toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}<span>{toast.text}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><Icon name="close" size={16}/></button></div>}
                   {entriesSegment !== "Income" && <>
@@ -1640,7 +1636,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     </section>
                   </div>)}</AutoSort>
                   </>}
-                  {entriesSegment !== "Spent" && <IncomePage budget={budget} setBudget={setBudget} notify={notify} showBalance={entriesSegment === "Income"} onAiAssist={() => setAgentInput({ prompt: "Create expected income entries and explanatory notes for this project’s income stream." })}/>}
+                  <div hidden={entriesSegment === "Spent"}>
+                    <IncomePage budget={budget} setBudget={setBudget} notify={notify} showBalance={entriesSegment === "Income"} onAiAssist={() => setAgentInput({ prompt: "Create expected income entries and explanatory notes for this project’s income stream." })}/>
+                  </div>
                   {periodControls}
                 </>
               )}

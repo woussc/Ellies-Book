@@ -11,7 +11,7 @@ test('Entries contains Income and Quick Add sits between Entries and Plan on mob
  assert.match(app,/\{ id: "activity", label: "Activity"/);
  assert.match(app,/<nav className="mobile-nav"[^>]*>\s*\{pages\.slice\(0, 2\)\.map\(phoneNav\)\}\s*\{launchSpend\(true\)[^}]*\}\s*\{pages\.slice\(2\)\.map\(phoneNav\)\}/);
  assert.match(app,/\["All", "Spent", "Income"\]/);
- assert.match(app,/entriesSegment !== "Spent" && <IncomePage/);
+ assert.match(app,/<div hidden=\{entriesSegment === "Spent"\}>\s*<IncomePage/);
  assert.doesNotMatch(app,/go\(['"]statement['"]\)/);
  assert.match(app,/quick-add-mobile/);
  assert.match(app,/Income and balance/);
@@ -60,6 +60,12 @@ test('Staging Quick Add capture releases its receipt before another capture can 
 test('The project switcher selects the example with the library key',()=>{
  const switcher=read('app/book/project-switcher.tsx');
  assert.match(switcher,/onClick=\{\(\) => onSelect\("example"\)\}>\{example\.name\}/);
+});
+
+test('Entry segment controls filter views without resetting the spend or unmounting the income draft',()=>{
+ const app=read('app/book/budget-app.tsx');
+ assert.match(app,/aria-pressed=\{entriesSegment === segment\} onClick=\{\(\) => setEntriesSegment\(segment\)\}/);
+ assert.match(app,/<div hidden=\{entriesSegment === "Spent"\}>\s*<IncomePage/);
 });
 
 test('income page renders balance semantics and explicit audited actions',()=>{
