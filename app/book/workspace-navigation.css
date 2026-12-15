@@ -40,10 +40,23 @@
   color: inherit;
 }
 
-.product-topbar .account-control { min-width: 0; flex-shrink: 1; }
+.product-topbar .topbar-project { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .product-topbar .account-avatar { flex: none; }
 .product-topbar .project-switch-trigger { display: flex; align-items: center; gap: 4px; }
 .product-topbar .project-switch-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media screen and (width > 1024px) {
+  .app-shell.project-app-shell .product-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .product-topbar .account-control { justify-self: end; }
+}
+
+@media (max-width: 1024px) {
+  .product-topbar .topbar-project { flex: 1; }
+  .product-topbar .topbar-project .project-switch-trigger { margin-inline-start: auto; }
+}
 
 .workspace-board-heading .project-switch-trigger {
   background: none;

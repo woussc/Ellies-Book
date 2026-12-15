@@ -911,19 +911,21 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         Skip to content
       </a>
       <header className="product-topbar">
-        <button
-          className="brand"
-          onClick={() => go(budget.created ? "home" : "start")}
-        >
-          <BrandMark size={28} />
-          <span>fenu</span>
-        </button>
+        <div className="topbar-project">
+          <button
+            className="brand"
+            onClick={() => go(budget.created ? "home" : "start")}
+          >
+            <BrandMark size={28} />
+            <span>fenu</span>
+          </button>
+          {page !== "home" && page !== "books" && <button type="button" className="project-switch-trigger text-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
+        </div>
         <nav aria-label="Main navigation">
           {pages.map(desktopNav)}
           {launchSpend()}
         </nav>
         <div className="account-control">
-          {page !== "home" && page !== "books" && <button type="button" className="project-switch-trigger text-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
           <button className="account-avatar" aria-label="Open your profile" aria-current={page === "profile" ? "page" : undefined}
             onClick={() => go("profile")}>{initials(library.profile.name)}</button>
         </div>

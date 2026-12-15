@@ -529,12 +529,64 @@ async function checkStarterSetup(browser, starter) {
   }
 }
 
+async function checkTopbarNavigation(browser) {
+  const project = { ...blankBudget(), name: "Household repairs and long-term renovation reserve", created: true };
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Household", project });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  try {
+    await page.addInitScript(([key, markdown]) => localStorage.setItem(key, markdown), [LIBRARY_KEY, serializeLibrary(library)]);
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    for (const width of [1024, 1025, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const nav = await visibleNavigation(page);
+      let board;
+      for (const tab of ["Board", "Entries", "Plan", "Activity"]) {
+        const button = nav.getByRole("button", { name: tab, exact: true });
+        await button.click();
+        await button.and(nav.locator('[aria-current="page"]')).waitFor();
+        const geometry = await page.locator(".product-topbar").evaluate(bar => {
+          const rect = el => {
+            const { left, right } = el.getBoundingClientRect();
+            return { left, right };
+          };
+          const nav = bar.querySelector("nav");
+          return {
+            bar: rect(bar),
+            brand: rect(bar.querySelector(".brand")),
+            project: bar.querySelector(".project-switch-trigger") ? rect(bar.querySelector(".project-switch-trigger")) : null,
+            avatar: rect(bar.querySelector(".account-avatar")),
+            nav: nav.checkVisibility() ? rect(nav) : null,
+            buttons: [...nav.children].filter(el => el.checkVisibility()).map(rect),
+          };
+        });
+        const { bar, brand, project, avatar, nav: center, buttons } = geometry;
+        assert.equal(!!project, tab !== "Board");
+        assert.ok(brand.left >= bar.left && avatar.right <= bar.right);
+        if (project) assert.ok(brand.right <= project.left);
+        assert.ok((project ?? brand).right <= (center ?? avatar).left);
+        assert.equal(!!center, width > 1024);
+        if (center) {
+          assert.ok(center.right <= avatar.left);
+          assert.ok(Math.abs((center.left + center.right - bar.left - bar.right) / 2) < 1);
+          if (tab === "Board") board = buttons;
+          else assert.deepEqual(buttons, board, `${width}px: ${tab} must keep each desktop nav control in place`);
+        }
+        if (tab === "Board" || tab === "Plan") await page.locator(".product-topbar").screenshot({path: `${OUT_DIR}/topbar-${width}-${tab.toLowerCase()}.png`});
+      }
+      console.log(`Passed top bar overlap and ${width > 1024 ? "desktop nav position" : "bottom nav breakpoint"} checks at ${width}px${board ? ` (Plan x=${board[2].left}px on all four tabs)` : ""}`);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   await mkdir(OUT_DIR, { recursive: true });
   await waitForServer(BASE_URL);
 
   const browser = await chromium.launch();
   try {
+    await checkTopbarNavigation(browser);
     for (const vp of VIEWPORTS.filter(({ width }) => width === 390 || width === 1440)) {
       await checkQuickAddSaveLabel(browser, vp);
     }
