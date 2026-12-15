@@ -11,7 +11,7 @@ import {ReceiptEntryDetail} from './receipt-photos';
 import {budgetMonth,carryoverStatus,previousBudgetPeriod} from './carryover-model.mjs';
 import {SignalIcon,SignalStage} from './signal-display';
 import {entryProvenance} from "./provenance-model.mjs";
-import {BoardDrafts, IncomeSummary, RecordHistory} from "./board-provenance";
+import {BoardDrafts, RecordHistory} from "./board-provenance";
 import type {Draft} from "./draft-queue-model.mjs";
 import type {Library, LocalBook} from "./library-model.mjs";
 import "./project-garden.css";
@@ -64,7 +64,7 @@ export default function ProjectGarden({budget,library,book,onEntries,onIncome,se
   const recordFor=(entry:Expense)=>entryProvenance(library,budget.id,entry.id);
   return <div className="project-garden">
     <BoardDrafts.Provider value={{drafts,open:onCheck}}>
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onConnect={onConnect} heading={heading} editingLayout={editingLayout} onEditingLayout={onEditingLayout} checkIns={checkIns} recordFor={recordFor} onPayPart={onPayPart} incomeSummary={<IncomeSummary budget={budget} book={book} owner={library.profile.name} onIncome={onIncome}/>} tools={<>
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onConnect={onConnect} heading={heading} editingLayout={editingLayout} onEditingLayout={onEditingLayout} checkIns={checkIns} recordFor={recordFor} onPayPart={onPayPart} income={{people:[{id:"owner",name:book.owner||library.profile.name||"You",role:"Owner"},...(book.members??[])],onIncome}} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
     </>}/>
     </BoardDrafts.Provider>

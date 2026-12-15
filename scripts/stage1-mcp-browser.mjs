@@ -87,8 +87,12 @@ try {
       }
       assert.equal(await readFile(backup, "utf8"), markdown, "The desktop process must never write to the backup");
       await queue.getByRole("button", { name: "Board", exact: true }).click();
-      await page.locator(".board-category-records .board-category-row")
-        .filter({ has: page.getByText(descriptions[0], { exact: true }) }).locator(".folio-preview").click();
+      // Board cards are fixed-size summaries; open the record through its
+      // category's Entries tile, which lists every entry at every width.
+      await page.locator('[data-folio-content="category-2"] .folio-grid-open').click();
+      const entriesTile = page.locator('.folio-tile[data-section="entries"] .folio-tile-read');
+      if (await entriesTile.getAttribute("aria-expanded") !== "true") await entriesTile.click();
+      await page.locator(".folio-selected .folio-record").filter({ hasText: descriptions[0] }).click();
       const history = page.getByRole("region", { name: "Record history" });
       await history.getByText(/Claude Desktop · Fixed MCP model/).waitFor();
       if (out) await page.screenshot({ path: join(out, `${width}-mcp-approved-record.png`), animations: "disabled" });
