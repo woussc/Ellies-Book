@@ -7,7 +7,7 @@ import type {Plan} from './library-model.mjs';
 import {displayDate} from './repeat-entry';
 import './folio-board.css';
 import FolioCanvas, {cardTint} from './folio-canvas';
-import BoardGrid, {type BoardIncome} from './board-grid';
+import BoardGrid, {type BoardIncome} from './board-cards';
 import {SignalChart,SignalIcon,SignalStage,SignalWarning} from './signal-display';
 import {categoryKind} from './signal-model.mjs';
 import {EntrySource} from './board-provenance';

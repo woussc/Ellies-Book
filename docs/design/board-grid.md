@@ -18,4 +18,4 @@ The Board lays cards out on square slots, like iOS Control Center and the Home S
 - **Saved as order plus size** (`board.folio.grid`), not x/y per screen. Positions are packed first-fit from that order on every screen width, so gaps close and one layout serves phone, tablet and desktop. Older saved layouts keep their reading order.
 - **Editing:** drag (hold first on touch) to move; the corner handle snaps to the nearest allowed size, and a tap on it steps to the next. Arrow keys move, Shift+arrow resizes. Layout edits never change money.
 
-Code: `app/book/board-grid.mjs` (sizes, packing, persistence; packing uses the collision helpers from `react-grid-layout`), `app/book/board-grid.tsx` and `board-grid.css` (cards and editing). The widget extension in `ios/App/FenuWidgets` uses the same family names.
+Code: `app/book/board-grid.mjs` (sizes, packing, persistence; packing uses the collision helpers from `react-grid-layout`), `app/book/board-cards.tsx` and `board-grid.css` (cards and editing). The widget extension in `ios/App/FenuWidgets` uses the same family names.
