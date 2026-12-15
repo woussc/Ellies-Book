@@ -764,8 +764,9 @@ for(const engine of engines){
   await openProject('Future '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
-   await nav('Board');await snap('future-budget-unset',md,w,{shot:w===390});
+   await nav('Plan');await snap('future-budget-unset',md,w,{shot:w===390});
    await click('Start from November');await snap('carryover-ahead-large',md,w,{shot:w===390||w===1440});await click('Cancel');
+   await nav('Board');
    await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();await snap('future-repeat-card',md,w,{shot:w===390});
    await click('Back to project');
    await nav('Entries');await snap('future-planned-entries',md,w,{shot:w===390});
@@ -775,7 +776,7 @@ for(const engine of engines){
   await openProject('Carryover unset '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
-   await nav('Board');await click('Start from October');await snap('carryover-review',md,w,{shot:w===390||w===1440});
+   await nav('Plan');await click('Start from October');await snap('carryover-review',md,w,{shot:w===390||w===1440});
    assert.equal(await p.locator('.carryover-toggle[aria-pressed=true]').count(),0);
    await p.locator('.carryover-toggle').nth(0).click();await p.locator('.carryover-toggle').nth(1).click();
    await snap('carryover-selected',md,w,{shot:w===390||w===1440});
@@ -792,7 +793,7 @@ for(const engine of engines){
    await click('Open budget details');await p.getByRole('dialog').getByText('Budget approval history',{exact:true}).click();await snap('carryover-history',md,w,{shot:w===390});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
   }
   await openProject('Carryover empty '+md);
-  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
+  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Plan');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
   await openProject('Long currency '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
   const overage=m.money(-m.totals(lm.activeBudget(await getLibrary())).left);
