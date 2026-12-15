@@ -144,7 +144,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   const head=<div className="bg-head">
    <button type="button" className={`bg-primary${category&&!compact?'':' folio-grid-open'}`} data-source-id={id===plannedCardId?sourceId('budget','planned')+':source':undefined} onClick={primary}>
     <span className="bg-glyph"><SignalIcon kind={f.icon} size={18}/></span>
-    <span className="bg-title"><h2>{f.name}</h2>{size==='pill'&&<strong className={`bg-pill-value money${f.over?' bg-over':''}`} style={fit(f.value)} aria-hidden="true">{f.value}</strong>}</span>
+    <span className="bg-title"><h2 style={size==='pill'?fit(f.name):undefined}>{f.name}</h2>{size==='pill'&&<strong className={`bg-pill-value money${f.over?' bg-over':''}`} style={fit(f.value)} aria-hidden="true">{f.value}</strong>}</span>
     {compact&&<span className="sr-only">. {summary}</span>}{category&&<span className="sr-only">{compact?'. Open':'. Log a spend'}</span>}
    </button>
    {category&&!compact&&<button type="button" className="folio-grid-open bg-open" onClick={()=>onOpen(id)} aria-label={`Open ${f.name}`}><SignalIcon kind="chevron" size={16}/></button>}

@@ -112,3 +112,8 @@
 /* A pill too narrow for glyph, name and figure keeps the name and figure. */
 @container (max-width:150px){.board-grid .bg-value{font-size:17px}.board-grid .bg-pill .bg-glyph{display:none}.board-grid .bg-pill{--fit:var(--w)}}
 @container (max-width:300px){.board-grid .bg-medium .bg-glyph{display:none}}
+/* A pill name shrinks a little before it truncates. */
+@supports (width:1cqw){.board-grid .bg-pill .bg-title h2{font-size:clamp(12px,calc(var(--fit)/(var(--n)*.52)),14px)}}
+/* Rows share the height their frame gives them, so a list never leaves a blank band under it. */
+.board-grid .bg-medium .bg-row,.board-grid .bg-large .bg-row,.board-grid .bg-large .bg-more{flex:1 1 44px;height:auto;min-height:44px;max-height:64px}
+.board-grid .bg-medium .bg-row{max-height:none}
