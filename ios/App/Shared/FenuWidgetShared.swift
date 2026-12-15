@@ -92,6 +92,7 @@ struct FenuWidgetSnapshot: Codable, Hashable {
     var updatedAt: TimeInterval
     var blocks: [FenuWidgetBlock]?
     var periodId: String?
+    var periodDates: FenuPeriodDates?
     var toCheckCount: Int?
     var categories: [FenuIntentCategory]?
     var openBills: [FenuIntentBill]?
@@ -139,6 +140,16 @@ struct FenuWidgetSnapshot: Codable, Hashable {
 
     var widgetBlocks: [FenuWidgetBlock] {
         blocks ?? []
+    }
+}
+
+struct FenuPeriodDates: Codable, Hashable {
+    var startDate: String?
+    var endDate: String?
+
+    func includes(_ date: String) -> Bool {
+        if let startDate, let endDate { return startDate <= date && date <= endDate }
+        return startDate == nil && endDate == nil
     }
 }
 

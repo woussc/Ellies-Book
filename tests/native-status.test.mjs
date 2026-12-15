@@ -19,6 +19,15 @@ test("native Room left uses the Board category figure, handles ambiguity and pre
   assert.equal(ambiguous.toCheckCount, null);
 });
 
+test("native budget snapshot delivers the same date bounds enforced by To check", () => {
+  const budget = exampleBudget();
+  assert.deepEqual(nativeBudgetSnapshot({ ...budget, period: "2024-02", startDate: undefined, endDate: undefined }).periodDates,
+    { startDate: "2024-02-01", endDate: "2024-02-29" });
+  assert.deepEqual(nativeBudgetSnapshot({ ...budget, startDate: "2024-01-31", endDate: "2024-03-01" }).periodDates,
+    { startDate: "2024-01-31", endDate: "2024-03-01" });
+  assert.deepEqual(nativeBudgetSnapshot({ ...budget, period: "Legacy", startDate: undefined, endDate: undefined }).periodDates, {});
+});
+
 test("native budget snapshot mirrors exact totals without mutating the book", () => {
   const budget = exampleBudget();
   const before = structuredClone(budget);

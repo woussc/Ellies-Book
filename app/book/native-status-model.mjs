@@ -1,7 +1,7 @@
 import { round, totals, incomeTotals, balanceProfile } from "./model.mjs";
 import { folioView, sectionAmount, sectionEntries, sectionLabel } from "./folio-model.mjs";
 import { categoryKind, comparisonRows, paidHistory, safeDisplay, signalData, signalDisplay, signalRing, usableCardColor } from "./signal-model.mjs";
-import { periodId } from "./repeat-model.mjs";
+import { periodDateBounds, periodId } from "./repeat-model.mjs";
 
 const widgetEntry = (entry, budget) => ({
   description: entry.description,
@@ -113,6 +113,7 @@ export function nativeBudgetSnapshot(budget, now = Date.now(), toCheckCount = nu
     bookName: budget.name || "Fenu budget",
     period: budget.period || "Current period",
     periodId: periodId(budget),
+    periodDates: periodDateBounds(budget) ?? {},
     toCheckCount,
     categories: budget.categories.map(({ id, name }) => ({ id, name, left: signalData(budget, id).left })),
     openBills: budget.expenses.filter(entry => entry.status === "committed" || entry.status === "planned")

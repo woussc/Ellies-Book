@@ -1,7 +1,7 @@
 import Foundation
 
 enum FenuIntakeError: LocalizedError {
-    case noProject, unavailable, tooLarge, invalidAmount, ambiguous, bill
+    case noProject, unavailable, tooLarge, invalidAmount, ambiguous, bill, outsidePeriod(String)
 
     var errorDescription: String? {
         switch self {
@@ -11,6 +11,7 @@ enum FenuIntakeError: LocalizedError {
         case .invalidAmount: return "Enter a valid amount in cents."
         case .ambiguous: return "That name did not match one item in the open project."
         case .bill: return "Enter an amount up to the open balance."
+        case .outsidePeriod(let period): return "Today is outside \(period) — open Fenu to add this."
         }
     }
 }

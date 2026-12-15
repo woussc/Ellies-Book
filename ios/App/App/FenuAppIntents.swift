@@ -77,6 +77,7 @@ struct FenuLogSpendIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let snapshot = FenuWidgetSnapshot.stored() else { throw FenuIntakeError.noProject }
         var draft = try FenuIncomingDraft.destination(kind: "log-spend", snapshot: snapshot)
+        draft.date = try fenuDraftDate(in: snapshot)
         let title = description.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, title.utf16.count <= 100 else { throw FenuIntakeError.unavailable }
         if let category {
@@ -85,7 +86,6 @@ struct FenuLogSpendIntent: AppIntent {
         }
         draft.description = title
         draft.cents = try fenuCents(amount)
-        draft.date = fenuLocalDate()
         let price = snapshot.money(amount)
         try await requestConfirmation(result: .result(dialog: "Save \(title), \(price), to To check in \(snapshot.bookName), \(snapshot.period)? Nothing enters your ledger."))
         try FenuIntakeStore.enqueue(draft)
@@ -106,6 +106,7 @@ struct FenuPartPaymentIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let snapshot = FenuWidgetSnapshot.stored() else { throw FenuIntakeError.noProject }
         var draft = try FenuIncomingDraft.destination(kind: "part-payment", snapshot: snapshot)
+        draft.date = try fenuDraftDate(in: snapshot)
         let query = bill.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = snapshot.openBills?.filter { $0.description.caseInsensitiveCompare(query) == .orderedSame } ?? []
         guard matches.count == 1, let target = matches.first else { throw FenuIntakeError.ambiguous }
@@ -115,7 +116,6 @@ struct FenuPartPaymentIntent: AppIntent {
         draft.description = target.description
         draft.openCents = target.openCents
         draft.cents = cents
-        draft.date = fenuLocalDate()
         let price = snapshot.money(amount)
         let remaining = snapshot.money(Double(target.openCents - cents) / 100)
         try await requestConfirmation(result: .result(dialog: "Draft \(price) paid toward \(target.description) in \(snapshot.bookName), \(snapshot.period)? \(remaining) would remain open if approved. No money will be sent."))
@@ -143,10 +143,13 @@ private func fenuCents(_ amount: Double) throws -> Int {
     return Int(scaled.rounded())
 }
 
-private func fenuLocalDate() -> String {
+private func fenuDraftDate(in snapshot: FenuWidgetSnapshot) throws -> String {
+    guard let periodDates = snapshot.periodDates else { throw FenuIntakeError.noProject }
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.calendar = Calendar(identifier: .gregorian)
     formatter.dateFormat = "yyyy-MM-dd"
-    return formatter.string(from: Date())
+    let today = formatter.string(from: Date())
+    guard periodDates.includes(today) else { throw FenuIntakeError.outsidePeriod(snapshot.period) }
+    return today
 }
