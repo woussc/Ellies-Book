@@ -114,7 +114,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const measured=useRef(new Map<string,{key:string;currency?:number;words:number;pixels:number}>()),measuredFor=useRef<unknown[]>([]);
  // Saving a layout replaces only budget.board.folio.layouts, which cannot change what a card's
  // content needs. Everything else (money, display choices, folds) starts a fresh measurement.
- const contentFields=[budget,budget.board??{},budget.board?.folio??{}].flatMap((o,i)=>Object.entries(o).filter(([k])=>k!==['board','folio','layouts'][i]).flat()),[contentScope,setContentScope]=useState<unknown[]>(contentFields);
+ const contentFields=[...Object.entries(budget).filter(([k])=>k!=='board').flat(),JSON.stringify({...boardLayout(budget),folio:{...folioView(budget),layouts:undefined}})],[contentScope,setContentScope]=useState<unknown[]>(contentFields);
  if(contentFields.length!==contentScope.length||contentFields.some((v,i)=>v!==contentScope[i]))setContentScope(contentFields);
  const measureScope=useMemo(()=>[contentScope,phone,row,width,stack,editing],[contentScope,phone,row,width,stack,editing]);
  const widthKey=contentRects.map(r=>`${r.id}:${r.w}`).sort().join();
