@@ -57,6 +57,11 @@ test('Staging Quick Add capture releases its receipt before another capture can 
  assert.match(app,/async function stageCapture[\s\S]*?await book\.captureDraft[^\n]*\n[\s\S]*?if \(showQueue\) \{\s*setCaptureReceipt\(undefined\);\s*setCapture\("queue"\);/);
 });
 
+test('The project switcher selects the example with the library key',()=>{
+ const switcher=read('app/book/project-switcher.tsx');
+ assert.match(switcher,/onClick=\{\(\) => onSelect\("example"\)\}>\{example\.name\}/);
+});
+
 test('income page renders balance semantics and explicit audited actions',()=>{
  const page=read('app/book/income-page.tsx');
  for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Full balance profile','Received income','Expected income','Approved budget','Allocated budget','Paid expenditure','Cash position','Projected position','Budget room','Income stream','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);

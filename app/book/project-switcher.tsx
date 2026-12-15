@@ -40,7 +40,7 @@ export default function ProjectSwitcher({ library, activeId, onClose, onSelect, 
   return <WorkspaceSheet title="Switch book or project" onClose={onClose} className="project-switcher">
       {example && <section>
         <h3>Example book</h3>
-        <button type="button" className="project-switch-item outline-button" aria-current={activeId === example.id ? "true" : undefined} onClick={() => onSelect(example.id)}>{example.name}{activeId === example.id && <span>✓ Current</span>}</button>
+        <button type="button" className="project-switch-item outline-button" aria-current={activeId === example.id ? "true" : undefined} onClick={() => onSelect("example")}>{example.name}{activeId === example.id && <span>✓ Current</span>}</button>
       </section>}
       {library.books.map(book => <section key={book.id}>
         <div className="project-switch-group"><h3>{book.name}</h3><button type="button" className="outline-button" onClick={() => onNew(book.id)}>New project</button></div>
