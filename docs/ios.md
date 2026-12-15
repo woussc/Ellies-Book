@@ -17,6 +17,7 @@ pnpm run ios:open
 In Xcode, select the App scheme and an iPhone simulator, then press Run.
 For a real iPhone, select your signing team in App → Signing & Capabilities.
 Use your own bundle identifier if your team cannot sign `com.woussc.elliesbook`.
+For the signed release path, see [Fenu on TestFlight](testflight.md).
 
 The native build uses the same client entry, components and styles as GitHub
 Pages. It builds relative asset URLs into `dist-ios`, then copies them into the
