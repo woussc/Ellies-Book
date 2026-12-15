@@ -56,14 +56,22 @@ try {
     };
 
     await openCategory();
+    await scrollDetails();
     await details.click();
     await button("Edit allocation").click();
     await button("Save allocations").click();
     const toast = page.locator(".toast-success").filter({ hasText: "Your category plan is saved." });
     await toast.waitFor();
     if (!await details.isVisible()) await openCategory();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await noOverlap(toast, `${width}: save toast at top`);
+    // Let the Board's navigation scroll settle without manually changing it.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const toastViewport = await toast.evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      return { scrollY, top: bounds.top, bottom: bounds.bottom, height: innerHeight };
+    });
+    assert.ok(toastViewport.top >= 0 && toastViewport.bottom <= toastViewport.height,
+      `${width}: save confirmation should be in the viewport when returning from a scrolled Board: ${JSON.stringify(toastViewport)}`);
+    await noOverlap(toast, `${width}: save toast after returning from a scrolled Board`);
     await shot("save-allocations-toast");
     await scrollDetails();
     await noOverlap(toast, `${width}: save toast while scrolling past Category details`);

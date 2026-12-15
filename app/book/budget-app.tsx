@@ -1124,6 +1124,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
                               : "Your plan is not saved. Download a book backup before leaving.",
                             saved ? "success" : "error",
                           );
+                          boardScroll.current = 0;
                           go("home");
                         }}
                       >
