@@ -833,9 +833,10 @@ for(const engine of engines){
     await snap('qa-over-budget',md,w);
     const history=p.locator('.category-grid-node .signal-history');
     if(w===390)assert.equal(await history.locator('xpath=ancestor::*[@data-folio-columns][1]').getAttribute('data-folio-columns'),'2');
+    const chartWidth=await history.evaluate(el=>el.getBoundingClientRect().width);
     for(const [iso,short,medium,full] of [['2026-11-01','Nov ’26','Nov 1 ’26','Nov 1, 2026'],['2027-01-31','Jan ’27','Jan 31 ’27','Jan 31, 2027']]){
      const time=history.locator(`time[datetime="${iso}"]`),label=time.locator('span[aria-hidden="true"]:visible');
-     assert.equal(await label.innerText(),w===390?short:full);
+     assert.equal(await label.innerText(),chartWidth>=230?full:chartWidth>=175?medium:short);
      assert.equal(await time.getAttribute('title'),full);
      assert.equal(await label.evaluate(el=>el.getClientRects().length),1,'Each date fits on one line');
      assert.equal(await time.locator('.signal-history-medium').textContent(),medium);
