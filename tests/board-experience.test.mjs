@@ -45,7 +45,7 @@ test("folio measurement is bounded and input-driven so resize cannot feedback-lo
   assert.match(canvas, /sameMeasurements/);
   assert.match(canvas, /Math\.ceil\(intrinsicContentHeight/);
   assert.match(canvas, /frame<2/);
-  assert.match(canvas, /document\.fonts\.addEventListener\('loadingdone',measure\)/);
+  assert.match(canvas, /document\.fonts\.addEventListener\('loadingdone',remeasure\)/);
   assert.doesNotMatch(canvas, /new ResizeObserver\(measure\)/);
 });
 

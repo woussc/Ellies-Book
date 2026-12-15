@@ -13,9 +13,9 @@
 .folio-grid-node.signal-category-travel,.folio-parent.signal-category-travel {background:#efe6ff;--signal-category-ink:#7342b5;--folio-line:#d8c6f4}
 .folio-grid-node.signal-category-together,.folio-parent.signal-category-together {background:#f9e6f2;--signal-category-ink:#9e3b7c;--folio-line:#e9c1db}
 .folio-grid-node.signal-category-category,.folio-parent.signal-category-category {background:#edf0fa;--signal-category-ink:#445384;--folio-line:#cbd2e6}
-.folio-grid-node.signal-overview:not(.folded):not(.held),.folio-grid-node.signal-overview:not(.folded):not(.held)>[data-folio-content] {display:flex;flex-direction:column}
-.folio-grid-node.signal-overview:not(.folded):not(.held) {align-self:stretch}
-.folio-grid-node.signal-overview:not(.folded):not(.held)>[data-folio-content] {flex:1}
+.folio-grid-node.signal-overview:not(.folded),.folio-grid-node.signal-overview:not(.folded)>[data-folio-content] {display:flex;flex-direction:column}
+.folio-grid-node.signal-overview:not(.folded) {align-self:stretch}
+.folio-grid-node.signal-overview:not(.folded)>[data-folio-content] {flex:1}
 .folio-board .folio-grid-open.signal-card-heading {flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:4px 12px}
 .folio-board .signal-card-heading,.folio-board .folio-preview,.folio-board .folio-grid-open-tail,.folio-board .folio-tile-read,.folio-board .folio-record {border:1px solid var(--folio-line);border-radius:8px}
 .folio-board .folio-tile.active .folio-tile-read {border-color:var(--accent)}

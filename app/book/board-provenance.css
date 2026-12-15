@@ -57,7 +57,7 @@
 @container (max-width:220px) {
   .board-budget-metrics { grid-template-columns:minmax(max-content,1fr); }
 }
-@container (min-width:740px) { .board-budget-income { grid-template-columns:minmax(0,7fr) minmax(0,5fr); align-items:start; } }
+@container (min-width:740px) { .board-budget-income { grid-template-columns:minmax(0,7fr) minmax(0,5fr); align-items:stretch; } }
 .quick-look-provenance .garden-dialog-body { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:16px; }
 .quick-look-provenance .receipt-entry-detail { display:block; min-width:0; }
 @media (min-width:641px) {

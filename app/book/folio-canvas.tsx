@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type SetStateAction,type ReactNode,type CSSProperties} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore,type SetStateAction,type ReactNode,type CSSProperties} from 'react';
 import {money,type Budget,type Expense} from './model.mjs';
 import {folioView,folioCategories,sectionAmount,parentId} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
@@ -103,36 +103,42 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const baseContentRects=fitFolioRects(candidate.filter(r=>!hidden.includes(r.id)),baseMeasures,columns,unsaved);
  const contentRects=preview?fitFolioRects(authored.filter(r=>!hidden.includes(r.id)),measures,columns):baseContentRects;
  const visible=[...contentRects].sort((a,b)=>a.y-b.y||a.x-b.x),pitch=(width+16)/columns;
- const pixelsFor=(rects:FolioRect[])=>Object.fromEntries(rects.map(r=>{const source=candidate.find(s=>s.id===r.id)??authored.find(s=>s.id===r.id);return [r.id,folioCardHeight(contentPixels[r.id]??0,source?.h??0,naturalMinimums[r.id]??1,row,source?.heightEdited)];}));
- const baseBodyPixels:Record<string,number>=pixelsFor(baseContentRects),bodyPixels:Record<string,number>=preview?pixelsFor(contentRects):baseBodyPixels;
- const tracks=folioTracks(baseContentRects,baseBodyPixels,row),rowStarts=[0];
+ // Pixels come only from grid coordinates, so the guide, the drop outline,
+ // the held card and the saved card can never disagree.
  const maxRows=folioRowLimit(baseContentRects,phone);
- if(editing)while(tracks.length<maxRows)tracks.push(row);
- for(const height of tracks)rowStarts.push(rowStarts.at(-1)!+height+16);
- function renderedHeight(rect:FolioRect){
-  const start=rowStarts[rect.y]??0,end=rowStarts[Math.min(rowStarts.length-1,rect.y+rect.h)]??start;
-  return Math.max(end-start-16,bodyPixels[rect.id]??0);
- }
+ const tracks=folioTracks(contentRects,row,editing?maxRows:0),rowStarts=tracks.map((_,i)=>i*(row+16));
+ const renderedHeight=(rect:FolioRect)=>folioCardHeight(rect.h,row);
  useEffect(()=>{const el=root.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.clientWidth));ro.observe(el);return()=>ro.disconnect();},[]);
+ // Content is only re-measured when a card changes width; moving a card or
+ // changing its height cannot change what its content needs.
+ const measured=useRef(new Map<string,{key:string;currency?:number;words:number;pixels:number}>()),measuredFor=useRef<unknown[]>([]);
+ const measureScope=useMemo(()=>[budget,phone,row,width,stack,editing],[budget,phone,row,width,stack,editing]);
+ const widthKey=contentRects.map(r=>`${r.id}:${r.w}`).sort().join();
  useLayoutEffect(()=>{
-  const el=root.current;if(!el)return;let active=true;
-  const measure=()=>{
+  const grid=root.current;if(!grid)return;const el:HTMLElement=grid;let active=true;
+  // A card whose width is unchanged keeps its last measurement, so one resize step measures one card.
+  if(measuredFor.current!==measureScope){measuredFor.current=measureScope;measured.current.clear();}
+  const cache=measured.current,remeasure=()=>{cache.clear();measure();};
+  function measure(){
    if(!active)return;
    const natural:Record<string,number>={},pixels:Record<string,number>={},currency:Record<string,number>={},words:Record<string,number>={};
    el.querySelectorAll<HTMLElement>('[data-folio-content]').forEach(n=>{
-    const style=getComputedStyle(n.parentElement!);
-    const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);
-    const intrinsic=intrinsicMoneyWidth(n);if(intrinsic!==undefined)currency[n.dataset.folioContent!]=intrinsic;
-    words[n.dataset.folioContent!]=stack?intrinsicStageWidth(n):intrinsicWordWidth(n,phone);
-    pixels[n.dataset.folioContent!]=Math.ceil(intrinsicContentHeight(n)+insets);
-    const narrowSummary=!stack&&!phone&&Number(n.parentElement?.dataset.folioColumns)<=2;
-    natural[n.dataset.folioContent!]=folioMinimumRows(pixels[n.dataset.folioContent!],row,narrowSummary);
+    const id=n.dataset.folioContent!,key=`${n.parentElement!.offsetWidth}|${n.parentElement!.classList.contains('folded')}`;
+    let m=cache.get(id);
+    if(!m||m.key!==key){
+     const style=getComputedStyle(n.parentElement!);
+     const insets=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);
+     m={key,currency:intrinsicMoneyWidth(n),words:stack?intrinsicStageWidth(n):intrinsicWordWidth(n,phone),pixels:Math.ceil(intrinsicContentHeight(n)+insets)};
+     cache.set(id,m);
+    }
+    if(m.currency!==undefined)currency[id]=m.currency;
+    words[id]=m.words;pixels[id]=m.pixels;natural[id]=folioMinimumRows(m.pixels,row);
    });
    setNaturalMinimums(previous=>sameMeasurements(previous,natural,0)?previous:natural);
    setContentPixels(previous=>sameMeasurements(previous,pixels)?previous:pixels);
    setMoneyWidths(previous=>sameMeasurements(previous,currency)?previous:currency);
    setWordWidths(previous=>sameMeasurements(previous,words)?previous:words);
-  };
+  }
   let frame=0;
   const measureAgain=()=>{
    if(!active)return;
@@ -141,9 +147,9 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
    if(frame<2)requestAnimationFrame(measureAgain);
   };
   measureAgain();
-  void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',measure);
-  return()=>{active=false;document.fonts.removeEventListener('loadingdone',measure);};
- },[budget,phone,row,width,stack,editing]);
+  void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',remeasure);
+  return()=>{active=false;document.fonts.removeEventListener('loadingdone',remeasure);};
+ },[measureScope,phone,row,stack,widthKey]);
  function persist(next:FolioRect[]|null){
   if(!next)return;
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
@@ -183,7 +189,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   const next=cascadeFolioRects(contentRects,target,columns,maxRows);if(!next)return null;
   return mergeFolioPlacement(candidate.filter(r=>!hidden.includes(r.id)),contentRects,next,target.id);
  }
- const box=(r:FolioRect)=>({x:r.x*pitch,y:rowStarts[r.y]??0,w:r.w*pitch-16,h:bodyPixels[r.id]??row});
+ const box=(r:FolioRect)=>({x:r.x*pitch,y:r.y*(row+16),w:r.w*pitch-16,h:folioCardHeight(r.h,row)});
  const drag=useFolioDrag({scope:historyKey,editing,width,columns,pitch,rows:rowStarts,rowPitch:row+16,maxRows,revision:budget,box,minW:id=>id==='budget'?minWidths.budget:stack?minWidths[id]??2:compactSpan(id),minH:id=>naturalMinimums[id]??1,select:setSelected,preview:setPreview,place,save:persist,notice:setNotice});
  const {held,slot}=drag;
  const source=stack?.sources?.[selected]??(stack?.sources&&Object.values(stack.sources)[0]);
@@ -204,13 +210,13 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  function handles(r:FolioRect){return editing&&selected===r.id?<>{(['n','e','s','w','nw','ne','sw','se'] as FolioEdge[]).map(edge=><span key={edge} className={`folio-edge ${edge}`} aria-hidden="true" onPointerDown={e=>drag.start(e,r,edge)} onTouchStart={e=>drag.start(e,r,edge,true)}/>)}{(box(r).w<104||box(r).h<104)&&<span className="folio-body-zone" aria-hidden="true" onPointerDown={e=>drag.start(e,r,'move')} onTouchStart={e=>drag.start(e,r,'move',true)}/>}</>:null;}
  return <section className={`folio-grid-section ${stack?'folio-stack-grid':''}`}><div className="folio-layout-toolbar">{editing?<><p>{phone?'Swipe to scroll. Hold the body to move. Tap a card, then drag a grip to resize.':'Drag the body to move. Drag an edge or corner to resize.'}<span>Neighbours flow into the next open space. No room? The card returns.</span><span className="sr-only">Keyboard: focus a card and use arrow keys to move; Shift and arrow keys resize. Escape cancels a drag.</span></p>{displayName&&<label className="signal-display-choice">Display for {displayName}<select value={display} disabled={plannedOnly} onChange={e=>saveDisplay(e.target.value as Display)}>{displayChoices.map(choice=>{const reason=displayReason(choice);return <option key={choice} value={choice} disabled={!!reason}>{displayLabels[choice]}{reason?` — ${reason}`:''}</option>;})}</select></label>}<button className="outline-button" disabled={!undo[historyKey]?.length} onClick={undoLayout}>Undo layout</button>{!stack&&<button className="outline-button" onClick={()=>{setCardDraft(cards.filter(c=>!hidden.includes(c.id)).map(c=>c.id));setCardError('');cardsDialog.current?.showModal();}}>Show cards</button>}</>:null}</div>
  {!stack&&<dialog ref={cardsDialog} className="folio-cards-dialog" aria-labelledby="folio-cards-title"><div><h2 id="folio-cards-title">Show cards</h2><p>Choose what you see, not what your book contains.</p><label><span>Budget</span><input type="checkbox" checked disabled readOnly/></label>{cards.map(c=><label key={c.id}><span>{c.name}</span><input type="checkbox" checked={cardDraft.includes(c.id)} onChange={e=>setCardDraft(ids=>e.target.checked?[...ids,c.id]:ids.filter(id=>id!==c.id))}/></label>)}{cardError&&<p role="alert">{cardError}</p>}<div className="folio-cards-actions"><button className="outline-button" onClick={()=>cardsDialog.current?.close()}>Cancel</button><button className="outline-button" onClick={saveCards}>Done</button></div></div></dialog>}
- <div ref={root} className={`folio-grid ${editing?'editing':''}`} style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:tracks.map(n=>`${n}px`).join(' ')}} aria-label="Project budget and category map">
- {editing&&<div className="folio-grid-guides" aria-hidden="true" style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:tracks.map(n=>`${n}px`).join(' ')}}>{Array.from({length:columns*tracks.length},(_,i)=><span key={i}/>)}</div>}
- {slot&&<div className={`folio-drop-slot ${slot.valid?'':'invalid'}`} aria-hidden="true" style={{gridColumn:`${slot.rect.x+1} / span ${slot.rect.w}`,gridRow:`${slot.rect.y+1} / span ${slot.rect.h}`}}/>}
- {visible.map(r=>{const c=categories.find(c=>c.id===r.id),folded=isFolded(r),cardWidth=r.w*pitch-16,b=held?.id===r.id?held.box:null;return <FolioCard data-folio-columns={r.w} key={r.id} held={!!b} className={`folio-grid-node ${r.id==='budget'?`budget-grid-node${incomeSummary?' board-income-band':''}`:r.id===plannedCardId?'signal-planned-node':'category-grid-node'} ${folded?'folded':''} ${stack?'':'signal-overview'} ${c?'signal-category-'+categoryKind(c.name):''} ${selected===r.id?'selected':''} ${b?'held':''} ${b&&slot&&!slot.valid?'invalid':''}`} style={{...(stack?{}:cardTint(customization?.[parentId(r.id)]?.color,r.id==='budget')),gridColumn:`${r.x+1} / span ${r.w}`,gridRow:`${r.y+1} / span ${r.h}`,minHeight:b?.h??bodyPixels[r.id],...(b?{position:'absolute',gridColumn:'auto',gridRow:'auto',left:0,top:0,width:b.w,transform:`translate(${b.x}px,${b.y}px)`}:{})}} tabIndex={editing?0:undefined} onClickCapture={e=>{if(editing){e.preventDefault();e.stopPropagation();if(drag.suppressClick.current){drag.suppressClick.current=false;return;}setSelected(r.id);}}} onClick={e=>{if(editing||stack||!onQuickAdd||!c||r.id==='budget'||r.id===plannedCardId)return;const target=e.target;if(!(target instanceof Element)||target.closest('button,a,input,select,textarea,label,.signal-quicklook-panel'))return;e.currentTarget.tabIndex=-1;e.currentTarget.focus({preventScroll:true});onQuickAdd(r.id);}} onPointerDown={e=>{if(!editing)return;const b=e.currentTarget.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;drag.start(e,r,((y<14?'n':y>b.height-14?'s':'')+(x<14?'w':x>b.width-14?'e':'')) as FolioEdge||'move');}} onTouchStart={e=>drag.start(e,r,'move',true)} onKeyDown={e=>{if(!editing||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();setSelected(r.id);const target={...r};if(e.shiftKey){if(e.key==='ArrowLeft')target.w=Math.max(r.id==='budget'?minWidths.budget:stack?minWidths[r.id]??2:1,r.w-1);if(e.key==='ArrowRight')target.w=Math.min(columns-r.x,r.w+1);if(e.key==='ArrowUp')target.h=Math.max(naturalMinimums[r.id]??1,r.h-1);if(e.key==='ArrowDown')target.h++;}else{if(e.key==='ArrowLeft')target.x=Math.max(0,r.x-1);if(e.key==='ArrowRight')target.x=Math.min(columns-r.w,r.x+1);if(e.key==='ArrowUp')target.y=Math.max(0,r.y-1);if(e.key==='ArrowDown')target.y++;}persist(place(target));}}>
+ <div ref={root} className={`folio-grid ${editing?'editing':''}`} style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:`repeat(${tracks.length},${row}px)`,gridAutoRows:row}} aria-label="Project budget and category map">
+ {editing&&<div className="folio-grid-guides" aria-hidden="true" style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gridTemplateRows:`repeat(${tracks.length},${row}px)`,gridAutoRows:row}}>{Array.from({length:columns*tracks.length},(_,i)=><span key={i}/>)}</div>}
+ {slot&&(()=>{const s=slot.valid?contentRects.find(r=>r.id===slot.rect.id)??slot.rect:slot.rect;return <div className={`folio-drop-slot ${slot.valid?'':'invalid'}`} aria-hidden="true" style={{gridColumn:`${s.x+1} / span ${s.w}`,gridRow:`${s.y+1} / span ${s.h}`}}/>;})()}
+ {visible.map(r=>{const c=categories.find(c=>c.id===r.id),folded=isFolded(r),cardWidth=r.w*pitch-16,resizing=held?.id===r.id&&held.resize,b=held?.id===r.id&&!held.resize?held.box:null;return <FolioCard data-folio-columns={r.w} key={r.id} held={!!b||resizing} className={`folio-grid-node ${r.id==='budget'?`budget-grid-node${incomeSummary?' board-income-band':''}`:r.id===plannedCardId?'signal-planned-node':'category-grid-node'} ${folded?'folded':''} ${stack?'':'signal-overview'} ${c?'signal-category-'+categoryKind(c.name):''} ${selected===r.id?'selected':''} ${b?'held':''} ${resizing?'resizing':''} ${(b||resizing)&&slot&&!slot.valid?'invalid':''}`} style={{...(stack?{}:cardTint(customization?.[parentId(r.id)]?.color,r.id==='budget')),gridColumn:`${r.x+1} / span ${r.w}`,gridRow:`${r.y+1} / span ${r.h}`,height:b?.h??renderedHeight(r),...(b?{position:'absolute',gridColumn:'auto',gridRow:'auto',left:0,top:0,width:b.w,transform:`translate(${b.x}px,${b.y}px)`}:{})}} tabIndex={editing?0:undefined} onClickCapture={e=>{if(editing){e.preventDefault();e.stopPropagation();if(drag.suppressClick.current){drag.suppressClick.current=false;return;}setSelected(r.id);}}} onClick={e=>{if(editing||stack||!onQuickAdd||!c||r.id==='budget'||r.id===plannedCardId)return;const target=e.target;if(!(target instanceof Element)||target.closest('button,a,input,select,textarea,label,.signal-quicklook-panel'))return;e.currentTarget.tabIndex=-1;e.currentTarget.focus({preventScroll:true});onQuickAdd(r.id);}} onPointerDown={e=>{if(!editing)return;const b=e.currentTarget.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;drag.start(e,r,((y<14?'n':y>b.height-14?'s':'')+(x<14?'w':x>b.width-14?'e':'')) as FolioEdge||'move');}} onTouchStart={e=>drag.start(e,r,'move',true)} onKeyDown={e=>{if(!editing||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();setSelected(r.id);const target={...r};if(e.shiftKey){if(e.key==='ArrowLeft')target.w=Math.max(r.id==='budget'?minWidths.budget:stack?minWidths[r.id]??2:1,r.w-1);if(e.key==='ArrowRight')target.w=Math.min(columns-r.x,r.w+1);if(e.key==='ArrowUp')target.h=Math.max(naturalMinimums[r.id]??1,r.h-1);if(e.key==='ArrowDown')target.h++;}else{if(e.key==='ArrowLeft')target.x=Math.max(0,r.x-1);if(e.key==='ArrowRight')target.x=Math.min(columns-r.w,r.x+1);if(e.key==='ArrowUp')target.y=Math.max(0,r.y-1);if(e.key==='ArrowDown')target.y++;}persist(place(target));}}>
  <div data-folio-content={r.id} className={r.id==='budget'&&incomeSummary?'board-budget-income':undefined}>
  {!stack&&r.id!=='budget'&&folded&&<span className="folio-measure-money money" aria-hidden="true">{money(r.id===plannedCardId?sectionAmount(budget,'budget','planned'):Math.max(sectionAmount(budget,r.id,'spending'),...budget.expenses.filter(e=>e.categoryId===r.id).slice(0,3).map(e=>e.amount)))}</span>}
- {stack?stack.render(r.id,signalDisplay(budget,profile,stack.sources?.[r.id]?.owner??stack.owner,stack.sources?.[r.id]?.section,r.id)):r.id===plannedCardId?<SignalPlanned budget={budget} folded={folded} onOpen={()=>editing?setSelected(r.id):onPlanned?.()} onEntry={id=>editing?setSelected(r.id):onEntry(id)} recordFor={recordFor}/>:<div className="board-card-content"><SignalCard budget={budget} id={r.id} name={c?.name} profile={profile} folded={folded} width={r.id==='budget'&&incomeSummary&&r.w===12?cardWidth*7/12:cardWidth} height={renderedHeight(r)} baseHeight={contentPixels[r.id]??0} onOpen={()=>editing?setSelected(r.id):onOpen(r.id)} onLogSpend={!editing&&!stack&&c&&onQuickAdd?()=>onQuickAdd(r.id):undefined} onEntry={id=>editing?setSelected(r.id):onEntry(id)} onEntries={onEntries} recordFor={recordFor} onPayPart={editing?undefined:onPayPart}/></div>}
+ {stack?stack.render(r.id,signalDisplay(budget,profile,stack.sources?.[r.id]?.owner??stack.owner,stack.sources?.[r.id]?.section,r.id)):r.id===plannedCardId?<SignalPlanned budget={budget} folded={folded} onOpen={()=>editing?setSelected(r.id):onPlanned?.()} onEntry={id=>editing?setSelected(r.id):onEntry(id)} recordFor={recordFor}/>:<div className="board-card-content"><SignalCard budget={budget} id={r.id} name={c?.name} profile={profile} folded={folded} width={r.id==='budget'&&incomeSummary&&r.w===12?cardWidth*7/12:cardWidth} height={renderedHeight(r)} baseHeight={contentPixels[r.id]??0} onOpen={()=>editing?setSelected(r.id):onOpen(r.id)} onLogSpend={!stack&&c&&onQuickAdd?()=>editing?setSelected(r.id):onQuickAdd(r.id):undefined} onEntry={id=>editing?setSelected(r.id):onEntry(id)} onEntries={onEntries} recordFor={recordFor} onPayPart={onPayPart&&(entry=>editing?setSelected(r.id):onPayPart(entry))}/></div>}
  {r.id==='budget'&&incomeSummary}
  </div>{handles(r)}</FolioCard>;})}
  </div><p className="folio-grid-notice" role="status">{notice}</p></section>;

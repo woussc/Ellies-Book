@@ -1,15 +1,12 @@
-export function folioCardHeight(contentPixels,requestedRows,minimumRows,row,heightEdited){
- // Unmarked older layouts cannot distinguish an automatic span from a resize.
- // Preserve their authored height; only an explicit false marks content sizing.
- return Math.ceil(Math.max(contentPixels,heightEdited!==false&&requestedRows>minimumRows?requestedRows*(row+16)-16:0)/8)*8;
+// One fixed grid: every card is exactly its row span tall, in whole rows.
+export function folioCardHeight(rows,row){
+ return Math.max(1,rows)*(row+16)-16;
 }
 export function folioNameOnly(rect,currencyMinSpan){
  return rect.w<currencyMinSpan;
 }
-export function folioMinimumRows(contentPixels,row,narrowSummary=false){
- // Row tracks absorb the final eight-pixel rounding step without reserving
- // a whole extra row and aligning a short summary with a taller Budget.
- return Math.max(1,narrowSummary?Math.floor((contentPixels+16)/(row+16)):Math.ceil((contentPixels+8)/(row+16)));
+export function folioMinimumRows(contentPixels,row){
+ return Math.max(1,Math.ceil((contentPixels+16)/(row+16)));
 }
 export function folioRowLimit(rects,phone){
  const reserve=Math.max(2,...rects.map(r=>r.h));
@@ -134,9 +131,13 @@ export function savedFolioRects(layouts,profile,owner){
 // Canonical rectangles -> natural content -> temporary editor chrome.
 // Resolve all sizes before packing; no card gets priority just because it grows last.
 function resolveFolio(authored,m,columns,unsaved=new Set()){
+ // Row neighbours match the tallest: automatic heights share the largest
+ // content minimum among the cards that start on the same row.
+ const tallest={};
+ for(const r of authored)if(!m.folded?.has(r.id)){const y=Math.max(0,r.y);tallest[y]=Math.max(tallest[y]??1,m.minH[r.id]??1);}
  return authored.map((r,i)=>{
-  const w=Math.min(columns,Math.max(r.w,m.minW[r.id]??1));
-  return {id:r.id,i,late:unsaved.has(r.id),x:Math.max(0,Math.min(columns-w,r.x)),y:Math.max(0,r.y),w,h:r.heightEdited===false?m.minH[r.id]??r.h:Math.max(r.h,m.minH[r.id]??1)};
+  const w=Math.min(columns,Math.max(r.w,m.minW[r.id]??1)),y=Math.max(0,r.y),auto=m.folded?.has(r.id)?m.minH[r.id]??r.h:Math.max(m.minH[r.id]??r.h,tallest[y]??1);
+  return {id:r.id,i,late:unsaved.has(r.id),x:Math.max(0,Math.min(columns-w,r.x)),y,w,h:r.heightEdited===false?auto:Math.max(r.h,m.minH[r.id]??1)};
  });
 }
 function packFolio(rects,first){
@@ -178,15 +179,8 @@ export function commitFolioEdit(authored,measures,columns,id,delta,unsaved){
  }
  return next.every((r,i)=>['x','y','w','h'].every(k=>r[k]===authored[i][k]))?authored:next;
 }
-// Deterministic content-sized row lines. Cards keep intrinsic bodies; each
-// ending line is exactly 16px below its tallest ending body. Empty rows keep base pitch.
-export function folioTracks(rects,body,base){
- const rows=Math.max(0,...rects.map(r=>r.y+r.h)),line=[0];
- const need=r=>body[r.id]+16;
- for(let k=1;k<=rows;k++){
-  const covering=rects.filter(r=>r.y<k&&r.y+r.h>=k),ends=covering.filter(r=>r.y+r.h===k).map(r=>line[r.y]+need(r));
-  const share=covering.length?Math.min(base+16,...covering.map(r=>(line[r.y]+need(r)-line[k-1])/(r.y+r.h-(k-1)))):base+16;
-  line.push(Math.max(line[k-1]+24,...ends,ends.length?0:line[k-1]+Math.floor(share/8)*8));
- }
- return line.slice(1).map((v,k)=>v-line[k]-16);
+// Fixed row tracks. Content never bends a grid line; it only sets how many
+// whole rows a card needs.
+export function folioTracks(rects,base,minimumRows=0){
+ return Array(Math.max(minimumRows,0,...rects.map(r=>r.y+r.h))).fill(base);
 }

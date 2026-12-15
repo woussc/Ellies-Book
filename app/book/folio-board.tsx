@@ -142,8 +142,8 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
         {captureActions}
       </header>
       {editingLayout&&<button className="outline-button signal-edit" aria-pressed="true" onClick={()=>setEditingLayout(false)}><Glyph kind="arrange"/>Finish editing layout</button>}
-      <div className={checkIns && !editingLayout ? "check-in-board-layout" : undefined}>
-        {!editingLayout && checkIns}
+      <div className={checkIns ? `check-in-board-layout${editingLayout?' layout-editing':''}` : undefined}>
+        {checkIns}
         <div className="check-in-canvas"><FolioCanvas editing={editingLayout} budget={budget} customization={custom} setBudget={setBudget} onOpen={open} onPlanned={openPlanned} onEntries={onEntries} onQuickAdd={onSpend} onEntry={id=>onDetail("entry:"+id)} incomeSummary={incomeSummary} recordFor={recordFor} onPayPart={onPayPart}/></div>
       </div>
       {!categories.length&&<button className="outline-button" onClick={onPlan}>Add category allocations</button>}

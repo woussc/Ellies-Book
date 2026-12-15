@@ -136,31 +136,42 @@ test('two-column categories retain spending even with a prior compact marker',()
  assert.deepEqual(totals(restored),before);
 });
 
-test('full two-column summaries pack at 16px gaps without an unnecessary rounding row',()=>{
+test('rows are a fixed grid: content sets whole-row spans and never bends a row line',()=>{
  const body={budget:272,home:304,food:184,cloud:184,contractors:184,operations:184};
  const heights=Object.fromEntries(Object.entries(body).map(([id,pixels])=>[id,folioMinimumRows(pixels,80)]));
  const rects=defaultFolioRects(['home','food','cloud','contractors','operations'],false,heights,2);
- const tracks=folioTracks(rects,body,80),starts=[0];for(const size of tracks)starts.push(starts.at(-1)+size+16);
- for(const [above,below] of [['cloud','contractors'],['contractors','operations'],['budget','food']])assert.equal(starts[at(rects,below).y]-starts[at(rects,above).y]-body[above],16);
- assert.equal(heights.home,4,'The taller first category keeps a separate row boundary');
+ assert.ok(folioTracks(rects,80).every(track=>track===80));
+ assert.equal(folioTracks(rects,80).length,Math.max(...rects.map(r=>r.y+r.h)));
+ assert.equal(folioTracks(rects,80,30).length,30,'Edit mode pads the same fixed rows');
+ assert.equal(folioTracks([],64,3).join(),'64,64,64');
+ for(const [id,pixels] of Object.entries(body)){
+  assert.ok(folioCardHeight(heights[id],80)>=pixels,'Whole rows always contain the content');
+  assert.ok(folioCardHeight(heights[id]-1,80)<pixels||heights[id]===1,'No unnecessary extra row');
+ }
+ assert.equal(heights.home,4);assert.equal(heights.food,3);
 });
 
-test('ambiguous legacy heights are preserved; explicitly automatic heights stay content-sized',()=>{
- const minimum=folioMinimumRows(184,80);
- assert.equal(minimum,2);
- assert.equal(folioCardHeight(184,3,minimum,80),272,'An unmarked prior resize cannot silently shrink');
- assert.equal(folioCardHeight(184,3,minimum,80,false),184,'An explicitly automatic summary remains content-sized');
- assert.equal(folioCardHeight(184,3,minimum,80,true),272,'A deliberate new vertical resize is honored');
- assert.equal(folioCardHeight(184,4,minimum,80),368,'An unambiguously enlarged legacy card keeps its size');
+test('card pixel height is exactly its row span on the 80px and 64px grids',()=>{
+ assert.equal(folioCardHeight(1,80),80);assert.equal(folioCardHeight(2,80),176);assert.equal(folioCardHeight(4,80),368);
+ assert.equal(folioCardHeight(1,64),64);assert.equal(folioCardHeight(3,64),224);
+ assert.equal(folioMinimumRows(176,80),2);assert.equal(folioMinimumRows(177,80),3);
+ assert.equal(folioMinimumRows(144,64),2);assert.equal(folioMinimumRows(145,64),3);
 });
 
-test('new automatic spans and long-name sidebar bodies keep exact gaps without inflating wide peers',()=>{
+test('automatic row neighbours match the tallest; a deliberate resize keeps its own height',()=>{
+ const m={minH:{a:2,b:4,c:2,d:3},minW:{},folded:new Set()};
+ const auto=[{id:'a',x:0,y:0,w:4,h:1,heightEdited:false},{id:'b',x:4,y:0,w:4,h:1,heightEdited:false},{id:'c',x:8,y:0,w:4,h:2,heightEdited:true},{id:'d',x:0,y:4,w:4,h:1,heightEdited:false}];
+ const fit=fitFolioRects(auto,m,12);
+ assert.deepEqual(fit.map(r=>r.h),[4,4,2,3]);
+ assert.equal(at(fit,'d').y,4);
+ const folded=fitFolioRects(auto,{...m,minH:{...m.minH,a:1},folded:new Set(['a'])},12);
+ assert.equal(at(folded,'a').h,1,'A name-only tile stays a tile');
+});
+
+test('new automatic spans are marked automatic and follow the measured minimum',()=>{
  const ids=['home','food','cloud','contractors','operations'],body={budget:272,home:304,food:184,cloud:200,contractors:216,operations:224};
- const heights=Object.fromEntries(Object.entries(body).map(([id,pixels])=>[id,folioMinimumRows(pixels,80,ids.slice(2).includes(id))]));
- const rects=defaultFolioRects(ids,false,heights,2),tracks=folioTracks(rects,body,80),starts=[0];
- for(const h of tracks)starts.push(starts.at(-1)+h+16);
- for(const [above,below] of [['cloud','contractors'],['contractors','operations']])
-  assert.equal(starts[at(rects,below).y]-starts[at(rects,above).y]-body[above],16);
+ const heights=Object.fromEntries(Object.entries(body).map(([id,pixels])=>[id,folioMinimumRows(pixels,80)]));
+ const rects=defaultFolioRects(ids,false,heights,2);
  assert.equal(heights.home,4,'The approved wide-card minimum is unchanged');
  assert.ok(rects.every(r=>r.heightEdited===false),'Every new default explicitly records automatic height');
  const saved=[{id:'cloud',x:10,y:0,w:2,h:3,heightEdited:false}];
@@ -272,14 +283,6 @@ test('default overview columns place Everyday below Budget without waiting for H
  assert.equal(phone.find(r=>r.id==='travel').y,7);
 });
 
-test('card bodies keep their own content height while row bands reserve the tallest peer',()=>{
- assert.equal(folioCardHeight(201,0,3,80),208);
- assert.equal(folioCardHeight(333,0,4,80),336);
- assert.equal(folioCardHeight(201,3,3,80),208);
- assert.equal(folioCardHeight(201,4,3,80),368);
- assert.equal(folioCardHeight(143,3,2,64),224);
-});
-
 test('a tablet Budget edit does not author responsive displacement of unrelated folded nodes',()=>{
  const authored=[{id:'budget',x:0,y:0,w:10,h:5},{id:'travel',x:10,y:0,w:1,h:1},{id:'together',x:11,y:0,w:1,h:1}],before=structuredClone(authored);
  const m=measures({}, {travel:2,together:2},['travel','together']),projected=fitFolioRects(authored,m,12);
@@ -329,14 +332,6 @@ test('an explicit move saves content collision pushes, never edit-handle-only pu
   const result=commitFolioEdit(authored,m,12,'budget',{x:1}),visible=fitFolioRects(result,m,12);
   assert.equal(at(visible,'other').y,expected);assert.equal(result[0].h,1);assert.equal(result[0].x,1);assert.deepEqual(authored,before);
  }
-});
-
-test('content-sized rows leave exactly 16px below Budget without stretching it to Home',()=>{
- const rects=[{id:'home',x:0,y:0,w:4,h:4},{id:'budget',x:4,y:0,w:6,h:3},{id:'everyday',x:4,y:3,w:6,h:3}];
- const tracks=folioTracks(rects,{home:368,budget:272,everyday:208},80);
- assert.deepEqual(tracks,[80,80,80,80,48,48]);
- assert.equal(tracks.slice(0,3).reduce((a,b)=>a+b+16,0)-272,16);
- assert.deepEqual(folioTracks([{id:'a',x:0,y:0,w:1,h:1},{id:'b',x:0,y:3,w:1,h:1}],{a:72,b:80},80),[72,80,80,80]);
 });
 
 test('folded cards keep their own height beside a taller folded peer',()=>{
@@ -500,13 +495,6 @@ test('fixed-seed content-space edits preserve intent, peer facts, and determinis
   const next=commitFolioEdit(authored,m,columns,id,delta,unsaved),after=fitFolioRects(next,m,columns);
   assert.ok(next.every(r=>r.x>=0&&r.x+r.w<=columns),'saved rectangles fit their profile, not only their projection');
   assert.deepEqual(authored,before);
-  const body=Object.fromEntries(content.map(r=>[r.id,r.h*96-16-8*rnd(9)])),tracks=folioTracks(content,body,80),lines=[0];
-  tracks.forEach(v=>lines.push(lines.at(-1)+v+16));
-  for(const r of content){assert.equal(lines[r.y]%8,0);assert.ok(lines[r.y+r.h]-lines[r.y]>=body[r.id]+16);}
-  for(let k=1;k<lines.length;k++){
-   const ends=content.filter(r=>r.y+r.h===k);
-   if(ends.length)assert.equal(Math.min(...ends.map(r=>lines[k]-lines[r.y]-body[r.id])),16);
-  }
   if(next===authored)continue;
   edits++;
   const want={...seen,...delta};want.x=Math.min(want.x,columns-want.w);
