@@ -7,65 +7,78 @@
 .board-grid .board-card-budget{background:var(--signal-card-tint,var(--surface))}
 .board-grid .money{font-family:PlexMono,ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .board-grid .board-card button{box-shadow:none;transform:none}
-.board-grid .board-card-body{position:absolute;inset:0;padding:14px;display:flex;min-width:0}
-.board-grid .bg-face{position:relative;display:flex;flex:1;min-width:0;min-height:0;gap:14px;color:var(--text)}
-.board-grid .bg-head{display:flex;align-items:center;gap:10px;min-width:0}
-.board-grid .bg-glyph{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text)}
-.board-grid .bg-primary{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:0;border-radius:0}
-.board-grid .bg-primary::after{content:'';position:absolute;inset:-14px;border-radius:22px}
+.board-grid .board-card-body{position:absolute;inset:0;padding:16px;display:flex;min-width:0}
+.board-grid .bg-face{position:relative;display:flex;flex:1;min-width:0;min-height:0;gap:16px;color:var(--text)}
+/* Head: one 44px target holding glyph and name; its ::after makes the rest of
+   the card tappable. The chevron sits beside it as its own 44px target. */
+.board-grid .bg-head{display:flex;align-items:flex-start;min-width:0;margin:-6px 0}
+.board-grid .bg-primary{flex:1;display:flex;flex-direction:row;width:auto;align-items:center;gap:10px;min-width:0;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.board-grid .bg-primary::after{content:'';position:absolute;inset:-16px;border-radius:22px}
 .board-grid .bg-primary:focus-visible{outline:none}
 .board-grid .bg-primary:focus-visible::after{outline:2px solid var(--focus);outline-offset:-3px}
-.board-grid .bg-primary h2{margin:0;font-family:var(--font);font-size:15px;line-height:1.2;font-weight:650;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;hyphens:none}
-.board-grid .bg-open{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:28px;height:28px;margin:-2px -4px -2px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer;min-height:0}
-.board-grid .bg-open::after{content:'';position:absolute;inset:-8px}
+.board-grid .bg-glyph{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text)}
+.board-grid .bg-title{display:flex;flex-direction:column;flex:1;min-width:0}
+.board-grid .bg-title h2{margin:0;font-family:var(--font);font-size:15px;line-height:18px;font-weight:650;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;hyphens:none}
+.board-grid .bg-open{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin-right:-12px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
 .board-grid .bg-open:hover{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)}
 .board-grid .bg-lead{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .board-grid .bg-figure{margin-top:auto;display:flex;flex-direction:column;min-width:0;pointer-events:none}
-.board-grid .bg-label{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--muted)}
+.board-grid .bg-label{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
 .board-grid .bg-value{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .board-grid .bg-over{color:var(--danger)}
 .board-grid .bg-bar{display:flex;height:6px;margin-top:6px;border-radius:3px;background:var(--signal-track);overflow:hidden}
 .board-grid .bg-bar-paid{background:var(--signal-paid)}
 .board-grid .bg-bar-committed{background:var(--signal-committed)}
 .board-grid .bg-foot{margin-top:6px;font-size:11px;line-height:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Rows: 44px each, so a row that opens an entry is a full touch target. */
 .board-grid .bg-rows{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
-.board-grid .bg-row{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;height:36px;min-height:0;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font:inherit;text-align:left;min-width:0;width:100%}
+.board-grid .bg-row{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:space-between;gap:0 10px;flex:none;height:44px;min-height:0;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font:inherit;text-align:left;min-width:0;width:100%}
 .board-grid button.bg-row{cursor:pointer}
 .board-grid button.bg-row:hover .bg-row-name>span{text-decoration:underline}
-.board-grid .bg-row-name{display:flex;align-items:baseline;gap:6px;min-width:0;flex:1;font-size:13px;line-height:18px}
+.board-grid .bg-row-name{display:flex;align-items:baseline;gap:6px;min-width:0;max-width:100%;flex:1 0 auto;font-size:13px;line-height:18px}
 .board-grid .bg-row-name>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .board-grid .bg-row-name small{flex:none;font-size:11px;color:var(--muted)}
-.board-grid .bg-row strong{flex:none;font-size:13px;font-weight:500}
+.board-grid .bg-row strong{flex:none;margin-left:auto;line-height:18px;font-size:13px;font-weight:500;white-space:nowrap}
 .board-grid .bg-swatch{flex:none;align-self:center;width:8px;height:8px;border-radius:2px}
 .board-grid .bg-swatch-paid{background:var(--signal-paid)}
 .board-grid .bg-swatch-committed{background:var(--signal-committed)}
 .board-grid .bg-swatch-planned{background:var(--signal-planned)}
-.board-grid .bg-empty{margin:0;padding-top:9px;border-top:1px solid var(--line);font-size:12px;line-height:18px;color:var(--muted)}
-.board-grid .bg-more{position:relative;z-index:1;align-self:flex-start;height:32px;min-height:0;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;width:100%;background:none;color:var(--accent);font:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer}
-/* Medium: figure left, rows right. */
-.board-grid .bg-medium .bg-lead{flex:0 0 calc(50% - 7px)}
-.board-grid .bg-medium .bg-rows{flex:1}
+.board-grid .bg-empty{margin:0;padding-top:12px;border-top:1px solid var(--line);font-size:12px;line-height:18px;color:var(--muted)}
+.board-grid .bg-more{position:relative;z-index:1;flex:none;height:44px;min-height:0;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;width:100%;background:none;color:var(--accent);font:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Medium: figure left, rows right. A row's name gets the full line; stage
+   and amount sit under it. */
+.board-grid .bg-medium .bg-lead{flex:0 0 calc(50% - 8px)}
+.board-grid .bg-medium .bg-rows{flex:1;margin:-6px 0}
 .board-grid .bg-medium .bg-row:first-child,.board-grid .bg-medium .bg-empty{border-top:0}
+.board-grid .bg-medium .bg-row-noted{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;column-gap:8px;row-gap:0}
+.board-grid .bg-medium .bg-row-noted .bg-row-name{display:contents}
+.board-grid .bg-medium .bg-row-noted .bg-row-name>span{grid-column:1/-1;line-height:17px}
+.board-grid .bg-medium .bg-row-noted small{grid-column:1;line-height:14px}
+.board-grid .bg-medium .bg-row-noted strong{grid-column:2;grid-row:2;font-size:12px;line-height:14px}
 /* Large: figure on top, rows beneath. */
 .board-grid .bg-large{flex-direction:column;gap:10px}
 .board-grid .bg-large .bg-lead{flex:none}
 .board-grid .bg-large .bg-figure{margin-top:10px}
 .board-grid .bg-large .bg-value{font-size:26px;line-height:32px}
 .board-grid .bg-large .bg-rows{flex:1}
-/* Pill: glyph, name, one value. */
-.board-grid .bg-pill{display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:10px;row-gap:0}
-.board-grid .bg-pill .bg-head{display:contents}
-.board-grid .bg-pill .bg-glyph{grid-row:1/3;align-self:center}
-.board-grid .bg-pill .bg-primary h2{font-size:14px;-webkit-line-clamp:1;padding-right:20px}
-.board-grid .bg-pill .bg-open{position:absolute;top:50%;right:-6px;margin:-14px 0 0}
-.board-grid .bg-pill-value{grid-column:2;font-size:13px;line-height:18px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;padding-right:20px}
-/* Icon: glyph only; the name stays for assistive tech. */
-.board-grid .bg-icon{align-items:center;justify-content:center}
-.board-grid .bg-icon .bg-head{justify-content:center}
+/* Small: glyph over the name, then the figure. */
+.board-grid .bg-small .bg-primary{flex-direction:column;align-items:flex-start;gap:6px;padding-top:6px}
+.board-grid .bg-small .bg-title{flex:none;width:calc(100% + 32px)}
+.board-grid .bg-small .bg-title h2{font-size:14px;display:block;white-space:nowrap;text-overflow:ellipsis}
+.board-grid .bg-small .bg-value{font-size:20px;line-height:26px}
+/* Pill: glyph, name, one value. Icon: glyph only; the name stays for
+   assistive tech. Both open the card. */
+.board-grid .bg-pill,.board-grid .bg-icon{align-items:center}
+.board-grid .bg-pill .bg-head,.board-grid .bg-icon .bg-head{flex:1;align-items:center;margin:0}
+.board-grid .bg-pill .bg-title h2{font-size:14px;display:block;white-space:nowrap;text-overflow:ellipsis}
+.board-grid .bg-pill-value{font-size:13px;line-height:18px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board-grid .bg-icon .bg-primary{justify-content:center}
 .board-grid .bg-icon .bg-glyph{width:36px;height:36px}
-.board-grid .bg-icon .bg-primary{position:absolute;inset:0;flex:none}
-.board-grid .bg-icon .bg-primary h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@container (max-width:150px){.board-grid .bg-small .bg-value,.board-grid .bg-medium .bg-value{font-size:19px}}
+.board-grid .bg-icon .bg-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* Short frames (narrow phones) drop the least important line. */
+@container (max-height:160px){.board-grid .bg-foot{display:none}}
+@container (max-height:140px){.board-grid .bg-small .bg-glyph{display:none}.board-grid .bg-small .bg-primary{justify-content:center;padding-top:0}.board-grid .bg-small .bg-title{width:100%}.board-grid .bg-small .bg-title h2{display:-webkit-box;white-space:normal}}
+@container (max-height:70px){.board-grid .bg-pill .bg-glyph{width:28px;height:28px}}
 /* Edit layout: cards only. No slot field; a dashed outline shows where the
    held card will land. */
 .board-grid.editing .board-card{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 0 0 1.5px rgb(23 32 28/10%),0 6px 18px rgb(20 30 25/5%)}
@@ -81,17 +94,20 @@
 .board-grid-toolbar p{flex:1 1 260px;margin:0;font-size:13px;line-height:18px;color:var(--text)}
 .board-grid-toolbar p>span{display:block;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.board-grid.editing .board-card.held{scale:1}}
-/* Small: glyph and open on the first line, name on its own line. */
-.board-grid .bg-small .bg-head{flex-wrap:wrap;row-gap:6px}
-.board-grid .bg-small .bg-primary{order:3;flex:0 0 100%}
-.board-grid .bg-small .bg-primary h2{font-size:14px;line-height:18px;-webkit-line-clamp:1;display:block;white-space:nowrap;text-overflow:ellipsis}
-.board-grid .bg-small .bg-open{margin-left:auto}
-.board-grid .bg-small .bg-value{font-size:20px;line-height:26px}
-@container (max-height:150px){.board-grid .bg-small .bg-foot{display:none}}
-/* Medium rows: the name gets the full line; stage and amount sit under it. */
-.board-grid .bg-medium .bg-row{height:40px}
-.board-grid .bg-medium .bg-row-noted{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;column-gap:8px;row-gap:0}
-.board-grid .bg-medium .bg-row-noted .bg-row-name{display:contents}
-.board-grid .bg-medium .bg-row-noted .bg-row-name>span{grid-column:1/-1;font-size:13px;line-height:17px}
-.board-grid .bg-medium .bg-row-noted small{grid-column:1;font-size:11px;line-height:14px;color:var(--muted)}
-.board-grid .bg-medium .bg-row-noted strong{grid-column:2;grid-row:2;font-size:12px;line-height:14px}
+.board-grid .board-card-pill .board-card-body{padding:8px 16px}
+.board-grid .board-card-icon .board-card-body{padding:8px}
+/* Money never clips: each figure shrinks to its frame (frame width divided by
+   its character count; Plex Mono advances .6em). Without container units the
+   fixed sizes above stay, with an ellipsis. */
+.board-grid .bg-face{--w:calc(100cqw - 32px);--fit:var(--w)}
+.board-grid .bg-medium .bg-lead,.board-grid .bg-medium .bg-rows{--fit:calc(50cqw - 24px)}
+.board-grid .bg-pill{--fit:calc(100cqw - 74px)}
+.board-grid .bg-value{--max:22px}
+.board-grid .bg-large .bg-value{--max:26px}
+.board-grid .bg-small .bg-value{--max:20px}
+.board-grid .bg-pill-value,.board-grid .bg-row strong{--max:13px}
+.board-grid .bg-medium .bg-row-noted strong{--max:12px}
+.board-grid .bg-foot{--max:11px}
+@supports (width:1cqw){.board-grid .board-card .bg-face .money{font-size:min(var(--max),calc(var(--fit)/(var(--n)*.62)))}}
+/* A pill too narrow for glyph, name and figure keeps the name and figure. */
+@container (max-width:150px){.board-grid .bg-value{font-size:17px}.board-grid .bg-pill .bg-glyph{display:none}.board-grid .bg-pill{--fit:var(--w)}}

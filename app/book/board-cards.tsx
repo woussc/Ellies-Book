@@ -16,8 +16,10 @@ type Face={name:string;icon:string;label:string;value:string;over?:boolean;ratio
 type Drag={id:string;mode:'move'|'size';x:number;y:number;scroll:number;lastX:number;lastY:number;armed:boolean;moved:boolean;next:Grid|null;cleanup:()=>void;timer?:ReturnType<typeof setTimeout>;frame?:number};
 
 const HOLD=200;
+// Money shrinks to its frame instead of clipping: CSS divides the frame by the character count.
+const fit=(text:string)=>({'--n':text.length}) as CSSProperties;
 // Rows a card can list are a property of its frame, not of its content.
-const rowsFor=(size:BoardSize,unit:number)=>size==='large'?Math.max(2,Math.floor((unit*4+boardGap*3-178)/36)):size==='medium'?Math.max(2,Math.floor((unit*2+boardGap-28)/40)):0;
+const rowsFor=(size:BoardSize,unit:number)=>size==='large'?Math.max(2,Math.floor((unit*4+boardGap*3-176)/44)):size==='medium'?Math.max(2,Math.floor((unit*2+boardGap-32)/44)):0;
 
 export default function BoardGrid({budget,customization,setBudget,editing,income,onOpen,onPlanned,onEntry,onEntries,onQuickAdd}:Props){
  const wrap=useRef<HTMLDivElement>(null),root=useRef<HTMLDivElement>(null),[width,setWidth]=useState(1040);
@@ -135,27 +137,28 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   return {rows:rows.slice(0,limit-1),more:{count:rows.length-limit+1,onClick,label:where}};
  }
  function content(id:string,size:BoardSize){
-  const f=face(id,rowsFor(size,unit)),category=categories.some(c=>c.id===id);
-  const primary=()=>id==='budget'?onOpen('budget'):id===plannedCardId?onPlanned():id===incomeCardId?income.onIncome():size==='icon'?onOpen(id):onQuickAdd(id);
+  const f=face(id,rowsFor(size,unit)),category=categories.some(c=>c.id===id),compact=size==='icon'||size==='pill';
+  const primary=()=>id==='budget'?onOpen('budget'):id===plannedCardId?onPlanned():id===incomeCardId?income.onIncome():compact?onOpen(id):onQuickAdd(id);
   const summary=`${f.label} ${f.value}`;
   const head=<div className="bg-head">
-   <span className="bg-glyph"><SignalIcon kind={f.icon} size={18}/></span>
-   <button type="button" className={`bg-primary${category?'':' folio-grid-open'}`} data-source-id={id===plannedCardId?sourceId('budget','planned')+':source':undefined} onClick={primary}>
-    <h2>{f.name}</h2>{(size==='icon'||size==='pill')&&<span className="sr-only">. {summary}</span>}{category&&<span className="sr-only">{size==='icon'?'. Open':'. Log a spend'}</span>}
+   <button type="button" className={`bg-primary${category&&!compact?'':' folio-grid-open'}`} data-source-id={id===plannedCardId?sourceId('budget','planned')+':source':undefined} onClick={primary}>
+    <span className="bg-glyph"><SignalIcon kind={f.icon} size={18}/></span>
+    <span className="bg-title"><h2>{f.name}</h2>{size==='pill'&&<strong className={`bg-pill-value money${f.over?' bg-over':''}`} style={fit(f.value)} aria-hidden="true">{f.value}</strong>}</span>
+    {compact&&<span className="sr-only">. {summary}</span>}{category&&<span className="sr-only">{compact?'. Open':'. Log a spend'}</span>}
    </button>
-   {category&&size!=='icon'&&<button type="button" className="folio-grid-open bg-open" onClick={()=>onOpen(id)} aria-label={`Open ${f.name}`}><SignalIcon kind="chevron" size={16}/></button>}
+   {category&&!compact&&<button type="button" className="folio-grid-open bg-open" onClick={()=>onOpen(id)} aria-label={`Open ${f.name}`}><SignalIcon kind="chevron" size={16}/></button>}
   </div>;
   if(size==='icon')return <div className="bg-face bg-icon" title={f.name}>{head}</div>;
-  if(size==='pill')return <div className="bg-face bg-pill">{head}<strong className={`bg-pill-value money${f.over?' bg-over':''}`} aria-hidden="true">{f.value}</strong></div>;
+  if(size==='pill')return <div className="bg-face bg-pill">{head}</div>;
   const figure=<div className="bg-figure">
    <span className={`bg-label${f.over?' bg-over':''}`}>{f.over&&<SignalIcon kind="warning" size={14}/>}{f.label}</span>
-   <strong className={`bg-value money${f.over?' bg-over':''}`}>{f.value}</strong>
+   <strong className={`bg-value money${f.over?' bg-over':''}`} style={fit(f.value)}>{f.value}</strong>
    {f.ratio&&<span className="bg-bar" role="img" aria-label="Paid and committed as portions of the allowance"><span className="bg-bar-paid" style={{width:`${Math.min(100,Math.max(0,f.ratio[0]*100))}%`}}/><span className="bg-bar-committed" style={{width:`${Math.min(100-Math.min(100,f.ratio[0]*100),Math.max(0,f.ratio[1]*100))}%`}}/></span>}
-   {f.foot&&<span className="bg-foot money">{f.foot}</span>}
+   {f.foot&&<span className="bg-foot money" style={fit(f.foot)}>{f.foot}</span>}
   </div>;
   const list=size==='small'?null:<div className="bg-rows">
-   {f.rows.map(row=>row.onClick?<button type="button" className={`bg-row${row.note?" bg-row-noted":""}`} key={row.key} onClick={row.onClick}><span className="bg-row-name"><span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money">{row.amount}</strong>}</button>
-    :<div className={`bg-row${row.note?" bg-row-noted":""}`} key={row.key}><span className="bg-row-name">{row.swatch&&<i className={`bg-swatch bg-swatch-${row.swatch}`} aria-hidden="true"/>}<span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money">{row.amount}</strong>}</div>)}
+   {f.rows.map(row=>row.onClick?<button type="button" className={`bg-row${row.note?" bg-row-noted":""}`} key={row.key} onClick={row.onClick}><span className="bg-row-name"><span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money" style={fit(row.amount)}>{row.amount}</strong>}</button>
+    :<div className={`bg-row${row.note?" bg-row-noted":""}`} key={row.key}><span className="bg-row-name">{row.swatch&&<i className={`bg-swatch bg-swatch-${row.swatch}`} aria-hidden="true"/>}<span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money" style={fit(row.amount)}>{row.amount}</strong>}</div>)}
    {!f.rows.length&&!f.more&&f.empty&&<p className="bg-empty">{f.empty}</p>}
    {f.more&&<button type="button" className="bg-more" onClick={f.more.onClick}>{f.more.count} more {f.more.label}</button>}
   </div>;

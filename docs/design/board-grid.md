@@ -14,6 +14,8 @@ The Board lays cards out on square slots, like iOS Control Center and the Home S
 | Large | 4 x 4 | `systemLarge` | Small plus a longer list |
 
 - **One template per size.** Content never changes a card's frame. Lists show as many rows as the frame holds and end with "N more".
+- **Money never clips.** A figure too long for its frame shrinks to fit; a row whose name and amount do not fit on one line puts the amount on a second line.
+- **Taps.** Small and larger category cards log a spend from the card and open from the chevron; Icon and Pill cards open the category. Cards no longer have a per-card chart picker; charts stay inside the opened card.
 - **Allowed sizes per card.** Budget is Medium or Large only. Planned and Income stop at Medium.
 - **Saved as order plus size** (`board.folio.grid`), not x/y per screen. Positions are packed first-fit from that order on every screen width, so gaps close and one layout serves phone, tablet and desktop. Older saved layouts keep their reading order.
 - **Editing:** drag (hold first on touch) to move; the corner handle snaps to the nearest allowed size, and a tap on it steps to the next. Arrow keys move, Shift+arrow resizes. Layout edits never change money.
