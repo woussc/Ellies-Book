@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type SetSta
 import {incomeTotals,money,totals,type Budget,type Expense} from './model.mjs';
 import {folioCategories,folioView,parentId,sectionEntries,sourceId,categoryOverage} from './folio-model.mjs';
 import {boardLayout} from './board-model.mjs';
-import {boardAllowedSizes,boardColumns,boardGap,boardGridState,boardMaxWidth,boardRows,boardSizes,boardUnit,incomeCardId,moveBoardCard,nearestBoardSize,packBoard,saveBoardGrid,stepBoardSize,type BoardGrid as Grid,type BoardSize} from './board-grid.mjs';
+import {boardAllowedSizes,boardColumns,boardGap,boardGridState,boardMaxWidth,boardRows,boardSizes,boardUnit,incomeCardId,nearestBoardSize,packBoard,saveBoardGrid,stepBoardSize,type BoardGrid as Grid,type BoardSize} from './board-grid.mjs';
 import {categoryKind,plannedCardId,signalData} from './signal-model.mjs';
 import {SignalIcon} from './signal-display';
 import {cardTint,FolioCard} from './folio-canvas';
@@ -67,6 +67,16 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
 
  // A quick swipe belongs to the page. Only a completed hold, or the corner
  // handle, claims the touch stream; that needs a non-passive touchmove.
+ // Each place a card could go is scored after the other cards have re-fitted around it, so it lands where the preview shows.
+ function moved(id:string,score:(grid:Grid,at:number)=>number):Grid{
+  const visible=shown(saved),from=visible.indexOf(id),rest=visible.filter(other=>other!==id),tail=saved.order.filter(other=>hidden.includes(other));
+  let best=saved,bestScore=Infinity;
+  for(let at=0;at<=rest.length;at++){
+   const next=at===from?saved:resolve([...rest.slice(0,at),id,...rest.slice(at),...tail],{...pickedNow,[id]:saved.sizes[id]}),cost=score(next,at)+Math.abs(at-from)/1000;
+   if(cost<bestScore){best=next;bestScore=cost;}
+  }
+  return best;
+ }
  function start(event:ReactPointerEvent<HTMLElement>|ReactTouchEvent<HTMLElement>,id:string,mode:'move'|'size',touch=false){
   if(!editing||(!touch&&('pointerType' in event&&event.pointerType==='touch'||'button' in event&&event.button!==0)))return;
   if(touch&&'touches' in event&&event.touches.length!==1)return;
@@ -87,8 +97,8 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
    g.moved=true;
    if(mode==='move'){
     const tx=Math.max(0,Math.min(columns-origin!.w,Math.round(origin!.x+dx/pitch))),ty=Math.max(0,Math.round(origin!.y+dy/pitch));
-    g.next=resolve(moveBoardCard(saved.order.filter(other=>other===id||!hidden.includes(other)),saved.sizes,columns,id,tx,ty).concat(saved.order.filter(other=>other!==id&&hidden.includes(other))),{...pickedNow,[id]:saved.sizes[id]});
-   }else g.next=resolve(saved.order,{...pickedNow,[id]:nearestBoardSize(id,origin!.w+dx/pitch,origin!.h+dy/pitch,columns)});
+    g.next=moved(id,grid=>{const at=packBoard(shown(grid),grid.sizes,columns).find(item=>item.i===id)!;return Math.abs(at.x-tx)+Math.abs(at.y-ty);});
+   }else{const size=nearestBoardSize(id,origin!.w+dx/pitch,origin!.h+dy/pitch,columns);g.next=size===saved.sizes[id]?saved:resolve(saved.order,{...pickedNow,[id]:size});}
    setPreview(g.next);setHeld({id,mode,dx:origin!.x*pitch+dx,dy:origin!.y*pitch+dy});
   }
   function pointerMove(e:globalThis.PointerEvent){change(e.clientX,e.clientY);}
@@ -109,11 +119,10 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   if(!editing||e.target!==e.currentTarget||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
   e.preventDefault();setSelected(id);const forward=e.key==='ArrowRight'||e.key==='ArrowDown';
   if(e.shiftKey){const allowed=boardAllowedSizes(id),next=allowed[allowed.indexOf(saved.sizes[id])+(forward?1:-1)];if(next)resize(id,next);return;}
-  const visible=shown(saved),index=visible.indexOf(id),rest=visible.filter(other=>other!==id),before=JSON.stringify(packBoard(visible,saved.sizes,columns));
-  let order:string[]|null=null;
-  for(let target=index+(forward?1:-1);target>=0&&target<=rest.length;target+=forward?1:-1){const next=[...rest.slice(0,target),id,...rest.slice(target)];if(JSON.stringify(packBoard(next,saved.sizes,columns))!==before){order=next;break;}}
-  if(!order){setNotice(`${cardName(id)} is already ${forward?'last':'first'}.`);return;}
-  commit(resolve([...order,...saved.order.filter(other=>hidden.includes(other))],{...pickedNow,[id]:saved.sizes[id]}),`${cardName(id)} moved ${forward?'later':'earlier'}.`);
+  const visible=shown(saved),index=visible.indexOf(id),before=JSON.stringify(packBoard(visible,saved.sizes,columns));
+  const next=moved(id,(grid,at)=>(forward?at>index:at<index)&&JSON.stringify(packBoard(shown(grid),grid.sizes,columns))!==before?Math.abs(at-index):Infinity);
+  if(next===saved){setNotice(`${cardName(id)} is already ${forward?'last':'first'}.`);return;}
+  commit(next,`${cardName(id)} moved ${forward?'later':'earlier'}.`);
  }
 
  function face(id:string,limit:number):Face{
