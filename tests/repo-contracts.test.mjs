@@ -131,6 +131,15 @@ test("native iOS capabilities are declared consistently", () => {
 });
 
 
+test("the native Share extension advertises and accepts standard and Mail-specific email", () => {
+  const plist = fs.readFileSync(path.join(ROOT, "ios/App/FenuShare/Info.plist"), "utf8");
+  const share = fs.readFileSync(path.join(ROOT, "ios/App/FenuShare/ShareViewController.swift"), "utf8");
+  for (const type of ["public.email-message", "com.apple.mail.email"]) {
+    assert.ok(plist.includes(`UTI-CONFORMS-TO "${type}"`));
+    assert.ok(share.includes(`("${type}", "email")`));
+  }
+});
+
 test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
   const css = fs.readFileSync(path.join(ROOT, "app/book/apple-system.css"), "utf8");
   assert.match(css, /horizontal-viewport-segments:\s*2/, "dual-screen devices must receive an explicit two-pane layout hook");

@@ -20,7 +20,8 @@ final class ShareViewController: UIViewController {
         presented = true
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
         let supported: [(String, String)] = [(UTType.pdf.identifier, "pdf"), (UTType.image.identifier, "photo"),
-                                             ("com.apple.mail.email", "email"), (UTType.plainText.identifier, "email")]
+                                             ("com.apple.mail.email", "email"), ("public.email-message", "email"),
+                                             (UTType.plainText.identifier, "email")]
         guard let provider = providers.first(where: { item in supported.contains { item.hasItemConformingToTypeIdentifier($0.0) } }),
               let (type, format) = supported.first(where: { provider.hasItemConformingToTypeIdentifier($0.0) }),
               let snapshot = FenuWidgetSnapshot.stored(),
