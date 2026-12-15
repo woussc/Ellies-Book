@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseReceiptAiExtraction,compareReceiptExtraction,receiptFallbackExtraction,receiptScanPrompt} from '../app/book/receipt-ai-model.mjs';
+import {autofillReceiptEntry,parseReceiptAiExtraction,compareReceiptExtraction,receiptFallbackExtraction,receiptScanPrompt} from '../app/book/receipt-ai-model.mjs';
 import {aiVisionProviderRequest} from '../app/book/ai-provider-model.mjs';
 import fs from 'node:fs';
 
@@ -44,5 +44,11 @@ test('receipt scan UI requires exact send approval and never autostores payment 
  const app=fs.readFileSync('app/book/budget-app.tsx','utf8');
  const apply=app.slice(app.indexOf('function applyReceiptScan'),app.indexOf('const periodControls'));
  assert.equal(apply.includes('status:'),false);
- assert.ok(apply.includes('current.amount.trim() ? current.amount'));
+ assert.ok(apply.includes('autofillReceiptEntry(current, scan)'));
+ const current = {payee:'',description:'',amount:'37.50',date:'2026-11-01',notes:'',status:'committed',categoryId:'utilities'};
+ const {extraction} = receiptFallbackExtraction('Corner Cafe\n2026-11-09\nTotal $12.40');
+ const filled = autofillReceiptEntry(current, extraction);
+ assert.equal(filled.amount, '37.50');
+ assert.equal(filled.status, current.status);
+ assert.equal(filled.categoryId, current.categoryId);
 });

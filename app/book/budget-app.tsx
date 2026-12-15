@@ -66,7 +66,7 @@ import IncomePage from "./income-page";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
 import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "./folio-export.mjs";
 import ReceiptEditor, {ReceiptCount, emptyReceiptDraft, type ReceiptDraft} from './receipt-photos';
-import type {ReceiptExtraction} from './receipt-ai-model.mjs';
+import {autofillReceiptEntry, type ReceiptExtraction} from './receipt-ai-model.mjs';
 import {setEntryReceipts} from './receipt-model.mjs';
 import {createReceiptBackup, parseReceiptBackup} from './receipt-files.mjs';
 import {readReceipt, receiptAssetsForSave} from './receipt-storage';
@@ -674,14 +674,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     }
   }
   function applyReceiptScan(scan: ReceiptExtraction) {
-    setDraft(current => ({
-      ...current,
-      payee: current.payee.trim() ? current.payee : scan.vendor,
-      description: current.description.trim() ? current.description : scan.vendor,
-      amount: current.amount.trim() ? current.amount : scan.total.toFixed(2),
-      date: scan.date,
-      notes: current.notes.includes('AI receipt scan') ? current.notes : [current.notes.trim(), `AI receipt scan · confidence ${scan.confidence.toFixed(2)}. Verify before saving.`].filter(Boolean).join('\n\n'),
-    }));
+    setDraft(current => autofillReceiptEntry(current, scan));
     notify('Receipt scan added to this unsaved draft. Check duplicates, category and stage before saving.', 'info');
   }
 

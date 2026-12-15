@@ -6,6 +6,7 @@ import { quickAddDate } from "./quick-add-model.mjs";
 import type { DraftInput, DraftReview } from "./draft-queue-model.mjs";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import ReceiptAiScanPanel from "./receipt-ai-scan";
+import { applyReceiptCaptureScan } from "./receipt-ai-model.mjs";
 import "./capture-sheet.css";
 
 export type CaptureSource = "receipt" | "statement" | "paste" | "agent";
@@ -65,7 +66,8 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
     if (busy) return;
     setError(""); setBusy(true);
     try {
-      const entry = { description: scanned?.vendor || description, amount: scanned?.total ?? Number(amount), date: scanned?.date || date, categoryId, status };
+      const current = { description, amount: Number(amount), date, categoryId, status };
+      const entry = scanned ? applyReceiptCaptureScan(current, scanned) : current;
       if (!entry.description.trim() || !categoryId || !entry.date || !Number.isFinite(entry.amount) || entry.amount <= 0)
         throw new Error("Add a description, category, date and positive amount before review.");
       if (source === "receipt" && photo) await onStage({kind: "receipt", entry, assets: [photo.meta]}, [photo]);

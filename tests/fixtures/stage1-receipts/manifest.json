@@ -1,0 +1,86 @@
+[
+  {
+    "file": "corner-cafe.jpg",
+    "vendor": "Corner Cafe",
+    "date": "2026-11-01",
+    "totalCents": 1240,
+    "clean": true
+  },
+  {
+    "file": "green-grocer.jpg",
+    "vendor": "Green Grocer",
+    "date": "2026-11-02",
+    "totalCents": 4687,
+    "clean": true
+  },
+  {
+    "file": "station-books.jpg",
+    "vendor": "Station Books",
+    "date": "2026-11-03",
+    "totalCents": 2499,
+    "clean": true
+  },
+  {
+    "file": "oak-hardware.jpg",
+    "vendor": "Oak Hardware",
+    "date": "2026-11-04",
+    "totalCents": 10235,
+    "clean": true
+  },
+  {
+    "file": "main-street-bakery.jpg",
+    "vendor": "Main Street Bakery",
+    "date": "2026-11-05",
+    "totalCents": 735,
+    "clean": true
+  },
+  {
+    "file": "westside-fuel.jpg",
+    "vendor": "Westside Fuel",
+    "date": "2026-11-06",
+    "totalCents": 5512,
+    "clean": true
+  },
+  {
+    "file": "mill-market.jpg",
+    "vendor": "Mill Market",
+    "date": "2026-11-07",
+    "totalCents": 8344,
+    "clean": true
+  },
+  {
+    "file": "city-transit.jpg",
+    "vendor": "City Transit",
+    "date": "2026-11-08",
+    "totalCents": 325,
+    "clean": true
+  },
+  {
+    "file": "cedar-prints.jpg",
+    "vendor": "Cedar Prints",
+    "date": "2026-11-09",
+    "totalCents": 1800,
+    "clean": true
+  },
+  {
+    "file": "lakeside-deli.jpg",
+    "vendor": "Lakeside Deli",
+    "date": "2026-11-10",
+    "totalCents": 1675,
+    "clean": true
+  },
+  {
+    "file": "faded-flowers.jpg",
+    "vendor": "Meadow Flowers",
+    "date": "2026-11-11",
+    "totalCents": 2873,
+    "clean": false
+  },
+  {
+    "file": "tilted-paper.jpg",
+    "vendor": "Paper Store",
+    "date": "2026-11-12",
+    "totalCents": 962,
+    "clean": false
+  }
+]
