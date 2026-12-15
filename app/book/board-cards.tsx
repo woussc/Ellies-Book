@@ -67,7 +67,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
 
  // A quick swipe belongs to the page. Only a completed hold, or the corner
  // handle, claims the touch stream; that needs a non-passive touchmove.
- // A card lands where the preview shows: the few places nearest the pointer are compared after the other cards have re-fitted around each.
+ // A card lands where the preview shows: every place is compared after the other cards have re-fitted around it (the six nearest on a Board of more than twelve cards, to stay fast).
  const spot=(grid:Grid,id:string)=>packBoard(shown(grid),grid.sizes,columns).find(item=>item.i===id)!;
  function arrange(id:string,at:number):Grid{
   const visible=shown(saved),rest=visible.filter(other=>other!==id);
@@ -75,7 +75,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
  }
  function dropped(id:string,x:number,y:number):Grid{
   const visible=shown(saved),from=visible.indexOf(id),rest=visible.filter(other=>other!==id),far=(at:{x:number;y:number},index:number)=>Math.abs(at.x-x)+Math.abs(at.y-y)+Math.abs(index-from)/1000;
-  const near=visible.map((_,at)=>({at,cost:far(packBoard([...rest.slice(0,at),id,...rest.slice(at)],saved.sizes,columns).find(item=>item.i===id)!,at)})).sort((a,b)=>a.cost-b.cost).slice(0,3);
+  const near=visible.map((_,at)=>({at,cost:far(packBoard([...rest.slice(0,at),id,...rest.slice(at)],saved.sizes,columns).find(item=>item.i===id)!,at)})).sort((a,b)=>a.cost-b.cost).slice(0,visible.length<=12?visible.length:6);
   let best=saved,bestCost=Infinity;
   for(const {at} of near){const next=arrange(id,at),cost=far(spot(next,id),at);if(cost<bestCost){best=next;bestCost=cost;}}
   return best;
