@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { exampleBudget, totals, serializeBook, parseBook } from "../app/book/model.mjs";
 import { plannedCardId } from "../app/book/signal-model.mjs";
 import {
-  boardAllowedSizes, boardCardIds, boardColumns, boardGridState, boardRows, boardSizes, boardUnit,
+  boardAllowedSizes, boardCardIds, boardColumns, boardGridState, boardHoles, boardSizes, boardUnit,
   incomeCardId, moveBoardCard, nearestBoardSize, packBoard, saveBoardGrid, stepBoardSize,
 } from "../app/book/board-grid.mjs";
 
@@ -43,8 +43,31 @@ test("the default board packs without gaps or overlap on every screen", () => {
     assert.ok(!overlaps(layout) && inside(layout, columns) && frames(layout), `columns ${columns}`);
   }
   const desktop = packBoard(order, sizes, 12);
-  assert.equal(boardRows(desktop), 4);
   assert.deepEqual(desktop.find(item => item.i === "budget"), { i: "budget", x: 0, y: 0, w: 4, h: 2 });
+});
+
+test("an unarranged board tiles a solid block and sizes cards to their content", () => {
+  const base = exampleBudget(), categories = boardCardIds(base).slice(1, -2), entry = base.expenses[0];
+  for (const counts of [[0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [7, 7, 7, 7, 7], [7, 2, 0, 1, 3], [0, 7, 2, 0, 0]]) {
+    const expenses = categories.flatMap((id, i) => Array.from({ length: counts[i] ?? 0 }, (_, n) => ({ ...entry, id: `${id}-${n}`, categoryId: id })));
+    const budget = { ...base, expenses };
+    for (const columns of [4, 8, 12]) {
+      const { order, sizes } = boardGridState(budget, columns), layout = packBoard(order, sizes, columns);
+      assert.equal(boardHoles(layout, columns), 0, `${counts} on ${columns} columns leaves no empty slot`);
+      assert.ok(!overlaps(layout) && inside(layout, columns));
+      categories.forEach((id, i) => {
+        if ((counts[i] ?? 0) < 2) assert.ok(["small", "pill"].includes(sizes[id]), "a card with nothing to list has no list");
+        if ((counts[i] ?? 0) < 4) assert.notEqual(sizes[id], "large", "Large needs entries to fill it");
+      });
+      assert.equal(sizes.budget, "medium");
+    }
+  }
+});
+
+test("sizes the user chose are kept when the rest of the board tiles", () => {
+  const base = exampleBudget(), first = boardGridState(base, 4);
+  const saved = saveBoardGrid(base, { order: first.order, sizes: { ...first.sizes, budget: "large" } });
+  for (const columns of [4, 8, 12]) assert.deepEqual(boardGridState(saved, columns).sizes, { ...first.sizes, budget: "large" });
 });
 
 test("any move or resize repacks to fixed frames with no overlap, on every column count", () => {
@@ -69,7 +92,7 @@ test("any move or resize repacks to fixed frames with no overlap, on every colum
 test("dropping a card on a slot lands it there when the slot can hold it", () => {
   const budget = exampleBudget(), { order, sizes } = boardGridState(budget);
   const moved = moveBoardCard(order, sizes, 12, "category-1", 0, 0);
-  assert.deepEqual(packBoard(moved, sizes, 12).find(item => item.i === "category-1"), { i: "category-1", x: 0, y: 0, w: 2, h: 2 });
+  assert.deepEqual(packBoard(moved, sizes, 12).find(item => item.i === "category-1"), { i: "category-1", x: 0, y: 0, w: 2, h: boardSizes[sizes["category-1"]].h });
   assert.deepEqual(moveBoardCard(order, sizes, 12, "budget", 0, 0), order);
 });
 

@@ -59,7 +59,7 @@
 .board-grid .bg-large{flex-direction:column;gap:10px}
 .board-grid .bg-large .bg-lead{flex:none}
 .board-grid .bg-large .bg-figure{margin-top:10px}
-.board-grid .bg-large .bg-value{font-size:26px;line-height:32px}
+.board-grid .bg-large .bg-value,.board-grid .bg-medium .bg-value{font-size:26px;line-height:32px}
 .board-grid .bg-large .bg-rows{flex:1}
 /* Small: glyph over the name, then the figure. */
 .board-grid .bg-small .bg-primary{flex-direction:column;align-items:flex-start;gap:6px;padding-top:6px}
@@ -103,7 +103,7 @@
 .board-grid .bg-medium .bg-lead,.board-grid .bg-medium .bg-rows{--fit:calc(50cqw - 24px)}
 .board-grid .bg-pill{--fit:calc(100cqw - 74px)}
 .board-grid .bg-value{--max:22px}
-.board-grid .bg-large .bg-value{--max:26px}
+.board-grid .bg-large .bg-value,.board-grid .bg-medium .bg-value{--max:26px}
 .board-grid .bg-small .bg-value{--max:20px}
 .board-grid .bg-pill-value,.board-grid .bg-row strong{--max:13px}
 .board-grid .bg-medium .bg-row-noted strong{--max:12px}

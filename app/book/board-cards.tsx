@@ -28,7 +28,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
  const active=useRef<Drag|null>(null),suppressClick=useRef(false);
  useLayoutEffect(()=>{const el=wrap.current;if(!el)return;const read=()=>setWidth(el.clientWidth);read();const observer=new ResizeObserver(read);observer.observe(el);return()=>observer.disconnect();},[]);
  const columns=boardColumns(width),unit=boardUnit(width,columns),pitch=unit+boardGap;
- const saved=boardGridState(budget),grid=preview??saved,hidden=folioView(budget).hidden??[];
+ const saved=boardGridState(budget,columns),grid=preview??saved,hidden=folioView(budget).hidden??[];
  const categories=folioCategories(budget),shown=(g:Grid)=>g.order.filter(id=>!hidden.includes(id));
  const layout=packBoard(shown(grid),grid.sizes,columns),rows=boardRows(layout);
  const cardName=(id:string)=>id==='budget'?'Budget':id===plannedCardId?'Planned':id===incomeCardId?'Income':categories.find(c=>c.id===id)?.name??'Category';

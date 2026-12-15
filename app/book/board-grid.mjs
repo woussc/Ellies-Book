@@ -48,10 +48,48 @@ export function boardCardIds(budget) {
   return ['budget', ...folioCategories(budget).map(c => c.id), plannedCardId, incomeCardId];
 }
 
-function defaultSize(id, index) {
-  if (id === 'budget') return 'medium';
-  if (id === plannedCardId || id === incomeCardId) return 'pill';
-  return ['large', 'small', 'small', 'medium'][index] ?? 'pill';
+// Sizes a card may take before anyone has arranged the Board, best first.
+// A card starts at the size its content fills: a list only when there are
+// entries to list, a Large only when there are enough to fill one.
+function defaultChoices(budget, id) {
+  if (id === 'budget') return ['medium'];
+  if (id === plannedCardId || id === incomeCardId) return ['pill', 'small', 'icon'];
+  const entries = budget.expenses.filter(e => e.categoryId === id).length;
+  return entries >= 4 ? ['large', 'medium', 'small'] : entries >= 2 ? ['medium', 'small', 'pill'] : ['small', 'pill'];
+}
+
+const span = (size, columns) => ({ w: Math.min(columns, boardSizes[size].w), h: boardSizes[size].h });
+
+export function boardHoles(layout, columns) {
+  return columns * boardRows(layout) - layout.reduce((sum, item) => sum + item.w * item.h, 0);
+}
+
+// Default sizes are picked together so the cards tile a solid block on this
+// screen: the fewest empty slots first, then the sizes nearest each card's
+// content. Cards the user has sized are fixed and never changed here.
+const tiled = new Map();
+function defaultSizes(budget, order, fixed, columns, hidden) {
+  const shown = order.filter(id => !hidden.includes(id));
+  const choices = order.map(id => fixed[id] ? [fixed[id]] : defaultChoices(budget, id));
+  const key = JSON.stringify([columns, order, choices, hidden]);
+  if (tiled.has(key)) return tiled.get(key);
+  const open = order.map((id, i) => i).filter(i => choices[i].length > 1 && shown.includes(order[i])).slice(-9);
+  const pick = choices.map(() => 0);
+  let best = null, bestCost = Infinity;
+  const search = depth => {
+    if (depth === open.length) {
+      const sizes = Object.fromEntries(order.map((id, i) => [id, choices[i][pick[i]]]));
+      const cost = boardHoles(packBoard(shown, sizes, columns), columns) * 100 + pick.reduce((sum, n) => sum + n * n, 0);
+      if (cost < bestCost) { best = sizes; bestCost = cost; }
+      return;
+    }
+    for (let n = 0; n < choices[open[depth]].length; n++) { pick[open[depth]] = n; search(depth + 1); }
+    pick[open[depth]] = 0;
+  };
+  search(0);
+  if (tiled.size > 50) tiled.clear();
+  tiled.set(key, best);
+  return best;
 }
 
 function legacyOrder(layouts = {}) {
@@ -61,21 +99,15 @@ function legacyOrder(layouts = {}) {
 
 // Saved state, repaired against the cards that exist today: unknown ids are
 // dropped, new cards join at the end, and a size a card may not use falls
-// back to its default. Layouts saved by the earlier free-form grid keep
+// back to a default for this screen. Layouts saved by the earlier free-form grid keep
 // their reading order.
-export function boardGridState(budget) {
+export function boardGridState(budget, columns = 12) {
   const view = folioView(budget), ids = boardCardIds(budget), saved = view.grid;
   const wanted = (saved?.order?.length ? saved.order : legacyOrder(view.layouts)).filter((id, i, all) => ids.includes(id) && all.indexOf(id) === i);
   const order = [...wanted, ...ids.filter(id => !wanted.includes(id))];
-  const categories = ids.filter(id => id !== 'budget' && id !== plannedCardId && id !== incomeCardId);
-  const sizes = Object.fromEntries(order.map(id => {
-    const size = saved?.sizes?.[id];
-    return [id, boardAllowedSizes(id).includes(size) ? size : defaultSize(id, categories.indexOf(id))];
-  }));
-  return { order, sizes };
+  const fixed = Object.fromEntries(order.filter(id => boardAllowedSizes(id).includes(saved?.sizes?.[id])).map(id => [id, saved.sizes[id]]));
+  return { order, sizes: defaultSizes(budget, order, fixed, columns, view.hidden ?? []) };
 }
-
-const span = (size, columns) => ({ w: Math.min(columns, boardSizes[size].w), h: boardSizes[size].h });
 
 // react-grid-layout Compactor: first free slot in reading order.
 export const denseCompactor = {
