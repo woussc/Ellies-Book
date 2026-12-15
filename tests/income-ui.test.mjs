@@ -44,6 +44,14 @@ test('Board and Plan use the approved navigation controls',()=>{
  assert.match(css,/\.plan-stream-row \{[^}]*border: 0;[^}]*border-top: 1px/);
 });
 
+test('Workspace headings keep the saved period label for undated projects',()=>{
+ const app=read('app/book/budget-app.tsx');
+ assert.match(app,/const periodLabel = budget\.startDate \? budgetMonth\(budget\) : budget\.period/);
+ assert.match(app,/const shortPeriodLabel = budget\.startDate[\s\S]*?: budget\.period/);
+ assert.match(app,/period=\{periodLabel\} shortPeriod=\{shortPeriodLabel\}/);
+ assert.equal(app.match(/\$\{budget\.name\} · \$\{periodLabel\}/g)?.length,3);
+});
+
 test('income page renders balance semantics and explicit audited actions',()=>{
  const page=read('app/book/income-page.tsx');
  for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Full balance profile','Received income','Expected income','Approved budget','Allocated budget','Paid expenditure','Cash position','Projected position','Budget room','Income stream','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);

@@ -271,6 +271,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null } | null>(null);
   const [capture, setCapture] = useState<"choose" | "receipt" | "paste" | "statement" | "agent" | "queue" | null>(null);
   const [captureReceipt, setCaptureReceipt] = useState<File>();
+  const periodLabel = budget.startDate ? budgetMonth(budget) : budget.period;
+  const shortPeriodLabel = budget.startDate
+    ? new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(budget.startDate + "T00:00:00Z"))
+    : budget.period;
   const [checkInView, setCheckInView] = useState<"quiet" | Exclude<CheckInAlert, { kind: "month-close" }> | null>(null);
   const [monthCloseError, setMonthCloseError] = useState("");
   const [monthCloseTarget, setMonthCloseTarget] = useState<string | null>(null);
@@ -1018,7 +1022,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 onCustomize={(projectId, values) => saveAccount({ type: "customize", projectId, values }, "Codes and colors saved.")}
                 onMembers={bookId => go("books", bookId)} />}
               {backupError && <p role="alert" className="error receipt-save-error">{backupError}</p>}
-              {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${budgetMonth(budget)} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
+              {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${periodLabel} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
                 try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Your board is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
                 catch(error){return error instanceof Error?error.message:'Could not approve this budget.';}
               }}/></>}
@@ -1077,7 +1081,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 <>
                   {header(
                     "Plan",
-                    `${budget.name} · ${budgetMonth(budget)}`,
+                    `${budget.name} · ${periodLabel}`,
                   )}
                   <div className="plan-overview">
                     <section className="paper">
@@ -1355,7 +1359,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 <>
                   {header(
                     "Entries",
-                    `${budget.name} · ${budgetMonth(budget)}`,
+                    `${budget.name} · ${periodLabel}`,
                   )}
                   <div role="group" aria-label="Entry type" className="workspace-segments">
                     {(["All", "Spent", "Income"] as const).map(segment => <button type="button" key={segment} aria-pressed={entriesSegment === segment} onClick={() => {
@@ -1659,7 +1663,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                   <ProjectGarden
                     drafts={queue.drafts}
                     onCheck={() => {setCapture("queue");window.scrollTo(0,0);}}
-                    heading={<BoardHeading project={budget.name} period={budgetMonth(budget)} shortPeriod={new Intl.DateTimeFormat("en-US", {month: "short", year: "numeric", timeZone: "UTC"}).format(new Date(budget.startDate + "T00:00:00Z"))} book={bookName} onSwitch={() => setSwitcherOpen(true)} actions={
+                    heading={<BoardHeading project={budget.name} period={periodLabel} shortPeriod={shortPeriodLabel} book={bookName} onSwitch={() => setSwitcherOpen(true)} actions={
                       <div className="board-capture-actions">
                         <button type="button" className="outline-button" onClick={() => setCapture("choose")}>Capture</button>
                         <button type="button" className="outline-button" onClick={() => setCapture("queue")}>To check <span>{queue.count}</span></button>
