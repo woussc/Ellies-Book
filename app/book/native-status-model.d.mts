@@ -44,7 +44,7 @@ export interface NativeBudgetSnapshot {
   bookName: string;
   period: string;
   periodId: string;
-  periodDates: { startDate?: string; endDate?: string };
+  periodDates?: { startDate?: string; endDate?: string };
   toCheckCount: number | null;
   categories: { id: string; name: string; left: number | null }[];
   openBills: { id: string; description: string; openCents: number }[];

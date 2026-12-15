@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { exampleBudget, totals, balanceProfile } from "../app/book/model.mjs";
 import { changeFolio } from "../app/book/folio-model.mjs";
+import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
 import { nativeBudgetSnapshot, nativeRoomLeft } from "../app/book/native-status-model.mjs";
 import { signalData } from "../app/book/signal-model.mjs";
 
@@ -26,6 +27,20 @@ test("native budget snapshot delivers the same date bounds enforced by To check"
   assert.deepEqual(nativeBudgetSnapshot({ ...budget, startDate: "2024-01-31", endDate: "2024-03-01" }).periodDates,
     { startDate: "2024-01-31", endDate: "2024-03-01" });
   assert.deepEqual(nativeBudgetSnapshot({ ...budget, period: "Legacy", startDate: undefined, endDate: undefined }).periodDates, {});
+});
+
+test("native snapshots publish restored legacy month labels without enabling out-of-scope writes", () => {
+  const project = { ...exampleBudget(), period: "2026-13", startDate: undefined, endDate: undefined };
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Legacy", project });
+  const restored = activeBudget(parseLibrary(serializeLibrary(library)));
+  const snapshot = JSON.parse(JSON.stringify(nativeBudgetSnapshot(restored, 0, 2)));
+  assert.equal(snapshot.period, "2026-13");
+  assert.equal(snapshot.bookId, restored.id);
+  assert.equal(snapshot.remaining, totals(restored).left);
+  assert.equal(snapshot.toCheckCount, 2);
+  assert.equal("periodDates" in snapshot, false);
+  assert.deepEqual(nativeBudgetSnapshot({ ...restored, startDate: "2026-12-01", endDate: "2026-12-31" }).periodDates,
+    { startDate: "2026-12-01", endDate: "2026-12-31" });
 });
 
 test("native budget snapshot mirrors exact totals without mutating the book", () => {
