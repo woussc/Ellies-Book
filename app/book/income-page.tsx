@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { balanceProfile, displayDate, localDate, money, type Budget, type IncomeEntry } from './model.mjs';
 import { addIncome, advanceIncome, editIncome, removeIncome } from './income-model.mjs';
+import { WorkspaceSheet } from './project-switcher';
 import './income.css';
 
 type IncomeDraft = {
@@ -25,11 +26,24 @@ const initialDate = (budget: Budget) => budget.startDate && localDate() < budget
 const blankDraft = (budget: Budget): IncomeDraft => ({ source: '', stream: '', description: '', amount: '', status: 'received', date: initialDate(budget), notes: '' });
 const draftFrom = (entry: IncomeEntry): IncomeDraft => ({ source: entry.source ?? '', stream: entry.stream ?? '', description: entry.description, amount: String(entry.amount), status: entry.status, date: entry.date, notes: entry.notes ?? '' });
 const statusLabel = (status: IncomeEntry['status']) => status === 'received' ? 'Received' : 'Expected';
+const balanceRows = [
+  ['receivedIncome', 'Received income', 'Cash actually received'],
+  ['expectedIncome', 'Expected income', 'Anticipated, not yet received'],
+  ['approvedBudget', 'Approved budget', 'This period’s spending limit'],
+  ['allocatedBudget', 'Allocated budget', 'Assigned to categories'],
+  ['paidSpend', 'Paid', 'Money already spent'],
+  ['committedSpend', 'Committed', 'Agreed, still to pay'],
+  ['plannedSpend', 'Planned', 'Estimates only'],
+  ['budgetRoom', 'Room left', 'Approved less paid and committed'],
+  ['cashPosition', 'Cash position', 'Received less paid'],
+  ['projectedPosition', 'Projected position', 'Received and expected less paid, committed and planned'],
+] as const;
 
 export default function IncomePage({ budget, setBudget, notify, renderHeader, children, showBalance, hidden }: Props) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [balanceOpen, setBalanceOpen] = useState(false);
   const [draft, setDraft] = useState<IncomeDraft>(() => blankDraft(budget));
   const form = useRef<HTMLFormElement>(null);
   const editNotesBaseline = useRef<string | null>(null);
@@ -118,12 +132,22 @@ export default function IncomePage({ budget, setBudget, notify, renderHeader, ch
     {renderHeader(showBalance ? <button type="button" className="primary" onClick={openNew}>Add income</button> : undefined)}
     {children}
     <div hidden={hidden}><div className="income-page">
-    {balance && <dl className="income-summary" aria-label="Income and balance">
+    {balance && <section className="income-summary-card" aria-label="Income and balance">
+    <dl className="income-summary">
       <div><dt><span aria-hidden="true">✓</span> Received</dt><dd className="money">{money(balance.receivedIncome)}</dd></div>
       <div><dt><span aria-hidden="true">◷</span> Expected</dt><dd className="money">{money(balance.expectedIncome)}</dd></div>
       <div className="income-position"><dt>Cash position</dt><dd className="money">{money(balance.cashPosition)}</dd></div>
       <div className="income-position"><dt>Projected position</dt><dd className="money">{money(balance.projectedPosition)}</dd></div>
-    </dl>}
+    </dl>
+    <button type="button" className="text-button income-full-balance" aria-haspopup="dialog" onClick={() => setBalanceOpen(true)}>Full balance <span aria-hidden="true">›</span></button>
+    </section>}
+    {balance && balanceOpen && <WorkspaceSheet title="Full balance" className="balance-sheet" onClose={() => setBalanceOpen(false)}>
+      <dl className="balance-rows">
+        {balanceRows.map(([key, label, caption]) => <div key={key}>
+          <dt>{label}<small>{caption}</small></dt><dd className={balance[key] === null ? undefined : "money"}>{balance[key] === null ? "Not set" : money(balance[key])}</dd>
+        </div>)}
+      </dl>
+    </WorkspaceSheet>}
 
     <div className={`income-workspace${formOpen ? ' editing' : ''}`}>
       <section className="income-ledger" aria-label="Income entries">

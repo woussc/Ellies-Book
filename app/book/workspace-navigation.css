@@ -42,7 +42,6 @@
 .workspace-entries .expense-top { font-size: 15px; }
 .workspace-entries .expense-meta { font-size: 13px; }
 
-.workspace-board-heading .project-switch-trigger,
 .product-topbar .project-switch-trigger {
   min-width: var(--tap-min);
   min-height: var(--tap-min);
@@ -68,15 +67,7 @@
   .product-topbar .topbar-project .project-switch-trigger { margin-inline-start: auto; }
 }
 
-.workspace-board-heading .project-switch-trigger {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  text-align: start;
-}
-
-.folio-board .folio-project-heading.workspace-board-heading h1 { font-size: 32px; letter-spacing: -.045em; }
+.folio-board .folio-project-heading.workspace-board-heading h1 { font-size: 32px; letter-spacing: -.045em; overflow-wrap: anywhere; }
 .board-period-short { display: none; }
 
 .folio-board .workspace-board-heading.folio-project-heading .board-capture-actions {
@@ -101,7 +92,7 @@
   gap: 6px;
 }
 
-.app-shell .garden-dialog.project-switcher {
+.app-shell .garden-dialog:is(.project-switcher, .balance-sheet, .period-picker-sheet) {
   width: min(calc(100% - 40px), 480px);
   height: fit-content;
   max-height: calc(100dvh - 36px);
@@ -112,10 +103,27 @@
   color: var(--text);
   background: var(--surface);
 }
-.project-switcher::backdrop { background: rgb(28 28 30 / 40%); }
-.app-shell .project-switcher > header { border: 0; padding: 0; gap: 8px; }
-.app-shell .project-switcher > header h2 { margin: 0; font-size: 23px; line-height: 1.2; }
-.app-shell .project-switcher .garden-dialog-body { padding: 8px 0 0; }
+:is(.project-switcher, .balance-sheet, .period-picker-sheet)::backdrop { background: rgb(28 28 30 / 40%); }
+.app-shell :is(.project-switcher, .balance-sheet, .period-picker-sheet) > header { border: 0; padding: 0; gap: 8px; }
+.app-shell :is(.project-switcher, .balance-sheet, .period-picker-sheet) > header h2 { margin: 0; font-size: 23px; line-height: 1.2; }
+.app-shell :is(.project-switcher, .balance-sheet, .period-picker-sheet) .garden-dialog-body { padding: 8px 0 0; }
+.app-shell .workspace-choice-list > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+}
+.app-shell .workspace-choice-list > button:is(:hover, [aria-current]) { background: var(--soft); }
+.workspace-choice-list small { display: block; color: var(--muted); font-size: 13px; }
 .project-switcher section + section { margin-top: 10px; }
 .project-switcher h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 .project-switch-group { min-height: 48px; }
@@ -198,10 +206,7 @@
 .workspace-plan .page-heading { flex-wrap: wrap; align-items: flex-start; }
 .workspace-plan .period-switcher-compact { min-width: 0; margin: 0; }
 .workspace-plan .period-switcher-compact .period-controls { justify-content: flex-end; gap: 8px; }
-.workspace-plan .period-switcher-compact .period-controls > .field { flex: 0 1 auto; }
-.workspace-plan .period-switcher-compact .period-controls > button { flex: none; }
-.workspace-plan .period-switcher-compact :is(select, button) { min-height: var(--tap-min); font-size: 13px; }
-.workspace-plan .period-switcher-compact select { width: auto; max-width: 100%; font-size: 16px; }
+.workspace-plan .period-switcher-compact .period-controls > button { min-height: var(--tap-min); font-size: 13px; }
 .stream-edit-form { display: grid; gap: 12px; }
 
 .app-shell.project-app-shell .mobile-nav .quick-add-launch.quick-add-mobile { min-height: 50px; border-radius: 50%; }
@@ -217,7 +222,7 @@
   .workspace-content .page-heading h1 { font-size: 30px; }
   .workspace-segments[aria-label="Entry type"] { width: 100%; }
   .workspace-segments button { min-width: 0; }
-  .app-shell .garden-dialog.project-switcher {
+  .app-shell .garden-dialog:is(.project-switcher, .balance-sheet, .period-picker-sheet) {
     position: fixed;
     inset: auto 0 0;
     width: 100%;
@@ -225,7 +230,7 @@
     padding: 14px 16px max(14px, env(safe-area-inset-bottom));
     border-radius: 22px 22px 0 0;
   }
-  .app-shell .garden-dialog.project-switcher::before {
+  .app-shell .garden-dialog:is(.project-switcher, .balance-sheet, .period-picker-sheet)::before {
     content: "";
     display: block;
     width: 30px;
@@ -243,7 +248,7 @@
   .plan-allocations > div { padding-block: 5px; }
   .folio-board .workspace-board-heading.folio-project-heading { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .folio-board .workspace-board-heading > div:first-child { display: block; min-width: 0; }
-  .workspace-board-heading .project-switch-trigger { font-size: clamp(14px, 4vw, 20px); overflow-wrap: anywhere; }
+  .folio-board .folio-project-heading.workspace-board-heading h1 { font-size: 22px; }
   .folio-board .workspace-board-heading p { margin: -4px 0 0; font-size: 11px; }
   .board-period-wide { display: none; }
   .board-period-short { display: inline; }

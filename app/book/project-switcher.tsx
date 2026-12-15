@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Library } from "./library-model.mjs";
 import type { Budget } from "./model.mjs";
 
@@ -16,6 +16,11 @@ export function WorkspaceSheet({ title, onClose, children, className = "" }: {
   className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [title]);
   useEffect(() => {
     const trigger = document.activeElement;
     const element = dialog.current;
@@ -29,13 +34,13 @@ export function WorkspaceSheet({ title, onClose, children, className = "" }: {
     };
   }, []);
 
-  return <dialog className={`garden-dialog ${className}`} ref={dialog} aria-labelledby="workspace-sheet-title" onCancel={event => { event.preventDefault(); onClose(); }}>
-    <header><h2 id="workspace-sheet-title">{title}</h2><button type="button" className="outline-button" onClick={onClose}>Close</button></header>
+  return <dialog className={`garden-dialog ${className}`} ref={dialog} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onClose(); }}>
+    <header><h2 id={titleId} tabIndex={-1} ref={heading}>{title}</h2><button type="button" className="outline-button" onClick={onClose}>Close</button></header>
     <div className="garden-dialog-body">{children}</div>
   </dialog>;
 }
 
-export default function ProjectSwitcher({ library, activeId, onClose, onSelect, onNew, onManage, onExport }: {
+export default function ProjectSwitcher({ library, activeId, onClose, onSelect, onNew, onManage, onExport, onShare, onFinance }: {
   library: Library;
   activeId: string;
   onClose: () => void;
@@ -43,7 +48,14 @@ export default function ProjectSwitcher({ library, activeId, onClose, onSelect, 
   onNew: (id?: string) => void;
   onManage: () => void;
   onExport: () => void;
+  onShare: () => void;
+  onFinance: () => void;
 }) {
+  const [exporting, setExporting] = useState(false);
+  function exportChoice(action: () => void) {
+    onClose();
+    action();
+  }
   const example = library.example;
   function projectRow(project: Budget, selection = project.id) {
     const current = activeId === project.id;
@@ -52,7 +64,13 @@ export default function ProjectSwitcher({ library, activeId, onClose, onSelect, 
       {current ? <span className="project-switch-current">✓ Current</span> : <span aria-hidden="true">›</span>}
     </button>;
   }
-  return <WorkspaceSheet title="Switch book or project" onClose={onClose} className="project-switcher">
+  return <WorkspaceSheet title={exporting ? "Export" : "Switch book or project"} onClose={onClose} className="project-switcher">
+      {exporting ? <div className="workspace-choice-list">
+        <button type="button" onClick={() => exportChoice(onShare)}>Share report</button>
+        <button type="button" onClick={() => exportChoice(onFinance)}>Finance CSV</button>
+        <button type="button" onClick={() => exportChoice(onExport)}>Markdown backup</button>
+        <button type="button" onClick={() => setExporting(false)}>Back to books and projects</button>
+      </div> : <>
       {example && <section>
         <h3>Example book</h3>
         {projectRow(example, "example")}
@@ -61,6 +79,7 @@ export default function ProjectSwitcher({ library, activeId, onClose, onSelect, 
         <div className="project-switch-group"><h3>{book.name}</h3><button type="button" className="outline-button" onClick={() => onNew(book.id)}>New project</button></div>
         {book.projects.map(project => projectRow(project))}
       </section>)}
-      <div className="project-switch-footer"><button type="button" className="primary" onClick={() => onNew()}>New book</button><button type="button" className="outline-button" onClick={onExport}>Export</button><button type="button" className="text-button" onClick={onManage}>Manage books</button></div>
+      <div className="project-switch-footer"><button type="button" className="primary" onClick={() => onNew()}>New book</button><button type="button" className="outline-button" onClick={() => setExporting(true)}>Export</button><button type="button" className="text-button" onClick={onManage}>Manage books</button></div>
+      </>}
   </WorkspaceSheet>;
 }

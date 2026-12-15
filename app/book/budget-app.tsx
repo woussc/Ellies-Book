@@ -828,6 +828,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       }
     }
   }
+  async function exportFinance() {
+    if (await download(csvText(budget, plan), "budget-finance.csv", "text/csv;charset=utf-8")) notify("Finance CSV exported.");
+  }
   function applyReceiptScan(scan: ReceiptExtraction) {
     setDraft(current => autofillReceiptEntry(current, scan));
     notify('Receipt scan added to this unsaved draft. Check duplicates, category and stage before saving.', 'info');
@@ -920,7 +923,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
             <BrandMark size={28} />
             <span>fenu</span>
           </button>
-          {page !== "home" && page !== "books" && <button type="button" className="project-switch-trigger text-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
+          {(budget.created || page !== "books") && <button type="button" className="project-switch-trigger outline-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-haspopup={budget.created ? "dialog" : undefined} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
         </div>
         <nav aria-label="Main navigation">
           {pages.map(desktopNav)}
@@ -1672,7 +1675,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                   <ProjectGarden
                     drafts={queue.drafts}
                     onCheck={() => {setCapture("queue");window.scrollTo(0,0);}}
-                    heading={<BoardHeading project={budget.name} period={periodLabel} shortPeriod={shortPeriodLabel} book={bookName} onSwitch={() => setSwitcherOpen(true)} actions={
+                    heading={<BoardHeading project={budget.name} period={periodLabel} shortPeriod={shortPeriodLabel} book={bookName} actions={
                       <div className="board-capture-actions">
                         <button type="button" className="outline-button" onClick={() => setCapture("choose")}>Capture</button>
                         <button type="button" className="outline-button" onClick={() => setCapture("queue")}>To check <span>{queue.count}</span></button>
@@ -1861,13 +1864,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                         </p>
                         <button
                           className="outline-button"
-                          onClick={async () => {
-                            if (await download(
-                              csvText(budget, plan),
-                              "budget-finance.csv",
-                              "text/csv;charset=utf-8",
-                            )) notify("Finance CSV exported.");
-                          }}
+                          onClick={exportFinance}
                         >
                           Export for finance <Icon name="download" size={17} />
                         </button>
@@ -1901,7 +1898,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         {launchSpend(true) ?? <span/>}
         {pages.slice(2).map(phoneNav)}
       </nav>
-      {switcherOpen && <ProjectSwitcher library={library} activeId={budget.id} onClose={() => setSwitcherOpen(false)} onSelect={selectProject} onNew={newBook} onManage={() => go("books", currentBook?.id)} onExport={() => void exportProject(budget, currentBook ?? {id: "example-book", name: "Example book"}, "md")} />}
+      {switcherOpen && <ProjectSwitcher library={library} activeId={budget.id} onClose={() => setSwitcherOpen(false)} onSelect={selectProject} onNew={newBook} onManage={() => go("books", currentBook?.id)} onShare={share} onFinance={exportFinance} onExport={() => void exportProject(budget, currentBook ?? {id: "example-book", name: "Example book"}, "md")} />}
       {quickAdd && (
         <QuickAddSheet
           key={quickAdd.key}

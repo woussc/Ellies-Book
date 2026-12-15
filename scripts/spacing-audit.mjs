@@ -604,12 +604,12 @@ for(const engine of engines){
    await click('Remove entry');await snap('entries-remove-confirm',md,w,{shot:shots});await click('Keep entry');
    await click('Cancel');
    await nav('Board');
-   assert.equal(await p.getByLabel('Viewing period',{exact:true}).count(),0);
+   assert.equal(await p.getByRole('button',{name:/^Viewing period:/}).count(),0);
    await nav('Plan');
-   const periodPicker=p.locator('.page-heading').getByLabel('Viewing period',{exact:true});
-   const nextPeriod=periodPicker.getByRole('option',{name:/^Next period · December 2026/});
-   await periodPicker.selectOption(await nextPeriod.getAttribute('value'));
-   await snap('period-date-confirm',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+   await p.locator('.page-heading').getByRole('button',{name:/^Viewing period:/}).click();
+   const periodPicker=p.getByRole('dialog',{name:'Viewing period',exact:true});
+   await periodPicker.getByRole('button',{name:/^Start next period December 2026/}).waitFor();
+   await snap('period-picker',md,w,{shot:shots});await periodPicker.getByRole('button',{name:'Close',exact:true}).click();
    await nav('Entries');
    await p.locator('.entry-filters').getByRole('button',{name:'Committed',exact:true}).click();await snap('entries-filter',md,w,{shot:shots});
    await nav('Books');await snap('books',md,w,{shot:shots});

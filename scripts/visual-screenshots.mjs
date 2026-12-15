@@ -219,10 +219,18 @@ async function checkEntriesTimeline(page, viewport) {
   for (const [label, amount] of [["Cash position", balance.cashPosition], ["Projected position", balance.projectedPosition]]) {
     assert.equal(await summary.locator("div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd").innerText(), money(amount));
   }
+  await page.getByRole("button", { name: "Full balance", exact: true }).click();
+  const fullBalance = page.getByRole("dialog", { name: "Full balance", exact: true });
+  assert.deepEqual(await fullBalance.locator("dd").allInnerTexts(), [
+    balance.receivedIncome, balance.expectedIncome, balance.approvedBudget, balance.allocatedBudget,
+    balance.paidSpend, balance.committedSpend, balance.plannedSpend, balance.budgetRoom,
+    balance.cashPosition, balance.projectedPosition,
+  ].map(value => value === null ? "Not set" : money(value)));
+  await fullBalance.getByRole("button", { name: "Close", exact: true }).click();
   await segments.getByRole("button", { name: "All", exact: true }).click();
   const timeline = page.locator('.spending-timeline');
   await timeline.waitFor();
-  assert.equal(await page.getByLabel('Viewing period',{exact:true}).count(),0,'Entries must not repeat the Plan period switcher');
+  assert.equal(await page.getByRole('button',{name:/^Viewing period:/}).count(),0,'Entries must not repeat the Plan period switcher');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),'Entries timeline must not create horizontal page overflow');
   await timeline.getByRole('button',{name:/Nov 1, 2026: 1 entry/}).click();
   assert.equal(await page.locator('.expense-row').count(),1,'Timeline day selection filters the accessible entry list');
@@ -288,7 +296,7 @@ async function checkReportAndAudit(page) {
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.startDate));
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.endDate));
   assert.match(await page.locator(".report-entry-notes").innerText(),/November rent[\s\S]*Home repairs[\s\S]*Keep this edit/);
-  assert.equal(await page.getByLabel("Viewing period",{exact:true}).count(),0,"Only Plan should have a period switcher");
+  assert.equal(await page.getByRole("button",{name:/^Viewing period:/}).count(),0,"Only Plan should have a period switcher");
   await page.emulateMedia({media:"print"});
   assert.equal(await page.locator(".report-entry-notes").isVisible(),true);
   assert.equal(await page.locator(".report-period").isVisible(),true);
@@ -555,7 +563,7 @@ async function checkTopbarNavigation(browser) {
           };
         });
         const { bar, brand, project, avatar, nav: center, buttons } = geometry;
-        assert.equal(!!project, tab !== "Board");
+        assert.ok(project, `${tab} must have a project switcher in the top bar`);
         assert.ok(brand.left >= bar.left && avatar.right <= bar.right);
         if (project) assert.ok(brand.right <= project.left);
         assert.ok((project ?? brand).right <= (center ?? avatar).left);
