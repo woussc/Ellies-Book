@@ -1,5 +1,9 @@
 export declare const FenuNative: {
   syncSnapshot(options: { json: string }): Promise<void>;
+  listIncomingDrafts(): Promise<{ drafts: unknown[] }>;
+  acknowledgeIncomingDraft(options: { id: string }): Promise<void>;
+  readIncomingSource(options: { id: string }): Promise<{ base64: string }>;
+  discardIncomingSource(options: { id: string }): Promise<void>;
   setBadge(options: { count: number }): Promise<{ granted: boolean }>;
   startLiveActivity(options: { json: string }): Promise<{ id: string; updated: boolean }>;
   stopLiveActivity(): Promise<{ stopped: boolean }>;

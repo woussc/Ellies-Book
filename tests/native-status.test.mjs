@@ -2,7 +2,46 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { exampleBudget, totals, balanceProfile } from "../app/book/model.mjs";
 import { changeFolio } from "../app/book/folio-model.mjs";
-import { nativeBudgetSnapshot } from "../app/book/native-status-model.mjs";
+import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
+import { nativeBudgetSnapshot, nativeRoomLeft } from "../app/book/native-status-model.mjs";
+import { signalData } from "../app/book/signal-model.mjs";
+
+test("native Room left uses the Board category figure, handles ambiguity and preserves unset", () => {
+  const budget = exampleBudget(), category = budget.categories[0];
+  const snapshot = nativeBudgetSnapshot(budget, 0, 3);
+  assert.equal(snapshot.toCheckCount, 3);
+  assert.equal(snapshot.remaining, signalData(budget, "budget").left);
+  assert.equal(nativeRoomLeft(snapshot, ` ${category.name.toUpperCase()} `)?.left, signalData(budget, category.id).left);
+  assert.equal(nativeRoomLeft(snapshot, category.id)?.currency, snapshot.currency);
+  assert.equal(nativeRoomLeft(snapshot, "Missing"), null);
+  const ambiguous = nativeBudgetSnapshot({ ...budget, budgetSet: false, categories: [...budget.categories, { ...category, id: "duplicate" }] });
+  assert.equal(nativeRoomLeft(ambiguous, category.name), null);
+  assert.equal(nativeRoomLeft(ambiguous, category.id)?.left, null);
+  assert.equal(ambiguous.toCheckCount, null);
+});
+
+test("native budget snapshot delivers the same date bounds enforced by To check", () => {
+  const budget = exampleBudget();
+  assert.deepEqual(nativeBudgetSnapshot({ ...budget, period: "2024-02", startDate: undefined, endDate: undefined }).periodDates,
+    { startDate: "2024-02-01", endDate: "2024-02-29" });
+  assert.deepEqual(nativeBudgetSnapshot({ ...budget, startDate: "2024-01-31", endDate: "2024-03-01" }).periodDates,
+    { startDate: "2024-01-31", endDate: "2024-03-01" });
+  assert.deepEqual(nativeBudgetSnapshot({ ...budget, period: "Legacy", startDate: undefined, endDate: undefined }).periodDates, {});
+});
+
+test("native snapshots publish restored legacy month labels without enabling out-of-scope writes", () => {
+  const project = { ...exampleBudget(), period: "2026-13", startDate: undefined, endDate: undefined };
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Legacy", project });
+  const restored = activeBudget(parseLibrary(serializeLibrary(library)));
+  const snapshot = JSON.parse(JSON.stringify(nativeBudgetSnapshot(restored, 0, 2)));
+  assert.equal(snapshot.period, "2026-13");
+  assert.equal(snapshot.bookId, restored.id);
+  assert.equal(snapshot.remaining, totals(restored).left);
+  assert.equal(snapshot.toCheckCount, 2);
+  assert.equal("periodDates" in snapshot, false);
+  assert.deepEqual(nativeBudgetSnapshot({ ...restored, startDate: "2026-12-01", endDate: "2026-12-31" }).periodDates,
+    { startDate: "2026-12-01", endDate: "2026-12-31" });
+});
 
 test("native budget snapshot mirrors exact totals without mutating the book", () => {
   const budget = exampleBudget();
@@ -30,6 +69,13 @@ test("native budget snapshot mirrors exact totals without mutating the book", ()
   assert.equal(overview.id, "budget/overview");
   assert.equal(overview.display, "ring");
   assert.deepEqual(overview.ring, { amount: expected.left, basis: budget.total });
+});
+
+test("widget book labels do not change the snapshot project name used by intents", () => {
+  const budget = exampleBudget();
+  const snapshot = nativeBudgetSnapshot(budget, 0, null, "Household");
+  assert.equal(snapshot.widgetBookName, "Household");
+  assert.equal(snapshot.bookName, budget.name);
 });
 
 test("native widget blocks mirror pulled board cards with exact entries and display context", () => {

@@ -216,7 +216,7 @@ function CustomizationForm({ project, onSave }: {
 }
 
 
-function NativeStatusPreference({ budget }: { budget: Budget }) {
+function NativeStatusPreference({ budget, bookName }: { budget: Budget; bookName: string }) {
   const [supported, setSupported] = useState(false);
   const [enabled, setEnabled] = useState(() => nativeStatusEnabled());
   const [busy, setBusy] = useState(false);
@@ -235,7 +235,7 @@ function NativeStatusPreference({ budget }: { budget: Budget }) {
     try {
       const next = !enabled;
       setNativeStatusEnabled(next);
-      const result = next ? await syncNativeBudgetStatus(budget, true) : null;
+      const result = next ? await syncNativeBudgetStatus(budget, true, bookName) : null;
       if (!next) await stopNativeLiveActivity();
       setEnabled(next);
       const unavailable = [
@@ -292,7 +292,7 @@ export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCu
           {book ? <><MemberRows book={book} name={library.profile.name} /><p>The same names appear in Activity.</p>
             <button className="secondary" onClick={() => onMembers(book.id)}>Manage in Books</button></> : <p>Create a book to see its members.</p>}
         </section>
-        <section className="profile-person profile-preferences"><h2>Preferences</h2><p>Reduce motion follows your device setting.</p><NativeStatusPreference budget={budget} /></section>
+        <section className="profile-person profile-preferences"><h2>Preferences</h2><p>Reduce motion follows your device setting.</p><NativeStatusPreference budget={budget} bookName={currentBook?.name ?? "Example book"} /></section>
       </div>
       <div className="person-column">
         <section className="profile-person profile-plan">

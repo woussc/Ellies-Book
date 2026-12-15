@@ -1,3 +1,4 @@
+import AppIntents
 import UIKit
 import Capacitor
 
@@ -7,7 +8,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        if #available(iOS 17.0, *) {
+            FenuAppShortcuts.updateAppShortcutParameters()
+        }
         return true
     }
 
