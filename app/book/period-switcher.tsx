@@ -43,7 +43,9 @@ export default function PeriodSwitcher({budget,onOpen,onSettings,onStart}:{budge
     {pickerOpen&&<WorkspaceSheet title="Viewing period" className="period-picker-sheet" onClose={()=>setPickerOpen(false)}>
       <div className="workspace-choice-list">
         {next&&<button type="button" onClick={()=>select(next)}><span><strong>{next.periodConfirmed===false?'Start next period':'Open next period'}</strong><small>{monthName(next.period)}{next.periodConfirmed===false?' · Budget not set':''}</small></span><span aria-hidden="true">›</span></button>}
-        {options.filter(period=>period.periodId!==upcoming).map(period=><button key={period.periodId} type="button" aria-current={period.periodId===current?'true':undefined} disabled={period.periodId===current} onClick={()=>select(period)}><span>{monthName(period.period)}{period.periodConfirmed===false?' · Planned ahead':''}</span>{period.periodId===current&&<span>✓ Current</span>}</button>)}
+        {options.filter(period=>period.periodId!==upcoming).map(period=>period.periodId===current
+          ? <div className="current-period" key={period.periodId} aria-current="true"><span>{monthName(period.period)}</span><span className="project-switch-current">✓ Current</span></div>
+          : <button key={period.periodId} type="button" onClick={()=>select(period)}>{monthName(period.period)}{period.periodConfirmed===false?' · Planned ahead':''}</button>)}
       </div>
     </WorkspaceSheet>}
     {pending&&<ConfirmPeriod key={pending.periodId} period={pending} onClose={()=>setPending(null)} onOpen={(dates)=>{if(onOpen(pending.periodId,dates))setPending(null);}}/>}

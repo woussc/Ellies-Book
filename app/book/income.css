@@ -16,7 +16,8 @@
   margin: 0;
   padding-block: 16px 8px;
 }
-.app-shell .income-full-balance { min-height: var(--tap-min); padding-inline: 0; font-size: 14px; }
+.income-summary-card { padding-bottom: 12px; }
+.app-shell .income-full-balance { min-height: var(--tap-min); padding-inline: 12px; font-size: 14px; }
 .balance-rows { margin: 0; }
 .balance-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 8px; border-top: 1px solid var(--line); }
 .balance-rows dt { font-size: 14px; font-weight: 750; }
@@ -58,7 +59,9 @@
 }
 .income-row-copy h3, .income-row-copy p { margin: 0; }
 .income-row-copy h3 { font-size: 14px; font-weight: 800; }
-.income-row-copy p { font-size: 13px; color: var(--muted); }
+.income-row-copy p { display: flex; gap: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.income-row-source { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.income-row-copy time, .income-row > .money { white-space: nowrap; }
 .income-note-flag { margin-inline-start: 6px; }
 .income-row > .money { font-size: 14px; }
 .app-shell .income-row-action {

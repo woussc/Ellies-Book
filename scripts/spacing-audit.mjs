@@ -609,6 +609,9 @@ for(const engine of engines){
    await p.locator('.page-heading').getByRole('button',{name:/^Viewing period:/}).click();
    const periodPicker=p.getByRole('dialog',{name:'Viewing period',exact:true});
    await periodPicker.getByRole('button',{name:/^Start next period December 2026/}).waitFor();
+   const current=periodPicker.locator('[aria-current="true"]');
+   assert.match(await current.innerText(), /November 2026\s+✓ Current/);
+   assert.equal(await current.evaluate(row=>getComputedStyle(row).opacity),'1');
    await snap('period-picker',md,w,{shot:shots});await periodPicker.getByRole('button',{name:'Close',exact:true}).click();
    await nav('Entries');
    await p.locator('.entry-filters').getByRole('button',{name:'Committed',exact:true}).click();await snap('entries-filter',md,w,{shot:shots});

@@ -219,7 +219,13 @@ async function checkEntriesTimeline(page, viewport) {
   for (const [label, amount] of [["Cash position", balance.cashPosition], ["Projected position", balance.projectedPosition]]) {
     assert.equal(await summary.locator("div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd").innerText(), money(amount));
   }
-  await page.getByRole("button", { name: "Full balance", exact: true }).click();
+  const balanceButton = page.getByRole("button", { name: "Full balance", exact: true });
+  const balanceSpacing = await balanceButton.evaluate(button => ({
+    padding: parseFloat(getComputedStyle(button).paddingInlineStart),
+    clearance: button.parentElement.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom,
+  }));
+  assert.ok(balanceSpacing.padding >= 12 && balanceSpacing.clearance >= 12);
+  await balanceButton.click();
   const fullBalance = page.getByRole("dialog", { name: "Full balance", exact: true });
   assert.deepEqual(await fullBalance.locator("dd").allInnerTexts(), [
     balance.receivedIncome, balance.expectedIncome, balance.approvedBudget, balance.allocatedBudget,

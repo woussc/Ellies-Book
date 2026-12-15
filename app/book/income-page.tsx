@@ -152,17 +152,20 @@ export default function IncomePage({ budget, setBudget, notify, renderHeader, ch
     <div className={`income-workspace${formOpen ? ' editing' : ''}`}>
       <section className="income-ledger" aria-label="Income entries">
         {entries.length ? <div className="income-list">
-          {entries.map(entry => <article className="income-row" key={entry.id}>
+          {entries.map(entry => {
+            const source = [entry.source, entry.stream].filter(Boolean).join(' · ') || 'No source';
+            return <article className="income-row" key={entry.id}>
             <div className="income-row-copy">
                 <h3>{entry.description}</h3>
-                <p>{[entry.source, entry.stream].filter(Boolean).join(' · ') || 'No source'} · <time dateTime={entry.date}>{displayDate(entry.date)}</time></p>
+                <p><span className="income-row-source" title={source}>{source}</span><span aria-hidden="true">·</span><time dateTime={entry.date}>{displayDate(entry.date)}</time></p>
               <div><span className={`income-status income-${entry.status}`}><span aria-hidden="true">{entry.status === "received" ? "✓" : "◷"}</span> {statusLabel(entry.status)}</span>
               {entry.notes && <span className="income-note-flag">Note</span>}</div>
             </div>
             <strong className="money">{money(entry.amount)}</strong>
             <button type="button" className="income-row-action" onClick={() => openEdit(entry)}>Edit<span className="sr-only"> {entry.description}</span></button>
             {entry.status === 'expected' && <button type="button" className="income-row-action income-receive" onClick={() => receive(entry)}>Mark received</button>}
-          </article>)}
+          </article>;
+          })}
         </div> : <div className="income-empty">
           <h3>Start with the money coming in.</h3>
           <p>Add salary, invoices, reimbursements or other income. Expected income stays separate until you mark it received.</p>
