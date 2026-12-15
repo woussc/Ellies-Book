@@ -178,7 +178,7 @@ async function runMcp() {
     assert.equal((await fetch(inbox, { headers: { Origin: origin } })).status, 403);
     assert.equal((await fetch(inbox, { headers: { Origin: "http://localhost:3001", Authorization: `Bearer ${token}` } })).status, 403);
     const options = {
-      token, projectId: budget.id, period: periodId(budget), seen: new Set(),
+      token, projectId: budget.id, period: periodId(budget), seen: new Set(), rejected: new Set(),
       fetcher: (url, init) => fetch(url, { ...init, headers: { ...init.headers, Origin: origin } }),
       stage: async input => checkQueue(input.proposal, provider, model, counts),
     };
@@ -198,6 +198,32 @@ async function runMcp() {
     assert.equal(code, 0);
   }
 }
+
+test("an older invalid Desktop proposal does not block later drafts", async () => {
+  const storage = memoryStorage();
+  const createdAt = new Date().toISOString();
+  const proposal = { createdAt, reviewState: "proposed", inputHash: "fixture", model: "fixed-task-model" };
+  const attempted = [];
+  const options = {
+    token: "fixture", projectId: budget.id, period: periodId(budget), seen: new Set(), rejected: new Set(),
+    fetcher: async () => Response.json({
+      projectId: budget.id, period: periodId(budget), proposals: [
+        { ...proposal, id: "newer-valid", operations: [prompts[0].operation] },
+        { ...proposal, id: "older-invalid", operations: [] },
+      ],
+    }),
+    stage: async input => {
+      attempted.push(input.proposal.id);
+      return stageDraft(storage, library, input);
+    },
+  };
+  assert.equal(await receiveDesktopMcpDrafts(options), 1);
+  assert.deepEqual([...options.rejected], ["older-invalid"]);
+  assert.equal(await receiveDesktopMcpDrafts(options), 0);
+  assert.deepEqual(attempted, ["older-invalid", "newer-valid"]);
+  assert.deepEqual(listDrafts(storage, library).map(draft => draft.proposal.id), ["newer-valid"]);
+  assert.equal(serializeLibrary(library), baselineLibrary);
+});
 
 async function scoreReceipts(name, scan) {
   const clean = receipts.filter(receipt => receipt.clean).length;

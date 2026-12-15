@@ -5,6 +5,7 @@ export function receiveDesktopMcpDrafts(options: {
   projectId: string;
   period: string;
   seen: Set<string>;
+  rejected: Set<string>;
   stage: (input: DraftInput) => Promise<unknown>;
   signal?: AbortSignal;
   fetcher?: typeof fetch;

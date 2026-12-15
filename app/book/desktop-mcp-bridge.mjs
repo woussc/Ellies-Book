@@ -1,10 +1,11 @@
 import { agentProposalExpired } from "./agent-proposal-model.mjs";
+import { InvalidAgentDraftError } from "./draft-queue-model.mjs";
 
 export const desktopMcpHost = "127.0.0.1";
 export const desktopMcpPort = 17381;
 export const desktopMcpPath = "/proposals";
 
-export async function receiveDesktopMcpDrafts({ token, projectId, period, seen, stage, signal, fetcher = fetch }) {
+export async function receiveDesktopMcpDrafts({ token, projectId, period, seen, rejected, stage, signal, fetcher = fetch }) {
   const response = await fetcher(`http://${desktopMcpHost}:${desktopMcpPort}${desktopMcpPath}`, {
     headers: { Authorization: `Bearer ${token}` },
     redirect: "error",
@@ -18,12 +19,23 @@ export async function receiveDesktopMcpDrafts({ token, projectId, period, seen, 
   if (!Array.isArray(inbox.proposals) || inbox.proposals.length > 20)
     throw new Error("The local MCP inbox could not be read.");
   let count = 0;
+  let failure;
   for (const proposal of [...inbox.proposals].reverse()) {
     signal?.throwIfAborted();
-    if (seen.has(proposal.id) || agentProposalExpired(proposal)) continue;
-    await stage({ kind: "agent", proposal: { ...proposal, provider: "Claude Desktop", model: proposal.model === "external-agent" ? "Model not reported" : proposal.model } });
-    seen.add(proposal.id);
-    count++;
+    if (!proposal || typeof proposal.id !== "string") {
+      rejected.add("");
+      continue;
+    }
+    if (seen.has(proposal.id) || rejected.has(proposal.id) || agentProposalExpired(proposal)) continue;
+    try {
+      await stage({ kind: "agent", proposal: { ...proposal, provider: "Claude Desktop", model: proposal.model === "external-agent" ? "Model not reported" : proposal.model } });
+      seen.add(proposal.id);
+      count++;
+    } catch (error) {
+      if (error instanceof InvalidAgentDraftError) rejected.add(proposal.id);
+      else failure ??= error;
+    }
   }
+  if (failure) throw failure;
   return count;
 }

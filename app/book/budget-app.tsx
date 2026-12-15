@@ -349,14 +349,17 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     if (!desktopMcpToken) return;
     const stop = new AbortController();
     const seen = new Set<string>();
+    const rejected = new Set<string>();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
         await receiveDesktopMcpDrafts({
-          token: desktopMcpToken, projectId, period: projectPeriod, seen, stage: stageDesktopMcp,
+          token: desktopMcpToken, projectId, period: projectPeriod, seen, rejected, stage: stageDesktopMcp,
           signal: AbortSignal.any([stop.signal, AbortSignal.timeout(4000)]),
         });
-        if (!stop.signal.aborted) setDesktopMcpMessage("Claude Desktop connected. Proposals go to To check.");
+        if (!stop.signal.aborted) setDesktopMcpMessage(rejected.size
+          ? "Claude Desktop connected. An invalid proposal was skipped. Valid proposals go to To check."
+          : "Claude Desktop connected. Proposals go to To check.");
       } catch (error) {
         if (!stop.signal.aborted) setDesktopMcpMessage(error instanceof Error && error.name === "Error" ? error.message : "Waiting for Claude Desktop on this computer.");
       } finally {
