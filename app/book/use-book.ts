@@ -22,7 +22,7 @@ import {periodId} from './repeat-model.mjs';
 import {approveDrafts, classifyNativeSpend, discardDraft, stageDraft, stageNativeDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
 import type {MonthCloseDraft} from './check-in-model.mjs';
 import type { NativeIntake } from './native-intake-model.mjs';
-import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
+import {undoStatement} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
 import {payPart, undoPartPayment, type PartPaymentReview} from './part-payment-model.mjs';
 import {saveAutoSortRules} from './auto-sort-storage.mjs';
@@ -312,7 +312,6 @@ export function useBook() {
     }),
     removeExample,
     libraryAction,
-    importStatement:(request:StatementRequest)=>statementTransaction(library=>applyStatement(library,request)),
     savePartPayment:(review:PartPaymentReview)=>statementTransaction(library=>{
       const project=activeBudget(library);
       if(!project)throw new Error('Open the project that recorded this payment.');

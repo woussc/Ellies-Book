@@ -109,16 +109,36 @@ const selectedModes=process.env.MODES?process.env.MODES.split(','):modes;
 const bottomTabStates=new Set(['board','entries-add','entries-edit','entries-filter','income','books','activity','profile-free',
  'setup-book','budget-settings','allocations','carryover-review','statement-source-choice','report','report-pro-customization','future-report']);
 for(const engine of engines){
- const browser=await ({chromium,webkit}[engine]).launch({headless:true});
+ const browser=await ({chromium,webkit}[engine]).launch({headless:true,...(engine==='chromium'&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:1,...(engine==='webkit'?{isMobile:true}:{})});
  let p=await context.newPage();p.setDefaultTimeout(8000);
  const runtimeErrors=[];
  p.on('pageerror',e=>runtimeErrors.push(String(e)));
  const settle=()=>p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
- const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
+ const click=async n=>{
+  if(n==='Open budget details'){
+   const details=p.getByRole('button',{name:'Budget details & settings',exact:true});
+   if(!await details.isVisible())await p.locator('[data-folio-content="budget"] .folio-grid-open').click();
+   await details.click();
+  } else if(n==='Import statement'){
+   const capture=p.getByRole('dialog',{name:'Capture',exact:true});
+   if(!await capture.isVisible()){
+    await p.getByRole('button',{name:'Add a spend',exact:true}).click();
+    await p.getByRole('button',{name:'Statement',exact:true}).click();
+   } else await capture.getByRole('button',{name:/^Statement file/}).click();
+  } else await p.getByRole('button',{name:n,exact:true}).click();
+ };
  const dismissToast=async()=>{const dismiss=p.getByRole('button',{name:'Dismiss notification',exact:true});if(await dismiss.count())await dismiss.click();else if(await p.locator('.toast').count())await p.locator('.toast').waitFor({state:'detached'});};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
+  else if(n==='Books'){
+   const books=p.locator('.library-backup');
+   if(await books.isVisible())return;
+   const browse=p.getByRole('button',{name:'Browse books',exact:true});
+   if(await browse.isVisible())await browse.click();
+   else {await p.getByRole('button',{name:/^Switch book or project:/}).click();await click('Manage books');}
+   await books.waitFor();
+  }
   else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
@@ -180,7 +200,7 @@ for(const engine of engines){
  async function snap(state,md,w,{shot=true}={}){
   // Sample final geometry, not a content reflow's FLIP transition.
   await settle();
-  if(w===390&&bottomTabStates.has(state))await checkBottomTabClearance(state);
+  if(w===390&&bottomTabStates.has(state)&&!await p.locator('dialog:modal').count())await checkBottomTabClearance(state);
   const data=await p.evaluate((state)=>{
    const modal=document.querySelector('dialog[open],.ai-sheet');
    const visible=e=>{let r=e.getBoundingClientRect();const closed=e.closest('details:not([open])');return (!closed||closed.querySelector('summary')?.contains(e))&&r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&(!modal||modal.contains(e));};
@@ -428,7 +448,7 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
+   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button:not(.quick-add-launch)').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
     const s=getComputedStyle(el);return s.borderTopColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none';
    })),'Workspace navigation is flat before hover or focus');
    if(w===768){
@@ -463,7 +483,7 @@ for(const engine of engines){
    await display.selectOption('values');await snap('board-display-values',md,w,{shot:shots});
    await display.selectOption('allocation');await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
-   await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+   await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();await click('Back to project');
    if(md==='Household'&&w===390){
     const project=lm.activeBudget(await getLibrary());
     const category=project.categories.find(c=>!project.expenses.some(e=>e.categoryId===c.id));
@@ -543,6 +563,8 @@ for(const engine of engines){
    await p.getByLabel('PDF password',{exact:true}).fill('fixture-only');await click('Open PDF');await p.getByRole('heading',{name:'How does your bank write payments?',exact:true}).waitFor();await snap('statement-pdf-column',md,w,{shot:shots});await click('Check extracted rows');await snap('statement-pdf-reading',md,w,{shot:shots});await click('Cancel import');
    await click('Import statement');await p.getByLabel('Account label',{exact:true}).fill('Statement spacing account');await p.getByLabel('Choose Screenshots',{exact:true}).setInputFiles('tests/fixtures/statement-import/screenshot.png');await snap('statement-image-order',md,w,{shot:shots});
    await p.getByText('Crop edges',{exact:true}).click();await snap('statement-image-crop',md,w,{shot:shots});await click('Read these images');await p.getByRole('heading',{name:'How does your bank write payments?',exact:true}).waitFor({timeout:45000});await click('Check extracted rows');await snap('statement-ocr-reading',md,w,{shot:shots});await click('Cancel import');
+   await p.getByRole('dialog',{name:'Capture',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
+   await nav('Entries');await click('Add entry');
    await p.getByLabel('Repeat',{exact:true}).selectOption('monthly');await snap('repeat-monthly-preview',md,w,{shot:shots});
    await p.getByLabel('End repeat',{exact:true}).selectOption('date');await p.getByLabel('Last bill date',{exact:true}).fill('2027-03-01');await snap('repeat-end-date',md,w,{shot:shots});
    await p.getByLabel('Repeat',{exact:true}).selectOption('none');
@@ -562,7 +584,7 @@ for(const engine of engines){
    await p.getByRole('button',{name:/^Next period/}).click();await snap('period-date-confirm',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
    await p.locator('.entry-filters').getByRole('button',{name:'Committed',exact:true}).click();await snap('entries-filter',md,w,{shot:shots});
    await nav('Books');await snap('books',md,w,{shot:shots});
-   await p.locator('.library-book').filter({has:p.getByRole('button',{name:'Open '+md+' November project',exact:true})}).getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});
+   await p.locator('.library-book').getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});
    assert.equal(await p.getByRole('group',{name:'Starter categories',exact:true}).count(),0);
    await click('Cancel');
    if(w===390||w===1440){
@@ -664,17 +686,18 @@ for(const engine of engines){
    if(w<=430)await p.screenshot({path:root+`/${engine}-${md.replaceAll(' ','-')}-${w}-dates-viewport.png`});
    await click('Edit category allocations');await snap('allocations',md,w,{shot:shots});
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
-   if(w===390){await nav('Income');await snap('income',md,w,{shot:shots});}
+   await p.getByRole('dialog',{name:'Category allocations'}).getByRole('button',{name:'Close',exact:true}).click();
+   if(w===390){await nav('Entries');await click('Income');await snap('income',md,w,{shot:shots});await click('All');}
    await openReport();await snap('report',md,w,{shot:shots});
    const incomeTable=p.getByRole('table',{name:'Income and balance',exact:true});
    if(w===390){
     await checkBottomTabClearance('report',32);
     const addSpend=p.getByRole('button',{name:'Add a spend',exact:true});
     assert.ok(await addSpend.evaluate(button=>{
-     const header=button.closest('.product-topbar')?.getBoundingClientRect();
+     const nav=button.closest('.mobile-nav')?.getBoundingClientRect();
      const add=button.getBoundingClientRect();
-     return header&&add.top>=header.top&&add.bottom<=header.bottom;
-    }), 'Add a spend must stay in the top bar, outside the report');
+     return nav&&add.top<nav.top+12&&add.bottom<=nav.bottom&&Math.abs(add.left+add.width/2-nav.left-nav.width/2)<2;
+    }), 'Add a spend must be centered in the bottom nav, outside the report');
     const lastAmount=p.locator('.report-income .money').last();
     await lastAmount.evaluate(amount=>amount.scrollIntoView({block:'center'}));
     const [amount,header,nav]=await Promise.all([lastAmount.boundingBox(),p.locator('.product-topbar').boundingBox(),p.locator('.mobile-nav').boundingBox()]);

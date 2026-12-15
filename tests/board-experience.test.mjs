@@ -92,11 +92,11 @@ test("check-in bill details select Entries and check-in destinations theme the a
 });
 
 
-test("board exposes direct audit export and empty timeline dates stay non-interactive", () => {
-  const board = read("app/book/folio-board.tsx");
+test("the Board's project switcher exposes direct audit export and empty timeline dates stay non-interactive", () => {
+  const switcher = read("app/book/project-switcher.tsx");
   const app = read("app/book/budget-app.tsx");
   const timeline = read("app/book/spending-timeline.tsx");
-  assert.ok(board.includes("Export audit"));
+  assert.match(switcher, /onClick=\{onExport\}>Export/);
   assert.match(app, /onExport=\{\(\) => void exportProject\(budget/);
   assert.match(timeline, /if \(!day\.count\) return <span/);
   assert.match(timeline, /timeline-empty-day/);

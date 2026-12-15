@@ -47,9 +47,11 @@ async function waitForServer(url, { attempts = 60, delayMs = 1000 } = {}) {
 }
 
 async function openProjectTool(page,name) {
-  const button=page.getByRole('button',{name,exact:true});
-  if(!await button.isVisible())await page.getByRole('button',{name:'More',exact:true}).click();
-  await button.click();
+  if(name==='Open budget details'){
+    const details=page.getByRole('button',{name:'Budget details & settings',exact:true});
+    if(!await details.isVisible())await page.locator('[data-folio-content="budget"] .folio-grid-open').click();
+    await details.click();
+  }else await page.getByRole('button',{name,exact:true}).click();
 }
 
 async function visibleNavigation(page) {
@@ -59,6 +61,17 @@ async function visibleNavigation(page) {
 }
 
 async function navigate(page, desktop, mobile) {
+  if(mobile==="Books"){
+    if(await page.locator('.library-page:not(.setup-page)').isVisible())return;
+    const empty=page.getByRole('button',{name:'Browse books',exact:true});
+    if(await empty.isVisible())await empty.click();
+    else {
+      await page.getByRole('button',{name:/^Switch book or project:/}).click();
+      await page.getByRole('button',{name:'Manage books',exact:true}).click();
+    }
+    await page.waitForFunction(()=>document.activeElement?.tagName==="H1");
+    return;
+  }
   const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?await visibleNavigation(page):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
@@ -499,9 +512,8 @@ async function checkStarterSetup(browser, starter) {
       await detail.getByText("Owner: Not assigned · GL code: Not assigned", { exact: true }).waitFor();
       await detail.getByRole("button", { name: "Close", exact: true }).click();
     }
-    await navigate(page, "Entries", "Entries");
-    await click("Add entry");
-    await click("Import statement");
+    await click("Capture");
+    await page.getByRole("button", { name: /^Statement file/ }).click();
     await page.getByText(new RegExp(`^${starter} · Starter regression / General · `)).waitFor();
     console.log(`Passed starter draft and saved profile regression for ${starter}`);
   } finally {

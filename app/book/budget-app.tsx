@@ -44,7 +44,7 @@ import { reportCustomization } from "./customization-model.mjs";
 import ConnectPage from "./connect-page";
 import { receiveDesktopMcpDrafts } from "./desktop-mcp-bridge.mjs";
 import AgentInputSheet from "./agent-input-sheet";
-import { CaptureGlyph, CaptureSheet, ToCheck } from "./capture-sheet";
+import { CaptureSheet, ToCheck } from "./capture-sheet";
 import PayPartSheet from "./pay-part-sheet";
 import { listDrafts, listProjectDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
 import { CheckInRecord, CheckInsCard, QuietHoursPage } from "./check-ins";
@@ -53,6 +53,7 @@ import { useCheckIns } from "./use-check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
 import ProjectGarden, {Stage} from "./project-garden";
+import BoardHeading from "./board-heading";
 import PeriodSwitcher from './period-switcher';
 import BudgetStartReview from './budget-start-review';
 import StatementImport,{StatementImportHistory} from './statement-import';
@@ -69,6 +70,9 @@ import {statementEntryProvenance,timelineFilterEntries} from "./spending-timelin
 import { BookSetup, BooksPage } from "./library-pages";
 import { ActivityPage, ProfilePage, initials } from "./account-pages";
 import IncomePage from "./income-page";
+import { addIncome, editIncome } from "./income-model.mjs";
+import ProjectSwitcher, { WorkspaceSheet } from "./project-switcher";
+import "./workspace-navigation.css";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
 import { folioMarkdown, folioSnapshot, folioTables, folioWorkbook } from "./folio-export.mjs";
 import ReceiptEditor, {ReceiptCount, emptyReceiptDraft, type ReceiptDraft} from './receipt-photos';
@@ -81,13 +85,12 @@ import "./signal-objects.css";
 import "./apple-system.css";
 import { renderMarkdownDocument } from "../markdown-render";
 import type { Budget, Category, Expense } from "./model.mjs";
-type Page = "start" | "settings" | "plan" | "spend" | "income" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "statement" | "connect";
+type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "connect";
 type ToastKind = "success" | "error" | "info";
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
   { id: "home", label: "Your board", short: "Board", icon: "flow" },
   { id: "spend", label: "Entries", short: "Entries", icon: "plan" },
-  { id: "income", label: "Income", short: "Income", icon: "income" },
-  { id: "books", label: "Your books", short: "Books", icon: "book" },
+  { id: "plan", label: "Plan", short: "Plan", icon: "income" },
   { id: "activity", label: "Activity", short: "Activity", icon: "activity" },
 ];
 function BrandMark({ size = 28 }: { size?: number }) {
@@ -259,8 +262,14 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const [setupBookId, setSetupBookId] = useState<string | null>(null);
   const [membersBookId, setMembersBookId] = useState<string | null>(null);
   const [addingEntry, setAddingEntry] = useState(false);
+  const [entriesSegment, setEntriesSegment] = useState<"All" | "Spent" | "Income">("All");
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [editingLayout, setEditingLayout] = useState(false);
+  const [planEditor, setPlanEditor] = useState<"budget" | "allocations" | null>(null);
+  const [streamEdit, setStreamEdit] = useState<{id: string; value: string; error: string} | null>(null);
   const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null } | null>(null);
   const [capture, setCapture] = useState<"choose" | "receipt" | "paste" | "statement" | "agent" | "queue" | null>(null);
+  const [captureReceipt, setCaptureReceipt] = useState<File>();
   const [checkInView, setCheckInView] = useState<"quiet" | Exclude<CheckInAlert, { kind: "month-close" }> | null>(null);
   const [monthCloseError, setMonthCloseError] = useState("");
   const [monthCloseTarget, setMonthCloseTarget] = useState<string | null>(null);
@@ -403,7 +412,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     } finally { setUndoingPayment(false); }
   }
   const checkInDestination = page === "home" && checkInView;
-  const navigationPage=(page==='carryover'||page==='connect')?'home':page==='statement'||(checkInDestination && checkInDestination !== "quiet" && checkInDestination.kind === "bill")?'spend':page==='report'?'books':page;
+  const navigationPage = page === "carryover" || page === "settings" ? "plan" : page === "connect" ? "home" : (checkInDestination && checkInDestination !== "quiet" && checkInDestination.kind === "bill")?'spend':page;
   async function download(content: string, name: string, type = "text/markdown") {
     try {
       await saveFile(content, name, type);
@@ -505,9 +514,13 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   function go(next: Page, showMembers: string | null = null) {
     setCapture(null);
     setCheckInView(null);
+    setCaptureReceipt(undefined);
+    setSwitcherOpen(false);
+    setPlanEditor(null);
+    setStreamEdit(null);
     setPayment(null);
     if (next !== "spend" && editingId) closeExpense(false);
-    if (next !== "spend" && next !== "statement") setAddingEntry(false);
+    if (next !== "spend") setAddingEntry(false);
     if (page === "home") boardScroll.current = window.scrollY;
     if (next === "books") setMembersBookId(showMembers);
     setPage(next);
@@ -565,6 +578,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       return;
     }
     if (editingId && !window.confirm("Switch entries and discard these unsaved edits?")) return;
+    if (entriesSegment === "Income") setEntriesSegment("All");
     // Opening an entry is not consent to the pending learn offer.
     setLearnPayee(null);
     setAddingEntry(false);
@@ -630,6 +644,17 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     setSpendPulse({ delta: leftToSpendDelta(budget, next), left: totals(next).left, token: Date.now() });
     setSpendUndo(null);
   }
+  function commitQuickIncome(amount: number, label: string) {
+    try {
+      const saved = setBudget(addIncome(budget, { amount, description: label.trim() || "Income", date: quickAddDate(budget), status: "received" }));
+      launchQuietUntil.current = performance.now() + 400;
+      setQuickAdd(null);
+      notify(saved ? "Income saved." : "Income changed on this page only. Download a book backup before leaving.", saved ? "success" : "error");
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : "Could not save this income.";
+    }
+  }
   function openNewEntry() {
     if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
     if (editingId) closeExpense(false);
@@ -651,6 +676,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }
   function create(
     details: Pick<Budget, "name" | "total" | "profile" | "period" | "startDate" | "endDate">,
+    destination: Page = "home",
   ) {
     const saved = setBudget(editBudgetDetails(budget, details));
     notify(
@@ -659,7 +685,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         : "Budget details are not saved. Download a book backup before leaving.",
       saved ? "success" : "error",
     );
-    go("home");
+    go(destination);
   }
   async function restore(file: File | undefined) {
     if (!file) return;
@@ -813,7 +839,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         <p>{subtitle}</p>
       </div>
       {action}
-    </header>{periodControls}</>
+    </header>{page !== "plan" && page !== "spend" && periodControls}</>
   );
   const needsBudget = !budget.created && !["start", "books", "activity", "profile"].includes(page);
   const currentBook = library.books.find(book => book.projects.some(project => project.id === budget.id));
@@ -859,7 +885,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
     }
   }
-  const launchSpend = (mobile = false) => budget.created ? <button type="button" className={`quick-add-launch${mobile ? " quick-add-mobile" : ""}`} onClick={() => openQuickAdd()}><Icon name="plus" size={26} /><span className="sr-only">Add a spend</span></button> : null;
+  const launchSpend = (mobile = false) => budget.created ? <button type="button" className={`quick-add-launch${mobile ? " quick-add-mobile" : ""}`} onClick={() => openQuickAdd()}><Icon name="plus" size={mobile ? 24 : 20} /><span className={mobile ? "sr-only" : undefined}>Add a spend</span></button> : null;
   const desktopNav = (p: (typeof pages)[number]) => (
     <button key={p.id} className={navigationPage === p.id ? "nav-item active" : "nav-item"} aria-current={navigationPage === p.id ? "page" : undefined} onClick={() => go(p.id)}>
       <Icon name={p.icon} /><span>{p.short}</span>
@@ -885,13 +911,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           <span>fenu</span>
         </button>
         <nav aria-label="Main navigation">
-          {pages.slice(0, 2).map(desktopNav)}
+          {pages.map(desktopNav)}
           {launchSpend()}
-          {pages.slice(2).map(desktopNav)}
         </nav>
         <div className="account-control">
-          {launchSpend(true)}
-          <span>{plan}</span>
+          {page !== "home" && page !== "books" && <button type="button" className="project-switch-trigger text-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}>{budget.created ? budget.name : "Books"} <span aria-hidden="true">⌄</span></button>}
           <button className="account-avatar" aria-label="Open your profile" aria-current={page === "profile" ? "page" : undefined}
             onClick={() => go("profile")}>{initials(library.profile.name)}</button>
         </div>
@@ -1033,7 +1057,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     <aside className="start-aside">
                       <h2>Category allocations</h2>
                       <p>Allocate this project’s approved limit without creating a second budget.</p>
-                      <button className="secondary" onClick={()=>go("plan")}>Edit category allocations</button>
+                      <button className="secondary" onClick={()=>{go("plan");setPlanEditor("allocations");}}>Edit category allocations</button>
                       <IdAlignmentForm budget={budget} onSave={value=>{
                         try {
                           const saved=setBudget(b=>editIdAlignment(b,value));
@@ -1051,10 +1075,50 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
               {page === "plan" && (
                 <>
                   {header(
-                    "Category allocations",
-                    "Divide the approved budget across categories. Planned spending is entered in Entries.",
+                    "Plan",
+                    `${budget.name} · ${budgetMonth(budget)}`,
                   )}
-                  <div className="content-grid">
+                  <div className="plan-overview">
+                    <section className="paper">
+                      <div className="section-heading"><h2>Budget for this period</h2><button className="outline-button" onClick={() => setPlanEditor("budget")}>Edit budget</button></div>
+                      <dl className="plan-budget-values"><div><dt>Approved</dt><dd className="money">{budget.budgetSet === false ? "Not set" : money(budget.total)}</dd></div><div><dt>{totals(budget).left < 0 ? "Over by" : "Room left"}</dt><dd className="money">{budget.budgetSet === false ? "Not set" : money(Math.abs(totals(budget).left))}</dd></div></dl>
+                    </section>
+                    <section className="paper">
+                      <div className="section-heading"><h2>Income streams</h2></div>
+                      {budget.incomeEntries?.length ? budget.incomeEntries.map(entry => <button key={entry.id} type="button" className="outline-button project-switch-item" onClick={() => setStreamEdit({ id: entry.id, value: entry.stream ?? "", error: "" })}>
+                        <span>{entry.stream || entry.description}{entry.stream && <small>{entry.description}</small>}</span><span>Edit</span>
+                      </button>) : <p>No income recorded this period.</p>}
+                    </section>
+                    <section className="paper">
+                      <div className="section-heading"><h2>Categories &amp; allocations</h2><button className="outline-button" onClick={() => setPlanEditor("allocations")}>Edit allocations</button></div>
+                      <p>{budget.categories.length} categories · <span className="money">{money(allocated)}</span> allocated</p>
+                    </section>
+                    <section className="paper">
+                      <div className="section-heading"><h2>Carry over / repeats</h2>{sourcePeriod && <button className="outline-button" onClick={() => go("carryover")}>Review carryover</button>}</div>
+                      {budget.repeatRules?.length ? <ul>{budget.repeatRules.map(rule => <li key={rule.id}>{rule.description} · {rule.frequency}</li>)}</ul> : <p>No repeating entries.</p>}
+                      {periodControls}
+                    </section>
+                  </div>
+                  {planEditor === "budget" && <WorkspaceSheet title="Edit budget" onClose={() => setPlanEditor(null)}><BudgetForm initialBudget={budget} onSave={details => create(details, "plan")}/></WorkspaceSheet>}
+                  {streamEdit && <WorkspaceSheet title="Edit income stream" onClose={() => setStreamEdit(null)}>
+                    <form className="stream-edit-form" onSubmit={event => {
+                      event.preventDefault();
+                      try {
+                        const next = editIncome(budget, streamEdit.id, { stream: streamEdit.value });
+                        const saved = next === budget || setBudget(next);
+                        setStreamEdit(null);
+                        notify(saved ? "Income stream saved." : "Income changed on this page only. Download a book backup before leaving.", saved ? "success" : "error");
+                      } catch (error) {
+                        setStreamEdit({ ...streamEdit, error: error instanceof Error ? error.message : "Could not update this income stream." });
+                      }
+                    }}>
+                      <p>{budget.incomeEntries?.find(entry => entry.id === streamEdit.id)?.description}</p>
+                      <label className="field">Stream name<input maxLength={80} value={streamEdit.value} onChange={event => setStreamEdit({ ...streamEdit, value: event.target.value })}/></label>
+                      {streamEdit.error && <p role="alert">{streamEdit.error}</p>}
+                      <button type="submit" className="primary">Save stream</button>
+                    </form>
+                  </WorkspaceSheet>}
+                  {planEditor === "allocations" && <WorkspaceSheet title="Category allocations" onClose={() => setPlanEditor(null)} className="allocation-sheet"><div className="content-grid">
                     <section className="paper plan-paper">
                       <div className="section-heading">
                         <h2>Your categories</h2>
@@ -1234,8 +1298,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                               : "Your plan is not saved. Download a book backup before leaving.",
                             saved ? "success" : "error",
                           );
-                          boardScroll.current = 0;
-                          go("home");
+                          setPlanEditor(null);
                         }}
                       >
                         Save allocations
@@ -1276,33 +1339,31 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       </p>
                       <button
                         className="text-button"
-                        onClick={() => go("settings")}
+                        onClick={() => setPlanEditor("budget")}
                       >
                         Edit total budget <Icon name="arrow" size={17} />
                       </button>
                     </aside>
-                  </div>
+                  </div></WorkspaceSheet>}
                 </>
               )}
-              {page === "income" && (
-                <>
-                  {header(
-                    "Income",
-                    `${budget.name} · Income, budget and expenditure in one balance profile.`,
-                  )}
-                  <IncomePage budget={budget} setBudget={next => setBudget(next)} notify={notify} onAiAssist={() => setAgentInput({ prompt: "Create expected income entries and explanatory notes for this project’s income stream." })}/>
-                </>
-              )}
-              {page === 'statement' && <StatementImport key={budget.id+periodId(budget)} book={book} onClose={()=>go('spend')}/>}
               {page === "spend" && (
                 <>
                   {header(
                     "Entries",
-                    `${budget.name} · Add, correct or change the stage of one entry.`,
+                    `${budget.name} · ${budgetMonth(budget)}`,
                   )}
+                  <div role="group" aria-label="Entry type" className="workspace-segments">
+                    {(["All", "Spent", "Income"] as const).map(segment => <button type="button" key={segment} aria-pressed={entriesSegment === segment} onClick={() => {
+                      if (segment === "Income" && editingId && !window.confirm("Switch to income and discard these unsaved edits?")) return;
+                      if (segment === "Income") { closeExpense(false); setAddingEntry(false); }
+                      setEntriesSegment(segment);
+                    }}>{segment}</button>)}
+                  </div>
                   {toast&&<div ref={entryNotice} tabIndex={-1} className={`entries-notice entries-notice-${toast.kind}`} role={toast.kind==='error'?'alert':'status'}>{toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}<span>{toast.text}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><Icon name="close" size={16}/></button></div>}
+                  {entriesSegment !== "Income" && <>
                   <StatementImportHistory book={book}/>
-                  <AutoSort budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={<><button className="primary" onClick={openNewEntry}>Add entry</button><button className="secondary auto-sort-import" onClick={()=>go('statement')} disabled={storageError}>Import statement</button></>}>{offerContent=>(
+                  <AutoSort budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={<button className="primary" onClick={openNewEntry}>Add entry</button>}>{offerContent=>(
                   <div className={`content-grid spend-grid${addingEntry || editingId || offerContent ? "" : " entries-list-only"}`}>
                     {offerContent || (addingEntry || editingId) && <form ref={spendingForm} className="paper spending-form" onSubmit={addExpense}>
                       <fieldset className="entry-edit-fields" disabled={savingReceipt}>
@@ -1567,6 +1628,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       </p>
                     </section>
                   </div>)}</AutoSort>
+                  </>}
+                  {entriesSegment !== "Spent" && <IncomePage budget={budget} setBudget={setBudget} notify={notify} showBalance={entriesSegment === "Income"} onAiAssist={() => setAgentInput({ prompt: "Create expected income entries and explanatory notes for this project’s income stream." })}/>}
+                  {periodControls}
                 </>
               )}
               {page === "home" && checkInView === "quiet" && <QuietHoursPage settings={checkIns.settings} lastDelivery={checkIns.lastDelivery} onSave={checkIns.saveQuietHours} onBack={() => setCheckInView(null)}/>}
@@ -1585,33 +1649,39 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     await discardNativeSource(draft.intake.id);
                 }}/>}
               {activeCapture === "statement" && <StatementImport key={budget.id + periodId(budget)} book={book} onClose={() => setCapture("choose")} onStage={request => stageCapture({ kind: "statement", request })}/>}
-              {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} onSource={setCapture} onStage={stageCapture} onClose={() => setCapture(null)} onQuickAdd={() => {setCapture(null); openQuickAdd();}}/>}
+              {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} initialReceipt={activeCapture === "receipt" ? captureReceipt : undefined} onSource={setCapture} onStage={stageCapture} onClose={() => {setCapture(null);setCaptureReceipt(undefined);}} onQuickAdd={() => {setCapture(null);setCaptureReceipt(undefined);openQuickAdd();}}/>}
               {budget.created && (
                 <section className="capture-board" hidden={page !== "home" || !!checkInView || activeCapture === "queue" || activeCapture === "statement"}>
                   <ProjectGarden
                     drafts={queue.drafts}
                     onCheck={() => {setCapture("queue");window.scrollTo(0,0);}}
-                    captureActions={<div className="board-capture-actions"><button type="button" className="outline-button" onClick={() => setCapture("choose")}><CaptureGlyph name="plus"/>Capture</button><button type="button" className="primary" onClick={() => setCapture("queue")}><CaptureGlyph name="check"/>To check <span>{queue.count}</span></button></div>}
+                    heading={<BoardHeading project={budget.name} period={budgetMonth(budget)} book={bookName} onSwitch={() => setSwitcherOpen(true)} actions={
+                      <div className="board-capture-actions">
+                        <button type="button" className="outline-button" onClick={() => setCapture("choose")}>Capture</button>
+                        <button type="button" className="outline-button" onClick={() => setCapture("queue")}>To check <span>{queue.count}</span></button>
+                        {!editingLayout && <button type="button" className="outline-button" aria-pressed={false} onClick={() => setEditingLayout(true)}>Edit layout</button>}
+                      </div>
+                    }/>}
+                    editingLayout={editingLayout}
+                    onEditingLayout={setEditingLayout}
                     checkIns={<CheckInsCard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
                     periodControls={page==='home'?periodControls:null}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
-                    onBooks={()=>go('books')}
-                    onEntries={()=>go('spend')}
-                    onIncome={()=>go('income')}
+                    onEntries={()=>{setEntriesSegment("All");go("spend");}}
+                    onIncome={()=>{setEntriesSegment("Income");go("spend");}}
                     library={library}
                     key={`${budget.id}:${periodId(budget)}`}
                     budget={budget}
                     setBudget={setBudget}
                     storageError={storageError}
-                    onPlan={() => go("plan")}
+                    onPlan={() => {go("plan");setPlanEditor("allocations");}}
                     onSettings={() => go("settings")}
                     onCarryover={() => go('carryover')}
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onPayPart={openPayment}
                     onConnect={() => go("connect")}
-                    onExport={() => void exportProject(budget, currentBook ?? {id:'example-book',name:'Example book'}, 'md')}
                   />
                 </section>
               )}
@@ -1811,16 +1881,27 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         </main>
       </div>
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        {pages.map(phoneNav)}
+        {pages.slice(0, 2).map(phoneNav)}
+        {launchSpend(true) ?? <span/>}
+        {pages.slice(2).map(phoneNav)}
       </nav>
+      {switcherOpen && <ProjectSwitcher library={library} activeId={budget.id} onClose={() => setSwitcherOpen(false)} onSelect={selectProject} onNew={newBook} onManage={() => go("books", currentBook?.id)} onExport={() => void exportProject(budget, currentBook ?? {id: "example-book", name: "Example book"}, "md")} />}
       {quickAdd && (
         <QuickAddSheet
           key={quickAdd.key}
           budget={budget}
           presetCategoryId={quickAdd.categoryId}
           onSave={commitQuickAdd}
+          onSaveIncome={commitQuickIncome}
+          onCapture={(source, file) => {
+            if (editingId && !window.confirm("Open Capture and discard these unsaved edits?")) return;
+            setQuickAdd(null);
+            if (page !== "home") go("home");
+            setCaptureReceipt(file);
+            setCapture(source);
+          }}
           onClose={() => setQuickAdd(null)}
-          onPlan={() => { setQuickAdd(null); go("plan"); }}
+          onPlan={() => { setQuickAdd(null); go("plan"); setPlanEditor("allocations"); }}
         />
       )}
       {activeCapture === "agent" && <AgentInputSheet budget={budget} onConnect={() => go("connect")} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}

@@ -4,18 +4,30 @@ import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
 
-test('income is a primary destination while activity stays visible and quick add stays in the top bar',()=>{
+test('Entries contains Income and Quick Add sits between Entries and Plan on mobile',()=>{
  const app=read('app/book/budget-app.tsx'),css=read('app/book/quick-add.css'),globalCss=read('app/globals.css');
- assert.match(app,/\{ id: "income", label: "Income"/);
+ assert.doesNotMatch(app,/\{ id: "(income|books)", label:/);
+ assert.match(app,/\{ id: "plan", label: "Plan"/);
  assert.match(app,/\{ id: "activity", label: "Activity"/);
- assert.match(app,/\{pages\.map\(phoneNav\)\}/);
- assert.match(app,/<div className="account-control">\s*\{launchSpend\(true\)\}/);
+ assert.match(app,/<nav className="mobile-nav"[^>]*>\s*\{pages\.slice\(0, 2\)\.map\(phoneNav\)\}\s*\{launchSpend\(true\)[^}]*\}\s*\{pages\.slice\(2\)\.map\(phoneNav\)\}/);
+ assert.match(app,/\["All", "Spent", "Income"\]/);
+ assert.match(app,/entriesSegment !== "Spent" && <IncomePage/);
+ assert.doesNotMatch(app,/go\(['"]statement['"]\)/);
  assert.match(app,/quick-add-mobile/);
  assert.match(app,/Income and balance/);
  assert.match(app,/balanceProfile\(budget\)/);
- assert.match(css,/@media \(max-width: 1024px\)[\s\S]*\.product-topbar \.quick-add-mobile\s*\{\s*display: inline-flex/);
+ assert.match(css,/\.mobile-nav \.quick-add-mobile\s*\{[^}]*translateY\(-9px\)/);
  assert.match(css,/grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
  assert.match(globalCss,/@media print[\s\S]*\.product-topbar,[^{]*\{\s*display: none/);
+});
+
+test('Quick Add shares the keypad and saves received income through the audited model',()=>{
+ const app=read('app/book/budget-app.tsx'),sheet=read('app/book/quick-add-sheet.tsx');
+ assert.match(sheet,/useState<"Spend" \| "Income">\("Spend"\)/);
+ assert.match(sheet,/income \? onSaveIncome\(amount, label\)/);
+ assert.match(app,/addIncome\(budget, \{ amount,[^}]*status: "received"/);
+ assert.match(sheet,/\["receipt", "statement", "paste"\]/);
+ assert.match(app,/<StatementImport[^\n]*onStage=\{request => stageCapture/);
 });
 
 test('income page renders balance semantics and explicit audited actions',()=>{

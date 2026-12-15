@@ -40,12 +40,16 @@ export default function QuickAddSheet({
   budget,
   presetCategoryId,
   onSave,
+  onSaveIncome,
+  onCapture,
   onClose,
   onPlan,
 }: {
   budget: Budget;
   presetCategoryId?: string | null;
   onSave: (input: QuickAddInput) => string | null;
+  onSaveIncome: (amount: number, label: string) => string | null;
+  onCapture: (source: "receipt" | "statement" | "paste", file?: File) => void;
   onClose: () => void;
   onPlan: () => void;
 }) {
@@ -54,9 +58,11 @@ export default function QuickAddSheet({
   const amountRef = useRef<HTMLParagraphElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
+  const receiptInput = useRef<HTMLInputElement>(null);
   const selection = quickAddSelection(budget, presetCategoryId);
   const datePlan = quickAddDatePlan(budget);
   const [raw, setRaw] = useState("");
+  const [mode, setMode] = useState<"Spend" | "Income">("Spend");
   const [label, setLabel] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
   const [categoryId, setCategoryId] = useState(selection.selectedId);
@@ -75,8 +81,9 @@ export default function QuickAddSheet({
   const display = keypadDisplay(raw);
   const mark = quickAddCurrencyMark();
   const category = budget.categories.find((item) => item.id === categoryId) ?? selection.chips[0];
-  const canSave = quickAddCanSave(amount) && !!category;
-  const saveLabel = quickAddSaveLabel(amount, category?.name ?? "");
+  const income = mode === "Income";
+  const canSave = quickAddCanSave(amount) && (income || !!category);
+  const saveLabel = income ? "Save income" : quickAddSaveLabel(amount, category?.name ?? "");
 
   useEffect(() => {
     const el = dialog.current;
@@ -165,8 +172,8 @@ export default function QuickAddSheet({
   }
 
   function save() {
-    if (!canSave || !category) return;
-    const message = onSave({ amount, label, categoryId: category.id, status });
+    if (!canSave) return;
+    const message = income ? onSaveIncome(amount, label) : category ? onSave({ amount, label, categoryId: category.id, status }) : null;
     if (message) setError(message);
   }
 
@@ -233,12 +240,15 @@ export default function QuickAddSheet({
           onClick={onHandleClick}
         />
         <div className="quick-add-toolbar" ref={toolbarRef}>
-          <h2 id="quick-add-title">Add a spend</h2>
-          <button type="button" className="icon-button quick-add-close" aria-label="Close add a spend" onClick={onClose}>
+          <h2 id="quick-add-title">{income ? "Add income" : "Add a spend"}</h2>
+          <button type="button" className="icon-button quick-add-close" aria-label={income ? "Close add income" : "Close add a spend"} onClick={onClose}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
           </button>
         </div>
-        {!budget.categories.length ? (
+        <div className="workspace-segments" role="group" aria-label="Record type">
+          {(["Spend", "Income"] as const).map(option => <button type="button" key={option} aria-pressed={mode === option} onClick={() => { setMode(option); setError(""); }}>{option}</button>)}
+        </div>
+        {!income && !budget.categories.length ? (
           <div className="quick-add-empty">
             <p>Add a category before logging a spend.</p>
             <button type="button" className="primary" onClick={onPlan}>Add a category</button>
@@ -252,7 +262,7 @@ export default function QuickAddSheet({
               <span className="quick-add-caret" aria-hidden="true" />
             </p>
             {datePlan.clamped && <p className="quick-add-date">Logs to {datePlan.label}</p>}
-            <div className="quick-add-stages" role="group" aria-label="Stage">
+            {!income && <><div className="quick-add-stages" role="group" aria-label="Stage">
               {STAGES.map(stage => (
                 <button key={stage} type="button" aria-pressed={stage === status} onClick={() => setStatus(stage)}>
                   <SignalStage stage={stage} />
@@ -275,7 +285,7 @@ export default function QuickAddSheet({
                   </button>
                 ))}
               </div>
-            </div>
+            </div></>}
             {noteOpen ? (
               <label className="quick-add-for">
                 <span className="sr-only">Note</span>
@@ -306,6 +316,15 @@ export default function QuickAddSheet({
             </button>
           </>
         )}
+        <div className="quick-add-capture" role="group" aria-label="Capture instead">
+          <span>Capture instead:</span>
+          <input type="file" hidden ref={receiptInput} aria-label="Choose receipt photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={event => {
+            const file = event.target.files?.[0];
+            if (file) onCapture("receipt", file);
+            event.target.value = "";
+          }}/>
+          {(["receipt", "statement", "paste"] as const).map(source => <button key={source} type="button" className="outline-button" onClick={() => source === "receipt" ? receiptInput.current?.click() : onCapture(source)}>{source[0].toUpperCase() + source.slice(1)}</button>)}
+        </div>
       </div>
     </dialog>
   );

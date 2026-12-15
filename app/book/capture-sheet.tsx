@@ -35,14 +35,15 @@ export function CaptureGlyph({ name }: { name: string }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
 }
 
-export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQuickAdd }: {
+export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQuickAdd, initialReceipt }: {
   budget: Budget; source: "choose" | "receipt" | "paste"; onSource: (kind: CaptureSource) => void;
   onStage: (input: DraftInput, assets?: LocalReceipt[]) => Promise<void>; onClose: () => void; onQuickAdd: () => void;
+  initialReceipt?: File;
 }) {
   const dialog = useRef<HTMLDialogElement>(null), photoInput = useRef<HTMLInputElement>(null);
   const alive = useRef(false);
   const [photo, setPhoto] = useState<LocalReceipt | null>(null);
-  const [busy, setBusy] = useState(false), [scanBusy, setScanBusy] = useState(false), [error, setError] = useState("");
+  const [busy, setBusy] = useState(!!initialReceipt), [scanBusy, setScanBusy] = useState(false), [error, setError] = useState("");
   const [text, setText] = useState("");
   const [descriptionOverride, setDescription] = useState<string>();
   const [amountOverride, setAmount] = useState<string>();
@@ -63,6 +64,18 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
     element.show();
     return () => { alive.current = false; element.close(); trigger?.focus({preventScroll:true}); };
   }, []);
+  useEffect(() => {
+    if (!initialReceipt) return;
+    let current = true;
+    void import("./receipt-storage").then(({prepareReceipt}) => prepareReceipt(initialReceipt)).then(next => {
+      if (current) setPhoto(next);
+    }).catch(problem => {
+      if (current) setError(problem instanceof Error ? problem.message : "Could not open this photo.");
+    }).finally(() => {
+      if (current) setBusy(false);
+    });
+    return () => { current = false; };
+  }, [initialReceipt]);
   async function choosePhoto(file?: File) {
     if (!file || busy) return;
     onSource("receipt"); setBusy(true); setError(""); setPhoto(null);

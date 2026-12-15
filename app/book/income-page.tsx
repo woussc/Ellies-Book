@@ -17,6 +17,7 @@ type Props = {
   setBudget: (next: Budget) => boolean;
   notify: (text: string, kind?: 'success' | 'error' | 'info') => void;
   onAiAssist: () => void;
+  showBalance?: boolean;
 };
 const initialDate = (budget: Budget) => budget.startDate && localDate() < budget.startDate ? budget.startDate : budget.endDate && localDate() > budget.endDate ? budget.endDate : localDate();
 const blankDraft = (budget: Budget): IncomeDraft => ({ source: '', stream: '', description: '', amount: '', status: 'received', date: initialDate(budget), notes: '' });
@@ -31,7 +32,7 @@ function BalanceMetric({ label, value, hint, tone = '' }: { label: string; value
   </div>;
 }
 
-export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Props) {
+export default function IncomePage({ budget, setBudget, notify, onAiAssist, showBalance = true }: Props) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -120,14 +121,9 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
   }
 
   return <div className="income-page">
-    <section className="income-balance" aria-labelledby="income-balance-title">
-      <div className="income-balance-head">
-        <div>
-          <h2 id="income-balance-title">Full balance profile</h2>
-          <p>Income, approved budget and expenditure stay separate so cash and permission to spend are not confused.</p>
-        </div>
-        <div className="income-heading-actions"><button className="secondary" type="button" onClick={onAiAssist}>AI assist</button><button className="primary" type="button" onClick={openNew}>Add income</button></div>
-      </div>
+    {showBalance && <details className="income-balance">
+      <summary>Full balance profile</summary>
+      <p>Income, approved budget and expenditure stay separate so cash and permission to spend are not confused.</p>
       <div className="income-metrics">
         <BalanceMetric label="Received income" value={balance.receivedIncome} hint="Cash in" tone="received"/>
         <BalanceMetric label="Expected income" value={balance.expectedIncome} hint="Not cash yet" tone="expected"/>
@@ -141,7 +137,7 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
         <BalanceMetric label="Budget room" value={balance.budgetRoom} hint="Approved − paid − committed" tone="budget"/>
       </div>
       <p className="income-equation">Cash position = received income − paid expenditure. Projected position also subtracts committed and planned spending. Budget room remains approved budget − paid − committed.</p>
-    </section>
+    </details>}
 
     <div className={`income-workspace${formOpen ? ' editing' : ''}`}>
       <section className="income-ledger" aria-labelledby="income-ledger-title">
@@ -150,6 +146,7 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
             <h2 id="income-ledger-title">Income stream</h2>
             <p>{entries.length ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} in this period.` : 'No income recorded yet.'}</p>
           </div>
+          {showBalance && <div className="income-heading-actions"><button className="secondary" type="button" onClick={onAiAssist}>AI assist</button><button className="primary" type="button" onClick={openNew}>Add income</button></div>}
         </div>
         {entries.length ? <div className="income-list">
           {entries.map(entry => <article className="income-row" key={entry.id}>
@@ -161,7 +158,7 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
               <strong className="money">{money(entry.amount)}</strong>
             </div>
             <div className="income-row-foot">
-              <span className={`income-status income-${entry.status}`}>{statusLabel(entry.status)}</span>
+              <span className={`income-status income-${entry.status}`}><span aria-hidden="true">{entry.status === "received" ? "✓" : "◷"}</span> {statusLabel(entry.status)}</span>
               {entry.notes && <span className="income-note-flag">Note</span>}
               <div className="income-row-actions">
                 {entry.status === 'expected' && <button type="button" className="text-button" onClick={() => receive(entry)}>Mark received</button>}
@@ -172,7 +169,6 @@ export default function IncomePage({ budget, setBudget, notify, onAiAssist }: Pr
         </div> : <div className="income-empty">
           <h3>Start with the money coming in.</h3>
           <p>Add salary, invoices, reimbursements or other income. Expected income stays separate until you mark it received.</p>
-          <button className="primary" type="button" onClick={openNew}>Add income</button>
         </div>}
       </section>
 
