@@ -1,0 +1,21 @@
+# Board card grid
+
+The Board lays cards out on square slots, like iOS Control Center and the Home Screen widget grid. Apple's own implementation is not public; this follows its published sizing rules.
+
+- **Slots:** 4 columns on phone, 8 on tablet, 12 on desktop, 16px gaps. A slot is square; its side comes from the available width.
+- **Five fixed sizes:** every card is one of these and nothing else.
+
+| Size | Slots | iOS widget family | Template |
+| --- | --- | --- | --- |
+| Icon | 1 x 1 | `accessoryCircular` | glyph |
+| Pill | 2 x 1 | `accessoryRectangular` | glyph, name, one value |
+| Small | 2 x 2 | `systemSmall` | name, headline figure, bar |
+| Medium | 4 x 2 | `systemMedium` | Small plus a short list |
+| Large | 4 x 4 | `systemLarge` | Small plus a longer list |
+
+- **One template per size.** Content never changes a card's frame. Lists show as many rows as the frame holds and end with "N more".
+- **Allowed sizes per card.** Budget is Medium or Large only. Planned and Income stop at Medium.
+- **Saved as order plus size** (`board.folio.grid`), not x/y per screen. Positions are packed first-fit from that order on every screen width, so gaps close and one layout serves phone, tablet and desktop. Older saved layouts keep their reading order.
+- **Editing:** drag (hold first on touch) to move; the corner handle snaps to the nearest allowed size, and a tap on it steps to the next. Arrow keys move, Shift+arrow resizes. Layout edits never change money.
+
+Code: `app/book/board-grid.mjs` (sizes, packing, persistence; packing uses the collision helpers from `react-grid-layout`), `app/book/board-grid.tsx` and `board-grid.css` (cards and editing). The widget extension in `ios/App/FenuWidgets` uses the same family names.
