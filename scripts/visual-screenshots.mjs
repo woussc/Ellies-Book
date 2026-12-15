@@ -72,7 +72,7 @@ async function navigate(page, desktop, mobile) {
     await page.waitForFunction(()=>document.activeElement?.tagName==="H1");
     return;
   }
-  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?await visibleNavigation(page):page;
+  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Plan','Activity'].includes(name))?await visibleNavigation(page):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button
@@ -120,6 +120,7 @@ async function checkCategoryEdit(page) {
   await amount.fill("");
   await amount.pressSequentially("375");
   await amount.press("Enter");
+  await closeAllocations(page);
   const changes = (category) => page.locator(".activity-timeline li").filter({ has: page.getByRole("heading", { level: 3, name: new RegExp(` changed: ${category} allocation$`) }) })
     .locator(".activity-delta span").allTextContents();
   const expected = ["Home & bills · $2,000.00", "Home & bills · $375.00"];
@@ -152,17 +153,21 @@ async function checkCategoryEdit(page) {
   await openAllocations(page);
   assert.equal(await amount.inputValue(), "375");
   assert.equal(await zeroAmount.inputValue(), "");
+  await closeAllocations(page);
   await navigate(page, "Activity", "Activity");
   assert.deepEqual(await changes("Home & bills"), expected);
   assert.deepEqual(await changes("Food & groceries"), ["Food & groceries · $900.00", "Food & groceries · $0.00"], "Normalized no-ops must not create audit events");
 }
 
 async function openAllocations(page) {
-  await navigate(page, "Your board", "Board");
-  await openProjectTool(page,'Open budget details');
-  await navigate(page, "Budget settings", "Budget settings");
-  await navigate(page, "Edit category allocations", "Edit category allocations");
+  await navigate(page, "Plan", "Plan");
+  await page.getByRole("button", {name: "Edit allocations", exact: true}).click();
   await page.getByRole("heading", {name: "Category allocations", exact: true}).waitFor();
+}
+
+async function closeAllocations(page) {
+  await page.getByRole("dialog", {name: "Category allocations", exact: true})
+    .getByRole("button", {name: "Close", exact: true}).click();
 }
 
 async function checkNoteModes(page) {
@@ -249,7 +254,8 @@ async function checkRemovedCategory(page, viewport) {
   await page.getByRole("dialog").getByRole("button", { name: "Edit allocation", exact: true }).click();
   await page.getByRole("heading", { name: "Category allocations", exact: true }).waitFor();
   await page.getByRole("button", { name: "Remove A little extra", exact: true }).click();
-  await navigate(page, "Save allocations", "Save allocations");
+  await page.getByRole("button", {name: "Save allocations", exact: true}).click();
+  await navigate(page, "Your board", "Board");
   assert.equal(await page.getByRole("button", { name: "Back to project", exact: true }).isVisible(), false, "Saving after removing the open category must return directly to the Board");
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').waitFor();
   assert.equal(await page.locator('[data-folio-content="category-4"]').count(),0);
@@ -368,6 +374,7 @@ async function checkBoardLayout(page, viewport) {
   await page.getByRole('button',{name:'Budget settings',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
   await navigate(page,'Your board','Board');
+  await page.getByRole('button',{name:'Back to project',exact:true}).click();
 
   const beforeDisplay = folioSnapshot(await stored());
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
@@ -511,6 +518,7 @@ async function checkStarterSetup(browser, starter) {
       const detail = page.getByRole("dialog");
       await detail.getByText("Owner: Not assigned · GL code: Not assigned", { exact: true }).waitFor();
       await detail.getByRole("button", { name: "Close", exact: true }).click();
+      await click("Back to project");
     }
     await click("Capture");
     await page.getByRole("button", { name: /^Statement file/ }).click();
