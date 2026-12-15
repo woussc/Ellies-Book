@@ -5,6 +5,8 @@ const dayMs = 86_400_000;
 const alertId = (...parts) => JSON.stringify(parts);
 const targetFor = (projectId, period, kind, recordId) => ({ projectId, period, kind, recordId });
 
+export const monthCloseId = (projectId, period) => alertId("month-close", projectId, period);
+
 function flaggedCategories(budget) {
   return budget.categories.flatMap(category => {
     const { forecast, plan: allocation } = totals(budget, category.id);
@@ -44,7 +46,7 @@ export function draftMonthClose(budget, now) {
   const { spent: paid, committed, left } = totals(budget);
   const approved = budget.budgetSet === false ? null : budget.total;
   return {
-    id: alertId("month-close", budget.id, period),
+    id: monthCloseId(budget.id, period),
     kind: "month-close", projectId: budget.id, period, createdAt: now.toISOString(), evidence: [],
     summary: {
       startDate: range.startDate, endDate: range.endDate,

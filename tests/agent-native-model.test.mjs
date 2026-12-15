@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { blankBudget, editBudgetDetails, editExpense, totals } from "../app/book/model.mjs";
-import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
+import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, restoreLibrary, serializeLibrary } from "../app/book/library-model.mjs";
 import { makeActivity, validActivityEvent } from "../app/book/activity-model.mjs";
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
 import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-payment-model.mjs";
@@ -385,4 +385,17 @@ test("month close creates one queue batch and explicit approval saves only the s
   assert.deepEqual(saved.events.at(-1).after, { action: "approved-draft", draftId: draft.id, period: project.period, approvedBy: "Maya", summary: draft.summary });
   assert.deepEqual(listDrafts(storage, updated, options), []);
   assert.equal(stageMonthCloseDraft(storage, updated, now), null);
+});
+
+test("a restored project does not draft an already approved month close under its new ID", () => {
+  const library = fixture(), storage = store();
+  const now = new Date(2026, 11, 31, 12), options = { includeMonthClose: true };
+  const draft = stageMonthCloseDraft(storage, library, now);
+  const review = reviewDrafts(library, storage, [draft.id], options);
+  const approved = approveDrafts(library, storage, review, [draft.id], "Maya", now);
+  const restored = restoreLibrary(approved, serializeLibrary(approved));
+  assert.notEqual(activeBudget(restored).id, draft.projectId);
+  assert.deepEqual(activeBudget(restored).events.at(-1).after.summary, draft.summary);
+  assert.equal(stageMonthCloseDraft(storage, restored, now), null);
+  assert.deepEqual(listDrafts(storage, restored, options), []);
 });

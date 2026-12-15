@@ -1,6 +1,6 @@
 import { appendActivity, validEvidence } from "./activity-model.mjs";
 import { applyApprovedAgentProposal, reviewAgentProposal, validateAndNormalizeAgentProposal } from "./agent-proposal-model.mjs";
-import { draftMonthClose } from "./check-in-model.mjs";
+import { draftMonthClose, monthCloseId } from "./check-in-model.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import { activeBudget, updateLibraryProject } from "./library-model.mjs";
 import { totals, validateBudget } from "./model.mjs";
@@ -30,7 +30,8 @@ function read(storage, projectId) {
   return value;
 }
 
-const appliedIds = project => new Set(project.events.filter(event => event.after?.action === "approved-draft").map(event => event.after.draftId));
+const appliedIds = project => new Set(project.events.filter(event => event.after?.action === "approved-draft")
+  .map(({ after }) => after.summary && typeof after.period === "string" ? monthCloseId(project.id, after.period) : after.draftId));
 
 export function listDrafts(storage, library, options) {
   const project = projectOf(library);

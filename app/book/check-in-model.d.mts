@@ -19,6 +19,7 @@ export type MonthCloseDraft = {
 export type QuietHours = { start: string; end: string };
 export type CheckInState = { heldIds: string[]; deliveredIds: string[] };
 export function checkInAlerts(budget: Budget, now: Date): (BillAlert | CategoryAlert)[];
+export function monthCloseId(projectId: string, period: string): string;
 export function draftMonthClose(budget: Budget, now: Date): MonthCloseDraft | null;
 export function monthCloseAlert(draft: MonthCloseDraft): MonthCloseAlert;
 export function quietHoursEnd(now: Date, quietHours: QuietHours | null): Date | null;
