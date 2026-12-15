@@ -123,4 +123,4 @@
 .board-grid .board-card-budget .bg-large .bg-row,.board-grid .board-card-budget .bg-medium .bg-row{flex:1 1 24px;min-height:24px}
 .board-grid .board-card-budget .bg-medium .bg-row{flex-wrap:nowrap}
 .board-grid .board-card-budget .bg-medium .bg-row-name{flex:1 1 auto}
-@container (max-width:300px){.board-grid .board-card-budget .bg-medium .bg-lead{flex-basis:40%}.board-grid .board-card-budget .bg-medium .bg-row{gap:0 6px}.board-grid .board-card-budget .bg-medium .bg-swatch{display:none}}
+@container (max-width:300px){.board-grid .board-card-budget .bg-medium .bg-lead{flex-basis:40%;--fit:calc(40cqw - 13px)}.board-grid .board-card-budget .bg-medium .bg-rows{--fit:calc(60cqw - 36px)}.board-grid .board-card-budget .bg-medium .bg-row{gap:0 6px}.board-grid .board-card-budget .bg-medium .bg-swatch{display:none}}
