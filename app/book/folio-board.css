@@ -104,6 +104,7 @@
 .folio-grid{position:relative;display:grid;gap:16px;align-items:start;isolation:isolate;min-width:0}
 .folio-grid-node{position:relative;padding:16px;border:1px solid var(--folio-line);border-radius:20px;background:var(--folio-paper);min-width:0;overflow:visible}
 .folio-grid-node.held{z-index:10;transition:none;outline:2px solid var(--focus);outline-offset:3px}
+.folio-grid-node.resizing{z-index:10;outline:2px solid var(--focus);outline-offset:3px}
 .folio-grid-open{appearance:none;border:0;background:transparent;border-radius:8px;width:100%;text-align:left;padding:0;display:flex;flex-direction:column;gap:8px;min-height:44px;color:inherit}
 .folio-grid-open h2{font-size:16px;line-height:1.4;overflow-wrap:anywhere}
 .folio-grid-previews{display:grid;margin-top:12px;gap:8px}

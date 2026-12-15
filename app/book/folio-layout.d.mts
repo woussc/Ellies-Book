@@ -1,7 +1,7 @@
 export type FolioRect={id:string;x:number;y:number;w:number;h:number;heightEdited?:boolean};
 export function savedFolioRects(layouts:Record<string,FolioRect[]>|undefined,profile:string,owner?:string):FolioRect[]|undefined;
 export function folioNameOnly(rect:FolioRect,currencyMinSpan:number):boolean;
-export function folioMinimumRows(contentPixels:number,row:number,narrowSummary?:boolean):number;
+export function folioMinimumRows(contentPixels:number,row:number):number;
 export function folioRowLimit(rects:FolioRect[],phone:boolean):number;
 export type FolioMeasures={minH:Record<string,number>;minW:Record<string,number>;folded:Set<string>};
 export type FolioDelta=Partial<Pick<FolioRect,'x'|'y'|'w'|'h'>>;
@@ -9,6 +9,7 @@ export type FolioEdge='move'|'n'|'e'|'s'|'w'|'nw'|'ne'|'sw'|'se';
 export function pushFolioRects(rects:FolioRect[],target:FolioRect,columns:number,maxRows:number):FolioRect[]|null;
 export function flowFolioRects(rects:FolioRect[],target:FolioRect,columns:number,maxRows:number):FolioRect[]|null;
 export function cascadeFolioRects(rects:FolioRect[],target:FolioRect,columns:number,maxRows:number):FolioRect[]|null;
+export function placeFolioRects(authored:FolioRect[],shown:FolioRect[],target:FolioRect,columns:number,maxRows:number,ownRows?:number):FolioRect[]|null;
 export function mergeFolioPlacement(authored:FolioRect[],before:FolioRect[],after:FolioRect[],editedId?:string):FolioRect[];
 export function restoreFolioRects(rects:FolioRect[],wanted:Set<string>,previouslyHidden:Set<string>,columns:number,maxRows:number):FolioRect[]|null;
 export function folioDragTarget(rect:FolioRect,edge:FolioEdge,dx:number,dy:number,grid:{pitch:number;rows:number[];rowPitch:number;columns:number;maxRows:number;minW?:number;minH?:number}):FolioRect;
@@ -18,7 +19,7 @@ export function hydrateFolioRects(saved:FolioRect[]|undefined,defaults:FolioRect
 export function fitFolioRects(authored:FolioRect[],measures:FolioMeasures,columns:number,unsaved?:Set<string>):FolioRect[];
 export function editorFolioRects(content:FolioRect[],selected:string,chromeRows:number):FolioRect[];
 export function commitFolioEdit(authored:FolioRect[],measures:FolioMeasures,columns:number,id:string,delta:FolioDelta,unsaved?:Set<string>):FolioRect[];
-export function folioTracks(rects:FolioRect[],body:Record<string,number>,base:number):number[];
-export function folioCardHeight(contentPixels:number,requestedRows:number,minimumRows:number,row:number,heightEdited?:boolean):number;
+export function folioTracks(rects:FolioRect[],base:number,minimumRows?:number):number[];
+export function folioCardHeight(rows:number,row:number):number;
 export function folioBudgetColumns(cardWidth:number,moneyLength:number,phone:boolean,currencyWidth?:number):1|2;
 export function folioBudgetMinSpan(width:number,currencyWidth:number,phone:boolean):number;

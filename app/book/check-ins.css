@@ -39,6 +39,8 @@
 .check-ins-card header+footer{margin-top:12px}
 .check-in-board-layout{display:grid;gap:16px;align-items:start}
 .check-in-board-layout>*{min-width:0}
+/* The editor keeps the Board's real width, so a layout never shifts on Finish. */
+.check-in-board-layout.layout-editing>.check-ins-card{pointer-events:none;opacity:.5}
 @media(min-width:1100px){
   .folio-board:has(> .check-in-board-layout){max-width:1168px;margin-inline:auto}
   .folio-board .folio-project-heading:has(.board-capture-actions):has(+ .check-in-board-layout){margin-bottom:24px}

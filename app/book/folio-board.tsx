@@ -21,6 +21,8 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   const [page,setPage]=useState<Record<string,number>>({});
   const [ghost,setGhost]=useState<{x:number;y:number;text:string}|null>(null);
   const gesture=useRef<{x:number;y:number;owner:string;section:string;cancelled?:boolean;moved?:boolean}|null>(null),ignoreClick=useRef(false);
+  const boardLayout=useRef<HTMLDivElement>(null);
+  useEffect(()=>{boardLayout.current?.querySelector(':scope>.check-ins-card')?.toggleAttribute('inert',editingLayout);},[editingLayout,checkIns]);
   const root=useRef<HTMLDivElement>(null),focusTarget=useRef<string|null>(null),returnToPlanned=useRef(false);
   const view=folioView(budget),categories=folioCategories(budget),t=totals(budget);
   const custom = plan === 'Pro' ? budget.customization : undefined;
@@ -142,8 +144,8 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
         {captureActions}
       </header>
       {editingLayout&&<button className="outline-button signal-edit" aria-pressed="true" onClick={()=>setEditingLayout(false)}><Glyph kind="arrange"/>Finish editing layout</button>}
-      <div className={checkIns && !editingLayout ? "check-in-board-layout" : undefined}>
-        {!editingLayout && checkIns}
+      <div ref={boardLayout} className={checkIns ? `check-in-board-layout${editingLayout?' layout-editing':''}` : undefined}>
+        {checkIns}
         <div className="check-in-canvas"><FolioCanvas editing={editingLayout} budget={budget} customization={custom} setBudget={setBudget} onOpen={open} onPlanned={openPlanned} onEntries={onEntries} onQuickAdd={onSpend} onEntry={id=>onDetail("entry:"+id)} incomeSummary={incomeSummary} recordFor={recordFor} onPayPart={onPayPart}/></div>
       </div>
       {!categories.length&&<button className="outline-button" onClick={onPlan}>Add category allocations</button>}
