@@ -591,7 +591,10 @@ for(const engine of engines){
    await p.locator('.remove-entry').evaluate(el=>el.scrollIntoView({block:'center'}));await snap('entries-action-clearance',md,w,{shot:shots});
    await click('Remove entry');await snap('entries-remove-confirm',md,w,{shot:shots});await click('Keep entry');
    await click('Cancel');
-   await p.getByRole('button',{name:/^Next period/}).click();await snap('period-date-confirm',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+   await nav('Plan');
+   await p.locator('.page-heading').getByLabel('Viewing period',{exact:true}).selectOption('2026-12');
+   await snap('period-date-confirm',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+   await nav('Entries');
    await p.locator('.entry-filters').getByRole('button',{name:'Committed',exact:true}).click();await snap('entries-filter',md,w,{shot:shots});
    await nav('Books');await snap('books',md,w,{shot:shots});
    await p.locator('.library-book').getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});
