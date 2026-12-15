@@ -42,6 +42,7 @@ export interface NativeWidgetBlock {
 export interface NativeBudgetSnapshot {
   bookId: string;
   bookName: string;
+  widgetBookName?: string;
   period: string;
   periodId: string;
   periodDates?: { startDate?: string; endDate?: string };
@@ -63,5 +64,5 @@ export interface NativeBudgetSnapshot {
   blocks: NativeWidgetBlock[];
 }
 export function nativeWidgetBlocks(budget: Budget): NativeWidgetBlock[];
-export function nativeBudgetSnapshot(budget: Budget, now?: number, toCheckCount?: number | null): NativeBudgetSnapshot;
+export function nativeBudgetSnapshot(budget: Budget, now?: number, toCheckCount?: number | null, widgetBookName?: string): NativeBudgetSnapshot;
 export function nativeRoomLeft(snapshot: NativeBudgetSnapshot, category: string): (NativeBudgetSnapshot["categories"][number] & Pick<NativeBudgetSnapshot, "bookName" | "period" | "currency">) | null;

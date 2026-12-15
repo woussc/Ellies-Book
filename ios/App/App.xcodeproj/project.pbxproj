@@ -21,6 +21,9 @@
         F1000000000000000000000B /* FenuWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* FenuWidgetShared.swift */; };
         F1000000000000000000000C /* FenuWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10000000000000000000007 /* FenuWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
         F1000000000000000000001A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000019 /* PrivacyInfo.xcprivacy */; };
+		F1000000000000000000001B /* Widget Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000001E /* Widget Assets.xcassets */; };
+		F1000000000000000000001C /* manrope-variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000001F /* manrope-variable.ttf */; };
+		F1000000000000000000001D /* plex-mono-500.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000020 /* plex-mono-500.ttf */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -49,6 +52,9 @@
         F10000000000000000000006 /* FenuNativePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuNativePlugin.swift; sourceTree = "<group>"; };
         F10000000000000000000007 /* FenuWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FenuWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
         F10000000000000000000019 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F1000000000000000000001E /* Widget Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F1000000000000000000001F /* manrope-variable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "manrope-variable.ttf"; path = "../../public/fonts/manrope-variable.ttf"; sourceTree = SOURCE_ROOT; };
+		F10000000000000000000020 /* plex-mono-500.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "plex-mono-500.ttf"; path = "../../public/fonts/plex-mono-500.ttf"; sourceTree = SOURCE_ROOT; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -119,6 +125,9 @@
 				F10000000000000000000003 /* FenuWidgets-Info.plist */,
 				F10000000000000000000004 /* FenuWidgets.entitlements */,
 				F10000000000000000000019 /* PrivacyInfo.xcprivacy */,
+				F1000000000000000000001E /* Widget Assets.xcassets */,
+				F1000000000000000000001F /* manrope-variable.ttf */,
+				F10000000000000000000020 /* plex-mono-500.ttf */,
 			);
 			path = FenuWidgets;
 			sourceTree = "<group>";
@@ -271,6 +280,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				F1000000000000000000001A /* PrivacyInfo.xcprivacy in Resources */,
+				F1000000000000000000001B /* Widget Assets.xcassets in Resources */,
+				F1000000000000000000001C /* manrope-variable.ttf in Resources */,
+				F1000000000000000000001D /* plex-mono-500.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

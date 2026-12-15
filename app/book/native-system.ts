@@ -33,7 +33,7 @@ export function setNativeStatusEnabled(enabled: boolean) {
   }
 }
 
-export async function syncNativeBudgetStatus(budget: Budget, includeStatus = nativeStatusEnabled()) {
+export async function syncNativeBudgetStatus(budget: Budget, includeStatus = nativeStatusEnabled(), widgetBookName?: string) {
   if (!nativeSystemAvailable()) return false;
   let count: number | null = null;
   try {
@@ -41,7 +41,7 @@ export async function syncNativeBudgetStatus(budget: Budget, includeStatus = nat
   } catch {
     // An unreadable queue is not an empty queue.
   }
-  const snapshot = nativeBudgetSnapshot(budget, Date.now(), count);
+  const snapshot = nativeBudgetSnapshot(budget, Date.now(), count, widgetBookName);
   const json = JSON.stringify(snapshot);
   await FenuNative.syncSnapshot({ json });
   let badgeGranted: boolean | undefined;

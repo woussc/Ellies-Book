@@ -169,6 +169,20 @@ test("Room left donates both general and snapshot-backed category phrases", () =
   assert.match(intents, /struct FenuShortcutCategoryQuery: EntityStringQuery[\s\S]*?FenuWidgetSnapshot\.stored\(\)/);
 });
 
+test("Stage 2 widgets bundle the Fenu fonts and mark and support all four approved sizes", () => {
+  const project = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
+  const plist = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/Info.plist"), "utf8");
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  const resources = project.split("F1000000000000000000000F /* Resources */ = {")[1].split("runOnlyForDeploymentPostprocessing")[0];
+  assert.match(plist, /<key>UIAppFonts<\/key>\s*<array>\s*<string>manrope-variable\.ttf<\/string>\s*<string>plex-mono-500\.ttf<\/string>/);
+  for (const filename of ["manrope-variable.ttf", "plex-mono-500.ttf", "Widget Assets.xcassets"]) {
+    assert.ok(resources.includes(`${filename} in Resources`));
+  }
+  assert.match(widgets, /Image\("FenuWidgetMark"\)/);
+  assert.match(widgets, /\.supportedFamilies\(\[\.systemSmall, \.systemMedium\]\)/);
+  assert.match(widgets, /\.supportedFamilies\(\[\.accessoryRectangular, \.accessoryCircular\]\)/);
+});
+
 test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
   const css = fs.readFileSync(path.join(ROOT, "app/book/apple-system.css"), "utf8");
   assert.match(css, /horizontal-viewport-segments:\s*2/, "dual-screen devices must receive an explicit two-pane layout hook");

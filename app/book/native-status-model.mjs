@@ -104,7 +104,7 @@ export function nativeWidgetBlocks(budget) {
   return [...blocks, overviewBlock(budget)];
 }
 
-export function nativeBudgetSnapshot(budget, now = Date.now(), toCheckCount = null) {
+export function nativeBudgetSnapshot(budget, now = Date.now(), toCheckCount = null, widgetBookName) {
   const total = totals(budget);
   const income = incomeTotals(budget);
   const balance = balanceProfile(budget);
@@ -113,6 +113,7 @@ export function nativeBudgetSnapshot(budget, now = Date.now(), toCheckCount = nu
   return {
     bookId: budget.id || "",
     bookName: budget.name || "Fenu budget",
+    widgetBookName,
     period: budget.period || "Current period",
     periodId: periodId(budget),
     periodDates,

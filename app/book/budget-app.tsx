@@ -247,6 +247,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   clearNativeCapture: () => void;
 }) {
   const { budget, library, libraryAction, restoreBooks, setBudget: saveBudget, removeExample, status, error, legacy, recovery } = book;
+  const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   function setBudget(next: SetStateAction<Budget>) {
     return saveBudget(next, budget.id,periodId(budget));
   }
@@ -262,8 +263,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const captureNativeDraft = book.captureNativeDraft;
   useEffect(() => {
     if (status !== "saved") return;
-    void syncNativeBudgetStatus(budget).catch(() => {});
-  }, [budget, status, draftRevision]);
+    void syncNativeBudgetStatus(budget, undefined, bookName).catch(() => {});
+  }, [budget, status, draftRevision, bookName]);
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || status !== "saved" || !budget.created) return;
     let disposed = false;
@@ -370,7 +371,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const quietPayees=useRef(new Set<string>());
   const suggestion=!categoryManual&&!editingId?suggestCategory(budget,draft.payee):null;
   const draftCategory=suggestion?.categoryId||draft.categoryId||budget.categories[0]?.id||'';
-  const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   const [entryFilter, setEntryFilter] = useState("all");
   const [selectedEntryDate, setSelectedEntryDate] = useState<string | null>(null);
   const [confirmRemoval, setConfirmRemoval] = useState(false);

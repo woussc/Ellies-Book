@@ -71,6 +71,13 @@ test("native budget snapshot mirrors exact totals without mutating the book", ()
   assert.deepEqual(overview.ring, { amount: expected.left, basis: budget.total });
 });
 
+test("widget book labels do not change the snapshot project name used by intents", () => {
+  const budget = exampleBudget();
+  const snapshot = nativeBudgetSnapshot(budget, 0, null, "Household");
+  assert.equal(snapshot.widgetBookName, "Household");
+  assert.equal(snapshot.bookName, budget.name);
+});
+
 test("native widget blocks mirror pulled board cards with exact entries and display context", () => {
   const budget = changeFolio(exampleBudget(), { type: "lift", owner: "budget", section: "paid" });
   const before = structuredClone(budget);

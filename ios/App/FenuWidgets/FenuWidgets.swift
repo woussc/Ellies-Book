@@ -1,5 +1,6 @@
 import ActivityKit
 import AppIntents
+import CoreText
 import SwiftUI
 import WidgetKit
 
@@ -612,18 +613,58 @@ struct FenuHomeWidget: Widget {
 private let fenuCaptureURL = URL(string: "fenu://capture")!
 private let fenuToCheckURL = URL(string: "fenu://to-check")!
 
+private enum FenuStageTwoStyle {
+    static let cream = Color(hex: "#FDFCF7")!
+    static let ink = Color(hex: "#26362D")!
+    static let muted = Color(hex: "#53645B")!
+    static let line = Color(hex: "#D6DDD3")!
+    static let orange = Color(hex: "#F77930")!
+
+    private static let registerFonts: Void = {
+        for name in ["manrope-variable", "plex-mono-500"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
+    }()
+
+    static func label(_ size: CGFloat) -> Font {
+        _ = registerFonts
+        return .custom("Manrope-Regular", size: size).weight(.bold)
+    }
+
+    static func money(_ size: CGFloat) -> Font {
+        _ = registerFonts
+        return .custom("IBMPlexMono-Medium", size: size)
+    }
+
+    static func header(for snapshot: FenuWidgetSnapshot?, medium: Bool) -> String {
+        guard let snapshot else { return "Fenu" }
+        let book = snapshot.widgetBookName ?? snapshot.bookName
+        guard medium else { return book }
+        let period = snapshot.period
+        let month = if let match = period.range(of: #"^\d{4}-(0[1-9]|1[0-2])$"#, options: .regularExpression),
+                       let index = Int(period[match].suffix(2)) {
+            DateFormatter().monthSymbols[index - 1] + " budget"
+        } else {
+            period
+        }
+        return "\(book) · \(month)"
+    }
+}
+
 @available(iOSApplicationExtension 16.0, *)
 private struct FenuStageTwoStatus: View {
     let snapshot: FenuWidgetSnapshot?
     var compact = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 1 : 3) {
+        VStack(alignment: .leading, spacing: compact ? 1 : 2) {
             Text(snapshot.map { $0.budgetSet && $0.remaining < 0 } == true ? "Over by" : "Room left")
-                .font(.caption.weight(.semibold))
+                .font(FenuStageTwoStyle.label(compact ? 12 : 13))
+                .foregroundStyle(compact ? Color.primary : FenuStageTwoStyle.muted)
             Text(snapshot.map { $0.budgetSet ? $0.money(abs($0.remaining)) : "Not set" } ?? "—")
-                .font(compact ? .subheadline.monospacedDigit() : .title3.monospacedDigit())
-                .fontWeight(.semibold)
+                .font(FenuStageTwoStyle.money(compact ? 17 : 22))
                 .minimumScaleFactor(0.65)
                 .lineLimit(1)
         }
@@ -648,54 +689,76 @@ struct FenuStageTwoWidget: Widget {
 private struct FenuStageTwoHomeView: View {
     @Environment(\.widgetFamily) private var family
     let snapshot: FenuWidgetSnapshot?
+    private var medium: Bool { family == .systemMedium }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(snapshot?.bookName ?? "Fenu", systemImage: "chart.pie")
-                .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                .lineLimit(1)
-            if family == .systemMedium {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image("FenuWidgetMark").resizable().scaledToFit()
+                    .frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
+                Text(FenuStageTwoStyle.header(for: snapshot, medium: medium))
+                    .font(FenuStageTwoStyle.label(12))
+                    .foregroundStyle(FenuStageTwoStyle.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if medium {
                 HStack(spacing: 12) {
                     FenuStageTwoStatus(snapshot: snapshot)
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Rectangle().fill(FenuStageTwoStyle.line).frame(width: 1)
+                        .accessibilityHidden(true)
                     Link(destination: fenuToCheckURL) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Label("To check", systemImage: "chevron.forward")
-                                .font(.caption.weight(.semibold))
-                            Text(snapshot?.toCheckCount.map { String($0) } ?? "—")
-                                .font(.title3.monospacedDigit())
-                                .privacySensitive()
+                        HStack(spacing: 4) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("To check").font(FenuStageTwoStyle.label(13))
+                                    .foregroundStyle(FenuStageTwoStyle.muted)
+                                Text(snapshot?.toCheckCount.map { String($0) } ?? "—")
+                                    .font(FenuStageTwoStyle.money(20))
+                                    .privacySensitive()
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.forward").font(.system(size: 10, weight: .semibold))
+                                .accessibilityHidden(true)
                         }
-                        .frame(minHeight: 44, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
                 Link(destination: fenuCaptureURL) { captureLabel }
             } else {
                 FenuStageTwoStatus(snapshot: snapshot)
+                Spacer(minLength: 4)
                 captureLabel
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .foregroundStyle(FenuStageTwoStyle.ink)
         .modifier(FenuHomeCapturePadding())
-        .fenuWidgetBackground()
-        .widgetURL(family == .systemSmall ? fenuCaptureURL : nil)
+        .widgetURL(medium ? nil : fenuCaptureURL)
     }
 
     private var captureLabel: some View {
         Label("Capture", systemImage: "plus")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color(red: 0.17, green: 0.09, blue: 0.05))
-            .padding(.horizontal, 12)
+            .font(FenuStageTwoStyle.label(15))
+            .padding(.horizontal, 16)
+            .frame(maxWidth: medium ? nil : .infinity)
             .frame(minHeight: 44)
-            .background(Color(red: 0.957, green: 0.475, blue: 0.196), in: RoundedRectangle(cornerRadius: 12))
+            .background(FenuStageTwoStyle.orange, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
 @available(iOSApplicationExtension 16.0, *)
 private struct FenuHomeCapturePadding: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOSApplicationExtension 17.0, *) { content }
-        else { content.padding(12) }
+        if #available(iOSApplicationExtension 17.0, *) {
+            content.containerBackground(FenuStageTwoStyle.cream, for: .widget)
+        } else {
+            content.padding(16).background(FenuStageTwoStyle.cream)
+        }
     }
 }
 
@@ -721,17 +784,23 @@ private struct FenuLockCaptureView: View {
             if family == .accessoryCircular {
                 ZStack {
                     AccessoryWidgetBackground()
-                    Image(systemName: "plus").font(.title2)
+                    Circle().strokeBorder(.primary.opacity(0.38), lineWidth: 1)
+                    Image(systemName: "plus").font(.system(size: 22, weight: .regular))
                 }
                 .accessibilityLabel("Capture")
             } else {
-                VStack(alignment: .leading, spacing: 1) {
-                    FenuStageTwoStatus(snapshot: snapshot, compact: true)
-                    if let count = snapshot?.toCheckCount {
-                        Text("\(count) to check").font(.caption2).privacySensitive()
+                ZStack(alignment: .leading) {
+                    let frame = RoundedRectangle(cornerRadius: 12)
+                    frame.fill(.primary.opacity(0.10))
+                    frame.strokeBorder(.primary.opacity(0.38), lineWidth: 1)
+                    VStack(alignment: .leading, spacing: 1) {
+                        FenuStageTwoStatus(snapshot: snapshot, compact: true)
+                        if let count = snapshot?.toCheckCount {
+                            Text("\(count) to check").font(FenuStageTwoStyle.label(12)).privacySensitive()
+                        }
                     }
+                    .padding(.horizontal, 9)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .fenuWidgetBackground()
