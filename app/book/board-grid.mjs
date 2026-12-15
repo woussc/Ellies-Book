@@ -66,16 +66,18 @@ export function boardHoles(layout, columns) {
 
 // Default sizes are picked together so the cards tile a solid block on this
 // screen: the fewest empty slots first, then the sizes nearest each card's
-// content. Cards the user has sized are fixed and never changed here.
+// content. Cards the user has sized are fixed and never changed here. The
+// search is bounded so a first render stays fast on any Board: the last six
+// open cards, widened to eight only if a slot is still empty.
 const tiled = new Map();
 function defaultSizes(budget, order, fixed, columns, hidden) {
   const shown = order.filter(id => !hidden.includes(id));
   const choices = order.map(id => fixed[id] ? [fixed[id]] : defaultChoices(budget, id));
   const key = JSON.stringify([columns, order, choices, hidden]);
   if (tiled.has(key)) return tiled.get(key);
-  const open = order.map((id, i) => i).filter(i => choices[i].length > 1 && shown.includes(order[i])).slice(-9);
+  const flexible = order.map((id, i) => i).filter(i => choices[i].length > 1 && shown.includes(order[i]));
   const pick = choices.map(() => 0);
-  let best = null, bestCost = Infinity;
+  let best = null, bestCost = Infinity, open = [];
   const search = depth => {
     if (depth === open.length) {
       const sizes = Object.fromEntries(order.map((id, i) => [id, choices[i][pick[i]]]));
@@ -86,7 +88,11 @@ function defaultSizes(budget, order, fixed, columns, hidden) {
     for (let n = 0; n < choices[open[depth]].length; n++) { pick[open[depth]] = n; search(depth + 1); }
     pick[open[depth]] = 0;
   };
-  search(0);
+  for (const reach of [6, 8]) {
+    open = flexible.slice(-reach);
+    search(0);
+    if (bestCost < 100 || flexible.length <= reach) break;
+  }
   if (tiled.size > 50) tiled.clear();
   tiled.set(key, best);
   return best;
@@ -169,6 +175,8 @@ export function stepBoardSize(id, size, direction = 1) {
 
 // View state only. Money, entries and allocations are never touched here.
 export function saveBoardGrid(budget, grid) {
-  const board = boardLayout(budget), folio = folioView(budget);
-  return { ...budget, board: { ...board, folio: { ...folio, grid: { order: [...grid.order], sizes: { ...grid.sizes } } } } };
+  const board = boardLayout(budget), folio = { ...folioView(budget) };
+  if (grid) folio.grid = { order: [...grid.order], sizes: { ...grid.sizes } };
+  else delete folio.grid;
+  return { ...budget, board: { ...board, folio } };
 }
