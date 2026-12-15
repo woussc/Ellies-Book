@@ -344,20 +344,21 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const [desktopMcpToken, setDesktopMcpToken] = useState("");
   const [desktopMcpMessage, setDesktopMcpMessage] = useState("");
   const stageDesktopMcp = useEffectEvent((input: DraftInput) => stageCapture(input, [], false));
+  const currentDesktopMcpProject = useEffectEvent(() => budget);
   const projectId = budget.id, projectPeriod = periodId(budget);
   useEffect(() => {
     if (!desktopMcpToken) return;
     const stop = new AbortController();
     const seen = new Set<string>();
-    const rejected = new Set<string>();
+    const rejected = { ids: new Set<string>() };
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
         await receiveDesktopMcpDrafts({
-          token: desktopMcpToken, projectId, period: projectPeriod, seen, rejected, stage: stageDesktopMcp,
+          token: desktopMcpToken, projectId, period: projectPeriod, projectRevision: currentDesktopMcpProject(), seen, rejected, stage: stageDesktopMcp,
           signal: AbortSignal.any([stop.signal, AbortSignal.timeout(4000)]),
         });
-        if (!stop.signal.aborted) setDesktopMcpMessage(rejected.size
+        if (!stop.signal.aborted) setDesktopMcpMessage(rejected.ids.size
           ? "Claude Desktop connected. An invalid proposal was skipped. Valid proposals go to To check."
           : "Claude Desktop connected. Proposals go to To check.");
       } catch (error) {

@@ -178,7 +178,7 @@ async function runMcp() {
     assert.equal((await fetch(inbox, { headers: { Origin: origin } })).status, 403);
     assert.equal((await fetch(inbox, { headers: { Origin: "http://localhost:3001", Authorization: `Bearer ${token}` } })).status, 403);
     const options = {
-      token, projectId: budget.id, period: periodId(budget), seen: new Set(), rejected: new Set(),
+      token, projectId: budget.id, period: periodId(budget), projectRevision: budget, seen: new Set(), rejected: { ids: new Set() },
       fetcher: (url, init) => fetch(url, { ...init, headers: { ...init.headers, Origin: origin } }),
       stage: async input => checkQueue(input.proposal, provider, model, counts),
     };
@@ -205,7 +205,7 @@ test("an older invalid Desktop proposal does not block later drafts", async () =
   const proposal = { createdAt, reviewState: "proposed", inputHash: "fixture", model: "fixed-task-model" };
   const attempted = [];
   const options = {
-    token: "fixture", projectId: budget.id, period: periodId(budget), seen: new Set(), rejected: new Set(),
+    token: "fixture", projectId: budget.id, period: periodId(budget), projectRevision: budget, seen: new Set(), rejected: { ids: new Set() },
     fetcher: async () => Response.json({
       projectId: budget.id, period: periodId(budget), proposals: [
         { ...proposal, id: "newer-valid", operations: [prompts[0].operation] },
@@ -218,11 +218,36 @@ test("an older invalid Desktop proposal does not block later drafts", async () =
     },
   };
   assert.equal(await receiveDesktopMcpDrafts(options), 1);
-  assert.deepEqual([...options.rejected], ["older-invalid"]);
+  assert.deepEqual([...options.rejected.ids], ["older-invalid"]);
   assert.equal(await receiveDesktopMcpDrafts(options), 0);
   assert.deepEqual(attempted, ["older-invalid", "newer-valid"]);
   assert.deepEqual(listDrafts(storage, library).map(draft => draft.proposal.id), ["newer-valid"]);
   assert.equal(serializeLibrary(library), baselineLibrary);
+});
+
+test("Desktop proposals rejected against an old budget are retried after a budget edit", async () => {
+  const storage = memoryStorage();
+  let liveLibrary = library;
+  const createdAt = new Date().toISOString();
+  const options = {
+    token: "fixture", projectId: budget.id, period: periodId(budget), projectRevision: budget, seen: new Set(), rejected: { ids: new Set() },
+    fetcher: async () => Response.json({
+      projectId: budget.id, period: periodId(budget), proposals: [
+        { id: "allocation", createdAt, reviewState: "proposed", inputHash: "fixture",
+          operations: [{ type: "assignAllocation", categoryId: "category-0", amount: 2600 }] },
+        { id: "already-staged", createdAt, reviewState: "proposed", inputHash: "fixture", operations: [prompts[0].operation] },
+      ],
+    }),
+    stage: async input => stageDraft(storage, liveLibrary, input),
+  };
+  assert.equal(await receiveDesktopMcpDrafts(options), 1);
+  assert.deepEqual([...options.rejected.ids], ["allocation"]);
+  liveLibrary = changeLibrary(library, { type: "update", project: { ...activeBudget(library), total: 5100 } });
+  const before = serializeLibrary(liveLibrary);
+  assert.equal(await receiveDesktopMcpDrafts({ ...options, projectRevision: activeBudget(liveLibrary) }), 1);
+  assert.equal(options.rejected.ids.size, 0);
+  assert.deepEqual(listDrafts(storage, liveLibrary).map(draft => draft.proposal.id), ["already-staged", "allocation"]);
+  assert.equal(serializeLibrary(liveLibrary), before);
 });
 
 async function scoreReceipts(name, scan) {
