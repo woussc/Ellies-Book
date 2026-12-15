@@ -19,7 +19,7 @@
 .income-summary dt,
 .income-status,
 .income-note-flag {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 750;
   color: var(--muted);
 }
@@ -52,7 +52,7 @@
 }
 .income-row-copy h3, .income-row-copy p { margin: 0; }
 .income-row-copy h3 { font-size: 14px; font-weight: 800; }
-.income-row-copy p { font-size: 12px; color: var(--muted); }
+.income-row-copy p { font-size: 13px; color: var(--muted); }
 .income-note-flag { margin-inline-start: 6px; }
 .income-row > .money { font-size: 14px; }
 .app-shell .income-row-action {

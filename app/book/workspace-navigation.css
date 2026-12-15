@@ -35,7 +35,7 @@
 .workspace-content .expense-top > strong:last-child { font-family: PlexMono, monospace; }
 .workspace-content .page-heading { margin-bottom: 14px; gap: 8px; }
 .workspace-content .page-heading h1 { font-size: 36px; }
-.workspace-content .page-heading .workspace-eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 750; }
+.workspace-content .page-heading .workspace-eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 750; }
 .app-shell .workspace-content .page-heading > .primary { flex-shrink: 0; min-height: var(--tap-min); border-radius: 12px; }
 .workspace-segments[aria-label="Entry type"] { width: max-content; margin-bottom: 14px; }
 .workspace-segments button { min-width: 88px; }
@@ -134,8 +134,8 @@
 .app-shell .project-switcher .project-switch-item[aria-current],
 .app-shell .project-switcher .project-switch-item:hover { background: var(--soft); }
 .project-switch-item strong { overflow-wrap: anywhere; }
-.project-switch-item small { display: block; color: var(--muted); font-size: 12px; }
-.project-switch-item > span:last-child { flex: none; font-size: 12px; }
+.project-switch-item small { display: block; color: var(--muted); font-size: 13px; }
+.project-switch-item > span:last-child { flex: none; font-size: 13px; }
 .project-switch-current { color: #246b36; }
 .project-switch-footer { flex-wrap: wrap; margin-top: 14px; }
 .app-shell .project-switcher .primary { min-height: var(--tap-min); border-radius: 12px; }
@@ -155,9 +155,11 @@
 .plan-overview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--plan-gap);
   align-items: start;
+  --plan-gap: 14px;
 }
+.plan-column { display: grid; gap: var(--plan-gap); }
 .app-shell .plan-overview .paper { min-width: 0; padding: 15px 18px; border-radius: 18px; box-shadow: none; }
 .plan-overview .section-heading { gap: 8px; }
 .plan-overview .section-heading h2 { font-size: 17px; }
@@ -178,10 +180,10 @@
   text-align: start;
 }
 .plan-stream-row strong { overflow-wrap: anywhere; }
-.plan-stream-row small { display: block; color: var(--muted); font-size: 12px; text-transform: capitalize; }
-.plan-stream-row > span:last-child { flex-shrink: 0; color: var(--muted); font-size: 12px; }
+.plan-stream-row small { display: block; color: var(--muted); font-size: 13px; text-transform: capitalize; }
+.plan-stream-row > span:last-child { flex-shrink: 0; color: var(--muted); font-size: 13px; }
 .plan-info-row { padding-block: 8px; border-top: 1px solid var(--line); font-size: 13px; }
-.plan-info-row small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.plan-info-row small { display: block; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .plan-budget-values {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -232,13 +234,13 @@
     border-radius: 4px;
     background: var(--line);
   }
-  .plan-overview { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .plan-overview { grid-template-columns: minmax(0, 1fr); --plan-gap: 8px; }
   .app-shell .plan-overview .paper { padding: 7px 12px; }
   .plan-overview .section-heading h2 { font-size: 15px; }
   .app-shell .plan-overview .plan-stream-row { min-height: 45px; }
   .plan-budget-values { margin-block: 4px; }
   .plan-budget-values dd { font-size: clamp(13px, 4.7vw, 19px); }
-  .plan-allocations > div { padding-block: 5px; font-size: 12px; }
+  .plan-allocations > div { padding-block: 5px; }
   .folio-board .workspace-board-heading.folio-project-heading { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .folio-board .workspace-board-heading > div:first-child { display: block; min-width: 0; }
   .workspace-board-heading .project-switch-trigger { font-size: clamp(14px, 4vw, 20px); overflow-wrap: anywhere; }

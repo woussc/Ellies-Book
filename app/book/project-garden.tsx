@@ -48,7 +48,6 @@ export function BudgetStatus({budget}:{budget:Budget}) {
   </>;
 }
 type Props = {
-  periodControls: ReactNode;
   heading: ReactNode;
   editingLayout: boolean;
   onEditingLayout: (editing: boolean) => void;
@@ -59,13 +58,13 @@ type Props = {
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onCarryover:()=>void;
   onExpense:(entry:Expense)=>void; onPayPart:(entry:Expense)=>void; onConnect:()=>void; plan:import('./library-model.mjs').Plan;
 };
-export default function ProjectGarden({budget,library,book,onEntries,onIncome,setBudget,onPlan,onSettings,onSpend,onExpense,onPayPart,onConnect,plan,storageError,onCarryover,periodControls,heading,editingLayout,onEditingLayout,checkIns,drafts,onCheck}:Props) {
+export default function ProjectGarden({budget,library,book,onEntries,onIncome,setBudget,onPlan,onSettings,onSpend,onExpense,onPayPart,onConnect,plan,storageError,onCarryover,heading,editingLayout,onEditingLayout,checkIns,drafts,onCheck}:Props) {
   const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
   const view=gardenView(budget);
   const recordFor=(entry:Expense)=>entryProvenance(library,budget.id,entry.id);
   return <div className="project-garden">
     <BoardDrafts.Provider value={{drafts,open:onCheck}}>
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onConnect={onConnect} periodControls={periodControls} heading={heading} editingLayout={editingLayout} onEditingLayout={onEditingLayout} checkIns={checkIns} recordFor={recordFor} onPayPart={onPayPart} incomeSummary={<IncomeSummary budget={budget} book={book} owner={library.profile.name} onIncome={onIncome}/>} tools={<>
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onExpense={onExpense} onDetail={setDetail} onConnect={onConnect} heading={heading} editingLayout={editingLayout} onEditingLayout={onEditingLayout} checkIns={checkIns} recordFor={recordFor} onPayPart={onPayPart} incomeSummary={<IncomeSummary budget={budget} book={book} owner={library.profile.name} onIncome={onIncome}/>} tools={<>
       <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
     </>}/>
     </BoardDrafts.Provider>

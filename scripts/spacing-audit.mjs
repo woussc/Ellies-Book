@@ -602,8 +602,12 @@ for(const engine of engines){
    await p.locator('.remove-entry').evaluate(el=>el.scrollIntoView({block:'center'}));await snap('entries-action-clearance',md,w,{shot:shots});
    await click('Remove entry');await snap('entries-remove-confirm',md,w,{shot:shots});await click('Keep entry');
    await click('Cancel');
+   await nav('Board');
+   assert.equal(await p.getByLabel('Viewing period',{exact:true}).count(),0);
    await nav('Plan');
-   await p.locator('.page-heading').getByLabel('Viewing period',{exact:true}).selectOption('2026-12');
+   const periodPicker=p.locator('.page-heading').getByLabel('Viewing period',{exact:true});
+   const nextPeriod=periodPicker.getByRole('option',{name:/^Next period · December 2026/});
+   await periodPicker.selectOption(await nextPeriod.getAttribute('value'));
    await snap('period-date-confirm',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
    await nav('Entries');
    await p.locator('.entry-filters').getByRole('button',{name:'Committed',exact:true}).click();await snap('entries-filter',md,w,{shot:shots});

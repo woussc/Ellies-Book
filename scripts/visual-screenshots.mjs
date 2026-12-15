@@ -289,7 +289,7 @@ async function checkReportAndAudit(page) {
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.startDate));
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.endDate));
   assert.match(await page.locator(".report-entry-notes").innerText(),/November rent[\s\S]*Home repairs[\s\S]*Keep this edit/);
-  assert.equal(await page.getByLabel("Viewing period",{exact:true}).isVisible(),true);
+  assert.equal(await page.getByLabel("Viewing period",{exact:true}).count(),0,"Only Plan should have a period switcher");
   await page.emulateMedia({media:"print"});
   assert.equal(await page.locator(".report-entry-notes").isVisible(),true);
   assert.equal(await page.locator(".report-period").isVisible(),true);

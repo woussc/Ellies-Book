@@ -50,9 +50,9 @@ test('Workspace headings keep the saved period label for undated projects',()=>{
  assert.match(app,/const shortPeriodLabel = budget\.startDate[\s\S]*?: budget\.period/);
  assert.match(app,/period=\{periodLabel\} shortPeriod=\{shortPeriodLabel\}/);
  assert.match(app,/\$\{budget\.name\} · \$\{periodLabel\} · USD/);
- assert.match(app,/<PeriodSwitcher compact=\{page === "plan"\}/);
+ assert.match(app,/const periodControls = \(budget\.created&&page==="plan"&&<PeriodSwitcher/);
  assert.match(app,/"Plan",\s*budget\.name,\s*periodControls,/);
- assert.doesNotMatch(app,/\['home','spend','plan'/);
+ assert.doesNotMatch(read('app/book/folio-board.tsx'),/periodControls/);
 });
 
 test('Staging Quick Add capture releases its receipt before another capture can start',()=>{

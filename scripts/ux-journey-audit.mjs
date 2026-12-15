@@ -95,8 +95,10 @@ journeys.push(await runJourney(browser,'balance-profile-from-board',async({page,
  return {profile:'visible'};
 }));
 journeys.push(await runJourney(browser,'switch-period-open',async({page,click})=>{
- await click(page.getByRole('button',{name:/Next period/i}).first());
- await page.waitForTimeout(400);
+ await click(page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('button',{name:'Plan',exact:true}),{tab:true});
+ const picker=page.locator('.page-heading').getByLabel('Viewing period',{exact:true});
+ await picker.selectOption(await picker.getByRole('option',{name:/^Next period/}).getAttribute('value'));
+ await page.getByRole('dialog').getByRole('button',{name:'Open planned period',exact:true}).waitFor();
 }));
 async function ledgerCount(page) {
  return activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem('ellies-book:library:v1.md')))).expenses.length;
