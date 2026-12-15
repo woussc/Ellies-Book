@@ -19,4 +19,4 @@ export function boardRows(layout:BoardItem[]):number;
 export function moveBoardCard(order:string[],sizes:Record<string,BoardSize>,columns:number,id:string,x:number,y:number):string[];
 export function nearestBoardSize(id:string,w:number,h:number,columns:number):BoardSize;
 export function stepBoardSize(id:string,size:BoardSize,direction?:number):BoardSize;
-export function saveBoardGrid(budget:Budget,grid:BoardGrid):Budget;
+export function saveBoardGrid(budget:Budget,grid:BoardGrid|null|undefined):Budget;

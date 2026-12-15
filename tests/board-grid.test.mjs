@@ -70,6 +70,14 @@ test("sizes the user chose are kept when the rest of the board tiles", () => {
   for (const columns of [4, 8, 12]) assert.deepEqual(boardGridState(saved, columns).sizes, { ...first.sizes, budget: "large" });
 });
 
+test("clearing the saved grid returns the Board to automatic sizes", () => {
+  const base = exampleBudget(), first = boardGridState(base, 4);
+  const edited = saveBoardGrid(base, { order: first.order, sizes: { ...first.sizes, budget: "large" } });
+  const undone = saveBoardGrid(edited, null);
+  assert.equal(undone.board.folio.grid, undefined);
+  for (const columns of [4, 8, 12]) assert.deepEqual(boardGridState(undone, columns), boardGridState(base, columns));
+});
+
 test("any move or resize repacks to fixed frames with no overlap, on every column count", () => {
   const next = random(7), budget = exampleBudget();
   let { order, sizes } = boardGridState(budget);

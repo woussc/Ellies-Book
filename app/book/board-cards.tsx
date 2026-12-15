@@ -23,7 +23,7 @@ const rowsFor=(size:BoardSize,unit:number)=>size==='large'?Math.max(2,Math.floor
 
 export default function BoardGrid({budget,customization,setBudget,editing,income,onOpen,onPlanned,onEntry,onEntries,onQuickAdd}:Props){
  const wrap=useRef<HTMLDivElement>(null),root=useRef<HTMLDivElement>(null),[width,setWidth]=useState(1040);
- const [preview,setPreview]=useState<Grid|null>(null),[held,setHeld]=useState<{id:string;mode:'move'|'size';dx:number;dy:number}|null>(null),[selected,setSelected]=useState('budget'),[notice,setNotice]=useState(''),[undo,setUndo]=useState<Grid[]>([]);
+ const [preview,setPreview]=useState<Grid|null>(null),[held,setHeld]=useState<{id:string;mode:'move'|'size';dx:number;dy:number}|null>(null),[selected,setSelected]=useState('budget'),[notice,setNotice]=useState(''),[undo,setUndo]=useState<(Grid|null)[]>([]);
  const cardsDialog=useRef<HTMLDialogElement>(null),[cardDraft,setCardDraft]=useState<string[]>([]);
  const active=useRef<Drag|null>(null),suppressClick=useRef(false);
  useLayoutEffect(()=>{const el=wrap.current;if(!el)return;const read=()=>setWidth(el.clientWidth);read();const observer=new ResizeObserver(read);observer.observe(el);return()=>observer.disconnect();},[]);
@@ -37,10 +37,11 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
  function commit(next:Grid,message:string){
   if(JSON.stringify(next)===JSON.stringify(saved))return;
   const ok=setBudget(b=>saveBoardGrid(b,next));
-  setUndo(history=>[...history.slice(-19),saved]);
+  // Undo restores what was stored, so undoing the first edit returns the Board to automatic sizes.
+  setUndo(history=>[...history.slice(-19),folioView(budget).grid??null]);
   setNotice(ok?`${message} Money is unchanged.`:'Layout is not saved. Download a backup before leaving.');
  }
- function undoLayout(){const last=undo.at(-1);if(!last)return;setBudget(b=>saveBoardGrid(b,last));setUndo(history=>history.slice(0,-1));setNotice('Layout change undone. Money is unchanged.');}
+ function undoLayout(){if(!undo.length)return;const last=undo.at(-1);setBudget(b=>saveBoardGrid(b,last));setUndo(history=>history.slice(0,-1));setNotice('Layout change undone. Money is unchanged.');}
  function resize(id:string,size:BoardSize){if(size!==saved.sizes[id])commit({...saved,sizes:{...saved.sizes,[id]:size}},`${cardName(id)} is now ${sizeName(size)}.`);}
  function saveCards(){
   const nextHidden=saved.order.filter(id=>id!=='budget'&&!cardDraft.includes(id));
