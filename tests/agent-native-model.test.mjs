@@ -6,7 +6,8 @@ import { makeActivity, validActivityEvent } from "../app/book/activity-model.mjs
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
 import { payPart, reviewPartPayment, undoPartPayment } from "../app/book/part-payment-model.mjs";
 import { entryProvenance } from "../app/book/provenance-model.mjs";
-import { stageDraft, listDrafts, discardDraft, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
+import { stageDraft, stageMonthCloseDraft, listDrafts, discardDraft, reviewDrafts, approveDrafts } from "../app/book/draft-queue-model.mjs";
+import { advanceCheckIns, checkInAlerts, draftMonthClose, monthCloseAlert, quietHoursEnd } from "../app/book/check-in-model.mjs";
 import { applyStatement, undoStatement } from "../app/book/statement-model.mjs";
 import { nextPeriodId, openPeriod, periodId, saveRepeatingEntry } from "../app/book/repeat-model.mjs";
 
@@ -296,4 +297,92 @@ test("provenance follows period context and identifies only a recorded approval 
   assert.equal(trail.entry.id, installment.id);
   assert.equal(trail.approval.actor, "Leo");
   assert.ok(trail.evidence.some(ref => ref.kind === "payment"));
+});
+
+test("check-in bills use local calendar days and only open, valid records", () => {
+  const base = activeBudget(fixture());
+  const expense = (id, date, status = "committed") => ({ ...bill, id, date, status });
+  const project = {
+    ...base,
+    expenses: [expense("due", "2026-12-31"), expense("later", "2027-01-01"), expense("past", "2026-12-27"),
+      expense("paid", "2026-12-31", "paid"), expense("impossible", "2026-12-43")],
+    periods: [{ period: "2027-01", expenses: [expense("planned", "2027-01-01", "planned")] }],
+  };
+  const early = checkInAlerts(project, new Date(2026, 11, 28, 23, 59)).filter(alert => alert.kind === "bill");
+  assert.deepEqual(early.map(alert => [alert.target.recordId, alert.daysUntilDue]), [["due", 3]]);
+  const late = checkInAlerts(project, new Date(2026, 11, 29)).filter(alert => alert.kind === "bill");
+  assert.equal(late[0].id, early[0].id);
+  assert.deepEqual(late.at(-1).target, { projectId: base.id, period: "2027-01", kind: "entry", recordId: "planned" });
+  assert.equal(late.at(-1).daysUntilDue, 3);
+});
+
+test("category check-ins use forecast and a precise 80% cutoff without division by zero", () => {
+  const project = activeBudget(fixture());
+  const categories = ["below", "exact", "over", "zero"].map(id => ({
+    id, name: id, amount: id === "zero" ? 0 : 100, owner: "", glCode: "",
+  }));
+  const entry = (categoryId, status, amount, id = categoryId) => ({
+    ...bill, id, categoryId, status, amount, history: status === "paid" ? ["planned", "committed", "paid"] : [status],
+  });
+  const expenses = [entry("below", "paid", 79.9), entry("exact", "paid", 50), entry("exact", "committed", 20, "open"),
+    entry("exact", "planned", 10, "plan"), entry("over", "committed", 101), entry("zero", "paid", 100)];
+  const now = new Date(2026, 11, 28);
+  assert.deepEqual(checkInAlerts({ ...project, categories, expenses }, now).map(alert => [alert.target.recordId, alert.forecast]),
+    [["exact", 80], ["over", 101]]);
+  assert.deepEqual(checkInAlerts({ ...project, categories: [], expenses: [] }, now), []);
+});
+
+test("quiet hours hold, release once at the local end and drop no-longer-relevant alerts", () => {
+  const project = { ...activeBudget(fixture()), expenses: [{ ...bill, date: "2026-12-31" }] };
+  const alert = checkInAlerts(project, new Date(2026, 11, 28, 22))[0];
+  const hours = { start: "22:00", end: "07:00" };
+  const before = new Date(2026, 11, 28, 21, 59);
+  const start = new Date(2026, 11, 28, 22);
+  const end = new Date(2026, 11, 29, 7);
+  assert.equal(quietHoursEnd(before, hours), null);
+  assert.deepEqual(quietHoursEnd(start, hours), end);
+  assert.deepEqual(quietHoursEnd(new Date(2026, 11, 29, 0), hours), end);
+  assert.equal(quietHoursEnd(end, hours), null);
+  assert.deepEqual(quietHoursEnd(new Date(2026, 11, 29, 12), { start: "10:00", end: "13:00" }), new Date(2026, 11, 29, 13));
+  const state = { heldIds: [], deliveredIds: [] };
+  const night = advanceCheckIns([alert, alert], state, start, hours);
+  assert.deepEqual(night, { state: { heldIds: [alert.id], deliveredIds: [] }, delivered: [], resumeAt: end.toISOString() });
+  assert.deepEqual(advanceCheckIns([], night.state, end, hours).state, state);
+  const morning = advanceCheckIns([alert], night.state, end, hours);
+  assert.deepEqual(morning.delivered, [{ ...alert, held: true, deliveredAt: end.toISOString() }]);
+  assert.deepEqual(advanceCheckIns([alert], morning.state, end, hours).delivered, []);
+  assert.deepEqual(state, { heldIds: [], deliveredIds: [] });
+});
+
+test("month close creates one queue batch and explicit approval saves only the summary", () => {
+  const library = fixture(), storage = store(), project = activeBudget(library);
+  const now = new Date(2026, 11, 31, 12);
+  const options = { includeMonthClose: true };
+  const before = serializeLibrary(library);
+  assert.equal(draftMonthClose(project, new Date(2026, 11, 30, 23, 59)), null);
+  assert.equal(draftMonthClose({ ...project, period: "Undated" }, now), null);
+  const empty = draftMonthClose({ ...project, budgetSet: false, expenses: [], categories: [] }, now);
+  assert.deepEqual(empty.summary, { startDate: "2026-12-01", endDate: "2026-12-31", approved: null,
+    paid: 0, committed: 0, roomLeft: null, flaggedCategories: [] });
+  const draft = draftMonthClose(project, now);
+  assert.deepEqual(draft.summary, { startDate: "2026-12-01", endDate: "2026-12-31", approved: 1000,
+    paid: 0, committed: 620, roomLeft: 380, flaggedCategories: [] });
+  assert.deepEqual(listDrafts(storage, library, options), []);
+  assert.equal(serializeLibrary(library), before);
+  assert.deepEqual(stageMonthCloseDraft(storage, library, now), draft);
+  assert.deepEqual(stageMonthCloseDraft(storage, library, new Date(2027, 0, 1)), draft);
+  assert.deepEqual(monthCloseAlert(draft).target, { projectId: project.id, period: project.period, kind: "draft", recordId: draft.id });
+  assert.deepEqual(listDrafts(storage, library, options), [draft]);
+  const review = reviewDrafts(library, storage, [draft.id], options);
+  assert.deepEqual(review.visible[0].changes.expenses, []);
+  assert.deepEqual(review.visible[0].changes.totals.before, review.visible[0].changes.totals.after);
+  assert.equal(serializeLibrary(library), before);
+  assert.throws(() => approveDrafts(library, storage, review, [draft.id], "", now), /confirm approval/);
+  const updated = approveDrafts(library, storage, review, [draft.id], "Maya", now);
+  assert.equal(serializeLibrary(library), before);
+  const saved = activeBudget(parseLibrary(serializeLibrary(updated)));
+  assert.deepEqual({ ...saved, events: project.events, activity: project.activity }, { ...project, activity: project.activity });
+  assert.deepEqual(saved.events.at(-1).after, { action: "approved-draft", draftId: draft.id, period: project.period, approvedBy: "Maya", summary: draft.summary });
+  assert.deepEqual(listDrafts(storage, updated, options), []);
+  assert.equal(stageMonthCloseDraft(storage, updated, now), null);
 });

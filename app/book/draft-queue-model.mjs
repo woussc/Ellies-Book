@@ -1,5 +1,6 @@
 import { appendActivity, validEvidence } from "./activity-model.mjs";
 import { applyApprovedAgentProposal, reviewAgentProposal, validateAndNormalizeAgentProposal } from "./agent-proposal-model.mjs";
+import { draftMonthClose } from "./check-in-model.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import { activeBudget, updateLibraryProject } from "./library-model.mjs";
 import { totals, validateBudget } from "./model.mjs";
@@ -31,19 +32,19 @@ function read(storage, projectId) {
 
 const appliedIds = project => new Set(project.events.filter(event => event.after?.action === "approved-draft").map(event => event.after.draftId));
 
-export function listDrafts(storage, library) {
+export function listDrafts(storage, library, options) {
   const project = projectOf(library);
-  return listProjectDrafts(storage, project).filter(draft => draft.period === periodId(project));
+  return listProjectDrafts(storage, project, options).filter(draft => draft.period === periodId(project));
 }
 
-export function listProjectDrafts(storage, project) {
+export function listProjectDrafts(storage, project, { includeMonthClose = false } = {}) {
   const applied = appliedIds(project);
-  return read(storage, project.id).filter(draft => !applied.has(draft.id));
+  return read(storage, project.id).filter(draft => !applied.has(draft.id) && (includeMonthClose || draft.kind !== "month-close"));
 }
 
 export function discardDraft(storage, library, draft) {
   const project = projectOf(library);
-  const current = listDrafts(storage, library).find(item => item.id === draft.id);
+  const current = listDrafts(storage, library, { includeMonthClose: true }).find(item => item.id === draft.id);
   if (!same(current, draft)) throw new Error("This draft changed. Reopen To check before discarding it.");
   storage.setItem(key(project.id), JSON.stringify(read(storage, project.id).filter(item => item.id !== draft.id)));
 }
@@ -85,6 +86,18 @@ export function stageDraft(storage, library, input) {
   } else {
     throw new Error("This capture source is not supported.");
   }
+  return addDraft(storage, project, draft);
+}
+
+export function stageMonthCloseDraft(storage, library, now) {
+  const project = projectOf(library);
+  const draft = draftMonthClose(project, now);
+  if (!draft || appliedIds(project).has(draft.id)) return null;
+  const existing = listDrafts(storage, library, { includeMonthClose: true }).find(item => item.id === draft.id);
+  return existing ? structuredClone(existing) : addDraft(storage, project, draft);
+}
+
+function addDraft(storage, project, draft) {
   if (!validEvidence(draft.evidence) || JSON.stringify(draft).length > 512_000)
     throw new Error("This draft is too large for the local review queue.");
   const applied = appliedIds(project);
@@ -114,6 +127,11 @@ function prepare(library, draft, actor) {
   const before = projectOf(library);
   if (!same(destination(before), { projectId: draft.projectId, period: draft.period }) || appliedIds(before).has(draft.id))
     throw new Error("The draft destination changed or the draft was already approved.");
+  if (draft.kind === "month-close") {
+    if (!same(draft, draftMonthClose(before, new Date(draft.createdAt))))
+      throw new Error("The month-close figures changed. Discard this draft and generate a new summary.");
+    return { before, project: before, affected: [], evidenceFor: () => [] };
+  }
   let project, affected, evidenceFor;
   if (draft.kind === "statement") {
     const reviews = reviewStatement(library, draft.request);
@@ -174,8 +192,8 @@ const recordsChanged = (before, after) => {
     : kind === "notes" && records ? ["project:notes"] : []);
 };
 
-export function reviewDrafts(library, storage, visibleIds) {
-  const drafts = listDrafts(storage, library);
+export function reviewDrafts(library, storage, visibleIds, options) {
+  const drafts = listDrafts(storage, library, options);
   if (new Set(visibleIds).size !== visibleIds.length) throw new Error("Choose each visible draft only once.");
   const visible = visibleIds.map(id => {
     const draft = drafts.find(item => item.id === id);
@@ -190,17 +208,27 @@ export function reviewDrafts(library, storage, visibleIds) {
   return structuredClone({ state: reviewState(library), visible });
 }
 
-export function approveDrafts(library, storage, review, selectedIds, actor) {
+export function approveDrafts(library, storage, review, selectedIds, actor, now = new Date()) {
   if (typeof actor !== "string" || !actor.trim()) throw new Error("A person must confirm approval.");
   if (!selectedIds.length || new Set(selectedIds).size !== selectedIds.length || selectedIds.some(id => !review.visible.some(row => row.draft.id === id)))
     throw new Error("Select only visible drafts from this review.");
   if (!same(review.state, reviewState(library))) throw new Error("The book changed. Review these drafts again.");
-  const fresh = listDrafts(storage, library);
+  const fresh = listDrafts(storage, library, { includeMonthClose: true });
   const selected = review.visible.filter(row => selectedIds.includes(row.draft.id));
   let next = library;
   const touched = new Set();
   for (const { draft, error } of selected) {
     if (error || !same(draft, fresh.find(item => item.id === draft.id))) throw new Error(error || "The draft changed or was already approved.");
+    if (draft.kind === "month-close") {
+      prepare(library, draft, actor);
+      const project = projectOf(next);
+      const event = {
+        at: now.toISOString(), text: "Approved month-close summary",
+        after: { action: "approved-draft", draftId: draft.id, period: draft.period, approvedBy: actor, summary: structuredClone(draft.summary) },
+      };
+      next = updateLibraryProject(next, { ...project, events: [...project.events, event] });
+      continue;
+    }
     if (draft.kind === "statement" && next !== library) {
       const ready = snapshot => reviewStatement(snapshot, draft.request).filter(row => row.state === "ready").map(row => row.id);
       if (!same(ready(library), ready(next))) throw new Error("The statement matches changed. Review the statement again.");

@@ -19,7 +19,8 @@ import {
 } from "./library-model.mjs";
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
-import {approveDrafts, discardDraft, stageDraft, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import {approveDrafts, discardDraft, stageDraft, stageMonthCloseDraft, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import type {MonthCloseDraft} from './check-in-model.mjs';
 import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
 import {payPart, undoPartPayment, type PartPaymentReview} from './part-payment-model.mjs';
@@ -250,6 +251,15 @@ async function captureDraft(input: DraftInput, assets: LocalReceipt[], projectId
   });
 }
 
+async function stageMonthClose(projectId: string, period: string, now: Date) {
+  if (!navigator.locks) return null;
+  return navigator.locks.request('ellies-book:statement-import', () => {
+    const before = getSnapshot(), fresh = readLibrary(localStorage), project = activeBudget(fresh);
+    if (before.blocked || before.status !== 'saved' || project?.id !== projectId || periodId(project) !== period) return null;
+    return stageMonthCloseDraft(localStorage, fresh, now);
+  });
+}
+
 export function useBook() {
   const snapshot = useSyncExternalStore(
     subscribe,
@@ -261,11 +271,12 @@ export function useBook() {
     setBudget,
     saveAutoSort,
     captureDraft,
-    discardCapture: async (draft: Draft) => {
+    stageMonthClose,
+    discardCapture: async (draft: Draft | MonthCloseDraft) => {
       if (!navigator.locks) throw new Error('Safe discard is unavailable in this browser.');
       return navigator.locks.request('ellies-book:statement-import', () => discardDraft(localStorage, readLibrary(localStorage), draft));
     },
-    approveCapture: async (review: DraftReview, ids: string[]) => {
+    approveCapture: async (review: DraftReview<Draft | MonthCloseDraft>, ids: string[]) => {
       const change = (library: Library) => approveDrafts(library, localStorage, review, ids, library.profile.name || 'Local owner');
       const items = review.visible.flatMap(({draft}) => draft.kind === 'receipt' && ids.includes(draft.id) ? draft.assets ?? [] : []);
       if (!items.length) return statementTransaction(change);
