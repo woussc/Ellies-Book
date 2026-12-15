@@ -16,7 +16,6 @@ import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { LIBRARY_KEY, activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
 import { blankBudget, serializeBook } from "../app/book/model.mjs";
-import { folioSnapshot } from "../app/book/folio-export.mjs";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000/";
 const OUT_DIR = process.env.SCREENSHOT_OUT || "artifacts/screenshots";
@@ -283,7 +282,7 @@ async function checkReportAndAudit(page) {
   }
 }
 
-async function checkBoardLayout(page, viewport) {
+async function checkBoardLayout(page) {
   await page.locator('.folio-grid').waitFor();
   const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   const before = await stored();
@@ -291,46 +290,56 @@ async function checkBoardLayout(page, viewport) {
   assert.equal(await page.locator('.garden-links').count(),0,'Board is line-free');
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:/^(Move left|Wider|Earlier|Later)$/}).count(),0);
-  const budgetCard=page.locator('.folio-grid-node').filter({has:page.locator('[data-folio-content="budget"]')});
-  const originalBox=await budgetCard.boundingBox();
-  await budgetCard.locator('.folio-grid-open').click();
-  const selectedBox=await budgetCard.boundingBox();
-  assert.equal(selectedBox.height,originalBox.height,'Selection never adds editor height');
-  await budgetCard.focus();await budgetCard.press('Shift+ArrowDown');
+  assert.equal(await page.locator('.folio-edge').count(),0,'Cards have one corner handle, not edge handles');
+  const frames=()=>page.locator('.board-card').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {id:el.dataset.boardCard,size:el.dataset.boardSize,x:r.x,y:r.y,w:r.width,h:r.height};}));
+  const settled=()=>page.waitForTimeout(350);
+  const checkFrames=async label=>{
+    await settled();const all=await frames(),spans={icon:[1,1],pill:[2,1],small:[2,2],medium:[4,2],large:[4,4]};
+    assert.ok(all.length,`${label}: the Board shows cards`);
+    const rows=spans[all[0].size][1],unit=(all[0].h-(rows-1)*16)/rows;
+    for(const f of all){
+      const [cw,ch]=spans[f.size];
+      assert.ok(Math.abs(f.w-(cw*unit+(cw-1)*16))<1&&Math.abs(f.h-(ch*unit+(ch-1)*16))<1,`${label}: ${f.id} keeps its fixed ${f.size} frame`);
+    }
+    for(const a of all)for(const b of all)if(a.id<b.id)assert.ok(a.x+a.w<=b.x+1||b.x+b.w<=a.x+1||a.y+a.h<=b.y+1||b.y+b.h<=a.y+1,`${label}: ${a.id} and ${b.id} do not overlap`);
+    return all;
+  };
+  await checkFrames('Edit layout');
+  const budgetCard=page.locator('.board-card-budget');
+  assert.equal(await budgetCard.getAttribute('data-board-size'),'medium');
+  await budgetCard.focus();await budgetCard.press('Shift+ArrowLeft');await settled();
+  assert.equal(await budgetCard.getAttribute('data-board-size'),'medium','Budget never shrinks below Medium');
+  await budgetCard.press('Shift+ArrowRight');await settled();
+  assert.equal(await budgetCard.getAttribute('data-board-size'),'large','Keyboard steps Budget to its next fixed size');
+  await checkFrames('Budget large');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   const after = await stored();
-  const profile=page.viewportSize().width<=640?'phone':page.viewportSize().width<1100?'web:tablet':'web';
-  const columns=profile==='phone'?4:profile==='web:tablet'?8:12;
-  const displayProfile=profile==='phone'?'phone':'web';
-  const height=after.board.folio.layouts[profile].find(rect=>rect.id==='budget').h;
+  assert.equal(after.board.folio.grid.sizes.budget,'large');
+  const grid=after.board.folio.grid;
   delete before.board; delete after.board;
   assert.deepEqual(after,before,'Layout must not change records, notes, or money');
   await page.reload({waitUntil:'networkidle'});
-  assert.equal((await stored()).board.folio.layouts[profile].find(rect=>rect.id==='budget').h,height,'Layout persists');
-  // Fold a real populated category, then drag through the preview's unfolding
-  // threshold. Release must keep the requested authored width, not snap back.
-  const initial=await stored(),category=initial.categories[0],rect=()=>stored().then(b=>b.board.folio.layouts[profile].find(r=>r.id===category.id));
+  assert.deepEqual((await stored()).board.folio.grid,grid,'Layout persists as card order and size');
+  // Drag the corner handle of a populated category: it snaps to the nearest
+  // fixed size, neighbours close the gap, and Undo puts everything back.
+  const initial=await stored(),category=initial.categories[0];
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
-  const card=page.locator('.folio-grid-node').filter({has:page.locator(`[data-folio-content="${category.id}"]`)});
-  await card.scrollIntoViewIfNeeded();await card.locator('.folio-grid-open').click();
-  const unfoldedWidth=(await rect()).w;
-  let foldedEdits=0;
-  for(let i=0;i<12;i++){const w=(await rect()).w;await card.focus();await card.press('Shift+ArrowLeft');if((await rect()).w===w)break;foldedEdits++;}
-  assert.equal(await card.evaluate(el=>el.classList.contains('folded')),true,'Keyboard reaches the readable compact minimum');
-  const foldedWidth=(await rect()).w;
+  const card=page.locator(`.board-card[data-board-card="${category.id}"]`);
+  const original=await checkFrames('Edit layout again');
   await card.scrollIntoViewIfNeeded();
-  const start=await card.evaluate((el,columns)=>({w:Number(getComputedStyle(el).gridColumnEnd.split('span ')[1]),pitch:(el.parentElement.getBoundingClientRect().width+16)/columns}),columns);
-  const handle=await card.locator('.folio-edge.e').boundingBox(),x=handle.x+handle.width-3,y=handle.y+handle.height/2;
-  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+(unfoldedWidth-start.w)*start.pitch,y,{steps:8});
-  await page.waitForFunction(id=>!document.querySelector(`[data-folio-content="${id}"]`).parentElement.classList.contains('folded'),category.id);
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  await page.mouse.up();
-  assert.equal((await rect()).w,unfoldedWidth,'A folded resize keeps its exact content-space width on release');
-  assert.equal(await card.evaluate(el=>el.classList.contains('folded')),false,'The card remains expanded after release');
-  await page.getByRole('button',{name:'Undo layout',exact:true}).click();
-  assert.equal((await rect()).w,foldedWidth,'Undo restores the folded authored width');
-  for(let i=0;i<foldedEdits;i++)await page.getByRole('button',{name:'Undo layout',exact:true}).click();
-  const restored=await stored();assert.deepEqual(restored,initial,'Resize and Undo leave all project facts and the original layout intact');
+  const startSize=await card.getAttribute('data-board-size'),box=await card.boundingBox();
+  const handle=await card.locator('.board-card-handle').boundingBox(),x=handle.x+handle.width/2,y=handle.y+handle.height/2;
+  const smaller=startSize==='medium'||startSize==='large';
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.mouse.move(smaller?box.x+box.width/4:box.x+box.width*2,smaller?box.y+box.height/4:box.y+box.height,{steps:8});
+  await page.mouse.up();await settled();
+  assert.notEqual(await card.getAttribute('data-board-size'),startSize,'Dragging the corner snaps the card to another fixed size');
+  await checkFrames('Corner resize');
+  await page.getByRole('button',{name:'Undo layout',exact:true}).click();await settled();
+  assert.equal(await card.getAttribute('data-board-size'),startSize,'Undo restores the size');
+  assert.deepEqual((await checkFrames('Undo')).map(f=>[f.id,f.size,f.x]),original.map(f=>[f.id,f.size,f.x]),'Undo restores the original Board');
+  const restored=await stored();delete restored.board;const facts=structuredClone(initial);delete facts.board;
+  assert.deepEqual(restored,facts,'Resize and Undo leave all project facts intact');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   await page.locator('[data-folio-content="budget"] .folio-grid-open').click();
   await page.getByRole('button',{name:'Arrange Budget sections',exact:true}).click();
@@ -356,32 +365,7 @@ async function checkBoardLayout(page, viewport) {
   await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
   await navigate(page,'Your board','Board');
 
-  const beforeDisplay = folioSnapshot(await stored());
-  await page.getByRole('button',{name:'Edit layout',exact:true}).click();
-  await budgetCard.locator('.folio-grid-open').click();
-  const display=page.getByRole('combobox',{name:'Display for Budget',exact:true});
-  await display.selectOption('values');
-  assert.equal(await budgetCard.locator('.signal-allocation').count(),0);
-  await display.selectOption('history');
-  const history=budgetCard.locator('.signal-history');
-  const plot=await history.getByRole('img').boundingBox();
-  const {startDate,endDate}=await stored();
-  const startLabel=await history.locator(`time[datetime="${startDate}"]`).boundingBox();
-  const endLabel=await history.locator(`time[datetime="${endDate}"]`).boundingBox();
-  const zero=await history.getByText('$0.00',{exact:true}).boundingBox();
-  assert.ok(plot&&startLabel&&endLabel&&zero,'Paid history must show the plot and both axes');
-  assert.ok(Math.abs(startLabel.x-plot.x)<1,'The start date must begin at the plot origin');
-  assert.ok(Math.abs(endLabel.x+endLabel.width-plot.x-plot.width)<1,'The end date must align with the end of the plot');
-  assert.ok(zero.x+zero.width<plot.x,'Zero belongs on the vertical axis');
-  await history.screenshot({path:`${OUT_DIR}/${viewport.label}-paid-history.png`});
-  await display.selectOption('ring');
-  await budgetCard.locator('.signal-left-dial').waitFor();
-  await display.selectOption('allocation');
-  await budgetCard.locator('.signal-allocation').waitFor();
-  await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
-  await page.reload({waitUntil:'networkidle'});
-  assert.equal((await stored()).board.folio.displays[displayProfile].budget,'allocation');
-  assert.deepEqual(folioSnapshot(await stored()),beforeDisplay,'Display changes must not change records or exports');
+  assert.equal(await page.getByRole('combobox',{name:/^Display for /}).count(),0,'Board cards use one fixed template per size');
 }
 
 async function checkRestoreFeedback(page) {
@@ -532,7 +516,7 @@ async function main() {
       console.log(`Captured ${vp.label} (${vp.width}px) -> ${outPath}`);
       await checkCategoryEdit(page);
       await navigate(page, "Your board", "Board");
-      await checkBoardLayout(page, vp);
+      await checkBoardLayout(page);
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
       await checkEntriesTimeline(page, vp);

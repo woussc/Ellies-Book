@@ -17,6 +17,7 @@ const paths: Record<string, React.ReactNode> = {
   paid: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 10l2 2 4-4M9 16h6"/>,
   left: <path d="M4 7h16M4 12h12M4 17h8"/>,
   chevron: <path d="m10 7 5 5-5 5"/>,
+  plus: <path d="M12 6v12M6 12h12"/>,
   books: <path d="M3 4h6a3 3 0 0 1 3 3v14a5 5 0 0 0-5-2H3ZM12 7a3 3 0 0 1 3-3h6v15h-4a5 5 0 0 0-5 2"/>,
   person: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
   income: <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>,
