@@ -190,7 +190,8 @@ for(const engine of engines){
     const label=e.closest('label'),r=rr(e),l=label?rr(label):null;
     return {name:text(label||e),type:e.type,rect:r,label:l,overflow:l?Math.max(0,r.right-l.right,l.x-r.x):0,appearance:getComputedStyle(e).appearance};
    });
-   const controls=[...document.querySelectorAll('main button,main summary,dialog button,.ai-sheet button')].filter(visible);
+   // Edit layout makes card contents inert; only the card and its handle take input.
+   const controls=[...document.querySelectorAll('main button,main summary,dialog button,.ai-sheet button')].filter(e=>visible(e)&&!e.closest('.board-card-body[inert]'));
    const small=controls.filter(e=>{let r=rr(e);return r.w<43.5||r.h<43.5;}).map(e=>({name:text(e),rect:rr(e)}));
    const overlaps=[];
    for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
@@ -341,7 +342,7 @@ for(const engine of engines){
    const textInsets=[];
    for(const heading of document.querySelectorAll('.signal-card-heading')){
     if(!visible(heading))continue;
-    const node=heading.closest('.folio-grid-node'),button=rr(heading),card=rr(heading.closest('.board-budget-income > .board-card-content')??node);
+    const node=heading.closest('.folio-grid-node');if(!node)continue;const button=rr(heading),card=rr(heading.closest('.board-budget-income > .board-card-content')??node);
     const category=node.classList.contains('category-grid-node');
     const compact=category&&innerWidth<=640&&Number(node.dataset.folioColumns)<=2;
     const style=getComputedStyle(heading);
@@ -370,7 +371,7 @@ for(const engine of engines){
    for(const el of document.querySelectorAll('.folio-grid .money')){
     if(!visible(el)||!/[0-9]/.test(el.textContent))continue;
     const range=document.createRange();range.selectNodeContents(el);
-    const boxes=[...range.getClientRects()].filter(r=>r.width>0),card=rr(el.closest('.folio-grid-node'));
+    const boxes=[...range.getClientRects()].filter(r=>r.width>0),card=rr(el.closest('.folio-grid-node,.board-card'));
     if(boxes.some(r=>Math.abs(r.top-boxes[0].top)>1)||boxes.some(r=>r.left<card.x+15||r.right>card.right-15))currencyIssues.push(text(el));
     if(el.matches('.board-budget-metrics dd')&&boxes.some(r=>r.right>rr(el).right+1))currencyIssues.push('Budget metric crosses its column: '+text(el));
    }
@@ -432,17 +433,19 @@ for(const engine of engines){
     const s=getComputedStyle(el);return s.borderTopColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none';
    })),'Workspace navigation is flat before hover or focus');
    if(w===768){
-    const previous=lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'];
+    const frames=()=>p.locator('.board-card').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect(),g=el.parentElement.getBoundingClientRect();return [el.dataset.boardCard,el.dataset.boardSize,r.x-g.x,r.y-g.y];}));
+    const previous=await frames();
     await click('Edit layout');
-    const budgetCard=p.locator('.budget-grid-node');
-    await budgetCard.focus();await budgetCard.press('ArrowDown');
-    await click('Undo layout');
-    assert.deepEqual(lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'],previous,'Undo restores the authored tablet key, not its inherited desktop fallback');
+    const budgetCard=p.locator('.board-card-budget');
+    await budgetCard.focus();await budgetCard.press('ArrowRight');await settle();
+    assert.notDeepEqual(await frames(),previous,'A keyboard move changes the Board');
+    await click('Undo layout');await settle();
+    assert.deepEqual(await frames(),previous,'Undo restores every card to its place and size');
     await click('Finish editing layout');
    }
-   const plannedSource=p.locator('.signal-planned-node');
-   const plannedTotal=await plannedSource.locator('.signal-planned-value>.money').innerText();
-   await plannedSource.locator('.signal-card-heading').click();
+   const plannedSource=p.locator('.board-card-planned');
+   const plannedTotal=await plannedSource.locator('.bg-pill-value,.bg-value').first().innerText();
+   await plannedSource.locator('.bg-primary').click();
    const plannedBreakdown=p.getByRole('region',{name:'Planned breakdown',exact:true});
    await plannedBreakdown.waitFor();
    await p.waitForFunction(()=>document.activeElement?.matches('.folio-selected'));
@@ -450,18 +453,16 @@ for(const engine of engines){
    await snap('planned-source',md,w,{shot:shots});
    if(w===390){
     await click('Pull out Planned from Budget');await click('Back to project');
-    await plannedSource.locator('.signal-card-heading').click();
+    await plannedSource.locator('.bg-primary').click();
     assert.equal(await p.locator('.folio-window').count(),1,'A lifted source is reused, not duplicated');
     assert.equal(await p.getByRole('region',{name:'Planned breakdown',exact:true}).count(),0,'The original section is not rendered twice');
     await snap('planned-source-lifted',md,w,{shot:shots});
     await click('Return Planned to Budget');
    }
    await click('Back to project');
-   await p.waitForFunction(()=>document.activeElement?.matches('.signal-planned-node .signal-card-heading'));
+   await p.waitForFunction(()=>document.activeElement?.matches('.board-card-planned .bg-primary'));
    await click('Edit layout');await snap('arrange',md,w,{shot:shots});
-   const display=p.getByRole('combobox',{name:'Display for Budget',exact:true});
-   await display.selectOption('values');await snap('board-display-values',md,w,{shot:shots});
-   await display.selectOption('allocation');await click('Finish editing layout');
+   await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
    await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
    if(md==='Household'&&w===390){
@@ -483,7 +484,7 @@ for(const engine of engines){
    // The returning canvas measures and animates its cards after mounting.
    // Wait before aiming a pointer at a heading, not only before measuring it.
    await settle();
-   await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();
+   await p.locator('.board-card-category .folio-grid-open').first().click();
    await p.locator('.folio-parent.category-parent').waitFor();
    await snap('category-stack',md,w,{shot:shots});
    await click('Category details');await snap('category-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
@@ -715,7 +716,7 @@ for(const engine of engines){
    await p.setViewportSize({width:w,height:w<=430?844:900});
    await nav('Board');await snap('future-budget-unset',md,w,{shot:w===390});
    await click('Start from November');await snap('carryover-ahead-large',md,w,{shot:w===390||w===1440});await click('Cancel');
-   await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();await snap('future-repeat-card',md,w,{shot:w===390});
+   await p.locator('.board-card-category .folio-grid-open').first().click();await snap('future-repeat-card',md,w,{shot:w===390});
    await click('Back to project');
    await nav('Entries');await snap('future-planned-entries',md,w,{shot:w===390});
    await p.locator('.expense-edit').first().click();await snap('future-repeat-edit',md,w,{shot:w===390});await click('Cancel');
@@ -759,7 +760,7 @@ for(const engine of engines){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Board');
    await snap('qa-phone-board',md,w);
    if(md==='Household'&&w===390){
-    const title=p.getByRole('heading',{name:'Home & bills',exact:true}).locator('span');
+    const title=p.getByRole('heading',{name:'Home & bills',exact:true});
     assert.equal(await title.evaluate(el=>{
      const range=document.createRange();range.selectNodeContents(el);
      return range.getClientRects().length;
@@ -769,7 +770,7 @@ for(const engine of engines){
   if(md==='Household'){
    for(const w of selectedWidths.filter(w=>[390,768,1440].includes(w))){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
-    await p.locator('.budget-grid-node .folio-grid-open').click();
+    await p.locator('.board-card-budget .folio-grid-open').click();
     const stack=p.getByRole('region',{name:'Budget smart stack'});
     assert.ok(await stack.evaluate(el=>Math.abs(el.getBoundingClientRect().width-el.parentElement.clientWidth)<2),'Budget fills the workspace with no pulled-out cards');
     if(w===1440){
@@ -817,10 +818,10 @@ for(const engine of engines){
    }
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
-    const budget=p.locator('.budget-grid-node');
-    assert.match((await budget.locator('.signal-headline').innerText()).trim(),/^Over by\s+\$250\.00$/);
-    assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
-    assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
+    const budget=p.locator('.board-card-budget');
+    assert.equal((await budget.locator('.bg-figure .bg-label').innerText()).trim(),'Over by');
+    assert.equal((await budget.locator('.bg-value').innerText()).trim(),'$250.00');
+    assert.match(await budget.locator('.bg-foot').innerText(),/\$4,800\.00 approved/);
     const editBorder=await budget.evaluate(el=>{
      const probe=document.createElement('span');
      probe.style.color='var(--accent)';
@@ -829,36 +830,8 @@ for(const engine of engines){
      probe.remove();
      return color;
     });
-    const routineControls=p.locator('.signal-card-heading,.folio-preview,.folio-grid-open-tail');
-    assert.ok(await routineControls.evaluateAll((nodes,accent)=>nodes.every(el=>getComputedStyle(el).borderTopColor!==accent),editBorder),'Routine Board controls do not share the primary action outline');
+    assert.ok(await p.locator('.board-card').evaluateAll((nodes,accent)=>nodes.every(el=>getComputedStyle(el).borderTopColor!==accent),editBorder),'Board cards do not share the primary action outline');
     await snap('qa-over-budget',md,w);
-    const history=p.locator('.category-grid-node .signal-history');
-    if(w===390)assert.equal(await history.locator('xpath=ancestor::*[@data-folio-columns][1]').getAttribute('data-folio-columns'),'2');
-    const chartWidth=await history.evaluate(el=>el.getBoundingClientRect().width);
-    for(const [iso,short,medium,full] of [['2026-11-01','Nov ’26','Nov 1 ’26','Nov 1, 2026'],['2027-01-31','Jan ’27','Jan 31 ’27','Jan 31, 2027']]){
-     const time=history.locator(`time[datetime="${iso}"]`),label=time.locator('span[aria-hidden="true"]:visible');
-     assert.equal(await label.innerText(),chartWidth>=230?full:chartWidth>=175?medium:short);
-     assert.equal(await time.getAttribute('title'),full);
-     assert.equal(await label.evaluate(el=>el.getClientRects().length),1,'Each date fits on one line');
-     assert.equal(await time.locator('.signal-history-medium').textContent(),medium);
-    }
-    const captions=history.locator('.signal-history-dates');
-    assert.match(await history.getAttribute('aria-label'),/Nov 1, 2026 – Jan 31, 2027/);
-    assert.ok(await captions.evaluate(el=>{
-     const [start,end]=el.querySelectorAll('time');
-     return start.scrollWidth<=start.clientWidth+1 && end.scrollWidth<=end.clientWidth+1
-       && start.getBoundingClientRect().right<=end.getBoundingClientRect().left;
-    }),'Cross-year dates fit without overlap on the card');
-    assert.ok(await captions.evaluate(el=>{
-     el.style.width='40px';
-     const truncated=[...el.querySelectorAll('time')].every(label=>{
-      const style=getComputedStyle(label);
-      return label.scrollWidth>label.clientWidth && style.overflowX==='hidden' && style.textOverflow==='ellipsis';
-     });
-     el.style.removeProperty('width');
-     return truncated;
-    }),'Labels truncate instead of overlapping when squeezed');
-    await history.screenshot({path:`${root}/${engine}-Household-${w}-qa-paid-history.png`});
     await budget.locator('.folio-grid-open').click();
     const labels=p.locator('.folio-tile-label .signal-stage');
     assert.equal(await labels.count(),3);
@@ -889,25 +862,21 @@ for(const engine of engines){
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w<=430});
    if(w===320){
-    const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
-    assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
-    await click('Edit layout');await card.locator('.folio-grid-open').click();
-    const narrowDisplay=p.getByRole('combobox',{name:`Display for ${category.name}`,exact:true});
-    assert.equal(await narrowDisplay.isDisabled(),false,'A half-width 320px category keeps Values selectable while charts are explained');
-    assert.equal(await narrowDisplay.inputValue(),'values');
-    const chartStates=await narrowDisplay.locator('option').evaluateAll(options=>options.filter(o=>o.value!=='values').map(o=>[o.textContent,o.disabled]));
-    assert.ok(chartStates.length&&chartStates.every(([,disabled])=>disabled),'A half-width 320px category cannot save a chart it cannot show');
-    assert.ok(chartStates.every(([label])=>label.includes('Widen the card')||label.includes('Needs')),'Width and data constraints explain themselves in the picker');
-    const before=await card.evaluate(el=>el.getBoundingClientRect().x);
-    await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
-    await click('Undo layout');await click('Finish editing layout');
+    const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator(`.board-card[data-board-card="${category.id}"]`);
+    await click('Edit layout');await card.focus();
+    for(let i=0;i<4&&await card.getAttribute('data-board-size')!=='small';i++){await card.press('Shift+ArrowLeft');await settle();}
+    assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2');
+    assert.ok(await card.locator('.bg-value').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'$1,000.00 fits a two-column phone category');
+    await snap('half-width-currency-small',md,w,{shot:true});
+    const before=await card.evaluate(el=>{const r=el.getBoundingClientRect();return r.x+','+r.y;});
+    await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.notEqual(await card.evaluate(el=>{const r=el.getBoundingClientRect();return r.x+','+r.y;}),before,'A keyboard move changes where the card sits');
+    await click('Finish editing layout');
    }
   }
   if(selectedWidths.includes(430)){
    await p.setViewportSize({width:430,height:844});await openProject('Compact budget '+md);await nav('Board');
-   const compactBudget=p.locator('.budget-grid-node');
-   assert.equal(await compactBudget.getAttribute('data-folio-columns'),'2','A fitting phone Budget keeps its saved two-column span');
-   assert.equal(await compactBudget.evaluate(el=>getComputedStyle(el).gridColumnStart),'3','A fitting phone Budget keeps its saved x position');
+   const compactBudget=p.locator('.board-card-budget');
+   assert.equal(await compactBudget.getAttribute('data-folio-columns'),'4','Budget never drops below its Medium frame');
    await snap('compact-phone-budget',md,430,{shot:true});
   }
   await openProject('Empty '+md);

@@ -43,7 +43,7 @@ try {
     const page = await context.newPage();
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: libraryKey, value: fixture });
     await page.goto(base);
-    await page.locator(".category-grid-node").first().waitFor();
+    await page.locator(".board-card-category").first().waitFor();
     const button = name => page.getByRole("button", { name, exact: true });
     const openCategory = () => page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
     const shot = async name => { if (out) await page.screenshot({ path: join(out, `${width}-${name}.png`) }); };
