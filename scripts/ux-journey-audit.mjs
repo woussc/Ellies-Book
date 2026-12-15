@@ -101,6 +101,27 @@ journeys.push(await runJourney(browser,'switch-period-open',async({page,click})=
 async function ledgerCount(page) {
  return activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem('ellies-book:library:v1.md')))).expenses.length;
 }
+journeys.push(await runJourney(browser,'capture-pasted-text-corrections',async({page,click})=>{
+ const field=name=>page.getByLabel(name,{exact:true});
+ await click(page.getByRole('button',{name:'Capture',exact:true}));
+ await click(page.getByRole('button',{name:/^Pasted text/}));
+ const text=page.getByRole('textbox',{name:'Invoice or payment text',exact:true});
+ await text.pressSequentially('Paper $42.80');
+ assert.equal(await field('Description').inputValue(),'Paper $42.80');
+ assert.equal(await field('Amount').inputValue(),'42.80');
+ await text.fill('Corrected invoice\n$65.37\n2026-12-18');
+ assert.equal(await field('Description').inputValue(),'Corrected invoice');
+ assert.equal(await field('Amount').inputValue(),'65.37');
+ assert.equal(await field('Date').inputValue(),'2026-12-18');
+ await field('Description').fill('My label');
+ await field('Date').fill('2026-12-19');
+ await text.fill('Replaced invoice\n$18.50\n2026-12-20');
+ assert.equal(await field('Description').inputValue(),'My label');
+ assert.equal(await field('Date').inputValue(),'2026-12-19');
+ assert.equal(await field('Amount').inputValue(),'18.50');
+ await text.fill('No amount');
+ assert.equal(await field('Amount').inputValue(),'');
+}));
 journeys.push(await runJourney(browser,'capture-receipt-to-review',async({page,click})=>{
  const before=await ledgerCount(page);
  await click(page.getByRole('button',{name:'Capture',exact:true}));

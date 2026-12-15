@@ -40,8 +40,16 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
   const alive = useRef(false);
   const [photo, setPhoto] = useState<LocalReceipt | null>(null);
   const [busy, setBusy] = useState(false), [scanBusy, setScanBusy] = useState(false), [error, setError] = useState("");
-  const [description, setDescription] = useState(""), [amount, setAmount] = useState(""), [text, setText] = useState("");
-  const [categoryId, setCategory] = useState(budget.categories[0]?.id ?? ""), [date, setDate] = useState(() => quickAddDate(budget));
+  const [text, setText] = useState("");
+  const [descriptionOverride, setDescription] = useState<string>();
+  const [amountOverride, setAmount] = useState<string>();
+  const [dateOverride, setDate] = useState<string>();
+  const [defaultDate] = useState(() => quickAddDate(budget));
+  const pastedText = source === "paste" ? text : "";
+  const description = descriptionOverride ?? pastedText.trim().split(/\r?\n/, 1)[0].slice(0, 100);
+  const amount = amountOverride ?? (/\$\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)/.exec(pastedText)?.[1].replaceAll(",", "") ?? "");
+  const date = dateOverride ?? /\b\d{4}-\d{2}-\d{2}\b/.exec(pastedText)?.[0] ?? defaultDate;
+  const [categoryId, setCategory] = useState(budget.categories[0]?.id ?? "");
   const [status, setStatus] = useState<"planned" | "committed" | "paid">("planned");
   useEffect(() => {
     const element = dialog.current;
@@ -90,16 +98,7 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
             setDescription(scan.vendor); setAmount(String(scan.total)); setDate(scan.date); void stage(scan);
           }}/>}
         </>}
-        {source === "paste" && <label className="field">Invoice or payment text<textarea rows={4} maxLength={20000} required value={text} onChange={event => {
-          const raw = event.target.value;
-          setText(raw);
-          const first = raw.trim().split(/\r?\n/)[0];
-          const dollars = /\$\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/.exec(raw);
-          const iso = /\b\d{4}-\d{2}-\d{2}\b/.exec(raw);
-          if (!description && first) setDescription(first.slice(0, 100));
-          if (!amount && dollars) setAmount(dollars[1].replaceAll(",", ""));
-          if (iso) setDate(iso[0]);
-        }}/></label>}
+        {source === "paste" && <label className="field">Invoice or payment text<textarea rows={4} maxLength={20000} required value={text} onChange={event => setText(event.target.value)}/></label>}
         <label className="field">Description<input required maxLength={100} value={description} onChange={event => setDescription(event.target.value)}/></label>
         <div className="capture-fields"><label className="field">Amount<input type="number" inputMode="decimal" min=".01" max="1000000000" step=".01" required value={amount} onChange={event => setAmount(event.target.value)}/></label>
           <label className="field">Date<input type="date" required value={date} onChange={event => setDate(event.target.value)}/></label>
