@@ -252,9 +252,15 @@ for(const engine of engines){
    }
    const mobileNav=document.querySelector('.mobile-nav');
    if(mobileNav&&visible(mobileNav)){
-    const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button')].map(rr);
-    const expectedTabs=5;
-    if(tabs.length!==expectedTabs||tabs.some((tab,i)=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1||(i>0&&tab.x-tabs[i-1].right<7.5)))spacingIssues.push('Phone tabs need five aligned targets with 8px gaps');
+    const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button:not(.quick-add-launch)')].map(rr);
+    const controls=[...mobileNav.querySelectorAll('button')].map(rr);
+    if(tabs.length!==4||tabs.some(tab=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1))spacingIssues.push('Phone tabs need four aligned targets');
+    if(controls.some((control,i)=>i>0&&control.x-controls[i-1].right<7.5))spacingIssues.push('Phone nav controls need 8px gaps');
+    const addButton=mobileNav.querySelector('.quick-add-launch');
+    if(addButton){
+     const add=rr(addButton);
+     if(add.w<43.5||add.h<43.5||add.y>=tabs[0]?.y||Math.abs(add.x+add.w/2-nav.x-nav.w/2)>1)spacingIssues.push('Phone Add needs a raised, centered target');
+    }
     if(tabs.length&&(tabs[0].x-nav.x<15.5||nav.right-tabs.at(-1).right<15.5))spacingIssues.push('Phone tabs need 16px side insets');
    }
    const color=document.querySelector('.custom-color input'),resetColor=document.querySelector('.custom-color button');
