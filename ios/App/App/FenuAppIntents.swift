@@ -61,7 +61,9 @@ struct FenuShortcutCategoryQuery: EntityStringQuery {
 
     func entities(matching string: String) async throws -> [FenuShortcutCategory] {
         let query = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        return suggestedCategories().filter { $0.name.caseInsensitiveCompare(query) == .orderedSame }
+        return suggestedCategories().filter {
+            $0.name.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(query) == .orderedSame
+        }
     }
 
     private func suggestedCategories() -> [FenuShortcutCategory] {

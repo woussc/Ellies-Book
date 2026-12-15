@@ -148,6 +148,11 @@ test("saved shortcut category IDs resolve against the current period within the 
   assert.match(intents, /FenuShortcutCategoryQuery\.matches\(categoryKey, category: \$0, in: snapshot\)/);
 });
 
+test("shortcut category name lookup trims both names before case-insensitive matching", () => {
+  const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
+  assert.match(intents, /func entities\(matching string:[\s\S]*?string\.trimmingCharacters\(in: \.whitespacesAndNewlines\)[\s\S]*?\$0\.name\.trimmingCharacters\(in: \.whitespacesAndNewlines\)\.caseInsensitiveCompare\(query\) == \.orderedSame/);
+});
+
 test("Room left can run without a category and uses native text options for category picks", () => {
   const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
   const roomLeft = intents.split("struct FenuRoomLeftIntent: AppIntent {")[1].split("struct FenuLogSpendIntent")[0];
