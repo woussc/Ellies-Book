@@ -114,7 +114,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
  const measured=useRef(new Map<string,{key:string;currency?:number;words:number;pixels:number}>()),measuredFor=useRef<unknown[]>([]);
  // Saving a layout replaces only budget.board.folio.layouts, which cannot change what a card's
  // content needs. Everything else (money, display choices, folds) starts a fresh measurement.
- const {folio:folioState,...boardRest}=boardLayout(budget),contentFields=[budget,boardRest,folioState??{}].flatMap((o,i)=>Object.entries(o).filter(([k])=>k!==['board','','layouts'][i]).flat()),[contentScope,setContentScope]=useState<unknown[]>(contentFields);
+ const contentFields=[budget,budget.board??{},budget.board?.folio??{}].flatMap((o,i)=>Object.entries(o).filter(([k])=>k!==['board','folio','layouts'][i]).flat()),[contentScope,setContentScope]=useState<unknown[]>(contentFields);
  if(contentFields.length!==contentScope.length||contentFields.some((v,i)=>v!==contentScope[i]))setContentScope(contentFields);
  const measureScope=useMemo(()=>[contentScope,phone,row,width,stack,editing],[contentScope,phone,row,width,stack,editing]);
  const widthKey=contentRects.map(r=>`${r.id}:${r.w}`).sort().join();
@@ -127,7 +127,10 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
    if(!active)return;
    const natural:Record<string,number>={},pixels:Record<string,number>={},currency:Record<string,number>={},words:Record<string,number>={};
    el.querySelectorAll<HTMLElement>('[data-folio-content]').forEach(n=>{
-    const id=n.dataset.folioContent!,key=`${n.parentElement!.offsetWidth}|${n.parentElement!.classList.contains('folded')}`;
+    // A card being resized follows the finger; it is measured at the grid width it will snap to.
+    const id=n.dataset.folioContent!,card=n.parentElement!,free=card.classList.contains('held')?card.style.width:'';
+    if(free)card.style.width=`${+card.dataset.folioColumns!*pitch-16}px`;
+    const key=`${card.offsetWidth}|${card.classList.contains('folded')}`;
     let m=cache.get(id);
     if(!m||m.key!==key){
      const style=getComputedStyle(n.parentElement!);
@@ -135,6 +138,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
      m={key,currency:intrinsicMoneyWidth(n),words:stack?intrinsicStageWidth(n):intrinsicWordWidth(n,phone),pixels:Math.ceil(intrinsicContentHeight(n)+insets)};
      cache.set(id,m);
     }
+    if(free)card.style.width=free;
     if(m.currency!==undefined)currency[id]=m.currency;
     words[id]=m.words;pixels[id]=m.pixels;natural[id]=folioMinimumRows(m.pixels,row);
    });
@@ -153,7 +157,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
   measureAgain();
   void document.fonts.ready.then(measure);document.fonts.addEventListener('loadingdone',remeasure);
   return()=>{active=false;document.fonts.removeEventListener('loadingdone',remeasure);};
- },[measureScope,phone,row,stack,widthKey]);
+ },[measureScope,phone,row,stack,widthKey,pitch]);
  function persist(next:FolioRect[]|null){
   if(!next)return;
   if(JSON.stringify(next)===JSON.stringify(candidate.filter(r=>!hidden.includes(r.id))))return;
