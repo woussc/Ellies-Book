@@ -294,7 +294,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     window.addEventListener("focus", stage);
     void stage();
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", stage); };
-  }, [budget, status, stageMonthClose]);
+  }, [budget, status, stageMonthClose, queue.monthClose?.length]);
   function openCheckIn(view: "quiet" | CheckInAlert) {
     setMonthCloseTarget(view !== "quiet" && view.kind === "month-close" ? view.target.recordId : null);
     setCapture(view !== "quiet" && view.kind === "month-close" ? "queue" : null);

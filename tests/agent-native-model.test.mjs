@@ -433,3 +433,21 @@ test("switching early keeps month-close drafts visible across periods until appr
   assert.deepEqual(stageMonthCloseDrafts(storage, reopened, new Date(2027, 1, 1)), []);
   assert.deepEqual(listDrafts(storage, reopened, options), []);
 });
+
+test("dismissing a stale month close does not suppress its corrected summary", () => {
+  const library = fixture(), storage = store(), options = { includeMonthClose: true };
+  const now = new Date(2026, 11, 31, 12);
+  const [draft] = stageMonthCloseDrafts(storage, library, now);
+  const project = editExpense(activeBudget(library), bill.id, { amount: 600 });
+  const corrected = changeLibrary(library, { type: "update", project });
+  assert.deepEqual(stageMonthCloseDrafts(storage, corrected, now), []);
+  assert.match(reviewDrafts(corrected, storage, [draft.id], options).visible[0].error, /figures changed/);
+  discardDraft(storage, corrected, draft);
+
+  assert.deepEqual(stageMonthCloseDrafts(storage, library, now), []);
+  const [replacement] = stageMonthCloseDrafts(storage, corrected, now);
+  assert.equal(replacement?.summary.committed, 600);
+  assert.equal(replacement.id, draft.id);
+  assert.deepEqual(listDrafts(storage, corrected, options), [replacement]);
+  assert.equal(reviewDrafts(corrected, storage, [replacement.id], options).visible[0].error, null);
+});
