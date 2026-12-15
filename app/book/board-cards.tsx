@@ -172,7 +172,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
    <span className={`bg-label${f.over?' bg-over':''}`}>{f.over&&<SignalIcon kind="warning" size={14}/>}{f.label}</span>
    <strong className={`bg-value money${f.over?' bg-over':''}`} style={fit(f.value)}>{f.value}</strong>
    {f.ratio&&<span className="bg-bar" role="img" aria-label="Paid and committed as portions of the allowance"><span className="bg-bar-paid" style={{width:`${Math.min(100,Math.max(0,f.ratio[0]*100))}%`}}/><span className="bg-bar-committed" style={{width:`${Math.min(100-Math.min(100,f.ratio[0]*100),Math.max(0,f.ratio[1]*100))}%`}}/></span>}
-   {f.foot&&<span className="bg-foot money" style={fit(foot)}>{foot}</span>}
+   {f.foot&&<span className="bg-foot money" style={fit(foot.replace('·','··'))}>{foot}</span>}
   </div>;
   const list=size==='small'?null:<div className="bg-rows">
    {f.rows.map(row=>row.onClick?<button type="button" className={`bg-row${row.note?" bg-row-noted":""}`} key={row.key} onClick={row.onClick}><span className="bg-row-name"><span>{row.label}</span>{row.note&&<small>{row.note}</small>}</span>{row.amount&&<strong className="money" style={fit(row.amount)}>{row.amount}</strong>}</button>
