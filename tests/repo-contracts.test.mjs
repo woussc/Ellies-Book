@@ -140,6 +140,14 @@ test("the native Share extension advertises and accepts standard and Mail-specif
   }
 });
 
+test("Room left can run without a category and uses native text options for category picks", () => {
+  const intents = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuAppIntents.swift"), "utf8");
+  const roomLeft = intents.split("struct FenuRoomLeftIntent: AppIntent {")[1].split("struct FenuLogSpendIntent")[0];
+  assert.match(intents, /struct FenuRoomLeftCategoryOptions: DynamicOptionsProvider\s*\{\s*func results\(\) async throws -> IntentItemCollection<String>/);
+  assert.match(roomLeft, /optionsProvider: FenuRoomLeftCategoryOptions\(\)\)\s*var category: String\?/);
+  assert.match(roomLeft, /else \{\s*name = "the whole budget"\s*left = snapshot\.budgetSet \? snapshot\.remaining : nil/);
+});
+
 test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
   const css = fs.readFileSync(path.join(ROOT, "app/book/apple-system.css"), "utf8");
   assert.match(css, /horizontal-viewport-segments:\s*2/, "dual-screen devices must receive an explicit two-pane layout hook");
