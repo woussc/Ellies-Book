@@ -144,6 +144,24 @@ export async function auditAgentNative() {
         await queue.getByText("Siri · Log spend",{exact:true}).waitFor();
         await queue.getByText("Siri · Record part payment",{exact:true}).waitFor();
         await snap("stage2-to-check", ".capture-queue");
+        const cards = queue.locator(".capture-native-draft");
+        const first = await cards.nth(0).boundingBox();
+        if (width === 390) {
+          const second = await cards.nth(1).boundingBox();
+          assert.equal(second.y - first.y - first.height, 16, `${mode.name}: mockup card gap`);
+          const subtitle = queue.getByText("3 drafts · Nothing here is in your ledger.",{exact:true});
+          const lines = await subtitle.evaluate(node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getClientRects().length;
+          });
+          assert.equal(lines, 2, `${mode.name}: To check subtitle wraps to two lines`);
+        }
+        if (width === 1440) {
+          assert.equal(first.width, 733, `${mode.name}: mockup card width`);
+          assert.equal(first.x, (await queue.getByRole("heading",{name:"To check",exact:true}).boundingBox()).x,
+            `${mode.name}: cards align with the heading`);
+        }
         const payment = queue.locator(".capture-native-draft").filter({has:page.getByRole("heading",{name:mode.bill,exact:true})});
         assert.equal(await payment.getByRole("button",{name:"Approve item",exact:true}).count(),0);
         await payment.getByRole("button",{name:"Proposed change",exact:true}).click();
