@@ -3,6 +3,7 @@ import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Keyboard } from "@capacitor/keyboard";
 import { Share } from "@capacitor/share";
 import type { registerNativeShare } from "./ai-share";
+import { FenuNative } from "./native-plugin.mjs";
 
 const NativePrint = registerPlugin<{ print(): Promise<void> }>("NativePrint");
 
@@ -47,6 +48,21 @@ export async function saveFile(content: string | Uint8Array, name: string, type:
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function openNativeSource(id: string, name: string, format: "photo" | "pdf" | "email") {
+  if (!Capacitor.isNativePlatform()) throw new Error("The shared original is only available on the device that received it.");
+  const { base64 } = await FenuNative.readIncomingSource({ id });
+  const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+  let filename = Array.from(name, char => char < " " || char === "/" || char === "\\" ? "_" : char).join("");
+  if (format === "pdf" && !/\.pdf$/i.test(filename)) filename += ".pdf";
+  if (format === "email" && !/\.eml$/i.test(filename)) filename += ".eml";
+  if (!filename || filename === "." || filename === "..") filename = "Shared photo";
+  try {
+    await saveFile(bytes, filename, "application/octet-stream");
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+  }
 }
 
 export async function printReport() {

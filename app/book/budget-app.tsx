@@ -34,8 +34,8 @@ import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./q
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
-import { printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
-import { discardNativeSource, importNativeDrafts, openNativeSource, syncNativeBudgetStatus } from "./native-system";
+import { openNativeSource, printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
+import { discardNativeSource, importNativeDrafts, syncNativeBudgetStatus } from "./native-system";
 import { nativeIntakeRoute } from "./native-intake-model.mjs";
 import { registerNativeMcpBook } from "./native-mcp";
 import { buildAiReadyPack } from "./ai-portal.mjs";

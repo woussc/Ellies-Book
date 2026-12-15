@@ -71,18 +71,6 @@ export async function importNativeDrafts(budget: Budget, stage: (draft: NativeIn
   return imported;
 }
 
-export async function openNativeSource(id: string, name: string, format: "photo" | "pdf" | "email") {
-  const { base64 } = await FenuNative.readIncomingSource({ id });
-  const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
-  const mime = format === "pdf" ? "application/pdf" : format === "email" ? "message/rfc822" : "application/octet-stream";
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-  const link = document.createElement("a");
-  link.download = name;
-  link.href = url;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
-
 export async function discardNativeSource(id: string) {
   await FenuNative.discardIncomingSource({ id });
 }
