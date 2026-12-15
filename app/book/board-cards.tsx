@@ -67,14 +67,17 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
 
  // A quick swipe belongs to the page. Only a completed hold, or the corner
  // handle, claims the touch stream; that needs a non-passive touchmove.
- // Each place a card could go is scored after the other cards have re-fitted around it, so it lands where the preview shows.
- function moved(id:string,score:(grid:Grid,at:number)=>number):Grid{
-  const visible=shown(saved),from=visible.indexOf(id),rest=visible.filter(other=>other!==id),tail=saved.order.filter(other=>hidden.includes(other));
-  let best=saved,bestScore=Infinity;
-  for(let at=0;at<=rest.length;at++){
-   const next=at===from?saved:resolve([...rest.slice(0,at),id,...rest.slice(at),...tail],{...pickedNow,[id]:saved.sizes[id]}),cost=score(next,at)+Math.abs(at-from)/1000;
-   if(cost<bestScore){best=next;bestScore=cost;}
-  }
+ // A card lands where the preview shows: the few places nearest the pointer are compared after the other cards have re-fitted around each.
+ const spot=(grid:Grid,id:string)=>packBoard(shown(grid),grid.sizes,columns).find(item=>item.i===id)!;
+ function arrange(id:string,at:number):Grid{
+  const visible=shown(saved),rest=visible.filter(other=>other!==id);
+  return at===visible.indexOf(id)?saved:resolve([...rest.slice(0,at),id,...rest.slice(at),...saved.order.filter(other=>hidden.includes(other))],{...pickedNow,[id]:saved.sizes[id]});
+ }
+ function dropped(id:string,x:number,y:number):Grid{
+  const visible=shown(saved),from=visible.indexOf(id),rest=visible.filter(other=>other!==id),far=(at:{x:number;y:number},index:number)=>Math.abs(at.x-x)+Math.abs(at.y-y)+Math.abs(index-from)/1000;
+  const near=visible.map((_,at)=>({at,cost:far(packBoard([...rest.slice(0,at),id,...rest.slice(at)],saved.sizes,columns).find(item=>item.i===id)!,at)})).sort((a,b)=>a.cost-b.cost).slice(0,3);
+  let best=saved,bestCost=Infinity;
+  for(const {at} of near){const next=arrange(id,at),cost=far(spot(next,id),at);if(cost<bestCost){best=next;bestCost=cost;}}
   return best;
  }
  function start(event:ReactPointerEvent<HTMLElement>|ReactTouchEvent<HTMLElement>,id:string,mode:'move'|'size',touch=false){
@@ -97,7 +100,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
    g.moved=true;
    if(mode==='move'){
     const tx=Math.max(0,Math.min(columns-origin!.w,Math.round(origin!.x+dx/pitch))),ty=Math.max(0,Math.round(origin!.y+dy/pitch));
-    g.next=moved(id,grid=>{const at=packBoard(shown(grid),grid.sizes,columns).find(item=>item.i===id)!;return Math.abs(at.x-tx)+Math.abs(at.y-ty);});
+    g.next=dropped(id,tx,ty);
    }else{const size=nearestBoardSize(id,origin!.w+dx/pitch,origin!.h+dy/pitch,columns);g.next=size===saved.sizes[id]?saved:resolve(saved.order,{...pickedNow,[id]:size});}
    setPreview(g.next);setHeld({id,mode,dx:origin!.x*pitch+dx,dy:origin!.y*pitch+dy});
   }
@@ -119,9 +122,10 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   if(!editing||e.target!==e.currentTarget||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
   e.preventDefault();setSelected(id);const forward=e.key==='ArrowRight'||e.key==='ArrowDown';
   if(e.shiftKey){const allowed=boardAllowedSizes(id),next=allowed[allowed.indexOf(saved.sizes[id])+(forward?1:-1)];if(next)resize(id,next);return;}
-  const visible=shown(saved),index=visible.indexOf(id),before=JSON.stringify(packBoard(visible,saved.sizes,columns));
-  const next=moved(id,(grid,at)=>(forward?at>index:at<index)&&JSON.stringify(packBoard(shown(grid),grid.sizes,columns))!==before?Math.abs(at-index):Infinity);
-  if(next===saved){setNotice(`${cardName(id)} is already ${forward?'last':'first'}.`);return;}
+  const visible=shown(saved),index=visible.indexOf(id),before=spot(saved,id);
+  let next=saved;
+  for(let at=index+(forward?1:-1);at>=0&&at<visible.length;at+=forward?1:-1){const tried=arrange(id,at),now=spot(tried,id);if(now.x!==before.x||now.y!==before.y){next=tried;break;}}
+  if(next===saved){setNotice(index===(forward?visible.length-1:0)?`${cardName(id)} is already ${forward?'last':'first'}.`:`${cardName(id)} has no other place ${forward?'later':'earlier'}.`);return;}
   commit(next,`${cardName(id)} moved ${forward?'later':'earlier'}.`);
  }
 
