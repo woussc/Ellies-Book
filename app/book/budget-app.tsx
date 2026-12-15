@@ -84,7 +84,7 @@ import "./workspace.css";
 import "./signal-objects.css";
 import "./apple-system.css";
 import { renderMarkdownDocument } from "../markdown-render";
-import type { Budget, Category, Expense } from "./model.mjs";
+import type { Budget, Category, Expense, IncomeEntry } from "./model.mjs";
 type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "connect";
 type ToastKind = "success" | "error" | "info";
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
@@ -645,9 +645,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     setSpendPulse({ delta: leftToSpendDelta(budget, next), left: totals(next).left, token: Date.now() });
     setSpendUndo(null);
   }
-  function commitQuickIncome(amount: number, label: string) {
+  function commitQuickIncome(amount: number, label: string, status: IncomeEntry["status"]) {
     try {
-      const saved = setBudget(addIncome(budget, { amount, description: label.trim() || "Income", date: quickAddDate(budget), status: "received" }));
+      const saved = setBudget(addIncome(budget, { amount, description: label.trim() || "Income", date: quickAddDate(budget), status }));
       launchQuietUntil.current = performance.now() + 400;
       setQuickAdd(null);
       notify(saved ? "Income saved." : "Income changed on this page only. Download a book backup before leaving.", saved ? "success" : "error");

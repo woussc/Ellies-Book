@@ -224,6 +224,7 @@
   color: var(--text);
   font: 650 clamp(12px, 4.5cqi, 14px) var(--font);
 }
+.quick-add-income-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .quick-add-stages button svg { width: 14px; height: 14px; }
 .quick-add-stages button[aria-pressed="true"] {
   border-color: var(--control-boundary);

@@ -21,11 +21,15 @@ test('Entries contains Income and Quick Add sits between Entries and Plan on mob
  assert.match(globalCss,/@media print[\s\S]*\.product-topbar,[^{]*\{\s*display: none/);
 });
 
-test('Quick Add shares the keypad and saves received income through the audited model',()=>{
+test('Quick Add shares the keypad and saves the selected income stage through the audited model',()=>{
  const app=read('app/book/budget-app.tsx'),sheet=read('app/book/quick-add-sheet.tsx');
  assert.match(sheet,/useState<"Spend" \| "Income">\("Spend"\)/);
- assert.match(sheet,/income \? onSaveIncome\(amount, label\)/);
- assert.match(app,/addIncome\(budget, \{ amount,[^}]*status: "received"/);
+ assert.match(sheet,/status: "expected", label: "Expected"/);
+ assert.match(sheet,/status: "received", label: "Received"/);
+ assert.match(sheet,/useState<IncomeEntry\["status"\]>\("received"\)/);
+ assert.match(sheet,/aria-pressed=\{stage\.status === incomeStatus\} onClick=\{\(\) => setIncomeStatus\(stage\.status\)\}/);
+ assert.match(sheet,/income \? onSaveIncome\(amount, label, incomeStatus\)/);
+ assert.match(app,/addIncome\(budget, \{ amount,[^}]*, status \}\)/);
  assert.match(sheet,/\["receipt", "statement", "paste"\]/);
  assert.match(app,/<StatementImport[^\n]*onStage=\{request => stageCapture/);
 });

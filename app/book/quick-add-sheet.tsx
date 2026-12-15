@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import type { Budget, Expense } from "./model.mjs";
+import type { Budget, Expense, IncomeEntry } from "./model.mjs";
 import {
   keypadAmount,
   keypadDisplay,
@@ -13,11 +13,15 @@ import {
   quickAddSaveLabel,
   quickAddSelection,
 } from "./quick-add-model.mjs";
-import { SignalStage } from "./signal-display";
+import { SignalIcon, SignalStage } from "./signal-display";
 import "./quick-add.css";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "backspace"] as const;
 const STAGES = ["planned", "committed", "paid"] as const;
+const INCOME_STAGES = [
+  { status: "expected", label: "Expected", icon: "committed", tone: "planned" },
+  { status: "received", label: "Received", icon: "confirmed", tone: "paid" },
+] as const;
 
 function keyLabel(key: string) {
   if (key === "backspace") return "Delete last digit";
@@ -48,7 +52,7 @@ export default function QuickAddSheet({
   budget: Budget;
   presetCategoryId?: string | null;
   onSave: (input: QuickAddInput) => string | null;
-  onSaveIncome: (amount: number, label: string) => string | null;
+  onSaveIncome: (amount: number, label: string, status: IncomeEntry["status"]) => string | null;
   onCapture: (source: "receipt" | "statement" | "paste", file?: File) => void;
   onClose: () => void;
   onPlan: () => void;
@@ -67,6 +71,7 @@ export default function QuickAddSheet({
   const [noteOpen, setNoteOpen] = useState(false);
   const [categoryId, setCategoryId] = useState(selection.selectedId);
   const [status, setStatus] = useState<Expense["status"]>("paid");
+  const [incomeStatus, setIncomeStatus] = useState<IncomeEntry["status"]>("received");
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(0);
   const gesture = useRef<{ y: number; distance: number } | null>(null);
@@ -173,7 +178,7 @@ export default function QuickAddSheet({
 
   function save() {
     if (!canSave) return;
-    const message = income ? onSaveIncome(amount, label) : category ? onSave({ amount, label, categoryId: category.id, status }) : null;
+    const message = income ? onSaveIncome(amount, label, incomeStatus) : category ? onSave({ amount, label, categoryId: category.id, status }) : null;
     if (message) setError(message);
   }
 
@@ -262,6 +267,13 @@ export default function QuickAddSheet({
               <span className="quick-add-caret" aria-hidden="true" />
             </p>
             {datePlan.clamped && <p className="quick-add-date">Logs to {datePlan.label}</p>}
+            {income && <div className="quick-add-stages quick-add-income-stages" role="group" aria-label="Income stage">
+              {INCOME_STAGES.map(stage => (
+                <button key={stage.status} type="button" aria-pressed={stage.status === incomeStatus} onClick={() => setIncomeStatus(stage.status)}>
+                  <span className={`signal-stage signal-${stage.tone}`}><SignalIcon kind={stage.icon} />{stage.label}</span>
+                </button>
+              ))}
+            </div>}
             {!income && <><div className="quick-add-stages" role="group" aria-label="Stage">
               {STAGES.map(stage => (
                 <button key={stage} type="button" aria-pressed={stage === status} onClick={() => setStatus(stage)}>
