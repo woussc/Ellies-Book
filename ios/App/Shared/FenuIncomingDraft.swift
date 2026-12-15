@@ -44,17 +44,26 @@ struct FenuIncomingDraft: Encodable {
 enum FenuIntakeStore {
     static let maximumAttachmentBytes = 20 * 1024 * 1024
 
+    private struct PendingIndexEntry: Codable {
+        let projectId: String
+        let period: String
+    }
+
     static func enqueue(_ draft: FenuIncomingDraft, attachment: Data? = nil) throws {
         let inbox = try directory()
         let pending = inbox.appendingPathComponent(draft.id).appendingPathExtension("json")
         let original = inbox.appendingPathComponent(draft.id).appendingPathExtension("source")
+        let index = inbox.appendingPathComponent(draft.id).appendingPathExtension("pending")
         if let attachment {
             guard attachment.count <= maximumAttachmentBytes else { throw FenuIntakeError.tooLarge }
             try attachment.write(to: original, options: [.atomic, .completeFileProtection])
         }
         do {
+            let entry = PendingIndexEntry(projectId: draft.projectId, period: draft.period)
+            try JSONEncoder().encode(entry).write(to: index, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             try JSONEncoder().encode(draft).write(to: pending, options: [.atomic, .completeFileProtection])
         } catch {
+            try? remove(index)
             if attachment != nil { try? FileManager.default.removeItem(at: original) }
             throw error
         }
@@ -74,12 +83,20 @@ enum FenuIntakeStore {
     }
 
     static func acknowledge(_ id: String) throws {
-        try remove(file(id, extension: "json"))
+        let payload = try file(id, extension: "json")
+        try remove(payload)
+        try remove(payload.deletingPathExtension().appendingPathExtension("pending"))
     }
 
     static func pendingCount(projectId: String, period: String) throws -> Int {
-        try pending().filter {
-            $0["projectId"] as? String == projectId && $0["period"] as? String == period
+        let items = try FileManager.default.contentsOfDirectory(at: directory(), includingPropertiesForKeys: nil)
+        return items.filter { index in
+            guard index.pathExtension == "pending",
+                  let data = try? Data(contentsOf: index),
+                  let entry = try? JSONDecoder().decode(PendingIndexEntry.self, from: data),
+                  entry.projectId == projectId, entry.period == period else { return false }
+            let payload = index.deletingPathExtension().appendingPathExtension("json")
+            return FileManager.default.fileExists(atPath: payload.path)
         }.count
     }
 
