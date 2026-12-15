@@ -6,7 +6,7 @@ import {nextLedgerId,observedLedgerIds} from '../app/book/finance-id-model.mjs';
 import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
 import {applyQuickAdd} from '../app/book/quick-add-model.mjs';
-import {mergeFolioPlacement,restoreFolioRects,cascadeFolioRects,flowFolioRects,pushFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
+import {mergeFolioPlacement,restoreFolioRects,cascadeFolioRects,flowFolioRects,pushFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit,placeFolioRects} from '../app/book/folio-layout.mjs';
 import {comparisonRows,displayAvailability,paidHistory,safeDisplay,signalData,signalDisplay,signalOptions,signalRects,signalRing,signalSegments,usableCardColor,plannedCardId} from '../app/book/signal-model.mjs';
 import {savedFolioRects} from '../app/book/folio-layout.mjs';
 
@@ -507,4 +507,20 @@ test('fixed-seed content-space edits preserve intent, peer facts, and determinis
   for(const r of next)if(r.id!==id)for(const key of ['x','w','h'])assert.equal(r[key],at(authored,r.id)[key]);
  }
  assert.ok(edits>30000);
+});
+
+test('an automatic card leaving a taller row moves at its own height and pushes nobody it does not touch',()=>{
+ const auto={heightEdited:false};
+ const authored=[{id:'tall',x:0,y:0,w:6,h:3,...auto},{id:'short',x:6,y:0,w:6,h:1,...auto},{id:'below',x:6,y:5,w:6,h:2,...auto}];
+ // Shown: the short card borrowed its tall neighbour's three rows.
+ const shown=[{id:'tall',x:0,y:0,w:6,h:3},{id:'short',x:6,y:0,w:6,h:3},{id:'below',x:6,y:5,w:6,h:2}];
+ const target={id:'short',x:6,y:3,w:6,h:3};
+ const next=placeFolioRects(authored,shown,target,12,40,1);
+ assert.deepEqual(next.map(r=>[r.id,r.x,r.y]),[['tall',0,0],['short',6,3],['below',6,5]]);
+ assert.equal(next.find(r=>r.id==='short').heightEdited,false);
+ // A deliberately sized card keeps its three rows, so the card below must give way.
+ const sized=placeFolioRects(authored.map(r=>r.id==='short'?{...r,h:3,heightEdited:true}:r),shown,target,12,40,1);
+ assert.notEqual(sized.find(r=>r.id==='below').y,5);
+ // An unchanged target is not an edit.
+ assert.equal(placeFolioRects(authored,shown,shown[1],12,40,1),authored);
 });

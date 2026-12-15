@@ -99,6 +99,16 @@ export function mergeFolioPlacement(authored,before,after,editedId){
  // Automatic h is a last-measured hint for restoration while unmounted, not an authored size.
  return authored.map(source=>{const a=before.find(r=>r.id===source.id),b=after.find(r=>r.id===source.id);if(!a||!b)return source;const edited=source.id===editedId,moved=a.x!==b.x||a.y!==b.y,heightChanged=edited&&a.h!==b.h;return {...source,x:edited||moved?b.x:source.x,y:edited||moved?b.y:source.y,w:edited&&a.w!==b.w?b.w:source.w,h:heightChanged||source.heightEdited===false?b.h:source.h,...(heightChanged?{heightEdited:true}:{})};});
 }
+// One edit -> the next authored layout, or null when there is no room. A card with an
+// automatic height only borrowed its old row's height: it moves at ownRows, the height
+// it will take where it lands.
+export function placeFolioRects(authored,shown,target,columns,maxRows,ownRows){
+ const seen=shown.find(r=>r.id===target.id);
+ if(['x','y','w','h'].every(k=>seen[k]===target[k]))return authored;
+ const moved=ownRows!==undefined&&target.h===seen.h&&target.w===seen.w&&authored.find(r=>r.id===target.id)?.heightEdited===false;
+ const next=cascadeFolioRects(shown,moved?{...target,h:ownRows}:target,columns,maxRows);if(!next)return null;
+ return mergeFolioPlacement(authored,shown,moved?next.map(r=>r.id===target.id?{...r,h:seen.h}:r):next,target.id);
+}
 export function folioDragTarget(rect,edge,dx,dy,{pitch,rows,rowPitch,columns,maxRows,minW=1,minH=1}){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),r={...rect};
  const at=i=>rows[i]??rows.at(-1)+(i-rows.length+1)*rowPitch;
