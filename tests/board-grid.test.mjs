@@ -148,3 +148,18 @@ test("cards nobody sized re-fit around a hand-picked size, so a resize leaves no
     assert.equal(boardHoles(packBoard(large.order, large.sizes, columns), columns), 0, `Budget large at ${columns}`);
   }
 });
+
+test("any single hand-picked size on any card still tiles a solid block", () => {
+  const base = exampleBudget(), ids = boardCardIds(base), categories = ids.slice(1, -2), entry = base.expenses[0];
+  for (const counts of [[7, 2, 0, 0, 0], [0, 0, 0, 0, 0], [7, 7, 7, 7, 7]]) {
+    const budget = { ...base, expenses: categories.flatMap((id, i) => Array.from({ length: counts[i] }, (_, n) => ({ ...entry, id: `${id}-${n}`, categoryId: id }))) };
+    for (const columns of [4, 8, 12]) {
+      const { order } = boardGridState(budget, columns);
+      for (const id of ids) for (const size of boardAllowedSizes(id)) {
+        const next = boardGridState(saveBoardGrid(budget, { order, sizes: { [id]: size } }), columns);
+        assert.equal(next.sizes[id], size);
+        assert.equal(boardHoles(packBoard(next.order, next.sizes, columns), columns), 0, `${id} ${size} at ${columns} with ${counts}`);
+      }
+    }
+  }
+});

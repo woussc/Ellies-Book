@@ -51,12 +51,11 @@ export function boardCardIds(budget) {
 // Sizes a card may take before anyone has arranged the Board, best first.
 // A card starts at the size its content fills: a list only when there are
 // entries to list, a Large only when there are enough to fill one.
-// A category shrinks to an icon only to close a slot left by a size someone picked.
-function defaultChoices(budget, id, arranged) {
+function defaultChoices(budget, id) {
   if (id === 'budget') return ['medium'];
   if (id === plannedCardId || id === incomeCardId) return ['pill', 'small', 'icon'];
   const entries = budget.expenses.filter(e => e.categoryId === id).length;
-  return entries >= 4 ? ['large', 'medium', 'small'] : entries >= 2 ? ['medium', 'small', 'pill'] : arranged ? ['small', 'pill', 'icon'] : ['small', 'pill'];
+  return entries >= 4 ? ['large', 'medium', 'small'] : entries >= 2 ? ['medium', 'small', 'pill'] : ['small', 'pill'];
 }
 
 const span = (size, columns) => ({ w: Math.min(columns, boardSizes[size].w), h: boardSizes[size].h });
@@ -74,7 +73,9 @@ const tiled = new Map();
 function defaultSizes(budget, order, fixed, columns, hidden) {
   const shown = order.filter(id => !hidden.includes(id));
   const arranged = Object.keys(fixed).length > 0;
-  const choices = order.map(id => fixed[id] ? [fixed[id]] : defaultChoices(budget, id, arranged));
+  // Around a hand-picked size, an unsized card may take any size it allows; its content's sizes stay first.
+  const wide = id => { const first = defaultChoices(budget, id); return id === 'budget' ? first : [...first, ...boardAllowedSizes(id).filter(size => !first.includes(size))]; };
+  const choices = order.map(id => fixed[id] ? [fixed[id]] : arranged ? wide(id) : defaultChoices(budget, id));
   const key = JSON.stringify([columns, order, choices, hidden]);
   if (tiled.has(key)) return tiled.get(key);
   const flexible = order.map((id, i) => i).filter(i => choices[i].length > 1 && shown.includes(order[i]));
@@ -90,7 +91,7 @@ function defaultSizes(budget, order, fixed, columns, hidden) {
     for (let n = 0; n < choices[open[depth]].length; n++) { pick[open[depth]] = n; search(depth + 1); }
     pick[open[depth]] = 0;
   };
-  for (const reach of [6, 8]) {
+  for (const reach of arranged ? [6] : [6, 8]) {
     open = flexible.slice(-reach);
     search(0);
     if (bestCost < 100 || flexible.length <= reach) break;
