@@ -10,7 +10,11 @@ const removedListeners = [];
 mock.module("@capacitor/core", { namedExports: {
   Capacitor: { isNativePlatform: () => native },
   registerPlugin: name => name === "FenuNative"
-    ? { readIncomingSource: async options => { calls.push(options); return { base64: "AP8=" }; } }
+    ? { readIncomingSource: async options => {
+      calls.push(options);
+      const source = { png: "\x89PNG\r\n\x1a\n", heic: "\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00heixmif1" }[options.id] ?? "\x00\xff";
+      return { base64: btoa(source) };
+    } }
     : { print: async () => { calls.push("print"); } },
 } });
 mock.module("@capacitor/share", { namedExports: { Share: {
@@ -81,6 +85,17 @@ test("shared originals open with a native file URI and expose write failures", a
   } finally {
     writeFailure = undefined;
   }
+});
+
+test("extensionless shared photos are typed from their original bytes", async () => {
+  for (const format of ["png", "heic"]) {
+    await openNativeSource(format, "Photo", "photo");
+    const [, written, shared] = calls.splice(0);
+    assert.ok(written.path.endsWith(`/Photo.${format}`));
+    assert.equal(shared.title, `Photo.${format}`);
+  }
+  await assert.rejects(openNativeSource("unknown", "Photo", "photo"), /identify the shared photo format/);
+  assert.deepEqual(calls.splice(0), [{ id: "unknown" }]);
 });
 
 test("failed file sharing cleans up and propagates the error", async () => {
