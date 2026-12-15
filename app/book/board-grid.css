@@ -19,8 +19,10 @@
 .board-grid .bg-glyph{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text)}
 .board-grid .bg-title{display:flex;flex-direction:column;flex:1;min-width:0}
 .board-grid .bg-title h2{margin:0;font-family:var(--font);font-size:15px;line-height:18px;font-weight:650;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;hyphens:none}
-.board-grid .bg-open{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin-right:-12px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
-.board-grid .bg-open:hover{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)}
+.board-grid .bg-add{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin-right:-4px;padding:0;border:0;border-radius:50%;background:none;color:var(--accent);cursor:pointer}
+.board-grid .bg-add::before{content:'';position:absolute;inset:4px;border:1px solid var(--accent);border-radius:50%;background:var(--surface)}
+.board-grid .bg-add svg{position:relative}
+.board-grid .bg-add:hover::before{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .board-grid .bg-lead{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .board-grid .bg-figure{margin-top:auto;display:flex;flex-direction:column;min-width:0;pointer-events:none}
 .board-grid .bg-label{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
@@ -63,7 +65,7 @@
 .board-grid .bg-large .bg-rows{flex:1}
 /* Small: glyph over the name, then the figure. */
 .board-grid .bg-small .bg-primary{flex-direction:column;align-items:flex-start;gap:6px;padding-top:6px}
-.board-grid .bg-small .bg-title{flex:none;width:calc(100% + 32px)}
+.board-grid .bg-small .bg-title{flex:none;width:calc(100% + 40px)}
 .board-grid .bg-small .bg-title h2{font-size:14px;display:block;white-space:nowrap;text-overflow:ellipsis}
 .board-grid .bg-small .bg-value{font-size:20px;line-height:26px}
 /* Pill: glyph, name, one value. Icon: glyph only; the name stays for
@@ -117,3 +119,5 @@
 /* Rows share the height their frame gives them, so a list never leaves a blank band under it. */
 .board-grid .bg-medium .bg-row,.board-grid .bg-large .bg-row,.board-grid .bg-large .bg-more{flex:1 1 44px;height:auto;min-height:44px;max-height:64px}
 .board-grid .bg-medium .bg-row{max-height:none}
+/* Budget's lines are read, not tapped, so the Large card keeps all five on a phone. */
+.board-grid .board-card-budget .bg-large .bg-row{flex:1 1 24px;min-height:24px}

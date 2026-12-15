@@ -132,3 +132,19 @@ test("card sizes survive a backup round trip and bad sizes are refused", () => {
   const bad = saveBoardGrid(exampleBudget(), { order: ["budget"], sizes: { budget: "huge" } });
   assert.throws(() => parseBook(serializeBook(bad)), /Board card sizes/);
 });
+
+test("cards nobody sized re-fit around a hand-picked size, so a resize leaves no hole", () => {
+  const budget = exampleBudget();
+  const category = boardCardIds(budget)[1];
+  for (const columns of [4, 8, 12]) {
+    const auto = boardGridState(budget, columns);
+    for (const size of ['icon', 'pill', 'small', 'medium', 'large']) {
+      const next = boardGridState(saveBoardGrid(budget, { order: auto.order, sizes: { [category]: size } }), columns);
+      assert.equal(next.sizes[category], size);
+      assert.deepEqual(next.picked, { [category]: size });
+      assert.equal(boardHoles(packBoard(next.order, next.sizes, columns), columns), 0, `${size} at ${columns}`);
+    }
+    const large = boardGridState(saveBoardGrid(budget, { order: auto.order, sizes: { budget: 'large' } }), columns);
+    assert.equal(boardHoles(packBoard(large.order, large.sizes, columns), columns), 0, `Budget large at ${columns}`);
+  }
+});

@@ -29,20 +29,23 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
  useLayoutEffect(()=>{const el=wrap.current;if(!el)return;const read=()=>setWidth(el.clientWidth);read();const observer=new ResizeObserver(read);observer.observe(el);return()=>observer.disconnect();},[]);
  const columns=boardColumns(width),unit=boardUnit(width,columns),pitch=unit+boardGap;
  const saved=boardGridState(budget,columns),grid=preview??saved,hidden=folioView(budget).hidden??[];
+ // Cards nobody sized re-fit around the ones a person did, so a move or a resize never leaves an empty slot it can close.
+ const resolve=(order:string[],picked:Record<string,BoardSize>):Grid=>boardGridState(saveBoardGrid(budget,{order,sizes:picked}),columns);
+ const pickedNow=saved.picked??{};
  const categories=folioCategories(budget),shown=(g:Grid)=>g.order.filter(id=>!hidden.includes(id));
  const layout=packBoard(shown(grid),grid.sizes,columns),rows=boardRows(layout);
  const cardName=(id:string)=>id==='budget'?'Budget':id===plannedCardId?'Planned':id===incomeCardId?'Income':categories.find(c=>c.id===id)?.name??'Category';
  const sizeName=(size:BoardSize)=>boardSizes[size].label;
 
  function commit(next:Grid,message:string){
-  if(JSON.stringify(next)===JSON.stringify(saved))return;
+  if(JSON.stringify([next.order,next.sizes])===JSON.stringify([saved.order,saved.sizes]))return;
   const ok=setBudget(b=>saveBoardGrid(b,next));
   // Undo restores what was stored, so undoing the first edit returns the Board to automatic sizes.
   setUndo(history=>[...history.slice(-19),folioView(budget).grid??null]);
   setNotice(ok?`${message} Money is unchanged.`:'Layout is not saved. Download a backup before leaving.');
  }
  function undoLayout(){if(!undo.length)return;const last=undo.at(-1);setBudget(b=>saveBoardGrid(b,last));setUndo(history=>history.slice(0,-1));setNotice('Layout change undone. Money is unchanged.');}
- function resize(id:string,size:BoardSize){if(size!==saved.sizes[id])commit({...saved,sizes:{...saved.sizes,[id]:size}},`${cardName(id)} is now ${sizeName(size)}.`);}
+ function resize(id:string,size:BoardSize){if(size!==saved.sizes[id])commit(resolve(saved.order,{...pickedNow,[id]:size}),`${cardName(id)} is now ${sizeName(size)}.`);}
  function saveCards(){
   const nextHidden=saved.order.filter(id=>id!=='budget'&&!cardDraft.includes(id));
   if(JSON.stringify([...nextHidden].sort())!==JSON.stringify([...hidden].sort())){
@@ -84,8 +87,8 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
    g.moved=true;
    if(mode==='move'){
     const tx=Math.max(0,Math.min(columns-origin!.w,Math.round(origin!.x+dx/pitch))),ty=Math.max(0,Math.round(origin!.y+dy/pitch));
-    g.next={order:moveBoardCard(saved.order.filter(other=>other===id||!hidden.includes(other)),saved.sizes,columns,id,tx,ty).concat(saved.order.filter(other=>other!==id&&hidden.includes(other))),sizes:saved.sizes};
-   }else g.next={order:saved.order,sizes:{...saved.sizes,[id]:nearestBoardSize(id,origin!.w+dx/pitch,origin!.h+dy/pitch,columns)}};
+    g.next=resolve(moveBoardCard(saved.order.filter(other=>other===id||!hidden.includes(other)),saved.sizes,columns,id,tx,ty).concat(saved.order.filter(other=>other!==id&&hidden.includes(other))),{...pickedNow,[id]:saved.sizes[id]});
+   }else g.next=resolve(saved.order,{...pickedNow,[id]:nearestBoardSize(id,origin!.w+dx/pitch,origin!.h+dy/pitch,columns)});
    setPreview(g.next);setHeld({id,mode,dx:origin!.x*pitch+dx,dy:origin!.y*pitch+dy});
   }
   function pointerMove(e:globalThis.PointerEvent){change(e.clientX,e.clientY);}
@@ -110,7 +113,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   let order:string[]|null=null;
   for(let target=index+(forward?1:-1);target>=0&&target<=rest.length;target+=forward?1:-1){const next=[...rest.slice(0,target),id,...rest.slice(target)];if(JSON.stringify(packBoard(next,saved.sizes,columns))!==before){order=next;break;}}
   if(!order){setNotice(`${cardName(id)} is already ${forward?'last':'first'}.`);return;}
-  commit({order:[...order,...saved.order.filter(other=>hidden.includes(other))],sizes:saved.sizes},`${cardName(id)} moved ${forward?'later':'earlier'}.`);
+  commit(resolve([...order,...saved.order.filter(other=>hidden.includes(other))],{...pickedNow,[id]:saved.sizes[id]}),`${cardName(id)} moved ${forward?'later':'earlier'}.`);
  }
 
  function face(id:string,limit:number):Face{
@@ -138,16 +141,16 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   return {rows:rows.slice(0,limit-1),more:{count:rows.length-limit+1,onClick,label:where}};
  }
  function content(id:string,size:BoardSize){
-  const f=face(id,rowsFor(size,unit)),category=categories.some(c=>c.id===id),compact=size==='icon'||size==='pill';
-  const primary=()=>id==='budget'?onOpen('budget'):id===plannedCardId?onPlanned():id===incomeCardId?income.onIncome():compact?onOpen(id):onQuickAdd(id);
+  const f=face(id,id==='budget'&&size==='large'?5:rowsFor(size,unit)),category=categories.some(c=>c.id===id),compact=size==='icon'||size==='pill';
+  const primary=()=>id==='budget'?onOpen('budget'):id===plannedCardId?onPlanned():id===incomeCardId?income.onIncome():onOpen(id);
   const summary=`${f.label} ${f.value}`;
   const head=<div className="bg-head">
-   <button type="button" className={`bg-primary${category&&!compact?'':' folio-grid-open'}`} data-source-id={id===plannedCardId?sourceId('budget','planned')+':source':undefined} onClick={primary}>
+   <button type="button" className="bg-primary folio-grid-open" aria-label={category&&!compact?`Open ${f.name}`:undefined} data-source-id={id===plannedCardId?sourceId('budget','planned')+':source':undefined} onClick={primary}>
     <span className="bg-glyph"><SignalIcon kind={f.icon} size={18}/></span>
     <span className="bg-title"><h2 style={size==='pill'?fit(f.name):undefined}>{f.name}</h2>{size==='pill'&&<strong className={`bg-pill-value money${f.over?' bg-over':''}`} style={fit(f.value)} aria-hidden="true">{f.value}</strong>}</span>
-    {compact&&<span className="sr-only">. {summary}</span>}{category&&<span className="sr-only">{compact?'. Open':'. Log a spend'}</span>}
+    {compact&&<span className="sr-only">. {summary}</span>}{category&&compact&&<span className="sr-only">. Open</span>}
    </button>
-   {category&&!compact&&<button type="button" className="folio-grid-open bg-open" onClick={()=>onOpen(id)} aria-label={`Open ${f.name}`}><SignalIcon kind="chevron" size={16}/></button>}
+   {category&&!compact&&<button type="button" className="bg-add" onClick={()=>onQuickAdd(id)} aria-label={`Log a spend in ${f.name}`} title="Add a spend"><SignalIcon kind="plus" size={18}/></button>}
   </div>;
   if(size==='icon')return <div className="bg-face bg-icon" title={f.name}>{head}</div>;
   if(size==='pill')return <div className="bg-face bg-pill">{head}</div>;

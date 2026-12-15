@@ -17,7 +17,9 @@ The Board lays cards out on square slots, like iOS Control Center and the Home S
 - **Money never clips.** A figure too long for its frame shrinks to fit; a row whose name and amount do not fit on one line puts the amount on a second line.
 - **Taps.** Small and larger category cards log a spend from the card and open from the chevron; Icon and Pill cards open the category. Cards no longer have a per-card chart picker; charts stay inside the opened card.
 - **Allowed sizes per card.** Budget is Medium or Large only. Planned and Income stop at Medium.
-- **Default layout.** Until someone arranges the Board, each card takes the size its content fills (a list only when it has entries, Large only with four or more) and the sizes are picked together so the cards tile a solid block with no empty slot on that screen. Sizes a person chose are never changed.
+- **Default layout.** Until someone arranges the Board, each card takes the size its content fills (a list only when it has entries, Large only with four or more) and the sizes are picked together so the cards tile a solid block with no empty slot on that screen. Sizes a person chose are never changed. Only those chosen sizes are stored: after a move or a resize the cards nobody sized re-fit around them, so the block stays solid wherever the fixed sizes allow it.
+
+A category card opens its category when tapped, like every other card; its outlined plus button logs a spend. The Large Budget card lists all five lines (Paid, Committed, Planned, Approved, Forecast) on every screen.
 - **Saved as order plus size** (`board.folio.grid`), not x/y per screen. Positions are packed first-fit from that order on every screen width, so gaps close and one layout serves phone, tablet and desktop. Older saved layouts keep their reading order.
 - **Editing:** drag (hold first on touch) to move; the corner handle snaps to the nearest allowed size, and a tap on it steps to the next. Arrow keys move, Shift+arrow resizes. Layout edits never change money.
 

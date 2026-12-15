@@ -51,11 +51,12 @@ export function boardCardIds(budget) {
 // Sizes a card may take before anyone has arranged the Board, best first.
 // A card starts at the size its content fills: a list only when there are
 // entries to list, a Large only when there are enough to fill one.
-function defaultChoices(budget, id) {
+// A category shrinks to an icon only to close a slot left by a size someone picked.
+function defaultChoices(budget, id, arranged) {
   if (id === 'budget') return ['medium'];
   if (id === plannedCardId || id === incomeCardId) return ['pill', 'small', 'icon'];
   const entries = budget.expenses.filter(e => e.categoryId === id).length;
-  return entries >= 4 ? ['large', 'medium', 'small'] : entries >= 2 ? ['medium', 'small', 'pill'] : ['small', 'pill'];
+  return entries >= 4 ? ['large', 'medium', 'small'] : entries >= 2 ? ['medium', 'small', 'pill'] : arranged ? ['small', 'pill', 'icon'] : ['small', 'pill'];
 }
 
 const span = (size, columns) => ({ w: Math.min(columns, boardSizes[size].w), h: boardSizes[size].h });
@@ -72,7 +73,8 @@ export function boardHoles(layout, columns) {
 const tiled = new Map();
 function defaultSizes(budget, order, fixed, columns, hidden) {
   const shown = order.filter(id => !hidden.includes(id));
-  const choices = order.map(id => fixed[id] ? [fixed[id]] : defaultChoices(budget, id));
+  const arranged = Object.keys(fixed).length > 0;
+  const choices = order.map(id => fixed[id] ? [fixed[id]] : defaultChoices(budget, id, arranged));
   const key = JSON.stringify([columns, order, choices, hidden]);
   if (tiled.has(key)) return tiled.get(key);
   const flexible = order.map((id, i) => i).filter(i => choices[i].length > 1 && shown.includes(order[i]));
@@ -112,7 +114,7 @@ export function boardGridState(budget, columns = 12) {
   const wanted = (saved?.order?.length ? saved.order : legacyOrder(view.layouts)).filter((id, i, all) => ids.includes(id) && all.indexOf(id) === i);
   const order = [...wanted, ...ids.filter(id => !wanted.includes(id))];
   const fixed = Object.fromEntries(order.filter(id => boardAllowedSizes(id).includes(saved?.sizes?.[id])).map(id => [id, saved.sizes[id]]));
-  return { order, sizes: defaultSizes(budget, order, fixed, columns, view.hidden ?? []) };
+  return { order, sizes: defaultSizes(budget, order, fixed, columns, view.hidden ?? []), picked: fixed };
 }
 
 // react-grid-layout Compactor: first free slot in reading order.
@@ -176,7 +178,7 @@ export function stepBoardSize(id, size, direction = 1) {
 // View state only. Money, entries and allocations are never touched here.
 export function saveBoardGrid(budget, grid) {
   const board = boardLayout(budget), folio = { ...folioView(budget) };
-  if (grid) folio.grid = { order: [...grid.order], sizes: { ...grid.sizes } };
+  if (grid) folio.grid = { order: [...grid.order], sizes: { ...(grid.picked ?? grid.sizes) } };
   else delete folio.grid;
   return { ...budget, board: { ...board, folio } };
 }

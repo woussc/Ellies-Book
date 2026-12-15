@@ -1,7 +1,8 @@
 import type {Budget} from './model.mjs';
 export type BoardSize='icon'|'pill'|'small'|'medium'|'large';
 export type BoardItem={i:string;x:number;y:number;w:number;h:number};
-export type BoardGrid={order:string[];sizes:Record<string,BoardSize>};
+// sizes: what every card shows on this screen. picked: the sizes a person chose, the only ones stored.
+export type BoardGrid={order:string[];sizes:Record<string,BoardSize>;picked?:Record<string,BoardSize>};
 export const incomeCardId:'income';
 export const boardGap:number;
 export const boardSizes:Record<BoardSize,{w:number;h:number;label:string;widget:string}>;
