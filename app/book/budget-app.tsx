@@ -332,7 +332,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
       notify(problem instanceof Error ? problem.message : "Could not undo this payment.", "error");
     } finally { setUndoingPayment(false); }
   }
-  const navigationPage=(page==='carryover'||page==='connect')?'home':page==='statement'?'spend':page==='report'?'books':page;
+  const checkInDestination = page === "home" && checkInView;
+  const navigationPage=(page==='carryover'||page==='connect')?'home':page==='statement'||(checkInDestination && checkInDestination !== "quiet" && checkInDestination.kind === "bill")?'spend':page==='report'?'books':page;
   async function download(content: string, name: string, type = "text/markdown") {
     try {
       await saveFile(content, name, type);
@@ -792,7 +793,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
   );
   return (
     <SpendPulseProvider pulse={spendPulse}>
-    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}`} inert={status === "loading" ? true : undefined}>
+    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose) ? " check-in-page" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>

@@ -13,7 +13,7 @@
   --signal-track:#ced6d8;
   font-family:Manrope,var(--font);color:var(--text)
 }
-.check-in-destination,.check-in-destination>header h1{background:var(--bg)}
+.app-shell.check-in-page{background:#f6f4ed}
 .check-in-destination .money,.check-ins-card .money,.month-close-review .money{font-family:PlexMono,monospace;white-space:normal}
 .check-ins-card,.check-in-paper{min-width:0;padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:16px}
 .check-ins-card header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
@@ -40,9 +40,12 @@
 .check-in-board-layout{display:grid;gap:16px;align-items:start}
 .check-in-board-layout>*{min-width:0}
 @media(min-width:1100px){
-  .check-in-board-layout:not(.editing){grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
-  .check-in-board-layout:not(.editing)>.check-ins-card{grid-column:2;grid-row:1}
-  .check-in-board-layout:not(.editing)>.check-in-canvas{grid-column:1;grid-row:1}
+  .folio-board:has(> .check-in-board-layout){max-width:1168px;margin-inline:auto}
+  .folio-board .folio-project-heading:has(.board-capture-actions):has(+ .check-in-board-layout){margin-bottom:24px}
+  .check-in-board-layout{grid-template-columns:repeat(12,minmax(0,1fr))}
+  .check-in-board-layout>.check-ins-card{grid-column:8/-1;grid-row:1}
+  .check-in-board-layout>.check-in-canvas{grid-column:1/span 7;grid-row:1}
+  .check-in-row{min-height:76px;padding-block:8px}
 }
 .check-in-destination,.capture-queue.has-month-close{max-width:960px;margin-inline:auto}
 .check-in-destination>header{margin:16px 0 24px}
@@ -95,11 +98,6 @@
   .check-in-detail-grid{grid-template-columns:minmax(0,1fr)}
   .check-in-destination>header{margin:12px 0 16px}
   .check-in-paper .check-in-primary{width:100%}
-}
-@media(max-width:640px){
-  .folio-board .folio-project-heading:has(+ .check-in-board-layout){grid-template-columns:minmax(0,1fr)}
-  .folio-board .folio-project-heading:has(+ .check-in-board-layout) h1{font-size:32px}
-  .folio-board .folio-project-heading:has(+ .check-in-board-layout) .board-capture-actions{grid-area:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:370px){
   .check-ins-card header{flex-wrap:wrap}

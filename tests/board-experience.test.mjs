@@ -82,6 +82,15 @@ test("a widget opens the Board when a check-in destination is covering it", () =
   assert.match(app, /function go\([^\n]+\n\s*setCapture\(null\);\s*setCheckInView\(null\);/);
 });
 
+test("check-in bill details select Entries and check-in destinations theme the app shell", () => {
+  const app = read("app/book/budget-app.tsx");
+  const css = read("app/book/check-ins.css");
+  assert.match(app, /checkInDestination = page === "home" && checkInView/);
+  assert.match(app, /checkInDestination\.kind === "bill"\)\?'spend'/);
+  assert.match(app, /checkInDestination \|\| \(activeCapture === "queue" && queue\.monthClose\) \? " check-in-page"/);
+  assert.match(css, /\.app-shell\.check-in-page\{background:#f6f4ed\}/);
+});
+
 
 test("board exposes direct audit export and empty timeline dates stay non-interactive", () => {
   const board = read("app/book/folio-board.tsx");
