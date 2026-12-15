@@ -21,7 +21,7 @@ Use Node 22.13 or later. Add this entry to Claude Desktop's `claude_desktop_conf
 
 [Fact] Alternatively, set `env: { "ELLIES_BOOK_FILE": "/absolute/path/to/ellies-book.md" }` in the server entry and omit the second argument. Use the absolute Node executable path if the desktop app cannot find `node`.
 
-[Fact] The server uses newline-delimited JSON-RPC over stdio. It supports `initialize`, `notifications/initialized`, `ping`, `tools/list` and `tools/call`. It opens no network port and installs no SDK. It offers the five read-only tools from ADR 0010.
+[Fact] The backup-only configuration uses newline-delimited JSON-RPC over stdio and does not open a network port. It supports `initialize`, `notifications/initialized`, `ping`, `tools/list` and `tools/call`, and offers the five read-only tools from ADR 0010. To send proposals to Fenu’s To check instead, follow the [Claude Desktop opt-in setup](../stage1-harness.md#claude-desktop-local-mcp).
 
 [Inference] Local file access does not make an AI conversation offline. Claude Desktop may send tool results to its model provider. Give access only to a backup you intend to share.
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -12,9 +13,11 @@ import { createWorker, OEM } from "tesseract.js";
 import { generateAgentProposal } from "../app/book/agent-input-model.mjs";
 import { aiVisionProviderRequest, sendAiProviderRequest } from "../app/book/ai-provider-model.mjs";
 import { approveDrafts, listDrafts, reviewDrafts, stageDraft } from "../app/book/draft-queue-model.mjs";
+import { desktopMcpHost, desktopMcpPort, desktopMcpPath, receiveDesktopMcpDrafts } from "../app/book/desktop-mcp-bridge.mjs";
 import { activeBudget, changeLibrary, emptyLibrary, serializeLibrary } from "../app/book/library-model.mjs";
 import { exampleBudget, serializeBook } from "../app/book/model.mjs";
 import { entryProvenance } from "../app/book/provenance-model.mjs";
+import { periodId } from "../app/book/repeat-model.mjs";
 import { applyReceiptCaptureScan, autofillReceiptEntry, parseReceiptAiExtraction, receiptFallbackExtraction, receiptScanPrompt } from "../app/book/receipt-ai-model.mjs";
 
 const require = createRequire(import.meta.url);
@@ -129,8 +132,9 @@ async function runMcp() {
   const fixture = join(dir, "book.md");
   const markdown = serializeBook(budget);
   await writeFile(fixture, markdown);
+  const token = randomBytes(32).toString("hex"), origin = "http://localhost:3000";
   const server = spawn(process.execPath, [fileURLToPath(new URL("../scripts/ellies-book-mcp.mjs", import.meta.url)), fixture], {
-    env: { ELLIES_BOOK_MCP_PROPOSE: "1" },
+    env: { ELLIES_BOOK_MCP_PROPOSE: "1", FENU_DESKTOP_MCP_TOKEN: token, FENU_DESKTOP_MCP_ORIGIN: origin },
     stdio: ["pipe", "pipe", "ignore"],
   });
   const closed = once(server, "close");
@@ -152,7 +156,7 @@ async function runMcp() {
     } finally { clearTimeout(timer); }
   }
   const call = async (name, args = {}) => (await rpc("tools/call", { name, arguments: args })).structuredContent;
-  const provider = "Stage 1 MCP stub", model = "fixed-task-model";
+  const provider = "Claude Desktop", model = "fixed-task-model";
   const cases = prompts.slice(0, 10);
   const counts = countsForQueue();
   try {
@@ -168,14 +172,24 @@ async function runMcp() {
       const result = await call("create_board_proposal", { operations: [operation], agent: provider, model });
       assert.equal(result.stored, true);
       assert.equal(result.applied, false);
-      const { proposal } = await call("get_proposal", { id: result.proposal.id });
-      checkQueue(proposal, provider, model, counts);
     }
+    const inbox = `http://${desktopMcpHost}:${desktopMcpPort}${desktopMcpPath}`;
+    assert.equal((await fetch(inbox, { headers: { Origin: origin } })).status, 403);
+    assert.equal((await fetch(inbox, { headers: { Origin: "http://localhost:3001", Authorization: `Bearer ${token}` } })).status, 403);
+    const options = {
+      token, projectId: budget.id, period: periodId(budget), seen: new Set(),
+      fetcher: (url, init) => fetch(url, { ...init, headers: { ...init.headers, Origin: origin } }),
+      stage: async input => checkQueue(input.proposal, provider, model, counts),
+    };
+    await assert.rejects(receiveDesktopMcpDrafts({ ...options, period: "2028-01" }), /project and period/);
+    assert.equal(counts.queued, 0);
+    assert.equal(await receiveDesktopMcpDrafts(options), 10);
+    assert.equal(await receiveDesktopMcpDrafts(options), 0, "A second poll must not requeue proposals");
     assert.equal((await call("list_proposals")).proposals.length, cases.length);
     assert.equal(await readFile(fixture, "utf8"), markdown, "MCP never changes the snapshot");
-    return queueResult("Local MCP stdio + fixture queue", counts, 10);
+    return queueResult("Local MCP stdio → To check bridge", counts, 10);
   } catch (error) {
-    return queueResult("Local MCP stdio + fixture queue", counts, 10, error instanceof Error ? error.message : "MCP failed");
+    return queueResult("Local MCP stdio → To check bridge", counts, 10, error instanceof Error ? error.message : "MCP failed");
   } finally {
     server.stdin.end();
     const [code] = await closed;
@@ -252,7 +266,7 @@ test("Stage 1 pass bars (live credentials optional)", { timeout: 20 * 60_000 }, 
   assert.equal(new Set(receipts.map(receipt => receipt.file)).size, 12);
   const stub = { provider: { ...providers[0].provider, name: "Stage 1 provider stub", model: "fixed-prompt-model" }, key: "test-only" };
   const rows = await Promise.all([runProvider(stub, true), ...providers.map(config => runProvider(config)), runMcp(), runOcr(), runVision()]);
-  rows.push(skipped("Live Claude Desktop to To check", "Desktop proposal store does not feed the in-app queue"));
+  rows.push(skipped("Live Claude Desktop app", "Follow the manual setup in docs/stage1-harness.md"));
   console.table(rows);
   assert.ok(rows.every(row => row.status !== "FAIL"), rows.filter(row => row.status === "FAIL").map(row => row.check).join(", "));
 });

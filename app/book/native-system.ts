@@ -1,6 +1,9 @@
 import { Capacitor } from "@capacitor/core";
 import { FenuNative } from "./native-plugin.mjs";
 import { nativeBudgetSnapshot } from "./native-status-model.mjs";
+import { listProjectDrafts } from "./draft-queue-model.mjs";
+import { periodId } from "./repeat-model.mjs";
+import { parseNativeIntake, type NativeIntake } from "./native-intake-model.mjs";
 import type { Budget } from "./model.mjs";
 
 export function nativeSystemAvailable() {
@@ -30,9 +33,15 @@ export function setNativeStatusEnabled(enabled: boolean) {
   }
 }
 
-export async function syncNativeBudgetStatus(budget: Budget, includeStatus = nativeStatusEnabled()) {
+export async function syncNativeBudgetStatus(budget: Budget, includeStatus = nativeStatusEnabled(), widgetBookName?: string) {
   if (!nativeSystemAvailable()) return false;
-  const snapshot = nativeBudgetSnapshot(budget);
+  let count: number | null = null;
+  try {
+    count = listProjectDrafts(localStorage, budget).filter(draft => draft.period === periodId(budget)).length;
+  } catch {
+    // An unreadable queue is not an empty queue.
+  }
+  const snapshot = nativeBudgetSnapshot(budget, Date.now(), count, widgetBookName);
   const json = JSON.stringify(snapshot);
   await FenuNative.syncSnapshot({ json });
   let badgeGranted: boolean | undefined;
@@ -42,6 +51,28 @@ export async function syncNativeBudgetStatus(budget: Budget, includeStatus = nat
     liveActivity = await FenuNative.startLiveActivity({ json }).then(() => true).catch(() => false);
   }
   return { synced: true, badgeGranted, liveActivity };
+}
+
+export async function importNativeDrafts(budget: Budget, stage: (draft: NativeIntake) => Promise<unknown>) {
+  if (!nativeSystemAvailable()) return false;
+  const { drafts } = await FenuNative.listIncomingDrafts();
+  let imported = false;
+  for (const item of drafts) {
+    try {
+      const draft = parseNativeIntake(item);
+      if (draft.projectId !== budget.id || draft.period !== periodId(budget)) continue;
+      await stage(draft);
+      imported = true;
+      await FenuNative.acknowledgeIncomingDraft({ id: draft.id });
+    } catch {
+      // Leave unimported intake intact for a retry or for its original project.
+    }
+  }
+  return imported;
+}
+
+export async function discardNativeSource(id: string) {
+  await FenuNative.discardIncomingSource({ id });
 }
 
 export async function stopNativeLiveActivity() {

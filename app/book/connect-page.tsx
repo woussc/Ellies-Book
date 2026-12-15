@@ -18,7 +18,10 @@ function mcpSetupText(status: NativeMcpStatus) {
   }, null, 2);
 }
 
-export default function ConnectPage({ pack, book, onClose }: { pack: string; book: Budget; onClose: () => void }) {
+export default function ConnectPage({ pack, book, onClose, desktopMcpOn, desktopMcpMessage, setDesktopMcpToken }: {
+  pack: string; book: Budget; onClose: () => void;
+  desktopMcpOn: boolean; desktopMcpMessage: string; setDesktopMcpToken: (token: string) => void;
+}) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [offerDownload, setOfferDownload] = useState(false);
@@ -94,6 +97,26 @@ export default function ConnectPage({ pack, book, onClose }: { pack: string; boo
     }
   }
 
+  async function toggleDesktopMcp() {
+    if (desktopMcpOn) {
+      setDesktopMcpToken("");
+      setMcpMessage("Claude Desktop disconnected.");
+      return;
+    }
+    try {
+      const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+      await navigator.clipboard.writeText(JSON.stringify({ mcpServers: { fenu: {
+        command: "node",
+        args: ["/absolute/path/to/scripts/ellies-book-mcp.mjs", "/absolute/path/to/ellies-book.md"],
+        env: { ELLIES_BOOK_MCP_PROPOSE: "1", FENU_DESKTOP_MCP_ORIGIN: location.origin, FENU_DESKTOP_MCP_TOKEN: token },
+      } } }, null, 2));
+      setMcpMessage("Setup copied. Paste it into Claude Desktop, then restart Claude Desktop.");
+      setDesktopMcpToken(token);
+    } catch {
+      setMcpMessage("Could not copy the Claude Desktop setup. Allow clipboard access and try again.");
+    }
+  }
+
   return (
     <div className="library-page connect-page">
       <header className="library-heading"><div><p>{book.name}</p><h1>Connect</h1><p>Use your own provider key or let a local MCP client read and propose.</p></div><button type="button" className="connect-back" aria-label="Back to Board" onClick={onClose}><CaptureGlyph name="back"/>Board</button></header>
@@ -104,7 +127,7 @@ export default function ConnectPage({ pack, book, onClose }: { pack: string; boo
           <aside className="connect-disclosure"><strong>What leaves this device</strong><p>Your prompt and the selected budget fields go to the provider you choose. A receipt photo goes only when you choose to send a scan. The provider gets your key for authentication; Fenu does not relay the request.</p></aside>
         </section>
       <section id="local-mcp" className="ai-connect" aria-labelledby="ai-connect-title" tabIndex={-1}>
-        <div className="agent-section-head"><h2 id="ai-connect-title">Local MCP</h2><span>{mcpStatus?.running ? "Running" : "Off"}</span></div>
+        <div className="agent-section-head"><h2 id="ai-connect-title">Local MCP</h2><span>{mcpStatus?.running ? "Running" : desktopMcpOn ? "On" : "Off"}</span></div>
         <p>A compatible local client can read the current project or leave drafts. It cannot approve drafts or settle bills.</p>
         {native ? <>
           <div className="ai-scope" role="radiogroup" aria-label="Connector scope">
@@ -142,13 +165,13 @@ export default function ConnectPage({ pack, book, onClose }: { pack: string; boo
         </> : <>
           <div className="form-pair">
             <label className="field">Location<select disabled><option>This device only</option></select></label>
-            <label className="field">Access<select disabled><option>Read only</option></select></label>
+            <label className="field">Access<select disabled><option>Read backup + propose</option></select></label>
           </div>
-          <button type="button" className="secondary" disabled>Start local connector</button>
-          <p className="hint">The live connector runs in the native iPhone app, not in the browser.</p>
+          <button type="button" className="secondary" onClick={() => void toggleDesktopMcp()}>{desktopMcpOn ? "Disconnect Claude Desktop" : "Connect Claude Desktop and copy setup"}</button>
+          <p className="hint">Use an exported Markdown backup on this computer. Keep Fenu open to receive drafts.</p>
           <details className="connect-cli"><summary>Connect to a saved backup on this computer</summary><pre className="ai-mcp-command">node scripts/ellies-book-mcp.mjs /absolute/path/to/ellies-book.md</pre></details>
         </>}
-        <p role="status" className="ai-provider-status">{mcpMessage}</p>
+        <p role="status" className="ai-provider-status">{mcpMessage} {desktopMcpMessage}</p>
         <aside className="connect-disclosure"><strong>No hosted MCP endpoint</strong><p>Only a client you connect can request permitted data. That client may send its results to its model provider.</p></aside>
       </section>
       </div>

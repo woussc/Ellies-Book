@@ -2,9 +2,9 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { blankBudget } from "../app/book/model.mjs";
-import { activeBudget, changeLibrary, emptyLibrary, serializeLibrary } from "../app/book/library-model.mjs";
-import { stageDraft } from "../app/book/draft-queue-model.mjs";
+import { blankBudget, editExpense, money } from "../app/book/model.mjs";
+import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
+import { stageDraft, stageNativeDraft } from "../app/book/draft-queue-model.mjs";
 import { validateAndNormalizeAgentProposal } from "../app/book/agent-proposal-model.mjs";
 import { approveDrafts, reviewDrafts } from "../app/book/draft-queue-model.mjs";
 
@@ -29,6 +29,14 @@ function fixture(mode,layer) {
   const values=new Map();
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
   const budget=activeBudget(library);
+  if (layer==="stage2") {
+    const capture = input => stageNativeDraft(storage,library,{version:1,id:crypto.randomUUID(),projectId:budget.id,period:budget.period,...input});
+    capture({kind:"share",format:"pdf",name:"Market receipt.pdf"});
+    capture({kind:"log-spend",description:"Coffee",cents:1200,date});
+    capture({kind:"part-payment",description:mode.bill,entryId:"EX0042",openCents:mode.amount*100,cents:2500,date});
+    values.set("ellies-book:library:v1.md",serializeLibrary(library));
+    return [...values];
+  }
   if(layer==="board"||layer==="connect"){
     const addApproved=(input,actor)=>{
       const draft=stageDraft(storage,library,input);
@@ -50,7 +58,7 @@ export async function auditAgentNative() {
   const out = process.env.SPACING_OUT ?? "artifacts/agent-native";
   const layer = process.env.FENU_LAYER ?? "capture";
   await mkdir(out,{recursive:true});
-  const browser=await chromium.launch();
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
   const rows=[];
   try {
     for (const mode of modes) for (const [width,height] of widths) {
@@ -105,7 +113,7 @@ export async function auditAgentNative() {
         });
         const boardShot=state==="board"&&layer==="board";
         const screenshot=(state==="connect-local-mcp"?width===390:width===390||width===1440||boardShot&&width===320&&mode.slug==="household") ? join(out,`${state}-${mode.slug}-${width}.png`) : null;
-        if (screenshot) await page.screenshot({path:screenshot,animations:"disabled",fullPage:boardShot});
+        if (screenshot) await page.screenshot({path:screenshot,animations:"disabled",fullPage:boardShot||layer==="stage2"});
         rows.push({state,mode:mode.name,width,...data,errors:[...errors],screenshot});
       }
       if (layer === "capture") {
@@ -126,6 +134,54 @@ export async function auditAgentNative() {
           const nav=await page.locator(".mobile-nav").boundingBox();
           assert.equal(await page.evaluate(()=>scrollY),0,"To check starts without scrolling");
           assert.ok(batch.y>=0 && batch.y+batch.height<=nav.y,`${mode.name}: batch approval ends at ${batch.y+batch.height}; navigation starts at ${nav.y}`);
+        }
+      } else if (layer === "stage2") {
+        const stored = () => page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md"));
+        const before = await stored();
+        await button("To check 3").click();
+        const queue = page.getByRole("region",{name:"To check"});
+        await queue.getByText("Share to Fenu · PDF",{exact:true}).waitFor();
+        await queue.getByText("Siri · Log spend",{exact:true}).waitFor();
+        await queue.getByText("Siri · Record part payment",{exact:true}).waitFor();
+        await snap("stage2-to-check", ".capture-queue");
+        const cards = queue.locator(".capture-native-draft");
+        const first = await cards.nth(0).boundingBox();
+        if (width === 390) {
+          const second = await cards.nth(1).boundingBox();
+          assert.equal(second.y - first.y - first.height, 16, `${mode.name}: mockup card gap`);
+          const subtitle = queue.getByText("3 drafts · Nothing here is in your ledger.",{exact:true});
+          const lines = await subtitle.evaluate(node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getClientRects().length;
+          });
+          assert.equal(lines, 2, `${mode.name}: To check subtitle wraps to two lines`);
+        }
+        if (width === 1440) {
+          assert.equal(first.width, 733, `${mode.name}: mockup card width`);
+          assert.equal(first.x, (await queue.getByRole("heading",{name:"To check",exact:true}).boundingBox()).x,
+            `${mode.name}: cards align with the heading`);
+        }
+        const payment = queue.locator(".capture-native-draft").filter({has:page.getByRole("heading",{name:mode.bill,exact:true})});
+        assert.equal(await payment.getByRole("button",{name:"Approve item",exact:true}).count(),0);
+        await payment.getByRole("button",{name:"Proposed change",exact:true}).click();
+        await payment.getByRole("button",{name:"Approve item",exact:true}).waitFor();
+        await payment.getByText(`Record ${money(25)} against ${money(mode.amount)} open. No money will be sent.`,{exact:true}).waitFor();
+        await snap("stage2-payment-review", ".capture-queue");
+        assert.equal(await stored(),before,"Reviewing a native intake must not change the ledger");
+        if (width === 390) {
+          await queue.getByRole("button",{name:"Source details",exact:true}).click();
+          await queue.getByText("Saved as a source. You can add an entry separately in Fenu.",{exact:true}).waitFor();
+          const library = parseLibrary(before), open = mode.amount - 10;
+          const changed = editExpense(activeBudget(library),"EX0042",{amount:open});
+          await page.evaluate(value => localStorage.setItem("ellies-book:library:v1.md",value),
+            serializeLibrary(changeLibrary(library,{type:"update",project:changed})));
+          await page.reload();
+          await button("To check 3").click();
+          await payment.getByRole("button",{name:"Proposed change",exact:true}).click();
+          await payment.getByText("The open bill changed after the draft was created.",{exact:true}).waitFor();
+          await payment.getByText(`Drafted payment: ${money(25)}. Currently open: ${money(open)}. No money will be sent.`,{exact:true}).waitFor();
+          assert.equal(await payment.getByRole("button",{name:"Approve item",exact:true}).count(),0);
         }
       } else if (layer === "pay-part") {
         await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Entries",exact:true}).first().click();
