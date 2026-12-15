@@ -1898,7 +1898,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         {launchSpend(true) ?? <span/>}
         {pages.slice(2).map(phoneNav)}
       </nav>
-      {switcherOpen && <ProjectSwitcher library={library} activeId={budget.id} onClose={() => setSwitcherOpen(false)} onSelect={selectProject} onNew={newBook} onManage={() => go("books", currentBook?.id)} onShare={share} onFinance={exportFinance} onExport={() => void exportProject(budget, currentBook ?? {id: "example-book", name: "Example book"}, "md")} />}
+      {switcherOpen && <ProjectSwitcher library={library} activeId={budget.id} onClose={() => setSwitcherOpen(false)} onSelect={selectProject} onNew={newBook} onManage={() => go("books", currentBook?.id)} onShare={share} onFinance={exportFinance} onExport={markdownBackupAll} />}
       {quickAdd && (
         <QuickAddSheet
           key={quickAdd.key}

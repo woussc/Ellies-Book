@@ -68,7 +68,7 @@ export default function ProjectSwitcher({ library, activeId, onClose, onSelect, 
       {exporting ? <div className="workspace-choice-list">
         <button type="button" onClick={() => exportChoice(onShare)}>Share report</button>
         <button type="button" onClick={() => exportChoice(onFinance)}>Finance CSV</button>
-        <button type="button" onClick={() => exportChoice(onExport)}>Markdown backup</button>
+        <button type="button" onClick={() => exportChoice(onExport)}><span>Markdown backup<small>All books, without photo files</small></span></button>
         <button type="button" onClick={() => setExporting(false)}>Back to books and projects</button>
       </div> : <>
       {example && <section>
