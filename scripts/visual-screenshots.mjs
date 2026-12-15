@@ -294,9 +294,11 @@ async function checkBoardLayout(page) {
   const frames=()=>page.locator('.board-card').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {id:el.dataset.boardCard,size:el.dataset.boardSize,x:r.x,y:r.y,w:r.width,h:r.height};}));
   const settled=()=>page.waitForTimeout(350);
   const checkFrames=async label=>{
-    await settled();const all=await frames(),unit=all.find(f=>f.size==='medium').h/2-8;
+    await settled();const all=await frames(),spans={icon:[1,1],pill:[2,1],small:[2,2],medium:[4,2],large:[4,4]};
+    assert.ok(all.length,`${label}: the Board shows cards`);
+    const rows=spans[all[0].size][1],unit=(all[0].h-(rows-1)*16)/rows;
     for(const f of all){
-      const [cw,ch]={icon:[1,1],pill:[2,1],small:[2,2],medium:[4,2],large:[4,4]}[f.size];
+      const [cw,ch]=spans[f.size];
       assert.ok(Math.abs(f.w-(cw*unit+(cw-1)*16))<1&&Math.abs(f.h-(ch*unit+(ch-1)*16))<1,`${label}: ${f.id} keeps its fixed ${f.size} frame`);
     }
     for(const a of all)for(const b of all)if(a.id<b.id)assert.ok(a.x+a.w<=b.x+1||b.x+b.w<=a.x+1||a.y+a.h<=b.y+1||b.y+b.h<=a.y+1,`${label}: ${a.id} and ${b.id} do not overlap`);
@@ -327,7 +329,7 @@ async function checkBoardLayout(page) {
   await card.scrollIntoViewIfNeeded();
   const startSize=await card.getAttribute('data-board-size'),box=await card.boundingBox();
   const handle=await card.locator('.board-card-handle').boundingBox(),x=handle.x+handle.width/2,y=handle.y+handle.height/2;
-  const smaller=startSize!=='small';
+  const smaller=startSize==='medium'||startSize==='large';
   await page.mouse.move(x,y);await page.mouse.down();
   await page.mouse.move(smaller?box.x+box.width/4:box.x+box.width*2,smaller?box.y+box.height/4:box.y+box.height,{steps:8});
   await page.mouse.up();await settled();
