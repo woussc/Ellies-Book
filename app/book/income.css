@@ -84,14 +84,22 @@
 }
 .income-list {
   display: grid;
-  gap: 10px;
   margin-top: 14px;
 }
 .income-row {
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--bg);
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.income-ledger-head {
+  flex-wrap: wrap;
+}
+.income-heading-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.income-heading-actions button {
+  white-space: nowrap;
 }
 .income-row-main {
   align-items: flex-start;
@@ -183,6 +191,17 @@
   }
   .income-metrics {
     gap: 8px;
+  }
+  .income-ledger-head {
+    gap: 8px;
+  }
+  .income-ledger-head h2 {
+    font-size: 16px;
+  }
+  .income-heading-actions button {
+    min-height: 44px;
+    padding-inline: 10px;
+    font-size: 13px;
   }
   .income-metric {
     padding: 10px;

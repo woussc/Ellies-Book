@@ -684,7 +684,8 @@ export default function StatementImport({
           <p className="hint">
             Destination dates: {budget.startDate ?? budget.period} –{" "}
             {budget.endDate ?? budget.period}. To change the destination, cancel
-            and open it in Books first. Read on this device only. No bank login,
+            and choose another project from the project name on the Board.
+            Read on this device only. No bank login,
             cloud reading, or saved passwords. Source pages are discarded when
             you leave. Only reviewed transactions and their duplicate-check history
             are saved. Money in is never counted automatically; you choose

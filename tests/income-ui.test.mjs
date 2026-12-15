@@ -68,6 +68,13 @@ test('Entry segment controls filter views without resetting the spend or unmount
  assert.match(app,/<div hidden=\{entriesSegment === "Spent"\}>\s*<IncomePage/);
 });
 
+test('Statement destination guidance points to the Board project switcher',()=>{
+ assert.doesNotMatch(read('app/book/auto-sort.tsx'),/CSV, PDF or screenshots/);
+ const statement=read('app/book/statement-import.tsx');
+ assert.match(statement,/choose another project from the project name on the Board/);
+ assert.doesNotMatch(statement,/open it in Books first/);
+});
+
 test('income page renders balance semantics and explicit audited actions',()=>{
  const page=read('app/book/income-page.tsx');
  for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Full balance profile','Received income','Expected income','Approved budget','Allocated budget','Paid expenditure','Cash position','Projected position','Budget room','Income stream','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);
