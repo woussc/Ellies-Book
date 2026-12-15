@@ -45,6 +45,9 @@
   .check-in-board-layout{grid-template-columns:repeat(12,minmax(0,1fr))}
   .check-in-board-layout>.check-ins-card{grid-column:8/-1;grid-row:1}
   .check-in-board-layout>.check-in-canvas{grid-column:1/span 7;grid-row:1}
+  .check-in-board-layout .board-category-row{display:flex;flex-wrap:wrap;gap:4px 12px}
+  .check-in-board-layout .board-category-row .board-category-source{flex:1 1 44px;width:auto}
+  .check-in-board-layout .board-category-amount{margin-inline-start:auto}
   .check-in-row{min-height:76px;padding-block:8px}
 }
 .check-in-destination,.capture-queue.has-month-close{max-width:960px;margin-inline:auto}
