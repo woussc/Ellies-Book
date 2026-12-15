@@ -449,7 +449,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     function openBoard(event: Event) {
       const id = (event as CustomEvent<string>).detail;
       const forward = () => setTimeout(() => window.dispatchEvent(new CustomEvent("fenu:open-card", { detail: id })), 0);
-      if (page === "home") {
+      if (page === "home" && !checkInView) {
         forward();
         return;
       }
@@ -462,7 +462,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast}: {
     }
     window.addEventListener("fenu:open-board", openBoard);
     return () => window.removeEventListener("fenu:open-board", openBoard);
-  }, [page, editingId]);
+  }, [page, editingId, checkInView]);
   useEffect(() => {
     function openAiConnector() {
       if (editingId && !window.confirm("Open Connect and discard these unsaved edits?")) return;

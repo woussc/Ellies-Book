@@ -73,6 +73,15 @@ test("widget actions deep-link to board and AI while refresh stays non-mutating"
   assert.doesNotMatch(widgets, /mark.*paid|update.*expense|mutat/i);
 });
 
+test("a widget opens the Board when a check-in destination is covering it", () => {
+  const app = read("app/book/budget-app.tsx");
+  const listener = app.slice(app.indexOf("function openBoard(event"), app.indexOf('window.addEventListener("fenu:open-board"'));
+  assert.match(listener, /if \(page === "home" && !checkInView\)/);
+  assert.match(listener, /goRef\.current\("home"\);\s*forward\(\);/);
+  assert.match(app, /}, \[page, editingId, checkInView\]\);/);
+  assert.match(app, /function go\([^\n]+\n\s*setCapture\(null\);\s*setCheckInView\(null\);/);
+});
+
 
 test("board exposes direct audit export and empty timeline dates stay non-interactive", () => {
   const board = read("app/book/folio-board.tsx");
