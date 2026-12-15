@@ -127,7 +127,8 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
       {categoryDeficit>0&&<SignalWarning amount={categoryDeficit}/>}
       <div className="board-category-records">{entries.slice(0,previewLimit).map(entry=><div className="board-category-row" key={entry.id}>
         <button type="button" className="folio-preview board-category-source" onClick={()=>onEntry(entry.id)}>
-          <strong>{entry.description}</strong><small><EntrySource record={recordFor?.(entry)??null} solo={solo}/></small>
+          <strong>{entry.description}</strong>
+          <small className="board-category-meta"><SignalStage stage={entry.status}/><EntrySource record={recordFor?.(entry)??null} solo={solo}/></small>
         </button>
         <div className="board-category-amount"><strong className="money">{money(entry.amount)}</strong>{entry.status!=='paid'&&onPayPart&&<button type="button" className="board-quiet-action" aria-label={`Pay part of ${entry.description}`} onClick={()=>onPayPart(entry)}>Pay part</button>}</div>
       </div>)}<BoardDraftRows budget={budget} categoryId={id}/></div>

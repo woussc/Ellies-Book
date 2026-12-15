@@ -103,8 +103,9 @@ export async function auditAgentNative() {
           }
           return {overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth,root.scrollWidth-root.clientWidth),small,spilled,wrapped};
         });
-        const screenshot=(state==="connect-local-mcp"?width===390:width===390||width===1440) ? join(out,`${state}-${mode.slug}-${width}.png`) : null;
-        if (screenshot) await page.screenshot({path:screenshot,animations:"disabled"});
+        const boardShot=state==="board"&&layer==="board";
+        const screenshot=(state==="connect-local-mcp"?width===390:width===390||width===1440||boardShot&&width===320&&mode.slug==="household") ? join(out,`${state}-${mode.slug}-${width}.png`) : null;
+        if (screenshot) await page.screenshot({path:screenshot,animations:"disabled",fullPage:boardShot});
         rows.push({state,mode:mode.name,width,...data,errors:[...errors],screenshot});
       }
       if (layer === "capture") {
@@ -143,6 +144,15 @@ export async function auditAgentNative() {
         await snap("pay-review", ".pay-part-sheet");
       } else if (layer === "board") {
         await snap("board", ".project-garden");
+        const recordedRows=page.locator(".board-category-records > .board-category-row:has(> div.board-category-amount)");
+        assert.equal(await recordedRows.count(),3,"Board renders each recorded fixture entry");
+        for(const [description,stage] of [[mode.bill,"Committed"],[mode.receipt,"Paid"],[mode.proposal,"Planned"]]){
+          const row=recordedRows.filter({has:page.getByText(description,{exact:true})});
+          const pill=row.locator(`.signal-stage.signal-${stage.toLowerCase()}:visible`);
+          assert.deepEqual(await pill.allTextContents(),[stage],`${description} shows its own stage pill`);
+          assert.equal(await pill.locator("svg").count(),1);
+          assert.equal(await row.getByRole("button",{name:`Pay part of ${description}`,exact:true}).count(),stage==="Paid"?0:1);
+        }
         const heading=page.locator(".folio-project-heading");
         await heading.getByRole("button",{name:"Capture",exact:true}).waitFor();
         await heading.getByRole("button",{name:"To check 2"}).waitFor();
