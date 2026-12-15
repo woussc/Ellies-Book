@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 enum FenuIntakeError: LocalizedError {
     case noProject, unavailable, tooLarge, invalidAmount, ambiguous, bill, outsidePeriod(String)
@@ -57,6 +58,8 @@ enum FenuIntakeStore {
             if attachment != nil { try? FileManager.default.removeItem(at: original) }
             throw error
         }
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuStageTwoWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuCaptureAccessory")
     }
 
     static func pending() throws -> [[String: Any]] {
@@ -72,6 +75,12 @@ enum FenuIntakeStore {
 
     static func acknowledge(_ id: String) throws {
         try remove(file(id, extension: "json"))
+    }
+
+    static func pendingCount(projectId: String, period: String) throws -> Int {
+        try pending().filter {
+            $0["projectId"] as? String == projectId && $0["period"] as? String == period
+        }.count
     }
 
     static func source(_ id: String) throws -> Data {

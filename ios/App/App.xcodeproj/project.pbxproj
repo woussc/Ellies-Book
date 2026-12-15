@@ -10,6 +10,7 @@
 		F20000000000000000000006 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001; };
 		F20000000000000000000007 /* FenuIncomingDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002; };
 		F20000000000000000000008 /* FenuIncomingDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002; };
+		F20000000000000000000031 /* FenuIncomingDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002; };
 		F20000000000000000000009 /* FenuAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000003; };
 		F2000000000000000000000A /* FenuWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001; };
 		F2000000000000000000000B /* FenuShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F20000000000000000000005; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -309,6 +310,7 @@
 			files = (
 				F1000000000000000000000A /* FenuWidgets.swift in Sources */,
 				F1000000000000000000000B /* FenuWidgetShared.swift in Sources */,
+				F20000000000000000000031 /* FenuIncomingDraft.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

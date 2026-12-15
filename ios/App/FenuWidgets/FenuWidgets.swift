@@ -27,12 +27,21 @@ struct FenuWidgetProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (FenuWidgetEntry) -> Void) {
-        completion(FenuWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored()))
+        completion(currentEntry())
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FenuWidgetEntry>) -> Void) {
-        let entry = FenuWidgetEntry(date: .now, snapshot: FenuWidgetSnapshot.stored())
-        completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(30 * 60))))
+        completion(Timeline(entries: [currentEntry()], policy: .after(Date().addingTimeInterval(30 * 60))))
+    }
+
+    private func currentEntry() -> FenuWidgetEntry {
+        var snapshot = FenuWidgetSnapshot.stored()
+        if let projectId = snapshot?.bookId, let period = snapshot?.periodId,
+           let count = snapshot?.toCheckCount,
+           let incoming = try? FenuIntakeStore.pendingCount(projectId: projectId, period: period) {
+            snapshot?.toCheckCount = count + incoming
+        }
+        return FenuWidgetEntry(date: .now, snapshot: snapshot)
     }
 }
 

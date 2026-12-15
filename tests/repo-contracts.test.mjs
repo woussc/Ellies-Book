@@ -169,6 +169,14 @@ test("Room left donates both general and snapshot-backed category phrases", () =
   assert.match(intents, /struct FenuShortcutCategoryQuery: EntityStringQuery[\s\S]*?FenuWidgetSnapshot\.stored\(\)/);
 });
 
+test("widget timelines combine the snapshot count with pending drafts for its project and period", () => {
+  const store = fs.readFileSync(path.join(ROOT, "ios/App/Shared/FenuIncomingDraft.swift"), "utf8");
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  assert.match(store, /func pendingCount[\s\S]*?\$0\["projectId"\] as\? String == projectId && \$0\["period"\] as\? String == period/);
+  assert.match(store, /func enqueue[\s\S]*?WidgetCenter\.shared\.reloadTimelines\(ofKind: "FenuStageTwoWidget"\)\s*WidgetCenter\.shared\.reloadTimelines\(ofKind: "FenuCaptureAccessory"\)/);
+  assert.match(widgets, /let incoming = try\? FenuIntakeStore\.pendingCount\(projectId: projectId, period: period\) \{\s*snapshot\?\.toCheckCount = count \+ incoming/);
+});
+
 test("Stage 2 widgets bundle the Fenu fonts and mark and support all four approved sizes", () => {
   const project = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
   const plist = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/Info.plist"), "utf8");
