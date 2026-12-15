@@ -71,7 +71,7 @@ export function useFolioDrag(config:Config){
     b.x=l;b.y=t;b.w=r-l;b.h=u-t;
    }
    // Touch input can skip a frame; the card eases to the finger every frame instead of jumping with it.
-   if(touch){goal=b;if(!drawn)drawn=b;if(rendered)draw(drawn);}else draw(b);
+   if(touch){goal=b;if(!drawn)drawn=original;if(rendered)draw(drawn);}else draw(b);
   }
   function draw(b:FolioBox){
    node!.style.transform=`translate(${b.x}px,${b.y}px)`;
@@ -79,8 +79,11 @@ export function useFolioDrag(config:Config){
   }
   function ease(){
    if(!goal||!drawn||!node?.classList.contains('held'))return;
-   const to=goal,from=drawn,step=(k:'x'|'y'|'w'|'h')=>Math.abs(to[k]-from[k])<.5?to[k]:from[k]+(to[k]-from[k])*.6;
-   draw(drawn={x:step('x'),y:step('y'),w:step('w'),h:step('h')});
+   // Only what the finger drags is eased; edges that rest on the grid sit there at once.
+   const to=goal,from=drawn,step=(a:number,z:number,dragged:boolean)=>!dragged||Math.abs(z-a)<.5?z:a+(z-a)*.6,move=edge==='move';
+   const l=step(from.x,to.x,move||edge.includes('w')),t=step(from.y,to.y,move||edge.includes('n'));
+   const r=move?l+to.w:step(from.x+from.w,to.x+to.w,edge.includes('e')),u=move?t+to.h:step(from.y+from.h,to.y+to.h,edge.includes('s'));
+   draw(drawn={x:l,y:t,w:r-l,h:u-t});
   }
   g.write=write;
   function pointerMove(e:globalThis.PointerEvent){change(e.clientX,e.clientY);}

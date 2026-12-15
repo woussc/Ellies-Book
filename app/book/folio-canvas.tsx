@@ -234,5 +234,7 @@ export default function FolioCanvas({budget,customization,setBudget,onOpen,onEnt
 function FolioCard({held,style,...props}:React.ComponentProps<'article'>&{held:boolean;style:CSSProperties}){
  const ref=useRef<HTMLElement>(null),previous=useRef<{x:number;y:number}|null>(null),animation=useRef<Animation|null>(null);
  useLayoutEffect(()=>{const el=ref.current;if(!el)return;const x=el.offsetLeft,y=el.offsetTop,old=previous.current,matrix=new DOMMatrix(getComputedStyle(el).transform);previous.current=held?{x:x+matrix.m41,y:y+matrix.m42}:{x,y};if(held||!old||matchMedia('(prefers-reduced-motion: reduce)').matches){animation.current?.cancel();return;}if(old.x!==x||old.y!==y){const dx=old.x-x+(animation.current?.playState==='running'?matrix.m41:0),dy=old.y-y+(animation.current?.playState==='running'?matrix.m42:0);animation.current?.cancel();animation.current=el.animate([{transform:`translate(${dx}px,${dy}px)`,opacity:.82},{transform:'translate(0,0)',opacity:1}],{duration:280,easing:'cubic-bezier(.16,1,.3,1)'});}});
+ // A drag writes the held card's size straight to the DOM; on release the card takes its grid height again.
+ useLayoutEffect(()=>{if(!held&&ref.current)ref.current.style.height=typeof style.height==='number'?style.height+'px':String(style.height??'');},[held,style.height]);
  return <article ref={ref} style={style} {...props}/>;
 }
