@@ -15,7 +15,8 @@ The Board lays cards out on square slots, like iOS Control Center and the Home S
 
 - **One template per size.** Content never changes a card's frame. Lists show as many rows as the frame holds and end with "N more".
 - **Money never clips.** A figure too long for its frame shrinks to fit; a row whose name and amount do not fit on one line puts the amount on a second line.
-- **Taps.** Small and larger category cards log a spend from the card and open from the chevron; Icon and Pill cards open the category. Cards no longer have a per-card chart picker; charts stay inside the opened card.
+- **Taps.** A category card opens its category when tapped, like every other card. Small and larger category cards also have an outlined + button that logs a Paid spend. Icon and Pill cards open the category. Cards no longer have a per-card chart picker; charts stay inside the opened card.
+- **Locked 16 Dec 2026.** Tapping a Board category card opens that category. The card's outlined + button logs a spend. Quick Add is Paid spend only: no stage picker and no Spend/Income toggle. See [Quick add](quick-add.md).
 - **Allowed sizes per card.** Budget is Medium or Large only. Planned and Income stop at Medium.
 - **Default layout.** Until someone arranges the Board, each card takes the size its content fills (a list only when it has entries, Large only with four or more) and the sizes are picked together so the cards tile a solid block with no empty slot on that screen. Sizes a person chose are never changed. Only those chosen sizes are stored: after a move or a resize the cards nobody sized re-fit around them, so the block stays solid wherever the fixed sizes allow it.
 

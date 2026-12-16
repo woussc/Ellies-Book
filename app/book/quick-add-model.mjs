@@ -118,16 +118,14 @@ export function applyQuickAdd(budget, input) {
   if (!category) throw new Error("Choose a category.");
   const description = quickAddDescription(input.label, category.name);
   const date = input.date ?? quickAddDate(budget);
-  const status = input.status ?? "paid";
-  if (!["planned", "committed", "paid"].includes(status)) throw new Error("Choose a stage.");
   const entry = {
     id: input.id ?? crypto.randomUUID(),
     categoryId: category.id,
     description,
     amount,
-    status,
+    status: "paid",
     date,
-    history: [status],
+    history: ["paid"],
   };
   return saveRepeatingEntry(budget, entry, { frequency: "none", startDate: date });
 }
