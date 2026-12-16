@@ -539,6 +539,10 @@ async function checkQuickAddDismiss(browser) {
     const fill = async () => {
       await launch.click();
       const sheet = page.getByRole("dialog", { name: "Add a spend", exact: true });
+      await sheet.waitFor();
+      assert.equal(await sheet.getByRole("group", { name: "Stage", exact: true }).count(), 0, "Quick Add is paid-only and has no stage picker");
+      assert.equal(await sheet.getByRole("group", { name: "Income stage", exact: true }).count(), 0, "Quick Add has no income stage");
+      assert.equal(await sheet.getByRole("group", { name: "Record type", exact: true }).count(), 0, "Quick Add has no Spend or Income switch");
       const category = sheet.getByRole("button", { name: "Getting around", exact: true });
       await category.click();
       assert.equal(await category.getAttribute("aria-pressed"), "true");
@@ -743,12 +747,77 @@ async function checkTopbarNavigation(browser) {
   }
 }
 
+// The open example Board used to crash with React error #185 (maximum update
+// depth) while the window moved from a desktop width to a phone width.
+// Step through that resize, then swap a phone portrait and landscape.
+async function checkBoardResize(browser) {
+  const widths = [];
+  for (let width = 1440; width >= 390; width -= 50) widths.push(width);
+  if (widths.at(-1) !== 390) widths.push(390);
+  for (const edge of [1100, 1040, 1039, 1024, 768, 641, 640, 639]) {
+    if (!widths.includes(edge)) widths.push(edge);
+  }
+  widths.sort((a, b) => b - a);
+  const frame = (width) => ({ width, height: width <= 500 ? 844 : 900 });
+  const steps = [
+    ...widths.map((width) => ({ label: `down-${width}`, ...frame(width) })),
+    ...[...widths].reverse().map((width) => ({ label: `up-${width}`, ...frame(width) })),
+    { label: "portrait-390x844", width: 390, height: 844 },
+    { label: "landscape-844x390", width: 844, height: 390 },
+    { label: "portrait-again-390x844", width: 390, height: 844 },
+    { label: "desktop-again-1440x900", width: 1440, height: 900 },
+  ];
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on("pageerror", (error) => {
+    pageErrors.push(String(error));
+    console.log(`Board resize pageerror: ${error}`);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() !== "error" && msg.type() !== "warning") return;
+    consoleErrors.push(`${msg.type()}: ${msg.text()}`);
+    console.log(`Board resize console ${msg.type()}: ${msg.text()}`);
+  });
+  try {
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    await page.getByRole("textbox", { name: "Book name", exact: true }).fill("Example book");
+    await page.getByRole("button", { name: /^Continue/ }).click();
+    await page.getByRole("button", { name: /Explore an example/ }).click();
+    await navigate(page, "Your board", "Board");
+    await page.locator(".board-grid").waitFor();
+    const started = await page.evaluate(() => document.querySelectorAll(".board-card").length);
+    console.log(`Board resize ready at 1440: cards=${started} pageerrors=${pageErrors.length} console=${consoleErrors.length}`);
+    assert.ok(started > 0, "The example Board must be open before the resize sweep");
+    for (const step of steps) {
+      await page.setViewportSize({ width: step.width, height: step.height });
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const live = await page.evaluate(() => ({
+        innerWidth: window.innerWidth,
+        cards: document.querySelectorAll(".board-card").length,
+        columns: document.querySelector(".board-grid")?.getAttribute("data-board-columns") ?? "",
+        crashed: /couldn.?t load|maximum update depth/i.test(document.body?.innerText ?? ""),
+      }));
+      console.log(`Board resize ${step.label}: inner=${live.innerWidth} cols=${live.columns} cards=${live.cards} pageerrors=${pageErrors.length} console=${consoleErrors.length}`);
+      assert.equal(live.crashed, false, `Board crashed at ${step.width}x${step.height}`);
+      assert.ok(live.cards > 0, `Board cards disappeared at ${step.width}x${step.height}`);
+    }
+    assert.deepEqual(pageErrors, [], "Board resize raised a page error");
+    assert.deepEqual(consoleErrors, [], "Board resize logged a console error");
+    console.log(`Board resize sweep passed: ${steps.length} steps, 1440→390→1440 and 390×844↔844×390, no console or page errors`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   await mkdir(OUT_DIR, { recursive: true });
   await waitForServer(BASE_URL);
 
   const browser = await chromium.launch();
   try {
+    await checkBoardResize(browser);
     await checkQuickAddDismiss(browser);
     await checkTopbarNavigation(browser);
     for (const vp of VIEWPORTS.filter(({ width }) => width === 390 || width === 1440)) {

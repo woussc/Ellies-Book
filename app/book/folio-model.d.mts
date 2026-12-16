@@ -7,6 +7,7 @@ export function sectionLabel(key:string):string;
 export function parentId(owner:string):string;
 export function sourceId(owner:string,section:string):string;
 export function folioView(budget:Budget):FolioView;
+export function sectionAdd(section:string, categoryId?:string):{mode:'form'|'quick-add';status:'planned'|'committed'|'paid';categoryId:string;label:string}|null;
 export function sections(budget:Budget,owner:string):string[];
 export function sectionEntries(budget:Budget,owner:string,section:string):Budget['expenses'];
 export function sectionAmount(budget:Budget,owner:string,section:string):number;

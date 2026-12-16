@@ -1,4 +1,4 @@
-import type { Budget, Category, Expense } from "./model.mjs";
+import type { Budget, Category } from "./model.mjs";
 
 export function keypadPush(raw: string, key: string): string;
 export function keypadAmount(raw: string): number;
@@ -17,7 +17,6 @@ export function applyQuickAdd(budget: Budget, input: {
   amount: number;
   label?: string;
   categoryId: string;
-  status?: Expense["status"];
   date?: string;
   id?: string;
 }): Budget;
