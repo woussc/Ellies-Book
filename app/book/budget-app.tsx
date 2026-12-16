@@ -70,7 +70,7 @@ import {statementEntryProvenance,timelineFilterEntries} from "./spending-timelin
 import { BookSetup, BooksPage } from "./library-pages";
 import { ActivityPage, ProfilePage, initials } from "./account-pages";
 import IncomePage from "./income-page";
-import { addIncome, editIncome } from "./income-model.mjs";
+import { editIncome } from "./income-model.mjs";
 import ProjectSwitcher, { WorkspaceSheet } from "./project-switcher";
 import "./workspace-navigation.css";
 import { serializeLibrary, type LibraryAction, type LocalBook } from "./library-model.mjs";
@@ -84,7 +84,7 @@ import "./workspace.css";
 import "./signal-objects.css";
 import "./apple-system.css";
 import { renderMarkdownDocument } from "../markdown-render";
-import type { Budget, Category, Expense, IncomeEntry } from "./model.mjs";
+import type { Budget, Category, Expense } from "./model.mjs";
 type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "connect";
 type ToastKind = "success" | "error" | "info";
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
@@ -652,16 +652,28 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     setSpendPulse({ delta: leftToSpendDelta(budget, next), left: totals(next).left, token: Date.now() });
     setSpendUndo(null);
   }
-  function commitQuickIncome(amount: number, label: string, status: IncomeEntry["status"]) {
-    try {
-      const saved = setBudget(addIncome(budget, { amount, description: label.trim() || "Income", date: quickAddDate(budget), status }));
-      launchQuietUntil.current = performance.now() + 400;
-      setQuickAdd(null);
-      notify(saved ? "Income saved." : "Income changed on this page only. Download a book backup before leaving.", saved ? "success" : "error");
-      return null;
-    } catch (error) {
-      return error instanceof Error ? error.message : "Could not save this income.";
-    }
+  function openStageEntry(status: "planned" | "committed", categoryId?: string) {
+    if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
+    if (editingId) closeExpense(false);
+    setLearnPayee(null);
+    setEntriesSegment("All");
+    setAddingEntry(true);
+    setCategoryManual(!!categoryId);
+    setDraft({
+      payee: "",
+      description: "",
+      amount: "",
+      categoryId: categoryId ?? "",
+      status,
+      date: budget.startDate && localDate() < budget.startDate ? budget.startDate : budget.endDate && localDate() > budget.endDate ? budget.endDate : localDate(),
+      notes: "",
+    });
+    setRepeatDraft({ frequency: "none", endDate: "", scope: "this" });
+    go("spend");
+    requestAnimationFrame(() => {
+      spendingForm.current?.scrollIntoView({ block: "start" });
+      spendingForm.current?.querySelector("input")?.focus({ preventScroll: true });
+    });
   }
   function openNewEntry() {
     if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
@@ -1698,6 +1710,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     onSettings={() => go("settings")}
                     onCarryover={() => go('carryover')}
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
+                    onPlanEntry={openStageEntry}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onPayPart={openPayment}
                     onConnect={() => go("connect")}
@@ -1905,7 +1918,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           budget={budget}
           presetCategoryId={quickAdd.categoryId}
           onSave={commitQuickAdd}
-          onSaveIncome={commitQuickIncome}
           onCapture={(source, file) => {
             if (editingId && !window.confirm("Open Capture and discard these unsaved edits?")) return;
             setQuickAdd(null);
