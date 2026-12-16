@@ -7,7 +7,7 @@ import type { AgentProposal } from "./agent-proposal-model.mjs";
 import type { AiProviderProfile } from "./ai-provider-model.mjs";
 import { aiProviderRequest, normalizeAiProviderProfile, validateAiProviderProfile } from "./ai-provider-model.mjs";
 import { buildAgentInputRequest, generateAgentProposal } from "./agent-input-model.mjs";
-import { agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, reviewAgentProposal, validateAgentProposal } from "./agent-proposal-model.mjs";
+import { agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, connectorProposalCanReview, reviewAgentProposal, validateAgentProposal } from "./agent-proposal-model.mjs";
 import { getAgentProposal, listAgentProposals, saveAgentProposal } from "./agent-proposal-store.mjs";
 import { nativeAiFetch, nativeSystemAvailable } from "./native-system";
 import { loadAiProviderProfiles as loadProfiles, removeAiProviderKey as removeProviderKey, saveAiProviderProfiles as saveProfiles, storeAiProviderKey as storeProviderKey, readAiProviderKey as readProviderKey } from "./ai-provider-profiles";
@@ -305,7 +305,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
       <div className="agent-section-head"><h3 id="connector-proposals-title">Connector proposals</h3><span>{connectorProposals.length} stored</span></div>
       <ul>{connectorProposals.map((proposal) => {
         const expired = agentProposalExpired(proposal);
-        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => void openConnectorProposal(proposal.id)}>Review</button></li>;
+        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={!connectorProposalCanReview(proposal, !onStage)} onClick={() => void openConnectorProposal(proposal.id)}>Review</button></li>;
       })}</ul>
       <p className="hint">External MCP agents can store proposals here only. They cannot apply, overwrite or delete financial records.</p>
     </section>}

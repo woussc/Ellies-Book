@@ -9,6 +9,7 @@ export function normalizeAgentProposal(input:unknown,now?:string):AgentProposal;
 export function validateAgentProposal(budget:import('./model.mjs').Budget,proposal:unknown):{valid:boolean;errors:unknown[];warnings:unknown[];operations:Record<string,unknown>[]};
 export function validateAndNormalizeAgentProposal(budget:import('./model.mjs').Budget,input:unknown,now?:string):AgentProposal;
 export function agentProposalExpired(proposal:unknown,now?:string):boolean;
+export function connectorProposalCanReview(proposal:unknown,applyInSheet?:boolean,now?:string):boolean;
 export function reviewAgentProposal(proposal:AgentProposal,decision:'approved'|'rejected',actor?:string,now?:string):AgentProposal;
 export function agentProposalApplicationPlan(budget:import('./model.mjs').Budget,proposal:AgentProposal):unknown[];
 export function applyApprovedAgentProposal(budget:import('./model.mjs').Budget,proposal:AgentProposal):{budget:import('./model.mjs').Budget;applied:string[];skipped:unknown[]};

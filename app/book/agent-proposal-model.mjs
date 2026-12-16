@@ -184,6 +184,11 @@ export function validateAndNormalizeAgentProposal(budget,input,now){
 export function agentProposalExpired(proposal,now=new Date().toISOString()){
  return Number.isFinite(Date.parse(proposal?.expiresAt))&&Date.parse(now)>Date.parse(proposal.expiresAt);
 }
+export function connectorProposalCanReview(proposal,applyInSheet=true,now=new Date().toISOString()){
+ if(!proposal||agentProposalExpired(proposal,now))return false;
+ if(proposal.reviewState==='proposed')return true;
+ return applyInSheet===true&&proposal.reviewState==='approved';
+}
 export function reviewAgentProposal(proposal,decision,actor='Local owner',now=new Date().toISOString()){
  if(!['approved','rejected'].includes(decision))throw new Error('Choose approved or rejected.');
  if(agentProposalExpired(proposal,now))throw new Error('This proposal has expired. Generate a fresh proposal.');

@@ -8,7 +8,7 @@ import type { MonthCloseDraft } from "./check-in-model.mjs";
 import { MonthCloseReview } from "./check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import ReceiptAiScanPanel from "./receipt-ai-scan";
-import { applyReceiptCaptureScan } from "./receipt-ai-model.mjs";
+import { applyReceiptCaptureScan, receiptDateForEntry } from "./receipt-ai-model.mjs";
 import "./capture-sheet.css";
 
 export type CaptureSource = "receipt" | "statement" | "paste" | "agent";
@@ -90,8 +90,9 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
     if (busy) return;
     setError(""); setBusy(true);
     try {
-      const current = { description, amount: Number(amount), date, categoryId, status };
-      const entry = scanned ? applyReceiptCaptureScan(current, scanned) : current;
+      const nextDate = scanned ? receiptDateForEntry(date, scanned.date, dateOverride !== undefined) : date;
+      const current = { description, amount: Number(amount), date: nextDate, categoryId, status };
+      const entry = scanned ? applyReceiptCaptureScan(current, { ...scanned, date: nextDate }) : current;
       if (!entry.description.trim() || !categoryId || !entry.date || !Number.isFinite(entry.amount) || entry.amount <= 0)
         throw new Error("Add a description, category, date and positive amount before review.");
       if (source === "receipt" && photo) await onStage({kind: "receipt", entry, assets: [photo.meta]}, [photo]);
@@ -112,7 +113,8 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
         {source === "receipt" && <>
           <button type="button" className="outline-button" disabled={busy || scanBusy} onClick={() => photoInput.current?.click()}>{busy && !photo ? "Preparing photo…" : photo ? "Choose another photo" : "Choose photo"}</button>
           {photo && <ReceiptAiScanPanel inline key={photo.meta.id} receipt={photo} disabled={busy} onBusy={setScanBusy} onApply={scan => {
-            setDescription(scan.vendor); setAmount(String(scan.total)); setDate(scan.date); void stage(scan);
+            const nextDate = receiptDateForEntry(date, scan.date, dateOverride !== undefined);
+            setDescription(scan.vendor); setAmount(String(scan.total)); if (dateOverride === undefined) setDate(nextDate); void stage(scan);
           }}/>}
         </>}
         {source === "paste" && <label className="field">Invoice or payment text<textarea rows={4} maxLength={20000} required value={text} onChange={event => setText(event.target.value)}/></label>}
