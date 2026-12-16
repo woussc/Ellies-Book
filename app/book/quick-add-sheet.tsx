@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { Budget, Expense, IncomeEntry } from "./model.mjs";
 import {
   keypadAmount,
   keypadDisplay,
   keypadPush,
+  QUICK_ADD_UNDO_MS,
   quickAddBalance,
   quickAddCanSave,
   quickAddCurrencyMark,
@@ -344,18 +345,24 @@ export default function QuickAddSheet({
 
 export function QuickAddSnackbar({
   left,
-  budgetSet,
+  budgetSet = true,
+  text,
   onUndo,
   onExpire,
+  focusUndo = false,
 }: {
-  left: number;
-  budgetSet: boolean;
+  left?: number;
+  budgetSet?: boolean;
+  text?: string;
   onUndo: () => void;
   onExpire: () => void;
+  focusUndo?: boolean;
 }) {
   const [paused, setPaused] = useState(false);
-  const remaining = useRef(8000);
+  const remaining = useRef(QUICK_ADD_UNDO_MS);
   const onExpireRef = useRef(onExpire);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const messageId = useId();
   useEffect(() => {
     onExpireRef.current = onExpire;
   });
@@ -368,7 +375,10 @@ export function QuickAddSnackbar({
       window.clearTimeout(id);
     };
   }, [paused]);
-  const balance = quickAddBalance(left, budgetSet);
+  useEffect(() => {
+    if (focusUndo) undoButton.current?.focus({ preventScroll: true });
+  }, [focusUndo]);
+  const message = text ?? quickAddBalance(left ?? 0, budgetSet).text;
   return (
     <div
       className="quick-add-snackbar"
@@ -380,8 +390,8 @@ export function QuickAddSnackbar({
       }}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
-      <p>{balance.text}</p>
-      <button type="button" className="quick-add-undo" onClick={onUndo}>Undo</button>
+      <p id={messageId}>{message}</p>
+      <button ref={undoButton} type="button" className="quick-add-undo" aria-describedby={messageId} onClick={onUndo}>Undo</button>
     </div>
   );
 }

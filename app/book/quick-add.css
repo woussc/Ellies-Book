@@ -374,9 +374,10 @@
   background: var(--signal-confirmed);
   color: var(--surface);
 }
-.quick-add-snackbar p { margin: 0; flex: 1; font-size: 15px; font-weight: 650; }
+.quick-add-snackbar p { margin: 0; flex: 1; min-width: 0; font-size: 15px; font-weight: 650; }
 .quick-add-snackbar .money { font-variant-numeric: tabular-nums; }
 .quick-add-undo {
+  flex-shrink: 0;
   min-height: var(--tap-min);
   min-width: var(--tap-min);
   padding: 8px 14px;

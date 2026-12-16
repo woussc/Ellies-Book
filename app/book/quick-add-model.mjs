@@ -3,6 +3,7 @@ import { localDate, money, removeExpense, round, totals } from "./model.mjs";
 import { saveRepeatingEntry } from "./repeat-model.mjs";
 
 const MAX_WHOLE = 9;
+export const QUICK_ADD_UNDO_MS = 8000;
 
 export function keypadPush(raw, key) {
   const current = typeof raw === "string" ? raw : "";

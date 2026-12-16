@@ -519,6 +519,43 @@ export function removeExpense(budget, id) {
     }],
   };
 }
+export function removalUndoText(expense) {
+  return `Removed ${expense.description} · ${money(expense.amount)}`;
+}
+// The snackbar waits QUICK_ADD_UNDO_MS, then drops this token. A closed window
+// keeps the entry removed. While it is open, Undo inserts this same snapshot.
+export function tickRemovalUndo(undo, elapsed) {
+  if (!undo || typeof undo.remaining !== "number") return null;
+  const remaining = undo.remaining - Math.max(0, Number(elapsed) || 0);
+  if (!(remaining > 0)) return null;
+  return { ...undo, remaining };
+}
+// Puts the same entry back at its list index, including stage, note, category
+// and amount, and clears the repeat date this removal had marked skipped.
+export function restoreRemovedExpense(budget, expense, index = budget.expenses.length) {
+  if (!expense || typeof expense !== "object" || budget.expenses.some((entry) => entry.id === expense.id)) return budget;
+  const copy = structuredClone(expense);
+  const expenses = budget.expenses.slice();
+  const at = Number.isInteger(index) ? Math.max(0, Math.min(index, expenses.length)) : expenses.length;
+  expenses.splice(at, 0, copy);
+  let repeatRules = budget.repeatRules;
+  if (copy.repeatId && typeof copy.occurrenceDate === "string" && Array.isArray(repeatRules)) {
+    repeatRules = repeatRules.map((rule) => rule.id === copy.repeatId
+      ? { ...rule, skipped: (rule.skipped ?? []).filter((date) => date !== copy.occurrenceDate) }
+      : rule);
+  }
+  return validateBudget({
+    ...budget,
+    expenses,
+    ...(repeatRules ? { repeatRules } : {}),
+    events: [...budget.events, {
+      text: `Restored ${copy.description} · ${money(copy.amount)} · ${copy.status}. It counts in totals again.`,
+      at: new Date().toISOString(),
+      before: null,
+      after: copy,
+    }],
+  });
+}
 export function editBudgetDetails(budget, details) {
   const labels = { name: "Name", total: "Budget total", profile: "Profile", period: "Period", startDate: "Start date", endDate: "End date" };
   const before = Object.fromEntries(Object.keys(labels).filter(key=>budget[key]!==undefined).map((key) => [key, budget[key]]));

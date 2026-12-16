@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { blankBudget, totals } from "../app/book/model.mjs";
 import {
   applyQuickAdd,
@@ -137,3 +138,19 @@ test("a category card preset wins over the last-used category", () => {
 function roundLeft(budget, delta) {
   return totals(budget).left + delta;
 }
+
+test("entry removal reuses the quick-add snackbar, its window, and a polite undo", () => {
+  const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
+  const sheet = readFileSync(new URL("../app/book/quick-add-sheet.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/book/quick-add.css", import.meta.url), "utf8");
+  assert.match(sheet, /useRef\(QUICK_ADD_UNDO_MS\)/);
+  assert.match(sheet, /aria-describedby=\{messageId\}/);
+  assert.match(app, /aria-live="polite" aria-atomic="true"/);
+  assert.match(app, /text=\{removalUndoText\(removalUndo\.expense\)\}/);
+  assert.match(app, /onExpire=\{\(\) => expireSnackbar\(\(\) => setRemovalUndo\(null\)\)\}/);
+  assert.match(app, /restoreRemovedExpense\(current, expense, index\)/);
+  assert.match(app, /focusUndo/);
+  assert.match(app, /data-entry-id=\{e\.id\}/);
+  assert.doesNotMatch(app, /Entry removed\. Your totals are up to date/);
+  assert.doesNotMatch(css, /\.quick-add-snackbar \{[^}]*position:\s*(?:fixed|absolute)/);
+});
