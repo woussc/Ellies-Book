@@ -484,7 +484,8 @@ async function checkQuickAddSaveLabel(browser, vp) {
 
 // Dismissing Quick Add must never create an entry. Re-lands the guarantee from
 // the unmerged PR #50 against the phone centre + control, including backdrop
-// and drag, which that PR did not cover.
+// and drag. Enter saves only from the note field (when the amount is above
+// zero) or the Save button. Close, chips, and keypad keys keep native Enter.
 async function checkQuickAddDismiss(browser) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -550,7 +551,7 @@ async function checkQuickAddDismiss(browser) {
       await note.pressSequentially("Market flowers");
       const save = sheet.getByRole("button", { name: "Save $8.40 to Getting around", exact: true });
       assert.equal(await save.getAttribute("aria-disabled"), "false", "A filled sheet must be savable before it is dismissed");
-      return { sheet, note, save };
+      return { sheet, note, category, keypad };
     };
 
     {
@@ -596,17 +597,31 @@ async function checkQuickAddDismiss(browser) {
       await unchanged("Drag down");
     }
     {
-      const { sheet, note, save } = await fill();
+      const { sheet, category } = await fill();
+      await category.press("Enter");
+      assert.equal(await sheet.isVisible(), true, "Enter on a category chip must leave the sheet open");
+      assert.equal(await category.getAttribute("aria-pressed"), "true");
+      await unchanged("Enter on a category chip");
+      await sheet.getByRole("button", { name: "Close add a spend", exact: true }).click();
+      await sheet.waitFor({ state: "hidden" });
+    }
+    {
+      const { sheet, keypad } = await fill();
+      const key = keypad.getByRole("button", { name: "1", exact: true });
+      await key.press("Enter");
+      assert.equal(await sheet.isVisible(), true, "Enter on a keypad key must leave the sheet open");
+      await unchanged("Enter on a keypad key");
+      await sheet.getByRole("button", { name: "Close add a spend", exact: true }).click();
+      await sheet.waitFor({ state: "hidden" });
+    }
+    {
+      const { sheet, note } = await fill();
       await note.press("Enter");
-      assert.equal(await sheet.isVisible(), true, "Enter in the note field must not close the sheet");
-      assert.equal(await note.inputValue(), "Market flowers");
-      await unchanged("Enter in the note field");
-      await save.click();
       await sheet.waitFor({ state: "hidden" });
       await page.locator(".quick-add-snackbar").getByRole("button", { name: "Undo", exact: true }).waitFor();
       const after = await readBook();
       const added = after.expenses.filter((entry) => !before.expenses.some((original) => original.id === entry.id));
-      assert.equal(added.length, 1, "Save must add exactly one entry after Enter declined to");
+      assert.equal(added.length, 1, "Enter in the note field must save exactly one entry");
       assert.equal(added[0].amount, 8.4);
       assert.equal(added[0].status, "paid");
       assert.equal(added[0].description, "Market flowers");
