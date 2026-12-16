@@ -75,7 +75,7 @@ export async function auditAgentNative() {
         const active=["pay","pay-review"].includes(state)?"Entries":state==="activity"?"Activity":"Board";
         const nav=page.locator('.product-topbar nav:visible, .mobile-nav:visible');
         assert.deepEqual(await nav.locator('[aria-current="page"]').allTextContents(),[active],`${state}: selected workspace tab`);
-        const navPaint=await page.locator('.product-topbar .brand, .product-topbar nav:visible .nav-item, .mobile-nav:visible button').evaluateAll(nodes=>nodes.map(node=>{
+        const navPaint=await page.locator('.product-topbar .brand, .product-topbar nav:visible .nav-item, .mobile-nav:visible button:not(.quick-add-launch)').evaluateAll(nodes=>nodes.map(node=>{
           const style=getComputedStyle(node);
           return [style.borderTopColor,style.boxShadow,style.backgroundColor,node.getAttribute("aria-current")];
         }));

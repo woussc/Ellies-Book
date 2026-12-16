@@ -1,12 +1,10 @@
-.product-topbar .quick-add-launch {
+.app-shell .quick-add-launch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
-  min-width: 56px;
+  gap: 8px;
   min-height: var(--tap-min);
-  padding: 0;
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
   background: var(--primary-action);
@@ -14,27 +12,24 @@
   justify-self: center;
   align-self: center;
 }
-.product-topbar .quick-add-launch:active {
+.app-shell .quick-add-launch:active {
   background: var(--accent);
   color: var(--accent-fg);
 }
-.product-topbar .quick-add-launch:focus-visible {
+.app-shell .quick-add-launch:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
-.product-topbar .quick-add-mobile {
-  display: none;
+.app-shell .mobile-nav .quick-add-mobile {
+  width: 50px;
+  height: 50px;
+  justify-self: center;
+  transform: translateY(-9px);
 }
 
 @media (max-width: 1024px) {
   .app-shell.project-app-shell .product-topbar nav { display: none; }
-  .product-topbar .quick-add-mobile {
-    display: inline-flex;
-    width: var(--tap-min);
-    height: var(--tap-min);
-    min-width: var(--tap-min);
-  }
   .app-shell.project-app-shell .mobile-nav {
     display: grid;
     position: sticky;
@@ -229,6 +224,7 @@
   color: var(--text);
   font: 650 clamp(12px, 4.5cqi, 14px) var(--font);
 }
+.quick-add-income-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .quick-add-stages button svg { width: 14px; height: 14px; }
 .quick-add-stages button[aria-pressed="true"] {
   border-color: var(--control-boundary);

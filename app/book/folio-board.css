@@ -127,11 +127,6 @@
 .folio-project-actions{flex-wrap:nowrap;gap:8px}
 .folio-project-actions button{white-space:nowrap}
 .folio-layout-toolbar:empty{display:none}
-.folio-project-period{margin-bottom:24px}
-.folio-project-period .period-switcher{margin:0;padding:0;border:0}
-.folio-project-period .period-controls{display:flex;flex-wrap:nowrap;gap:8px;align-items:end}
-.folio-project-period .field{min-width:0;flex:1;max-width:280px}
-.folio-project-period select{width:100%;min-width:0}
 @media(max-width:640px){.folio-scope-bar{gap:8px}.folio-scope-actions button{padding:10px!important;font-size:12px!important}.folio-scope-actions svg{display:none}.folio-project-heading{display:block}.folio-project-actions{margin-top:16px;justify-content:flex-end}.folio-breadcrumb .outline-button{padding:10px!important}.folio-grid-node.folded h2{font-size:10px!important}}
 .folio-layout-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px}
 .folio-layout-toolbar>div{display:flex;gap:8px;flex-wrap:wrap;width:100%}
@@ -213,24 +208,18 @@
  .folio-project-heading p{grid-column:1/-1}
  .folio-project-actions{grid-column:2;grid-row:1;margin-top:0}
  .folio-project-actions button{position:relative;width:44px;height:44px;min-width:44px;padding:10px}
- .folio-project-actions .folio-action-label,.folio-project-period .period-picker-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
- .folio-project-period select{font-size:14px}
+ .folio-project-actions .folio-action-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 }
 
 .folio-board .folio-lift{border:0;background:transparent;color:inherit;border-radius:8px}
 .folio-lift svg{box-sizing:content-box;width:16px;height:16px;padding:5px;border:1px solid var(--folio-line);border-radius:6px}
 .folio-parent-path .folio-parent-link{border:0;background:transparent;color:inherit;border-radius:0;padding:0 4px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
-.folio-project-period .period-controls{display:grid;grid-template-columns:minmax(0,280px) max-content;justify-content:start}
-.folio-project-period .period-controls>.field{width:100%;max-width:280px;min-width:0}
-.folio-project-period .period-controls>button{width:auto;min-width:0;flex:none;white-space:nowrap;font-size:12px;padding:10px 12px}
-.folio-project-period select{font-size:13px;padding-inline:12px}
 .folio-notice:empty{display:none}
 .folio-tile-count{display:block;font-size:12px;color:#536156;margin-top:8px}
 .folio-overage{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font-size:14px;line-height:1.5;color:var(--danger)}
 .folio-overage .money{white-space:nowrap}
 .folio-stack-summary>.folio-overage{margin:-8px 0 16px}
 @media(max-width:360px){.folio-tiles{grid-template-columns:minmax(0,1fr)}.folio-stages{--stage-gap:24px}}
-@media(max-width:360px){.folio-project-period .period-controls{grid-template-columns:minmax(0,1fr)}.folio-project-period .period-controls>button{justify-self:end}}
 /* Stacked pull-outs are intentionally full-width, as in the approved phone. */
 @media(max-width:1000px){.folio-window .folio-window-size{display:none}}
 

@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { LIBRARY_KEY, activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
-import { blankBudget, serializeBook } from "../app/book/model.mjs";
+import { balanceProfile, blankBudget, money, serializeBook } from "../app/book/model.mjs";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000/";
 const OUT_DIR = process.env.SCREENSHOT_OUT || "artifacts/screenshots";
@@ -46,9 +46,11 @@ async function waitForServer(url, { attempts = 60, delayMs = 1000 } = {}) {
 }
 
 async function openProjectTool(page,name) {
-  const button=page.getByRole('button',{name,exact:true});
-  if(!await button.isVisible())await page.getByRole('button',{name:'More',exact:true}).click();
-  await button.click();
+  if(name==='Open budget details'){
+    const details=page.getByRole('button',{name:'Budget details & settings',exact:true});
+    if(!await details.isVisible())await page.locator('[data-folio-content="budget"] .folio-grid-open').click();
+    await details.click();
+  }else await page.getByRole('button',{name,exact:true}).click();
 }
 
 async function visibleNavigation(page) {
@@ -58,7 +60,18 @@ async function visibleNavigation(page) {
 }
 
 async function navigate(page, desktop, mobile) {
-  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?await visibleNavigation(page):page;
+  if(mobile==="Books"){
+    if(await page.locator('.library-page:not(.setup-page)').isVisible())return;
+    const empty=page.getByRole('button',{name:'Browse books',exact:true});
+    if(await empty.isVisible())await empty.click();
+    else {
+      await page.getByRole('button',{name:/^Switch book or project:/}).click();
+      await page.getByRole('button',{name:'Manage books',exact:true}).click();
+    }
+    await page.waitForFunction(()=>document.activeElement?.tagName==="H1");
+    return;
+  }
+  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Plan','Activity'].includes(name))?await visibleNavigation(page):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button
@@ -106,6 +119,7 @@ async function checkCategoryEdit(page) {
   await amount.fill("");
   await amount.pressSequentially("375");
   await amount.press("Enter");
+  await closeAllocations(page);
   const changes = (category) => page.locator(".activity-timeline li").filter({ has: page.getByRole("heading", { level: 3, name: new RegExp(` changed: ${category} allocation$`) }) })
     .locator(".activity-delta span").allTextContents();
   const expected = ["Home & bills · $2,000.00", "Home & bills · $375.00"];
@@ -138,17 +152,21 @@ async function checkCategoryEdit(page) {
   await openAllocations(page);
   assert.equal(await amount.inputValue(), "375");
   assert.equal(await zeroAmount.inputValue(), "");
+  await closeAllocations(page);
   await navigate(page, "Activity", "Activity");
   assert.deepEqual(await changes("Home & bills"), expected);
   assert.deepEqual(await changes("Food & groceries"), ["Food & groceries · $900.00", "Food & groceries · $0.00"], "Normalized no-ops must not create audit events");
 }
 
 async function openAllocations(page) {
-  await navigate(page, "Your board", "Board");
-  await openProjectTool(page,'Open budget details');
-  await navigate(page, "Budget settings", "Budget settings");
-  await navigate(page, "Edit category allocations", "Edit category allocations");
+  await navigate(page, "Plan", "Plan");
+  await page.getByRole("button", {name: "Edit allocations", exact: true}).click();
   await page.getByRole("heading", {name: "Category allocations", exact: true}).waitFor();
+}
+
+async function closeAllocations(page) {
+  await page.getByRole("dialog", {name: "Category allocations", exact: true})
+    .getByRole("button", {name: "Close", exact: true}).click();
 }
 
 async function checkNoteModes(page) {
@@ -191,9 +209,34 @@ async function checkEntriesTimeline(page, viewport) {
   const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   await navigate(page, "Entries", "Entries");
   const before = await stored();
+  assert.equal(before.incomeEntries?.length ?? 0, 0, "The example period has spending and no income");
+  const balance = balanceProfile(before);
+  assert.ok(balance.projectedPosition < balance.cashPosition && balance.cashPosition < 0);
+  const segments = page.getByRole("group", { name: "Entry type" });
+  await segments.getByRole("button", { name: "Income", exact: true }).click();
+  const summary = page.locator(".income-summary");
+  await summary.waitFor();
+  for (const [label, amount] of [["Cash position", balance.cashPosition], ["Projected position", balance.projectedPosition]]) {
+    assert.equal(await summary.locator("div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd").innerText(), money(amount));
+  }
+  const balanceButton = page.getByRole("button", { name: "Full balance", exact: true });
+  const balanceSpacing = await balanceButton.evaluate(button => ({
+    padding: parseFloat(getComputedStyle(button).paddingInlineStart),
+    clearance: button.parentElement.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom,
+  }));
+  assert.ok(balanceSpacing.padding >= 12 && balanceSpacing.clearance >= 12);
+  await balanceButton.click();
+  const fullBalance = page.getByRole("dialog", { name: "Full balance", exact: true });
+  assert.deepEqual(await fullBalance.locator("dd").allInnerTexts(), [
+    balance.receivedIncome, balance.expectedIncome, balance.approvedBudget, balance.allocatedBudget,
+    balance.paidSpend, balance.committedSpend, balance.plannedSpend, balance.budgetRoom,
+    balance.cashPosition, balance.projectedPosition,
+  ].map(value => value === null ? "Not set" : money(value)));
+  await fullBalance.getByRole("button", { name: "Close", exact: true }).click();
+  await segments.getByRole("button", { name: "All", exact: true }).click();
   const timeline = page.locator('.spending-timeline');
   await timeline.waitFor();
-  assert.equal(await page.getByLabel('Viewing period',{exact:true}).inputValue(),'2026-11','The example period picker and spending timeline must describe the same period');
+  assert.equal(await page.getByRole('button',{name:/^Viewing period:/}).count(),0,'Entries must not repeat the Plan period switcher');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),'Entries timeline must not create horizontal page overflow');
   await timeline.getByRole('button',{name:/Nov 1, 2026: 1 entry/}).click();
   assert.equal(await page.locator('.expense-row').count(),1,'Timeline day selection filters the accessible entry list');
@@ -235,7 +278,8 @@ async function checkRemovedCategory(page, viewport) {
   await page.getByRole("dialog").getByRole("button", { name: "Edit allocation", exact: true }).click();
   await page.getByRole("heading", { name: "Category allocations", exact: true }).waitFor();
   await page.getByRole("button", { name: "Remove A little extra", exact: true }).click();
-  await navigate(page, "Save allocations", "Save allocations");
+  await page.getByRole("button", {name: "Save allocations", exact: true}).click();
+  await navigate(page, "Your board", "Board");
   assert.equal(await page.getByRole("button", { name: "Back to project", exact: true }).isVisible(), false, "Saving after removing the open category must return directly to the Board");
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').waitFor();
   assert.equal(await page.locator('[data-folio-content="category-4"]').count(),0);
@@ -258,7 +302,7 @@ async function checkReportAndAudit(page) {
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.startDate));
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.endDate));
   assert.match(await page.locator(".report-entry-notes").innerText(),/November rent[\s\S]*Home repairs[\s\S]*Keep this edit/);
-  assert.equal(await page.getByLabel("Viewing period",{exact:true}).isVisible(),true);
+  assert.equal(await page.getByRole("button",{name:/^Viewing period:/}).count(),0,"Only Plan should have a period switcher");
   await page.emulateMedia({media:"print"});
   assert.equal(await page.locator(".report-entry-notes").isVisible(),true);
   assert.equal(await page.locator(".report-period").isVisible(),true);
@@ -364,6 +408,7 @@ async function checkBoardLayout(page) {
   await page.getByRole('button',{name:'Budget settings',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
   await navigate(page,'Your board','Board');
+  await page.getByRole('button',{name:'Back to project',exact:true}).click();
 
   assert.equal(await page.getByRole('combobox',{name:/^Display for /}).count(),0,'Board cards use one fixed template per size');
 }
@@ -482,14 +527,65 @@ async function checkStarterSetup(browser, starter) {
       const detail = page.getByRole("dialog");
       await detail.getByText("Owner: Not assigned · GL code: Not assigned", { exact: true }).waitFor();
       await detail.getByRole("button", { name: "Close", exact: true }).click();
+      await click("Back to project");
     }
-    await navigate(page, "Entries", "Entries");
-    await click("Add entry");
-    await click("Import statement");
+    await click("Capture");
+    await page.getByRole("button", { name: /^Statement file/ }).click();
     await page.getByText(new RegExp(`^${starter} · Starter regression / General · `)).waitFor();
     console.log(`Passed starter draft and saved profile regression for ${starter}`);
   } finally {
     await context.close();
+  }
+}
+
+async function checkTopbarNavigation(browser) {
+  const project = { ...blankBudget(), name: "Household repairs and long-term renovation reserve", created: true };
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Household", project });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  try {
+    await page.addInitScript(([key, markdown]) => localStorage.setItem(key, markdown), [LIBRARY_KEY, serializeLibrary(library)]);
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    for (const width of [1024, 1025, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const nav = await visibleNavigation(page);
+      let board;
+      for (const tab of ["Board", "Entries", "Plan", "Activity"]) {
+        const button = nav.getByRole("button", { name: tab, exact: true });
+        await button.click();
+        await button.and(nav.locator('[aria-current="page"]')).waitFor();
+        const geometry = await page.locator(".product-topbar").evaluate(bar => {
+          const rect = el => {
+            const { left, right } = el.getBoundingClientRect();
+            return { left, right };
+          };
+          const nav = bar.querySelector("nav");
+          return {
+            bar: rect(bar),
+            brand: rect(bar.querySelector(".brand")),
+            project: bar.querySelector(".project-switch-trigger") ? rect(bar.querySelector(".project-switch-trigger")) : null,
+            avatar: rect(bar.querySelector(".account-avatar")),
+            nav: nav.checkVisibility() ? rect(nav) : null,
+            buttons: [...nav.children].filter(el => el.checkVisibility()).map(rect),
+          };
+        });
+        const { bar, brand, project, avatar, nav: center, buttons } = geometry;
+        assert.ok(project, `${tab} must have a project switcher in the top bar`);
+        assert.ok(brand.left >= bar.left && avatar.right <= bar.right);
+        if (project) assert.ok(brand.right <= project.left);
+        assert.ok((project ?? brand).right <= (center ?? avatar).left);
+        assert.equal(!!center, width > 1024);
+        if (center) {
+          assert.ok(center.right <= avatar.left);
+          assert.ok(Math.abs((center.left + center.right - bar.left - bar.right) / 2) < 1);
+          if (tab === "Board") board = buttons;
+          else assert.deepEqual(buttons, board, `${width}px: ${tab} must keep each desktop nav control in place`);
+        }
+        if (tab === "Board" || tab === "Plan") await page.locator(".product-topbar").screenshot({path: `${OUT_DIR}/topbar-${width}-${tab.toLowerCase()}.png`});
+      }
+      console.log(`Passed top bar overlap and ${width > 1024 ? "desktop nav position" : "bottom nav breakpoint"} checks at ${width}px${board ? ` (Plan x=${board[2].left}px on all four tabs)` : ""}`);
+    }
+  } finally {
+    await page.close();
   }
 }
 
@@ -499,6 +595,7 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
+    await checkTopbarNavigation(browser);
     for (const vp of VIEWPORTS.filter(({ width }) => width === 390 || width === 1440)) {
       await checkQuickAddSaveLabel(browser, vp);
     }

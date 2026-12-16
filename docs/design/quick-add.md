@@ -6,7 +6,8 @@ The approved direction is **Bold**: a keypad sheet over whatever screen you are 
 
 ## What to keep
 
-- One obvious add. A primary **Add a spend** control sits in the centre of the bottom nav on phone and tablet, and in the centre of the top nav on wide screens. The header-corner add on the Board is not a second main action.
+- One obvious add. The raised **+** sits in the centre of the bottom navigation on phone and tablet. On wide screens **Add a spend** sits to the right of the top navigation tabs.
+- Spend is selected by default. Income uses the same keypad without a spending category. **Received** is selected by default; choose **Expected** to record money that hasn't arrived yet. The **Capture instead** row opens receipt, statement or pasted text capture. These sources go to **To check** and require explicit approval.
 - The sheet opens over the current screen. It does not navigate away, and saving does not move the person to another page.
 - The amount uses the in-app keypad and shows exactly the digits entered, with thousands separators. Do not focus a field that opens the system keyboard for the amount. Backspace is an SVG, keeping the keypad glyph consistent across Apple system fonts and web fonts. Enter saves from the note field when there is an amount, and from the Save button. Done at zero only dismisses the keyboard.
 - Category chips show recent and frequent categories. The last Paid spend’s category is preselected. Planned and Committed entries do not move that selection. Tapping a Board category, or the rest of that card outside its Open control, opens this same sheet with that category preselected. The category title’s chevron still opens the category. On a phone the chip row scrolls, with the selected chip in view and the next chip peeking. On tablet and desktop the chips wrap.
@@ -20,6 +21,8 @@ The approved direction is **Bold**: a keypad sheet over whatever screen you are 
 ## Tap count
 
 From the top of the Board, with the last-used category already right: tap **Add a spend**, enter the amount on the keypad, tap Save. That is two taps plus the keypad for Paid, and no page scroll. Selecting Planned or Committed takes one extra tap. Changing the category also takes one extra tap; tapping the category itself skips the category choice.
+
+Received income takes three taps plus the keypad: **Add → Income → Save income**. Expected income adds one tap to select **Expected**. Editing an income record from the Board also takes three taps: **Entries → row Edit → Save income**.
 
 ## Where it lives
 

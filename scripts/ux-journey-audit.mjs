@@ -90,13 +90,17 @@ journeys.push(await runJourney(browser,'add-expected-income',async({page,click})
  await page.waitForSelector('text=December invoice',{timeout:5000});
 }));
 journeys.push(await runJourney(browser,'balance-profile-from-board',async({page,click})=>{
- await click(page.getByRole('button',{name:'Income',exact:true}).first(),{tab:true});
- await page.waitForSelector('.income-metrics',{timeout:5000});
+ await click(page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('button',{name:'Entries',exact:true}),{tab:true});
+ await click(page.getByRole('button',{name:'Income',exact:true}));
+ await click(page.getByRole('button',{name:'Full balance',exact:true}));
+ await page.getByRole('dialog',{name:'Full balance',exact:true}).waitFor();
  return {profile:'visible'};
 }));
 journeys.push(await runJourney(browser,'switch-period-open',async({page,click})=>{
- await click(page.getByRole('button',{name:/Next period/i}).first());
- await page.waitForTimeout(400);
+ await click(page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('button',{name:'Plan',exact:true}),{tab:true});
+ await click(page.locator('.page-heading').getByRole('button',{name:/^Viewing period:/}));
+ await click(page.getByRole('dialog',{name:'Viewing period',exact:true}).getByRole('button',{name:/^Start next period/}));
+ await page.locator('.page-heading').getByRole('button',{name:'Viewing period: December 2026',exact:true}).waitFor();
 }));
 async function ledgerCount(page) {
  return activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem('ellies-book:library:v1.md')))).expenses.length;

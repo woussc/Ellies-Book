@@ -92,12 +92,16 @@ test("check-in bill details select Entries and check-in destinations theme the a
 });
 
 
-test("board exposes direct audit export and empty timeline dates stay non-interactive", () => {
-  const board = read("app/book/folio-board.tsx");
+test("the Board's project switcher exposes export choices and empty timeline dates stay non-interactive", () => {
+  const switcher = read("app/book/project-switcher.tsx");
   const app = read("app/book/budget-app.tsx");
   const timeline = read("app/book/spending-timeline.tsx");
-  assert.ok(board.includes("Export audit"));
-  assert.match(app, /onExport=\{\(\) => void exportProject\(budget/);
+  assert.match(switcher, /onClick=\{\(\) => setExporting\(true\)\}>Export/);
+  assert.match(switcher, /exportChoice\(onShare\)\}>Share report/);
+  assert.match(switcher, /exportChoice\(onFinance\)\}>Finance CSV/);
+  assert.match(switcher, /exportChoice\(onExport\)\}><span>Markdown backup/);
+  assert.match(app, /onExport=\{markdownBackupAll\}/);
+  assert.match(app, /markdownBackupAll = \(\) => download\(serializeLibrary\(library\)/);
   assert.match(timeline, /if \(!day\.count\) return <span/);
   assert.match(timeline, /timeline-empty-day/);
   assert.doesNotMatch(timeline, /!day\.count[\s\S]{0,160}<button type="button"/);

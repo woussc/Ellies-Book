@@ -16,9 +16,9 @@ import type {EntryProvenance} from './provenance-model.mjs';
 function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'add'}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M6 18 18 6M6 6h12v12',back:'M19 12H5m6-6-6 6 6 6',arrange:'m4 17 12-12 4 4L8 21H4ZM14 7l4 4',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
-type Props={periodControls:ReactNode;tools:ReactNode;captureActions:ReactNode;checkIns?:ReactNode;income:BoardIncome;editingLayout?:boolean;onEditingLayout?:(editing:boolean)=>void;recordFor:(entry:Expense)=>EntryProvenance|null;onPayPart:(entry:Expense)=>void;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onBooks:()=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onConnect:()=>void;onExport:()=>void};
-export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onBooks,onEntries,onConnect,onExport,periodControls,captureActions,checkIns,income,editingLayout:editingProp,onEditingLayout,recordFor,onPayPart,tools}:Props){
-  const [ownEditing,setOwnEditing]=useState(false),editingLayout=editingProp??ownEditing,setEditingLayout=(next:boolean)=>{setOwnEditing(next);onEditingLayout?.(next);},[toolsOpen,setToolsOpen]=useState(false),[owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
+type Props={tools:ReactNode;heading:ReactNode;editingLayout:boolean;onEditingLayout:(editing:boolean)=>void;checkIns?:ReactNode;income:BoardIncome;recordFor:(entry:Expense)=>EntryProvenance|null;onPayPart:(entry:Expense)=>void;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onConnect:()=>void};
+export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onEntries,onConnect,heading,editingLayout,onEditingLayout,checkIns,income,recordFor,onPayPart,tools}:Props){
+  const [owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
   const [ghost,setGhost]=useState<{x:number;y:number;text:string}|null>(null);
   const gesture=useRef<{x:number;y:number;owner:string;section:string;cancelled?:boolean;moved?:boolean}|null>(null),ignoreClick=useRef(false);
@@ -138,11 +138,8 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
   </div></>;}
   return <div className="folio-board" ref={root}>
     {owner?workspace(owner):<>
-      <header className="folio-project-heading">
-        <div><p className="folio-project-eyebrow">{book.name.replace(/ \(restored\)$/,'')} / {budget.profile}</p><h1>{budget.name}</h1><p>{budget.startDate&&budget.endDate?`${displayDate(budget.startDate)} – ${displayDate(budget.endDate)}`:budget.period} · USD</p></div>
-        {captureActions}
-      </header>
-      {editingLayout&&<button className="outline-button signal-edit" aria-pressed="true" onClick={()=>setEditingLayout(false)}><Glyph kind="arrange"/>Finish editing layout</button>}
+      {heading}
+      {editingLayout&&<button className="outline-button signal-edit" aria-pressed="true" onClick={()=>onEditingLayout(false)}><Glyph kind="arrange"/>Finish editing layout</button>}
       <div className={checkIns && !editingLayout ? "check-in-board-layout" : undefined}>
         {!editingLayout && checkIns}
         <div className="check-in-canvas"><BoardGrid editing={editingLayout} budget={budget} customization={custom} setBudget={setBudget} income={income} onOpen={open} onPlanned={openPlanned} onEntries={onEntries} onQuickAdd={onSpend} onEntry={id=>onDetail("entry:"+id)}/></div>
@@ -151,14 +148,10 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       {!!view.windows.length&&<nav className="folio-open-cards" aria-label="Open cards"><h3>Open cards</h3>{view.windows.filter(w=>w.owner==='budget'||categories.some(c=>c.id===w.owner)).map(w=><button className="outline-button" key={w.sourceNodeId} onClick={()=>{focusTarget.current=w.sourceNodeId;open(w.owner);}}>{parentName(w.owner)} · {sectionLabel(w.section)}</button>)}</nav>}
     </>}
     <div className="folio-board-utilities">
-      {!owner&&<div className="folio-project-period">{periodControls}</div>}
       <div className="folio-scope-actions">
-        {!owner&&!editingLayout&&<button className="outline-button signal-edit" aria-pressed="false" onClick={()=>{setEditingLayout(true);root.current?.scrollIntoView({block:'start'});}}><Glyph kind="arrange"/>Edit layout</button>}
         <button className="outline-button" onClick={onConnect}>Connect</button>
-        <button className="outline-button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>More</button>
-        <button className="outline-button" onClick={onBooks}>Books</button>
+        {tools}
       </div>
-      {toolsOpen&&<div className="folio-project-tools" role="group" aria-label="Project tools"><button className="outline-button" aria-label="Open budget details" onClick={()=>onDetail('budget')}>Budget details</button><button className="outline-button" onClick={onExport}>Export audit</button>{tools}</div>}
     </div>
     <p className="folio-notice" role="status">{notice}</p>
     {ghost&&<div className="folio-drag-ghost" style={{left:ghost.x,top:ghost.y}}>{ghost.text}</div>}
