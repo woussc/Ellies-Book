@@ -118,6 +118,7 @@ export function applyQuickAdd(budget, input) {
   if (!category) throw new Error("Choose a category.");
   const description = quickAddDescription(input.label, category.name);
   const date = input.date ?? quickAddDate(budget);
+  if (input.status !== undefined && input.status !== "paid") throw new Error("Quick Add saves a paid spend.");
   const entry = {
     id: input.id ?? crypto.randomUUID(),
     categoryId: category.id,

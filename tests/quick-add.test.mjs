@@ -106,7 +106,6 @@ test("a Quick Add save is a paid spend in the chosen category, and Undo removes 
     label: "Market",
     categoryId: "category-0",
     date: "2026-12-07",
-    status: "committed",
   });
   const entry = saved.expenses.find((item) => item.id === "till");
   assert.equal(entry.categoryId, "category-0");
@@ -120,6 +119,15 @@ test("a Quick Add save is a paid spend in the chosen category, and Undo removes 
   assert.equal(undone.expenses.some((item) => item.id === "till"), false);
   assert.equal(totals(undone).left, totals(before).left);
   assert.equal(totals(undone).spent, totals(before).spent);
+});
+
+test("Quick Add refuses a stage other than paid", () => {
+  const before = book();
+  assert.throws(() => applyQuickAdd(before, { amount: 12.4, categoryId: "category-1", status: "planned" }), /paid spend/);
+  assert.throws(() => applyQuickAdd(before, { amount: 12.4, categoryId: "category-1", status: "committed" }), /paid spend/);
+  const saved = applyQuickAdd(before, { id: "explicit", amount: 12.4, categoryId: "category-1", date: "2026-12-07", status: "paid" });
+  assert.equal(saved.expenses.find((item) => item.id === "explicit").status, "paid");
+  assert.equal(before.expenses.some((item) => item.id === "explicit"), false);
 });
 
 test("a category card preset wins over the last-used category", () => {

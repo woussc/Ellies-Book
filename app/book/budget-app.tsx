@@ -652,6 +652,29 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     setSpendPulse({ delta: leftToSpendDelta(budget, next), left: totals(next).left, token: Date.now() });
     setSpendUndo(null);
   }
+  function openStageEntry(status: "planned" | "committed", categoryId?: string) {
+    if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
+    if (editingId) closeExpense(false);
+    setLearnPayee(null);
+    setEntriesSegment("All");
+    setAddingEntry(true);
+    setCategoryManual(!!categoryId);
+    setDraft({
+      payee: "",
+      description: "",
+      amount: "",
+      categoryId: categoryId ?? "",
+      status,
+      date: budget.startDate && localDate() < budget.startDate ? budget.startDate : budget.endDate && localDate() > budget.endDate ? budget.endDate : localDate(),
+      notes: "",
+    });
+    setRepeatDraft({ frequency: "none", endDate: "", scope: "this" });
+    go("spend");
+    requestAnimationFrame(() => {
+      spendingForm.current?.scrollIntoView({ block: "start" });
+      spendingForm.current?.querySelector("input")?.focus({ preventScroll: true });
+    });
+  }
   function openNewEntry() {
     if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
     if (editingId) closeExpense(false);
@@ -1687,6 +1710,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     onSettings={() => go("settings")}
                     onCarryover={() => go('carryover')}
                     onSpend={(categoryId) => openQuickAdd(categoryId)}
+                    onPlanEntry={openStageEntry}
                     onExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onPayPart={openPayment}
                     onConnect={() => go("connect")}

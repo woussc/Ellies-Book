@@ -12,6 +12,8 @@ Income is logged elsewhere. On Entries, choose Income and use Add income for Exp
 
 Tapping a Board category card opens that category. The card's outlined + button opens this sheet with that category preselected and logs a Paid spend. See [Board card grid](board-grid.md).
 
+Inside an opened category, Planned and Committed use the detailed entry form instead. **Plan a spend** opens that form as Planned, and **Add a bill** opens it as Committed, with the category already chosen. The Paid breakdown’s **Add a spend** still opens this sheet.
+
 ## What to keep
 
 - One obvious add. The raised **+** sits in the centre of the bottom navigation on phone and tablet. On wide screens **Add a spend** sits to the right of the top navigation tabs.
