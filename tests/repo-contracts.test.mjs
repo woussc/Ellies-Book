@@ -169,6 +169,12 @@ test("Room left donates both general and snapshot-backed category phrases", () =
   assert.match(intents, /struct FenuShortcutCategoryQuery: EntityStringQuery[\s\S]*?FenuWidgetSnapshot\.stored\(\)/);
 });
 
+test("every successful iOS snapshot sync refreshes the App Shortcut parameters", () => {
+  const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
+  const sync = plugin.split("func syncSnapshot(")[1].split("@objc func listIncomingDrafts")[0];
+  assert.match(sync, /\.set\(json, forKey: FenuWidgetStore\.snapshotKey\)\s*if #available\(iOS 17\.0, \*\) \{\s*FenuAppShortcuts\.updateAppShortcutParameters\(\)/);
+});
+
 test("widget timelines combine the snapshot count with pending drafts for its project and period", () => {
   const store = fs.readFileSync(path.join(ROOT, "ios/App/Shared/FenuIncomingDraft.swift"), "utf8");
   const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
