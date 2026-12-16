@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blankBudget, exampleBudget, totals} from '../app/book/model.mjs';
-import {agentPolicyVersion, agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, resolveCategory, reviewAgentProposal, validateAgentProposal, validateAndNormalizeAgentProposal} from '../app/book/agent-proposal-model.mjs';
+import {agentPolicyVersion, agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, connectorProposalCanReview, resolveCategory, reviewAgentProposal, validateAgentProposal, validateAndNormalizeAgentProposal} from '../app/book/agent-proposal-model.mjs';
 
 const budget=exampleBudget();
 test('a stale category ID never falls back to malformed agent category text',()=>{
@@ -22,6 +22,19 @@ const validInput=()=>({
   {type:'createExpectedIncome',description:'December invoice',amount:800,date:'2026-11-28',source:'Client',stream:'Freelance'},
   {type:'createReceiptExtractionDraft',vendor:'Market',date:'2026-11-21',total:125.5,currency:'USD',paymentStatus:'unknown',confidence:.82,evidenceSpans:[]},
  ],
+});
+
+test('an approved connector proposal can be reopened for apply until it expires',()=>{
+ const now='2026-11-20T12:00:00.000Z',later='2026-11-20T12:31:00.000Z';
+ const open={reviewState:'proposed',expiresAt:'2026-11-20T12:30:00.000Z'};
+ const approved={...open,reviewState:'approved'};
+ assert.equal(connectorProposalCanReview(open,false,now),true);
+ assert.equal(connectorProposalCanReview(approved,true,now),true);
+ assert.equal(connectorProposalCanReview(approved,false,now),false);
+ assert.equal(connectorProposalCanReview({...approved,reviewState:'rejected'},true,now),false);
+ assert.equal(connectorProposalCanReview({...approved,reviewState:'applied'},true,now),false);
+ assert.equal(connectorProposalCanReview(approved,true,later),false);
+ assert.equal(agentProposalExpired(approved,later),true);
 });
 
 test('valid agent proposals normalize into reviewable structured operations without mutating money',()=>{

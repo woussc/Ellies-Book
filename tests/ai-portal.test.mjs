@@ -122,7 +122,24 @@ test("empty books work for every tool and the pack", () => {
   assert.deepEqual(call(book, "list_spending").spending, []);
   assert.equal(call(book, "get_book_summary").remaining, 0);
   assert.match(buildAiReadyPack(book), /No spending entries yet/);
+  assert.match(buildAiReadyPack(book), /No matching income entries/);
   assert.match(buildAiReadyPack(book), /No notes yet/);
+});
+
+test("shared pack lists every spending and income entry past the first page", () => {
+  const book = sample();
+  book.expenses = Array.from({ length: 101 }, (_, index) => ({
+    ...book.expenses[0], id: `spend-${index}`, description: `Paged spend ${index + 1}`, amount: 10 + index,
+  }));
+  book.incomeEntries = Array.from({ length: 101 }, (_, index) => ({
+    id: `income-${index}`, description: `Paged income ${index + 1}`, source: "Employer", stream: "Salary",
+    amount: 100 + index, status: "received", date: "2026-11-15", history: ["received"],
+  }));
+  const pack = buildAiReadyPack(book);
+  for (const label of ["Paged spend 1", "Paged spend 21", "Paged spend 101", "Paged income 1", "Paged income 21", "Paged income 101"]) {
+    assert.match(pack, new RegExp(label));
+  }
+  assert.doesNotMatch(pack, /No matching income entries/);
 });
 
 test("invalid books, unknown tools and invalid filters fail cleanly", () => {
