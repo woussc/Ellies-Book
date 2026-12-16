@@ -76,11 +76,9 @@ export default function QuickAddSheet({
   const [drag, setDrag] = useState(0);
   const gesture = useRef<{ y: number; distance: number } | null>(null);
   const dragged = useRef(0);
-  const actions = useRef<{ push: (key: string) => void; save: () => void; close: () => void; canSave: () => boolean }>({
+  const actions = useRef<{ push: (key: string) => void; close: () => void }>({
     push() {},
-    save() {},
     close() {},
-    canSave: () => false,
   });
   const amount = keypadAmount(raw);
   const display = keypadDisplay(raw);
@@ -101,8 +99,7 @@ export default function QuickAddSheet({
       const note = target instanceof HTMLInputElement && target.classList.contains("quick-add-note-input");
       if (event.key === "Enter" && !event.isComposing && note) {
         event.preventDefault();
-        if (actions.current.canSave()) actions.current.save();
-        else target.blur();
+        target.blur();
         return;
       }
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
@@ -183,7 +180,7 @@ export default function QuickAddSheet({
   }
 
   useEffect(() => {
-    actions.current = { push, save, close: onClose, canSave: () => canSave };
+    actions.current = { push, close: onClose };
   });
 
   function onChipKey(event: KeyboardEvent<HTMLButtonElement>) {

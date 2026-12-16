@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { LIBRARY_KEY, activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
-import { balanceProfile, blankBudget, money, serializeBook } from "../app/book/model.mjs";
+import { balanceProfile, blankBudget, money, serializeBook, totals } from "../app/book/model.mjs";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000/";
 const OUT_DIR = process.env.SCREENSHOT_OUT || "artifacts/screenshots";
@@ -482,6 +482,145 @@ async function checkQuickAddSaveLabel(browser, vp) {
   }
 }
 
+// Dismissing Quick Add must never create an entry. Re-lands the guarantee from
+// the unmerged PR #50 against the phone centre + control, including backdrop
+// and drag, which that PR did not cover.
+async function checkQuickAddDismiss(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(BASE_URL);
+    await page.getByRole("textbox", { name: "Book name", exact: true }).fill("Example book");
+    await page.getByRole("button", { name: /^Continue/ }).click();
+    await page.getByRole("button", { name: /Explore an example/ }).click();
+    const nav = page.getByRole("navigation", { name: "Mobile navigation", exact: true });
+    const launch = nav.getByRole("button", { name: "Add a spend", exact: true });
+    await launch.waitFor();
+    const centred = await launch.evaluate((button) => {
+      const children = [...button.parentElement.children];
+      return children.indexOf(button) === Math.floor(children.length / 2);
+    });
+    assert.equal(centred, true, "Add a spend must be the centre control of the bottom nav");
+
+    const readBook = async () => {
+      const markdown = await page.evaluate((key) => localStorage.getItem(key), LIBRARY_KEY);
+      const budget = activeBudget(parseLibrary(markdown));
+      const pick = ({ id, amount, status, description, categoryId }) => ({ id, amount, status, description, categoryId });
+      return {
+        expenses: budget.expenses.map(pick),
+        income: (budget.incomeEntries ?? []).map(pick),
+        totals: totals(budget),
+      };
+    };
+    const visibleTotals = async () => {
+      const card = page.locator("[data-board-card='budget']");
+      const text = async (locator) => (await locator.innerText()).replace(/\s+/g, " ").trim();
+      const row = (label) => text(card.locator(".bg-row", { hasText: label }).locator(".money"));
+      return {
+        room: await text(card.locator(".bg-value")),
+        paid: await row("Paid"),
+        committed: await row("Committed"),
+        planned: await row("Planned"),
+        forecast: await row("Forecast"),
+      };
+    };
+    const before = await readBook();
+    const beforeTotals = await visibleTotals();
+    const unchanged = async (method) => {
+      assert.deepEqual(await readBook(), before, `${method} must not create an entry or change totals`);
+      assert.deepEqual(await visibleTotals(), beforeTotals, `${method} must leave the board totals unchanged`);
+      assert.equal(await page.locator(".quick-add-snackbar").count(), 0, `${method} must not confirm a save`);
+    };
+    const fill = async () => {
+      await launch.click();
+      const sheet = page.getByRole("dialog", { name: "Add a spend", exact: true });
+      const category = sheet.getByRole("button", { name: "Getting around", exact: true });
+      await category.click();
+      assert.equal(await category.getAttribute("aria-pressed"), "true");
+      const keypad = sheet.getByRole("group", { name: "Amount keypad" });
+      for (const key of ["8", "Decimal point", "4", "0"]) {
+        await keypad.getByRole("button", { name: key, exact: true }).click();
+      }
+      await sheet.getByRole("button", { name: "Add note", exact: true }).click();
+      const note = sheet.getByRole("textbox", { name: "Note", exact: true });
+      await note.pressSequentially("Market flowers");
+      const save = sheet.getByRole("button", { name: "Save $8.40 to Getting around", exact: true });
+      assert.equal(await save.getAttribute("aria-disabled"), "false", "A filled sheet must be savable before it is dismissed");
+      return { sheet, note, save };
+    };
+
+    {
+      const { sheet } = await fill();
+      await sheet.getByRole("button", { name: "Close add a spend", exact: true }).click();
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Close");
+    }
+    {
+      const { sheet } = await fill();
+      const close = sheet.getByRole("button", { name: "Close add a spend", exact: true });
+      await close.focus();
+      await close.press("Enter");
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Close + Enter");
+    }
+    {
+      const { sheet } = await fill();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Escape");
+    }
+    {
+      const { sheet } = await fill();
+      const box = await sheet.boundingBox();
+      assert.ok(box && box.y >= 24, "The phone sheet must leave a backdrop above it");
+      await page.mouse.click(box.x + box.width / 2, box.y - 12);
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Backdrop");
+    }
+    {
+      const { sheet } = await fill();
+      const handle = sheet.getByRole("button", { name: "Drag down to close", exact: true });
+      const box = await handle.boundingBox();
+      assert.ok(box, "Drag down to close must be visible");
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, Math.min(y + 180, 820), { steps: 20 });
+      await page.mouse.up();
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Drag down");
+    }
+    {
+      const { sheet, note, save } = await fill();
+      await note.press("Enter");
+      assert.equal(await sheet.isVisible(), true, "Enter in the note field must not close the sheet");
+      assert.equal(await note.inputValue(), "Market flowers");
+      await unchanged("Enter in the note field");
+      await save.click();
+      await sheet.waitFor({ state: "hidden" });
+      await page.locator(".quick-add-snackbar").getByRole("button", { name: "Undo", exact: true }).waitFor();
+      const after = await readBook();
+      const added = after.expenses.filter((entry) => !before.expenses.some((original) => original.id === entry.id));
+      assert.equal(added.length, 1, "Save must add exactly one entry after Enter declined to");
+      assert.equal(added[0].amount, 8.4);
+      assert.equal(added[0].status, "paid");
+      assert.equal(added[0].description, "Market flowers");
+      assert.equal(added[0].categoryId, "category-2");
+      assert.notEqual(after.totals.left, before.totals.left, "Saving must change Left to spend");
+      assert.notDeepEqual(await visibleTotals(), beforeTotals, "Saving must change the board totals");
+      assert.deepEqual(after.income, before.income);
+    }
+    console.log("Passed quick-add dismiss regression");
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkStarterSetup(browser, starter) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   try {
@@ -595,6 +734,7 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
+    await checkQuickAddDismiss(browser);
     await checkTopbarNavigation(browser);
     for (const vp of VIEWPORTS.filter(({ width }) => width === 390 || width === 1440)) {
       await checkQuickAddSaveLabel(browser, vp);
