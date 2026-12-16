@@ -20,7 +20,7 @@ export function checkInAlerts(budget, now) {
   const today = Date.parse(localDate(now));
   const periods = [budget, ...(budget.periods ?? []).filter(item => periodId(item) !== period)];
   const bills = periods.flatMap(item => item.expenses.flatMap(entry => {
-    if (!["planned", "committed"].includes(entry.status) || !validRepeatDate(entry.date)) return [];
+    if (entry.status !== "committed" || !validRepeatDate(entry.date)) return [];
     const daysUntilDue = (Date.parse(entry.date) - today) / dayMs;
     if (daysUntilDue < 0 || daysUntilDue > 3) return [];
     const entryPeriod = periodId(item);

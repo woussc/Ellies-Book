@@ -351,21 +351,22 @@ test("provenance follows period context and identifies only a recorded approval 
   assert.ok(trail.evidence.some(ref => ref.kind === "payment"));
 });
 
-test("check-in bills use local calendar days and only open, valid records", () => {
+test("check-in bills use local calendar days and only Committed, valid records", () => {
   const base = activeBudget(fixture());
   const expense = (id, date, status = "committed") => ({ ...bill, id, date, status });
   const project = {
     ...base,
-    expenses: [expense("due", "2026-12-31"), expense("later", "2027-01-01"), expense("past", "2026-12-27"),
+    expenses: [expense("due", "2026-12-31"), expense("today", "2026-12-29"), expense("later", "2027-01-01"), expense("past", "2026-12-27"),
+      expense("planned-today", "2026-12-29", "planned"), expense("paid-today", "2026-12-29", "paid"),
       expense("paid", "2026-12-31", "paid"), expense("impossible", "2026-12-43")],
-    periods: [{ period: "2027-01", expenses: [expense("planned", "2027-01-01", "planned")] }],
+    periods: [{ period: "2027-01", expenses: [expense("next-committed", "2027-01-01"), expense("planned", "2027-01-01", "planned")] }],
   };
   const early = checkInAlerts(project, new Date(2026, 11, 28, 23, 59)).filter(alert => alert.kind === "bill");
-  assert.deepEqual(early.map(alert => [alert.target.recordId, alert.daysUntilDue]), [["due", 3]]);
+  assert.deepEqual(early.map(alert => [alert.target.recordId, alert.daysUntilDue]), [["due", 3], ["today", 1]]);
   const late = checkInAlerts(project, new Date(2026, 11, 29)).filter(alert => alert.kind === "bill");
   assert.equal(late[0].id, early[0].id);
-  assert.deepEqual(late.at(-1).target, { projectId: base.id, period: "2027-01", kind: "entry", recordId: "planned" });
-  assert.equal(late.at(-1).daysUntilDue, 3);
+  assert.deepEqual(late.map(alert => [alert.target.recordId, alert.daysUntilDue]), [["due", 2], ["today", 0], ["later", 3], ["next-committed", 3]]);
+  assert.deepEqual(late.at(-1).target, { projectId: base.id, period: "2027-01", kind: "entry", recordId: "next-committed" });
 });
 
 test("category check-ins use forecast and a precise 80% cutoff without division by zero", () => {
