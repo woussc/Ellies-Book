@@ -25,7 +25,9 @@ import {
   localDate,
   money,
   reportText,
+  removalUndoText,
   removeExpense,
+  restoreRemovedExpense,
   round,
   totals,
 } from "./model.mjs";
@@ -389,6 +391,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }, [desktopMcpToken, projectId, projectPeriod]);
   const [spendPulse, setSpendPulse] = useState<SpendPulse>(null);
   const [spendUndo, setSpendUndo] = useState<{ id: string; left: number; budgetSet: boolean } | null>(null);
+  const [removalUndo, setRemovalUndo] = useState<{ expense: Expense; index: number } | null>(null);
+  const [restoredAnnouncement, setRestoredAnnouncement] = useState("");
+  const restoreFocus = useRef<string | null>(null);
   const quickAddNotice = useRef<HTMLDivElement>(null);
   const launchQuietUntil = useRef(0);
   const boardScroll = useRef(0);
@@ -509,10 +514,27 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     return () => clearTimeout(id);
   }, [spendPulse]);
   useEffect(() => {
-    if (spendUndo && quickAddNotice.current && quickAddNotice.current.getBoundingClientRect().top < 80) {
+    if ((spendUndo || removalUndo) && quickAddNotice.current && quickAddNotice.current.getBoundingClientRect().top < 80) {
       quickAddNotice.current.scrollIntoView({ block: "start" });
     }
-  }, [spendUndo]);
+  }, [spendUndo, removalUndo]);
+  useEffect(() => {
+    const id = restoreFocus.current;
+    if (!id || removalUndo) return;
+    restoreFocus.current = null;
+    const button = document.querySelector<HTMLButtonElement>(`[data-entry-id="${CSS.escape(id)}"]`);
+    if (button) {
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const heading = entriesHeading.current?.isConnected
+      ? entriesHeading.current
+      : titleRef.current?.isConnected
+        ? titleRef.current
+        : document.querySelector<HTMLElement>("#main h1");
+    heading?.focus({ preventScroll: true });
+  }, [removalUndo, budget.expenses]);
   function change(next: Budget, action: string) {
     return setBudget({
       ...next,
@@ -641,16 +663,36 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     launchQuietUntil.current = performance.now() + 400;
     setQuickAdd(null);
     setSpendPulse({ delta, left: totals(next).left, token: Date.now() });
+    setRemovalUndo(null);
+    setRestoredAnnouncement("");
     setSpendUndo({ id, left: totals(next).left, budgetSet: next.budgetSet !== false });
     if (!saved) notify("Saved on this page only. Download a book backup before leaving.", "error");
     return null;
   }
+  function focusAfterSnackbar() {
+    const heading = entriesHeading.current?.isConnected
+      ? entriesHeading.current
+      : titleRef.current?.isConnected
+        ? titleRef.current
+        : document.querySelector<HTMLElement>("#main h1");
+    heading?.focus({ preventScroll: true });
+  }
+  function snackbarHasFocus() {
+    return quickAddNotice.current?.contains(document.activeElement) ?? false;
+  }
   function undoSpend() {
     if (!spendUndo) return;
+    const inside = snackbarHasFocus();
     const next = undoQuickAdd(budget, spendUndo.id);
     setBudget(next);
     setSpendPulse({ delta: leftToSpendDelta(budget, next), left: totals(next).left, token: Date.now() });
     setSpendUndo(null);
+    if (inside) focusAfterSnackbar();
+  }
+  function expireSnackbar(clear: () => void) {
+    const inside = snackbarHasFocus();
+    clear();
+    if (inside) focusAfterSnackbar();
   }
   function openStageEntry(status: "planned" | "committed", categoryId?: string) {
     if (editingId && !window.confirm("Add a new entry and discard these unsaved edits?")) return;
@@ -687,9 +729,30 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }
   function deleteExpense() {
     if (!editingId) return;
-    const saved = setBudget((b) => removeExpense(b, editingId));
-    closeExpense();
-    notify(saved ? "Entry removed. Your totals are up to date; its history stays in the audit trail." : "Entry removed on this page only. Download a book backup before leaving.");
+    const index = budget.expenses.findIndex((entry) => entry.id === editingId);
+    const expense = budget.expenses[index];
+    if (!expense) return;
+    const saved = setBudget((current) => removeExpense(current, expense.id));
+    closeExpense(false);
+    setSpendUndo(null);
+    setRestoredAnnouncement("");
+    setRemovalUndo({ expense: structuredClone(expense), index });
+    if (!saved) notify("Entry removed on this page only. Download a book backup before leaving.", "error");
+  }
+  function undoRemoval() {
+    if (!removalUndo) return;
+    const { expense, index } = removalUndo;
+    let saved = false;
+    try {
+      saved = Boolean(setBudget((current) => restoreRemovedExpense(current, expense, index)));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not bring that entry back.", "error");
+      return;
+    }
+    restoreFocus.current = expense.id;
+    setRemovalUndo(null);
+    setRestoredAnnouncement(`${expense.description} is back in your book.`);
+    if (!saved) notify("Brought back on this page only. Download a book backup before leaving.", "error");
   }
   function updateCategory(id: string, patch: Partial<Category>) {
     setBudget((b) => editCategory(b, id, patch));
@@ -951,7 +1014,13 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         <main id="main" tabIndex={-1}>
           {page !== "start" && notification}
           <div className="quick-add-announce" ref={quickAddNotice} aria-live="polite" aria-atomic="true">
-            {spendUndo && <QuickAddSnackbar key={spendUndo.id} left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => setSpendUndo(null)} />}
+            {removalUndo ? (
+              <QuickAddSnackbar key={removalUndo.expense.id} text={removalUndoText(removalUndo.expense)} onUndo={undoRemoval} onExpire={() => expireSnackbar(() => setRemovalUndo(null))} focusUndo />
+            ) : spendUndo ? (
+              <QuickAddSnackbar key={spendUndo.id} left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => expireSnackbar(() => setSpendUndo(null))} />
+            ) : restoredAnnouncement ? (
+              <p className="sr-only">{restoredAnnouncement}</p>
+            ) : null}
           </div>
           {paymentHere && <PayPartSheet budget={budget} entry={paymentHere.entry} onClose={() => setPayment(null)} onSave={async review => {
             await book.savePartPayment(review);
@@ -1603,6 +1672,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                           <article className="expense-row" key={e.id}>
                             <button
                               type="button"
+                              data-entry-id={e.id}
                               className={`expense-edit${editingId === e.id ? " is-editing" : ""}`}
                               aria-label={`Edit ${e.description}, ${money(e.amount)}, ${e.status}${entryProvenance[e.id]?`, ${entryProvenance[e.id].kind === "match" ? "matched bill" : entryProvenance[e.id].kind === "link" ? "linked payment" : "imported"} from ${entryProvenance[e.id].accountLabel}`:""}`}
                               aria-pressed={editingId === e.id}

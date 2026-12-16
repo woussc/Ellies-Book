@@ -105,6 +105,9 @@ export function editExpense(
   patch: Partial<Pick<Expense, "description" | "payee" | "amount" | "categoryId" | "status" | "date" | "notes">>,
 ): Budget;
 export function removeExpense(budget: Budget, id: string): Budget;
+export function removalUndoText(expense: Pick<Expense, "description" | "amount">): string;
+export function tickRemovalUndo<T extends { remaining: number }>(undo: T | null, elapsed: number): T | null;
+export function restoreRemovedExpense(budget: Budget, expense: Expense, index?: number): Budget;
 export function editBudgetDetails(
   budget: Budget,
   details: Pick<Budget, "name" | "total" | "profile" | "period" | "startDate" | "endDate">,

@@ -1,5 +1,6 @@
 import type { Budget, Category } from "./model.mjs";
 
+export const QUICK_ADD_UNDO_MS: number;
 export function keypadPush(raw: string, key: string): string;
 export function keypadAmount(raw: string): number;
 export function quickAddMoney(amount: number): string;
