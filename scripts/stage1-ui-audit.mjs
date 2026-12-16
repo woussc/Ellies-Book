@@ -8,7 +8,6 @@ import { activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibra
 const base = process.env.BASE_URL ?? "http://localhost:3000/";
 const out = process.env.STAGE1_UI_OUT;
 const widths = [[320, 700], [390, 844], [430, 932], [768, 1024], [1440, 900]];
-const stages = ["Planned", "Committed", "Paid"];
 const libraryKey = "ellies-book:library:v1.md";
 const fixture = serializeLibrary(changeLibrary(emptyLibrary(), { type: "book", name: "Household book", project: exampleBudget() }));
 if (out) await mkdir(out, { recursive: true });
@@ -80,47 +79,48 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
 
     const evidenceWidth = width === 390 || width === 1440;
-    for (const stage of evidenceWidth ? stages : ["Paid"]) {
-      await button("Add a spend").click();
-      const sheet = page.getByRole("dialog", { name: "Add a spend" });
-      const picker = sheet.getByRole("group", { name: "Stage" });
-      assert.equal(await picker.getByRole("button", { name: "Paid" }).getAttribute("aria-pressed"), "true");
-      const selection = picker.getByRole("button", { name: stage, exact: true });
-      for (const choice of await picker.getByRole("button").all()) {
-        const box = await choice.boundingBox();
-        assert.ok(box.width >= 44 && box.height >= 44, `${width}: stage targets are at least 44px`);
-      }
-      if (stage !== "Paid") await selection.click();
-      assert.equal(await selection.getAttribute("aria-pressed"), "true");
-      await sheet.getByRole("button", { name: "9", exact: true }).click();
-      const status = stage.toLowerCase();
-      if (evidenceWidth) await shot(`quick-add-${status}-selected`);
-      await sheet.locator(".quick-add-save").click();
-      const snackbar = page.locator(".quick-add-snackbar");
-      await noOverlap(snackbar, `${width}: Undo snackbar at top`);
-      const stored = async () => activeBudget(parseLibrary(await page.evaluate(key => localStorage.getItem(key), libraryKey)));
-      const saved = (await stored()).expenses.at(-1);
-      assert.equal(saved.amount, 9);
-      assert.equal(saved.status, status);
-      assert.deepEqual(saved.history, [status]);
-      await openCategory();
-      await scrollDetails();
-      await noOverlap(snackbar, `${width}: Undo snackbar while scrolling past Category details`);
-      await page.evaluate(() => window.scrollTo(0, 0));
-      if (evidenceWidth) {
-        await button("Entries").filter({ visible: true }).first().click();
-        const row = page.getByRole("button", { name: `Edit ${saved.description}, $9.00, ${status}`, exact: true });
-        await row.scrollIntoViewIfNeeded();
-        await row.getByText(stage, { exact: true }).waitFor();
-        await shot(`quick-add-${status}-saved`);
-      }
-      await snackbar.getByRole("button", { name: "Undo", exact: true }).click();
-      assert.ok(!(await stored()).expenses.some(entry => entry.id === saved.id));
-      if (evidenceWidth) await button("Board").filter({ visible: true }).first().click();
-      if (await details.isVisible()) await button("Back to project").click();
-      await page.evaluate(() => window.scrollTo(0, 0));
+    await button("Add a spend").click();
+    const sheet = page.getByRole("dialog", { name: "Add a spend" });
+    assert.equal(await sheet.getByRole("group", { name: "Stage" }).count(), 0, `${width}: Quick Add has no stage picker`);
+    assert.equal(await sheet.getByRole("group", { name: "Income stage" }).count(), 0, `${width}: Quick Add has no income stage`);
+    assert.equal(await sheet.getByRole("group", { name: "Record type" }).count(), 0, `${width}: Quick Add has no Spend/Income toggle`);
+    for (const name of ["Planned", "Committed", "Paid", "Spend", "Income", "Expected", "Received"]) {
+      assert.equal(await sheet.getByRole("button", { name, exact: true }).count(), 0, `${width}: Quick Add has no ${name} control`);
     }
-    console.log(`PASS ${width}px: stages, Undo, and no notification overlap before or during scroll`);
+    await sheet.getByRole("group", { name: "Capture instead" }).waitFor();
+    const category = sheet.getByRole("button", { name: "Getting around", exact: true });
+    await category.scrollIntoViewIfNeeded();
+    await category.click();
+    assert.equal(await category.getAttribute("aria-pressed"), "true");
+    await sheet.getByRole("button", { name: "9", exact: true }).click();
+    if (evidenceWidth) await shot("quick-add-paid");
+    await sheet.locator(".quick-add-save").click();
+    const snackbar = page.locator(".quick-add-snackbar");
+    await noOverlap(snackbar, `${width}: Undo snackbar at top`);
+    const stored = async () => activeBudget(parseLibrary(await page.evaluate(key => localStorage.getItem(key), libraryKey)));
+    const saved = (await stored()).expenses.at(-1);
+    assert.equal(saved.amount, 9);
+    assert.equal(saved.categoryId, "category-2");
+    assert.equal(saved.description, "Getting around");
+    assert.equal(saved.status, "paid");
+    assert.deepEqual(saved.history, ["paid"]);
+    await openCategory();
+    await scrollDetails();
+    await noOverlap(snackbar, `${width}: Undo snackbar while scrolling past Category details`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    if (evidenceWidth) {
+      await button("Entries").filter({ visible: true }).first().click();
+      const row = page.getByRole("button", { name: `Edit ${saved.description}, $9.00, paid`, exact: true });
+      await row.scrollIntoViewIfNeeded();
+      await row.getByText("Paid", { exact: true }).waitFor();
+      await shot("quick-add-paid-saved");
+    }
+    await snackbar.getByRole("button", { name: "Undo", exact: true }).click();
+    assert.ok(!(await stored()).expenses.some(entry => entry.id === saved.id));
+    if (evidenceWidth) await button("Board").filter({ visible: true }).first().click();
+    if (await details.isVisible()) await button("Back to project").click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    console.log(`PASS ${width}px: paid Quick Add, Undo, and no notification overlap before or during scroll`);
     await context.close();
   }
 } finally {

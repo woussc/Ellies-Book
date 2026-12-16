@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {editIdAlignment,exampleBudget,serializeBook,parseBook,totals} from '../app/book/model.mjs';
 import {boardLayout} from '../app/book/board-model.mjs';
 import {nextLedgerId,observedLedgerIds} from '../app/book/finance-id-model.mjs';
-import {changeFolio,folioView,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
+import {changeFolio,folioView,sectionAdd,sectionAmount,sectionEntries,sourceId,categoryOverage} from '../app/book/folio-model.mjs';
+import {saveRepeatingEntry} from '../app/book/repeat-model.mjs';
 import {folioSnapshot,folioMarkdown,folioTables,folioWorkbook,folioCsv} from '../app/book/folio-export.mjs';
 import {applyQuickAdd} from '../app/book/quick-add-model.mjs';
 import {mergeFolioPlacement,restoreFolioRects,cascadeFolioRects,flowFolioRects,pushFolioRects,hydrateFolioRects,nearestFolioRow,folioTracks,folioCardHeight,folioNameOnly,folioMinimumRows,folioBudgetColumns,folioBudgetMinSpan,defaultFolioRects,fitFolioRects,editorFolioRects,commitFolioEdit} from '../app/book/folio-layout.mjs';
@@ -519,4 +520,29 @@ test('fixed-seed content-space edits preserve intent, peer facts, and determinis
   for(const r of next)if(r.id!==id)for(const key of ['x','w','h'])assert.equal(r[key],at(authored,r.id)[key]);
  }
  assert.ok(edits>30000);
+});
+
+test('adding from a category Planned section produces a Planned entry in that category', () => {
+  const budget = exampleBudget();
+  const categoryId = 'category-3';
+  const action = sectionAdd('planned', categoryId);
+  assert.deepEqual(action, { mode: 'form', status: 'planned', categoryId, label: 'Plan a spend' });
+  assert.deepEqual(sectionAdd('committed', categoryId), { mode: 'form', status: 'committed', categoryId, label: 'Add a bill' });
+  assert.deepEqual(sectionAdd('paid', categoryId), { mode: 'quick-add', status: 'paid', categoryId, label: 'Add a spend' });
+  const saved = saveRepeatingEntry(budget, {
+    id: 'train',
+    categoryId: action.categoryId,
+    description: 'Train fare',
+    amount: 18,
+    status: action.status,
+    date: '2026-11-28',
+    history: [action.status],
+  }, { frequency: 'none', startDate: '2026-11-28' });
+  const entry = saved.expenses.find(item => item.id === 'train');
+  assert.equal(entry.status, 'planned');
+  assert.equal(entry.categoryId, categoryId);
+  assert.deepEqual(entry.history, ['planned']);
+  assert.ok(sectionEntries(saved, categoryId, 'planned').some(item => item.id === 'train' && item.description === 'Train fare'));
+  assert.equal(sectionEntries(saved, categoryId, 'paid').some(item => item.id === 'train'), false);
+  assert.equal(sectionEntries(saved, categoryId, 'committed').some(item => item.id === 'train'), false);
 });

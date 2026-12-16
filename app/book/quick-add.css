@@ -204,34 +204,6 @@
   min-width: var(--tap-min);
   min-height: var(--tap-min);
 }
-.quick-add-stages {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--soft);
-}
-.quick-add-stages button {
-  display: grid;
-  place-items: center;
-  min-width: var(--tap-min);
-  min-height: var(--tap-min);
-  padding: 4px 2px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text);
-  font: 650 clamp(12px, 4.5cqi, 14px) var(--font);
-}
-.quick-add-income-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.quick-add-stages button svg { width: 14px; height: 14px; }
-.quick-add-stages button[aria-pressed="true"] {
-  border-color: var(--control-boundary);
-  background: var(--surface);
-  font-weight: 750;
-}
-.quick-add-stages button:active { background: var(--quick-add-key-pressed); }
 .quick-add-amount {
   display: flex;
   align-items: baseline;
@@ -349,7 +321,6 @@
   color: var(--accent-fg);
 }
 .quick-add-key:focus-visible,
-.quick-add-stages button:focus-visible,
 .quick-add-chip:focus-visible,
 .quick-add-save:focus-visible,
 .quick-add-close:focus-visible,
