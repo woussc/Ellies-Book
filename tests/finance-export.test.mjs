@@ -38,8 +38,8 @@ test('finance markdown exports audit-ready tables with exact control totals',()=
  assert.equal(metric('Planned'),cents(budget.expenses.filter(e=>e.status==='planned').reduce((sum,e)=>sum+e.amount,0)));
  assert.equal(metric('Paid'),cents(t.spent));
  assert.equal(metric('Committed'),cents(t.committed));
- assert.equal(metric('Room left'),cents(t.left));
- assert.equal(metric('Room left'),metric('Approved budget')-metric('Paid')-metric('Committed'));
+ assert.equal(metric('Left to spend'),cents(t.left));
+ assert.equal(metric('Left to spend'),metric('Approved budget')-metric('Paid')-metric('Committed'));
  assert.equal(metric('Forecast spend'),metric('Paid')+metric('Committed')+metric('Planned'));
  assert.deepEqual(budget,before,'export generation never mutates financial records');
  assert.match(md,/SHA-256 checksum \| [a-f0-9]{64}/);

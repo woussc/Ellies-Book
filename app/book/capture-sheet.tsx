@@ -236,7 +236,7 @@ export function ToCheck({ budget, bookName, actor, review, monthCloseTarget, loa
           </dl>)}
           {changes.categories.map(({before,after}) => <p key={after.id}>{after.name} allocation: {before ? `${money(before.amount)} → ` : ""}{money(after.amount)}</p>)}
           {changes.notes && <p className="capture-note-change">{changes.notes.after}</p>}
-          <div className="capture-effect"><strong>Room left: {money(changes.totals.before.left)} → {money(changes.totals.after.left)}</strong><span>Forecast: {money(changes.totals.before.forecast)} → {money(changes.totals.after.forecast)}</span></div>
+          <div className="capture-effect"><strong>Left to spend: {money(changes.totals.before.left)} → {money(changes.totals.after.left)}</strong><span>Forecast: {money(changes.totals.before.forecast)} → {money(changes.totals.after.forecast)}</span></div>
         </>}
         {open && native?.kind === "log-spend" && draft.kind === "native" && <label className="field">Category<select
           value={budget.categories.some(category => category.id === (draft.reviewedCategoryId ?? native.categoryId)) ? draft.reviewedCategoryId ?? native.categoryId : ""}

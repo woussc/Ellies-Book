@@ -150,8 +150,16 @@ test("a category card preset wins over the last-used category", () => {
   assert.deepEqual(quickAddDatePlan(budget, "2026-11-02"), { date: "2026-12-01", clamped: true, label: "Dec 1, 2026" });
   assert.equal(quickAddDatePlan(budget, "2026-12-07").clamped, false);
   assert.equal(quickAddBalance(-500).text, "Over by $500.00");
+  assert.equal(quickAddBalance(3560.1).label, "Left to spend");
   assert.equal(quickAddBalance(3560.1).text, "Left to spend $3,560.10");
   assert.equal(quickAddBalance(-12, false).text, "Saved as paid");
+});
+
+test("the Quick Add snackbar names the remaining budget Left to spend", () => {
+  const sheet = readFileSync(new URL("../app/book/quick-add-sheet.tsx", import.meta.url), "utf8");
+  assert.equal(quickAddBalance(3196.1).text, "Left to spend $3,196.10");
+  assert.match(sheet, /quickAddBalance\(left \?\? 0, budgetSet\)\.text/);
+  assert.doesNotMatch(sheet, /Room left/);
 });
 
 function roundLeft(budget, delta) {

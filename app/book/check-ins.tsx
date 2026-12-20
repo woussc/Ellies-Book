@@ -131,7 +131,7 @@ export function MonthCloseReview({ draft, label, error, saving, onApprove, onDis
     <section className="check-in-paper">
       <p className="capture-brow check-in-aside-note"><Glyph name="pages"/>On-device draft · 1 batch</p><h2>{label} month close</h2>
       <p className="check-in-subtitle">{displayDate(summary.startDate)} – {displayDate(summary.endDate)} · USD</p>
-      <dl className="check-in-values">{([["Approved budget", summary.approved], ["Paid", summary.paid], ["Still committed", summary.committed], [summary.roomLeft !== null && summary.roomLeft < 0 ? "Over by" : "Room left", summary.roomLeft]] as const)
+      <dl className="check-in-values">{([["Approved budget", summary.approved], ["Paid", summary.paid], ["Still committed", summary.committed], [summary.roomLeft !== null && summary.roomLeft < 0 ? "Over by" : "Left to spend", summary.roomLeft]] as const)
         .map(([name, amount]) => <div key={name}><dt>{name}</dt><dd className={amount === null ? undefined : "money"}>{amount === null ? "Not set" : money(Math.abs(amount))}</dd></div>)}</dl>
       {summary.flaggedCategories.length > 0 && <ul className="check-in-month-flags">{summary.flaggedCategories.map(category =>
         <li key={category.categoryId}><Glyph name="warning"/><span>{category.name} reached {percent(category.forecast, category.allocation)} of its allocation.<br/>

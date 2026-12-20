@@ -34,7 +34,7 @@ const balanceRows = [
   ['paidSpend', 'Paid', 'Money already spent'],
   ['committedSpend', 'Committed', 'Agreed, still to pay'],
   ['plannedSpend', 'Planned', 'Estimates only'],
-  ['budgetRoom', 'Room left', 'Approved less paid and committed'],
+  ['budgetRoom', 'Left to spend', 'Approved less paid and committed'],
   ['cashPosition', 'Cash position', 'Received less paid'],
   ['projectedPosition', 'Projected position', 'Received and expected less paid, committed and planned'],
 ] as const;

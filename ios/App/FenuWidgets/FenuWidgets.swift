@@ -669,7 +669,7 @@ private struct FenuStageTwoStatus: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 1 : 2) {
-            Text(snapshot.map { $0.budgetSet && $0.remaining < 0 } == true ? "Over by" : "Room left")
+            Text(snapshot.map { $0.budgetSet && $0.remaining < 0 } == true ? "Over by" : "Left to spend")
                 .font(FenuStageTwoStyle.label(compact ? 12 : 13))
                 .foregroundStyle(compact ? Color.primary : FenuStageTwoStyle.muted)
             Text(snapshot.map { $0.budgetSet ? $0.money(abs($0.remaining)) : "Not set" } ?? "—")
@@ -688,8 +688,8 @@ struct FenuStageTwoWidget: Widget {
         StaticConfiguration(kind: "FenuStageTwoWidget", provider: FenuWidgetProvider()) { entry in
             FenuStageTwoHomeView(snapshot: entry.snapshot)
         }
-        .configurationDisplayName("Room left & Capture")
-        .description("See room left and open Capture from the Home Screen.")
+        .configurationDisplayName("Left to spend & Capture")
+        .description("See left to spend and open Capture from the Home Screen.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -778,7 +778,7 @@ struct FenuCaptureAccessory: Widget {
             FenuLockCaptureView(snapshot: entry.snapshot)
         }
         .configurationDisplayName("Fenu Lock Screen")
-        .description("See room left or open Capture from the Lock Screen.")
+        .description("See left to spend or open Capture from the Lock Screen.")
         .supportedFamilies([.accessoryRectangular, .accessoryCircular])
     }
 }

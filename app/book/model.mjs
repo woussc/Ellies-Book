@@ -623,7 +623,7 @@ export function reportText(budget, plan) {
   const t = totals(budget);
   const overage = overBudgetDisplay(budget.budgetSet === false ? null : budget.total, t.left);
   const roomLeft = budget.budgetSet === false
-    ? "Set a budget before using Room left."
+    ? "Set a budget before using left to spend."
     : overage
       ? `${overage.label} ${overage.amount} after those commitments.`
       : `That leaves ${money(t.left)} available after those commitments.`;

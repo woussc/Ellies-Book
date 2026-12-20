@@ -50,7 +50,7 @@ test("shared reports describe a budget deficit as Over by a positive amount", ()
   assert.match(reportText({ ...budget, total: 105 }), /That leaves \$0\.00 available/);
   assert.match(reportText({ ...budget, total: 110 }), /That leaves \$5\.00 available/);
   assert.match(reportText({ ...budget, total: 0 }), /Unbudgeted \$105\.00/);
-  assert.match(reportText({ ...budget, budgetSet: false }), /Set a budget before using Room left\./);
+  assert.match(reportText({ ...budget, budgetSet: false }), /Set a budget before using left to spend\./);
   assert.match(reportText({ ...budget, budgetSet: false }), /- Home & bills: not set allocated, \$105\.00 paid, \$0\.00 still to pay, not set left\./);
 });
 
