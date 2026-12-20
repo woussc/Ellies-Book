@@ -3,9 +3,13 @@ name: CI — Lint, Build, Test & Visual Screenshots
 # Runs the full verification gate that the local sandbox cannot run
 # (it has no network / no package registry access). See ADR 0003 Decision C.
 #
-# - build-and-test: lint + domain gate + production build + rendered-html contract.
+# - build-and-test: lint + auto-discovered unit tests + production build + rendered-html contract.
 # - visual-screenshots: full-page Playwright captures at 1440 / 768 / 390 px,
 #   uploaded as a PR artifact so breakpoints can be reviewed from the PR.
+#   Runs on every push to main. On pull_request it runs only when UI, CSS,
+#   visual-script, workflow, package, or config files change. Job-level `if`
+#   is used instead of workflow `paths:` filters so required checks do not
+#   stay pending when the visual job is skipped.
 
 on:
   # Also verify upper layers whose base is another feature branch.
@@ -26,6 +30,8 @@ jobs:
     name: Lint, build & test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      run_visual: ${{ steps.detect-visual.outputs.run_visual }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,6 +45,34 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - name: Detect whether visual screenshots should run
+        id: detect-visual
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run_visual=true" >> "$GITHUB_OUTPUT"
+            echo "Visual screenshots run on ${{ github.event_name }}."
+            exit 0
+          fi
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          HEAD_SHA="${{ github.sha }}"
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "${BASE_SHA}"
+          fi
+          if ! CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"; then
+            echo "run_visual=true" >> "$GITHUB_OUTPUT"
+            echo "Could not diff against the PR base; running visual screenshots."
+            exit 0
+          fi
+          RUN_VISUAL="$(printf '%s\n' "$CHANGED" | node scripts/should-run-visual-ci.mjs || true)"
+          if [ "$RUN_VISUAL" != "false" ]; then
+            RUN_VISUAL=true
+          fi
+          echo "run_visual=${RUN_VISUAL}" >> "$GITHUB_OUTPUT"
+          echo "Changed files:"
+          printf '%s\n' "$CHANGED"
+          echo "run_visual=${RUN_VISUAL}"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -48,17 +82,11 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
-      - name: Domain and repo-contract gate (dependency-free)
-        run: node --test tests/repo-contracts.test.mjs tests/budget-domain.test.mjs tests/book-model.test.mjs tests/agent-native-model.test.mjs tests/board-model.test.mjs tests/canvas-model.test.mjs tests/library-model.test.mjs tests/markdown-render.test.mjs tests/project-garden.test.mjs tests/ai-portal.test.mjs tests/ai-connector.test.mjs tests/ai-share.test.mjs tests/ai-snapshot.test.mjs tests/ai-ui.test.mjs tests/repeat-model.test.mjs tests/carryover-model.test.mjs tests/entry-date.test.mjs tests/folio.test.mjs tests/folio-drag.test.mjs tests/quick-add.test.mjs
+      - name: Unit, contract, statement, and receipt tests
+        run: pnpm run test:unit
 
       - name: Build (vinext / Vite production build)
         run: pnpm run build
-
-      - name: Statement import (money rules, real CSV/PDF/password/scanned/image fixtures)
-        run: node --test tests/statement-*.test.mjs tests/auto-sort.test.mjs
-
-      - name: Receipt photos (history, checked backups and durable transactions)
-        run: node --test tests/receipt-model.test.mjs tests/receipt-files.test.mjs tests/receipt-ai.test.mjs
 
       - name: Stage 1 (provider stub, local MCP stdio and receipt OCR)
         run: pnpm run stage1:harness
@@ -79,6 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     needs: build-and-test
+    if: ${{ needs.build-and-test.outputs.run_visual == 'true' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
