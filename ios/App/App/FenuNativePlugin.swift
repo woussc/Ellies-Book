@@ -328,13 +328,15 @@ final class FenuMcpServer {
             respond(connection, status: 403, body: errorBody("Browser origins are not allowed to use the local MCP connector."), contentType: "application/json")
             return
         }
-        guard consumeRateAllowance() else {
-            respond(connection, status: 429, body: errorBody("MCP rate limit exceeded. Wait before sending more requests."), contentType: "application/json")
-            return
-        }
-        guard request.headers["authorization"] == "Bearer \(token)", Date() < tokenExpiresAt else {
+        switch FenuMcpAccessGate.admission(authorization: request.headers["authorization"], expectedBearer: "Bearer \(token)", tokenExpiresAt: tokenExpiresAt, consumeRateAllowance: { self.consumeRateAllowance() }) {
+        case .unauthorized:
             respond(connection, status: 401, body: errorBody("Unauthorized or expired MCP connection."), contentType: "application/json")
             return
+        case .rateLimited:
+            respond(connection, status: 429, body: errorBody("MCP rate limit exceeded. Wait before sending more requests."), contentType: "application/json")
+            return
+        case .allowed:
+            break
         }
         if !tokenScope.contains("propose") && bodyRequestsProposalCapability(request.body) {
             respond(connection, status: 403, body: errorBody("This MCP token is read-only. Restart the connector with proposal access to create review drafts."), contentType: "application/json")
@@ -648,7 +650,7 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
                 let configuration = URLSessionConfiguration.ephemeral
                 configuration.timeoutIntervalForRequest = 45
                 configuration.timeoutIntervalForResource = 45
-                let session = URLSession(configuration: configuration)
+                let session = FenuDirectSession.makeSession(configuration: configuration)
                 defer { session.finishTasksAndInvalidate() }
                 let (bytes, response) = try await session.bytes(for: request)
                 var data = Data()
@@ -659,9 +661,12 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
                         throw NSError(domain: "FenuNativePlugin", code: 3, userInfo: [NSLocalizedDescriptionKey: "The AI provider response exceeded the bounded local response size."])
                     }
                 }
-                let http = response as? HTTPURLResponse
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if FenuDirectSession.isRedirectStatus(status) {
+                    throw NSError(domain: "FenuNativePlugin", code: 4, userInfo: [NSLocalizedDescriptionKey: "The AI provider tried to redirect the request."])
+                }
                 call.resolve([
-                    "status": http?.statusCode ?? 0,
+                    "status": status,
                     "body": String(data: data, encoding: .utf8) ?? "",
                 ])
             } catch {
