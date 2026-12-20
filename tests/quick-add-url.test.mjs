@@ -1,0 +1,104 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { blankBudget } from "../app/book/model.mjs";
+import {
+  matchQuickAddCategory,
+  parseQuickAddAmount,
+  parseQuickAddNote,
+  parseQuickAddUrl,
+  quickAddAmountRaw,
+  stripQuickAddUrl,
+} from "../app/book/quick-add-url.mjs";
+
+const categories = blankBudget().categories;
+
+test("quickAdd=1 or true opens a Paid Quick Add prefill and ignores other flags", () => {
+  const opened = parseQuickAddUrl("?quickAdd=1&amount=12.50&note=Tiong%20Bahru%20Bakery&category=Food", categories);
+  assert.equal(opened.open, true);
+  assert.equal(opened.amount, 12.5);
+  assert.equal(opened.amountRaw, "12.50");
+  assert.equal(opened.note, "Tiong Bahru Bakery");
+  assert.equal(opened.categoryId, "category-1");
+  assert.equal(parseQuickAddUrl("quickAdd=true&amount=8", categories).open, true);
+  assert.equal(parseQuickAddUrl("QuickAdd=TRUE&amount=8", categories).amount, 8);
+  assert.equal(parseQuickAddUrl("quickAdd=yes&amount=12.50", categories).open, false);
+  assert.equal(parseQuickAddUrl("amount=12.50&note=Coffee", categories).open, false);
+  assert.equal(parseQuickAddUrl("", categories).open, false);
+});
+
+test("amount parsing strips currency symbols and commas and rejects unsafe values", () => {
+  assert.equal(parseQuickAddAmount("12.50"), 12.5);
+  assert.equal(parseQuickAddAmount("$12.50"), 12.5);
+  assert.equal(parseQuickAddAmount("S$12.50"), 12.5);
+  assert.equal(parseQuickAddAmount("USD 1,234.50"), 1234.5);
+  assert.equal(parseQuickAddAmount("  9.9  "), 9.9);
+  assert.equal(parseQuickAddAmount("12.509"), 12.51);
+  assert.equal(quickAddAmountRaw(12.5), "12.50");
+  assert.equal(quickAddAmountRaw(12), "12");
+  for (const value of ["", "0", "0.00", "-12.50", "NaN", "Infinity", "-Infinity", "abc", "12.50.1", "1e3", "12,50", "9".repeat(40)]) {
+    assert.equal(parseQuickAddAmount(value), null, value);
+  }
+  const rejected = parseQuickAddUrl("quickAdd=1&amount=-4&note=Keep", categories);
+  assert.equal(rejected.open, true);
+  assert.equal(rejected.amount, null);
+  assert.equal(rejected.amountRaw, "");
+  assert.equal(rejected.note, "Keep");
+});
+
+test("notes trim, collapse control characters, cap length, and stay plain text", () => {
+  assert.equal(parseQuickAddNote("  Coffee  "), "Coffee");
+  assert.equal(parseQuickAddNote("Cafe\n\tLatte"), "Cafe Latte");
+  assert.equal(parseQuickAddNote("A".repeat(140)).length, 100);
+  assert.equal(parseQuickAddNote("<script>alert(1)</script>"), "<script>alert(1)</script>");
+  assert.equal(parseQuickAddNote("<img src=x onerror=alert(1)>"), "<img src=x onerror=alert(1)>");
+  const parsed = parseQuickAddUrl("quickAdd=1&note=%3Cscript%3Ealert(1)%3C%2Fscript%3E", categories);
+  assert.equal(parsed.note, "<script>alert(1)</script>");
+  assert.equal([...parsed.note].some((char) => char.charCodeAt(0) < 32), false);
+});
+
+test("category matching is case-insensitive by id or name and falls back when unknown", () => {
+  assert.equal(matchQuickAddCategory("Food & groceries", categories), "category-1");
+  assert.equal(matchQuickAddCategory("food & GROCERIES", categories), "category-1");
+  assert.equal(matchQuickAddCategory("CATEGORY-1", categories), "category-1");
+  assert.equal(matchQuickAddCategory("Food", categories), "category-1");
+  assert.equal(matchQuickAddCategory("missing", categories), null);
+  assert.equal(matchQuickAddCategory("", categories), null);
+  assert.equal(parseQuickAddUrl("quickAdd=1&category=Unknown", categories).categoryId, null);
+  assert.equal(parseQuickAddUrl("quickAdd=1", categories).categoryId, null);
+  assert.equal(parseQuickAddUrl("quickAdd=1&category=A", [
+    { id: "one", name: "Alpha" },
+    { id: "two", name: "A little extra" },
+  ]).categoryId, null);
+});
+
+test("URL cleanup strips consumed Quick Add params and keeps hash and unrelated query", () => {
+  assert.equal(
+    stripQuickAddUrl("https://woussc.github.io/Ellies-Book/?quickAdd=1&amount=12.50&note=Coffee&category=Food"),
+    "/Ellies-Book/",
+  );
+  assert.equal(
+    stripQuickAddUrl("https://example.test/Ellies-Book/?utm=live&quickAdd=1&amount=12.50&note=Coffee#board"),
+    "/Ellies-Book/?utm=live#board",
+  );
+  assert.equal(
+    stripQuickAddUrl("/?QuickAdd=true&foo=1&NOTE=x&bar=2#keep"),
+    "/?foo=1&bar=2#keep",
+  );
+  assert.equal(stripQuickAddUrl("/?foo=1"), "/?foo=1");
+});
+
+test("Quick Add URL boot never auto-saves and stays on the Paid sheet", () => {
+  const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
+  const sheet = readFileSync(new URL("../app/book/quick-add-sheet.tsx", import.meta.url), "utf8");
+  const parser = readFileSync(new URL("../app/book/quick-add-url.mjs", import.meta.url), "utf8");
+  assert.match(app, /parseQuickAddUrl\(window\.location\.search, categories\)/);
+  assert.match(app, /window\.history\.replaceState\(window\.history\.state, "", stripQuickAddUrl\(window\.location\.href\)\)/);
+  assert.match(app, /presetAmountRaw=\{quickAdd\.amountRaw\}/);
+  assert.match(app, /presetNote=\{quickAdd\.note\}/);
+  assert.doesNotMatch(app, /parseQuickAddUrl[\s\S]{0,400}applyQuickAdd/);
+  assert.match(sheet, /presetAmountRaw/);
+  assert.match(sheet, /useState\(presetAmountRaw \?\? ""\)/);
+  assert.doesNotMatch(sheet, /Planned|Committed|Income/);
+  assert.doesNotMatch(parser, /\b(?:window|document|localStorage|applyQuickAdd)\b/);
+});

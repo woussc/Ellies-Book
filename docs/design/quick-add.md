@@ -37,8 +37,25 @@ From the top of the Board, with the last-used category already right: tap **Add 
 
 Income is not part of this sheet. Add income starts on Entries. Editing an income record from the Board takes three taps: **Entries → row Edit → Save income**.
 
+## iOS Shortcuts URL prefill
+
+An iPhone Home Screen PWA can open Paid Quick Add from a Shortcut URL. The person still taps Save. A URL never logs a spend.
+
+Supported query parameters:
+
+- `quickAdd=1` or `quickAdd=true` — opens the Paid-only Quick Add sheet on load.
+- `amount` — optional positive amount. Currency symbols and thousands commas are stripped. Zero, negative, NaN, Infinity, and oversized values are ignored.
+- `note` — optional plain-text note. Control characters collapse, and the note is capped at 100 characters.
+- `category` — optional category id or name, matched case-insensitively. A unique name prefix such as `Food` selects `Food & groceries`. An unknown value keeps the usual last-used or default category.
+
+Example: `https://woussc.github.io/Ellies-Book/?quickAdd=1&amount=12.50&note=Tiong%20Bahru%20Bakery&category=Food`
+
+After the sheet opens, Fenu strips `quickAdd`, `amount`, `note`, and `category` from the address with `history.replaceState`, and keeps the hash and any unrelated query parameters. Refreshing does not reopen the sheet. Dismissing never saves.
+
 ## Where it lives
 
 - `app/book/quick-add-model.mjs` — amount keypad, label fallback, paid save, undo, and category preselect.
+- `app/book/quick-add-url.mjs` — URL-parameter parser and query cleanup for iOS Shortcuts.
 - `app/book/quick-add-sheet.tsx` — the sheet and the snackbar.
 - `app/book/quick-add.css` — sheet, nav add, snackbar, and the left-to-spend delta. New colours are tokens in `app/globals.css`.
+
