@@ -34,6 +34,7 @@ import {
 import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
 import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
 import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
+import { parseQuickAddUrl, stripQuickAddUrl } from "./quick-add-url.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
@@ -223,6 +224,28 @@ function openNativeLink(url: string) {
   window.dispatchEvent(new CustomEvent("fenu:open-board", { detail: id }));
 }
 
+type QuickAddUrlLaunch = { amountRaw: string; note: string; categoryId: string | null };
+let quickAddUrlLaunch: QuickAddUrlLaunch | null | undefined;
+let quickAddUrlLaunchDismissed = false;
+
+function readQuickAddUrlLaunch(categories: Budget["categories"]) {
+  if (typeof window === "undefined") return null;
+  if (quickAddUrlLaunch === undefined) {
+    const parsed = parseQuickAddUrl(window.location.search, categories);
+    if (!parsed.open) {
+      quickAddUrlLaunch = null;
+    } else {
+      quickAddUrlLaunch = { amountRaw: parsed.amountRaw, note: parsed.note, categoryId: parsed.categoryId };
+      window.history.replaceState(window.history.state, "", stripQuickAddUrl(window.location.href));
+    }
+  }
+  return quickAddUrlLaunchDismissed ? null : quickAddUrlLaunch;
+}
+
+function dismissQuickAddUrlLaunch() {
+  quickAddUrlLaunchDismissed = true;
+}
+
 export default function BudgetApp() {
   const [nativeCapture, setNativeCapture] = useState<{ target: "quick-add" | "queue" } | null>(null);
   useEffect(() => {
@@ -271,7 +294,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const [editingLayout, setEditingLayout] = useState(false);
   const [planEditor, setPlanEditor] = useState<"budget" | "allocations" | null>(null);
   const [streamEdit, setStreamEdit] = useState<{id: string; value: string; error: string} | null>(null);
-  const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null } | null>(null);
+  const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null; amountRaw?: string; note?: string } | null>(null);
   const [capture, setCapture] = useState<"choose" | "receipt" | "paste" | "statement" | "agent" | "queue" | null>(null);
   const [captureReceipt, setCaptureReceipt] = useState<File>();
   const periodLabel = budget.startDate ? budgetMonth(budget) : budget.period;
@@ -565,6 +588,16 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }
   goRef.current = go;
   useEffect(() => {
+    if (status !== "saved" || typeof window === "undefined") return;
+    const launch = readQuickAddUrlLaunch(budget.categories);
+    if (!launch) return;
+    if (!budget.created) {
+      dismissQuickAddUrlLaunch();
+      return;
+    }
+    setQuickAdd((current) => current ?? { key: 1, categoryId: launch.categoryId, amountRaw: launch.amountRaw, note: launch.note });
+  }, [status, budget.created, budget.categories]);
+  useEffect(() => {
     if (!nativeCapture || status !== "saved") return;
     clearNativeCapture();
     if (!budget.created) return;
@@ -662,6 +695,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     const delta = leftToSpendDelta(budget, next);
     const saved = setBudget(next);
     launchQuietUntil.current = performance.now() + 400;
+    dismissQuickAddUrlLaunch();
     setQuickAdd(null);
     setSpendPulse({ delta, left: totals(next).left, token: Date.now() });
     setRemovalUndo(null);
@@ -1989,16 +2023,19 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           key={quickAdd.key}
           budget={budget}
           presetCategoryId={quickAdd.categoryId}
+          presetAmountRaw={quickAdd.amountRaw}
+          presetNote={quickAdd.note}
           onSave={commitQuickAdd}
           onCapture={(source, file) => {
             if (editingId && !window.confirm("Open Capture and discard these unsaved edits?")) return;
+            dismissQuickAddUrlLaunch();
             setQuickAdd(null);
             if (page !== "home") go("home");
             setCaptureReceipt(file);
             setCapture(source);
           }}
-          onClose={() => setQuickAdd(null)}
-          onPlan={() => { setQuickAdd(null); go("plan"); setPlanEditor("allocations"); }}
+          onClose={() => { dismissQuickAddUrlLaunch(); setQuickAdd(null); }}
+          onPlan={() => { dismissQuickAddUrlLaunch(); setQuickAdd(null); go("plan"); setPlanEditor("allocations"); }}
         />
       )}
       {activeCapture === "agent" && <AgentInputSheet budget={budget} onConnect={() => go("connect")} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
