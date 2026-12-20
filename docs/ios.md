@@ -34,7 +34,7 @@ The keyboard resizes the native web view; the focused field scrolls into view.
 The native Previous/Next/Done bar stays available, including on numeric keypads.
 File exports keep their original names inside unique temporary cache folders.
 The app keeps its light appearance and uses safe-area spacing around the chrome.
-Saved books stay in this app's local storage, separate from Safari's storage.
+Saved books stay in this app's Application Support/Fenu file store, separate from Safari's storage and from fragile WebKit localStorage.
 
 Before release, test report sharing, Markdown/CSV export, print preview and
 keyboard navigation on a real iPhone and iPad. Simulator launch alone does not

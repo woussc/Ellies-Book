@@ -416,6 +416,8 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readBookFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "writeBookFile", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "aiRequest", returnType: CAPPluginReturnPromise),
     ]
 
@@ -710,6 +712,28 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
+    @objc func readBookFile(_ call: CAPPluginCall) {
+        do {
+            let json = try FenuBookFileStore().read() ?? ""
+            call.resolve(["json": json])
+        } catch {
+            call.reject("Could not read the saved book file.", nil, error)
+        }
+    }
+
+    @objc func writeBookFile(_ call: CAPPluginCall) {
+        guard let json = call.getString("json") else {
+            call.reject("A book JSON payload is required.")
+            return
+        }
+        do {
+            try FenuBookFileStore().write(json)
+            call.resolve()
+        } catch {
+            call.reject("Could not save the book file.", nil, error)
+        }
+    }
+
     @objc func getCapabilities(_ call: CAPPluginCall) {
         var liveActivities = false
         if #available(iOS 16.1, *) {
@@ -722,6 +746,7 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
             "liveActivities": liveActivities,
             "adaptiveWideLayout": true,
             "mcpConnector": true,
+            "bookFileStore": true,
         ])
     }
 }
