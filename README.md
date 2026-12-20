@@ -21,9 +21,9 @@ Worker and GitHub Pages mount the same `app/book/budget-app.tsx`. The legacy stu
 - Malformed saved data is protected, not silently replaced. Storage failures offer a download rather than claiming the save worked.
 - Earlier Function Budget Studio storage remains untouched and downloadable from My budget. It is not automatically converted.
 - `app/budget-domain.mjs` owns financial lineage, headroom and forecast calculations. A paid invoice cannot remain an open commitment.
-- The canonical graph/table/vault helpers and Worker sync API remain available; v1 does not claim cloud backup. Native iOS packaging through Capacitor is later.
+- The canonical graph/table/vault helpers and Worker sync API remain available; v1 does not claim cloud backup. Native iOS packaging uses Capacitor; see [iOS packaging](docs/ios.md).
 
-See [ADR 0009](docs/adr/0009-look-a-five-flow-app.md), [GLOSSARY](GLOSSARY.md) and the [graph contract](docs/foundation/GRAPH-PURCHASE-LIST-CONTRACT.md).
+See [Quick add](docs/design/quick-add.md), the [Board card grid](docs/design/board-grid.md), [Ask AI](docs/guides/ask-ai.md) and [iOS packaging](docs/ios.md).
 
 ## Development
 
@@ -49,6 +49,9 @@ The Worker serves at the root; the static build uses `/Ellies-Book/` for project
 | `app/budget-domain.mjs` | Canonical calculations and graph/table/vault projections. |
 | `pages-preview/` | Static client bootstrap of the same app, not a second UI. |
 | `tests/` | Domain, storage and rendered entry-point contracts. |
-| [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) | Repository operating contract. |
-| [docs/adr/](docs/adr/) | Product and architectural decisions. |
-| [docs/foundation/](docs/foundation/) | Long-term project, knowledge-graph and canonical-table contracts. |
+| [AGENTS.md](AGENTS.md) | Repository operating contract. |
+| [docs/design/quick-add.md](docs/design/quick-add.md) | Till-first spend capture. |
+| [docs/design/board-grid.md](docs/design/board-grid.md) | Board card sizes and layout. |
+| [docs/guides/ask-ai.md](docs/guides/ask-ai.md) | Ask AI sharing and the local connector. |
+| [docs/ios.md](docs/ios.md) | Capacitor iOS packaging. |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Local development. |
