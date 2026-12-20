@@ -1,0 +1,101 @@
+name: iOS unsigned Simulator build
+
+# Build-only gate for the Capacitor iOS app. No signing identity, no archive,
+# no TestFlight upload. macos-latest currently ships Xcode 26; this job uses
+# the xcode-27 runner and pins Xcode 27.2 to match the local Simulator baseline.
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "capacitor.config.*"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/ios-build.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "capacitor.config.*"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-simulator-build:
+    name: Unsigned iOS Simulator build
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E 'iphonesimulator|iOS'
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the iOS web bundle and sync Capacitor
+        run: pnpm run build:ios
+
+      - name: Restore the iOS 15.4 Swift package minimum
+        # cap sync rewrites CapApp-SPM to iOS 15.0. The app needs 15.4 for
+        # WebKit crypto.randomUUID(); see docs/ios.md.
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("ios/App/CapApp-SPM/Package.swift")
+          text = path.read_text()
+          updated = (
+              text.replace('platforms: [.iOS(.v15)]', 'platforms: [.iOS("15.4")]')
+                  .replace('platforms: [.iOS("15.0")]', 'platforms: [.iOS("15.4")]')
+          )
+          if 'platforms: [.iOS("15.4")]' not in updated:
+              raise SystemExit("CapApp-SPM Package.swift is missing platforms: [.iOS(\"15.4\")]")
+          path.write_text(updated)
+          PY
+
+      - name: Build App, FenuWidgets and FenuShare for iOS Simulator
+        run: |
+          set -euo pipefail
+          DEST='generic/platform=iOS Simulator'
+          PROJECT=ios/App/App.xcodeproj
+          DERIVED="$RUNNER_TEMP/fenu-ios-derived"
+          COMMON=(
+            -project "$PROJECT"
+            -configuration Debug
+            -destination "$DEST"
+            -derivedDataPath "$DERIVED"
+            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGN_IDENTITY=
+          )
+          xcodebuild "${COMMON[@]}" -scheme App build
+          xcodebuild "${COMMON[@]}" -scheme FenuWidgets build
+          xcodebuild "${COMMON[@]}" -scheme FenuShare build
+          PRODUCTS="$DERIVED/Build/Products/Debug-iphonesimulator"
+          test -d "$PRODUCTS/App.app"
+          test -d "$PRODUCTS/App.app/PlugIns/FenuWidgets.appex"
+          test -d "$PRODUCTS/App.app/PlugIns/FenuShare.appex"
+          echo "Built App.app with FenuWidgets.appex and FenuShare.appex"
