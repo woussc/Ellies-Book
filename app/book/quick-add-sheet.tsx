@@ -38,6 +38,8 @@ export type QuickAddInput = { amount: number; label: string; categoryId: string 
 export default function QuickAddSheet({
   budget,
   presetCategoryId,
+  presetAmountRaw,
+  presetNote,
   onSave,
   onCapture,
   onClose,
@@ -45,6 +47,8 @@ export default function QuickAddSheet({
 }: {
   budget: Budget;
   presetCategoryId?: string | null;
+  presetAmountRaw?: string;
+  presetNote?: string;
   onSave: (input: QuickAddInput) => string | null;
   onCapture: (source: "receipt" | "statement" | "paste", file?: File) => void;
   onClose: () => void;
@@ -58,9 +62,9 @@ export default function QuickAddSheet({
   const receiptInput = useRef<HTMLInputElement>(null);
   const selection = quickAddSelection(budget, presetCategoryId);
   const datePlan = quickAddDatePlan(budget);
-  const [raw, setRaw] = useState("");
-  const [label, setLabel] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
+  const [raw, setRaw] = useState(presetAmountRaw ?? "");
+  const [label, setLabel] = useState(presetNote ?? "");
+  const [noteOpen, setNoteOpen] = useState(Boolean(presetNote));
   const [categoryId, setCategoryId] = useState(selection.selectedId);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(0);
