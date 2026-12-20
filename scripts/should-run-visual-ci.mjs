@@ -2,25 +2,15 @@
 // Decide whether the Playwright visual-screenshots CI job should run for a
 // list of changed paths. Prints "true" or "false". Empty input or any error
 // fails open to true so visual checks are not skipped by accident.
+//
+// Skip visuals only when every changed path is clearly non-visual: docs,
+// markdown, native iOS, unit tests, .gitignore, or LICENSE*. Anything else
+// (UI, styles, scripts, workflows, package files, configs, unknown paths)
+// runs the visual job.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
-const PREFIXES = ["app/", "public/", "scripts/"];
-const EXACT_PATHS = new Set([
-  ".github/workflows/ci.yml",
-  "package.json",
-  "pnpm-lock.yaml",
-  "tsconfig.json",
-  "index.html",
-]);
-const ROOT_CONFIG_PATTERNS = [
-  /^vite\.config\./,
-  /^next\.config\./,
-  /^postcss\.config\./,
-  /^tailwind\.config\./,
-];
 
 function normalizePath(filePath) {
   return String(filePath ?? "")
@@ -29,16 +19,17 @@ function normalizePath(filePath) {
     .replace(/^\.\//, "");
 }
 
-function pathNeedsVisualCi(filePath) {
+function isClearlyNonVisual(filePath) {
   const normalized = normalizePath(filePath);
   if (!normalized) return false;
-  if (PREFIXES.some((prefix) => normalized === prefix.slice(0, -1) || normalized.startsWith(prefix))) {
-    return true;
-  }
-  if (EXACT_PATHS.has(normalized)) return true;
-  if (!normalized.includes("/") && ROOT_CONFIG_PATTERNS.some((pattern) => pattern.test(normalized))) {
-    return true;
-  }
+
+  const base = normalized.split("/").pop() ?? "";
+  if (normalized === ".gitignore") return true;
+  if (base.startsWith("LICENSE")) return true;
+  if (normalized.endsWith(".md")) return true;
+  if (normalized === "docs" || normalized.startsWith("docs/")) return true;
+  if (normalized === "ios" || normalized.startsWith("ios/")) return true;
+  if (normalized === "tests" || normalized.startsWith("tests/")) return true;
   return false;
 }
 
@@ -47,7 +38,7 @@ export function shouldRunVisualCi(changedPaths) {
     if (!Array.isArray(changedPaths)) return true;
     const paths = changedPaths.map(normalizePath).filter(Boolean);
     if (paths.length === 0) return true;
-    return paths.some(pathNeedsVisualCi);
+    return !paths.every(isClearlyNonVisual);
   } catch {
     return true;
   }
@@ -60,10 +51,18 @@ function readChangedPaths(argv) {
   return text.split(/\r?\n/);
 }
 
+function resolvedPath(filePath) {
+  try {
+    return realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
+}
+
 function isDirectRun() {
   const invoked = process.argv[1];
   if (!invoked) return false;
-  return path.resolve(invoked) === fileURLToPath(import.meta.url);
+  return resolvedPath(invoked) === resolvedPath(fileURLToPath(import.meta.url));
 }
 
 function main() {

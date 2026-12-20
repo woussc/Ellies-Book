@@ -10,7 +10,7 @@
 //   receipt-storage.test.mjs   — pnpm run test:native
 
 import { spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -50,10 +50,18 @@ export function discoverUnitTests(testsDir = TESTS_DIR) {
   return files;
 }
 
+function resolvedPath(filePath) {
+  try {
+    return realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
+}
+
 function isDirectRun() {
   const invoked = process.argv[1];
   if (!invoked) return false;
-  return path.resolve(invoked) === fileURLToPath(import.meta.url);
+  return resolvedPath(invoked) === resolvedPath(fileURLToPath(import.meta.url));
 }
 
 function main() {

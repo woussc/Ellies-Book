@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -53,12 +55,38 @@ test("run-unit-tests --list auto-discovers unit files and skips dedicated suites
   );
 });
 
-test("shouldRunVisualCi skips docs and iOS-only changes and fail-opens otherwise", () => {
+test("run-unit-tests --list still discovers tests when invoked through a symlink", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "fenu-unit-tests-"));
+  const link = path.join(dir, "run-unit-tests.mjs");
+  try {
+    symlinkSync(path.join(ROOT, "scripts/run-unit-tests.mjs"), link);
+    const result = spawnSync(process.execPath, [link, "--list"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr || "symlink invocation of run-unit-tests.mjs failed");
+    const listed = result.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    assert.ok(listed.length > 0, "symlink invocation must not silently exit without listing tests");
+    assert.equal(listed.includes("tests/ci-housekeeping.test.mjs"), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("shouldRunVisualCi skips only clearly non-visual denylist paths and fail-opens otherwise", () => {
   assert.equal(shouldRunVisualCi(["README.md", "docs/guide.md"]), false);
   assert.equal(shouldRunVisualCi(["ios/App/App/Fenu.swift"]), false);
+  assert.equal(shouldRunVisualCi(["README.md", "ios/App/App/Fenu.swift", "tests/foo.test.mjs"]), false);
+  assert.equal(shouldRunVisualCi([".gitignore", "LICENSE", "docs/ios.md"]), false);
   assert.equal(shouldRunVisualCi(["app/globals.css"]), true);
   assert.equal(shouldRunVisualCi(["scripts/spacing-audit.mjs"]), true);
   assert.equal(shouldRunVisualCi(["package.json"]), true);
   assert.equal(shouldRunVisualCi([".github/workflows/ci.yml"]), true);
+  assert.equal(shouldRunVisualCi(["lib/foo.ts"]), true);
+  assert.equal(shouldRunVisualCi(["styles/foo.css"]), true);
+  assert.equal(shouldRunVisualCi(["README.md", "app/globals.css"]), true);
   assert.equal(shouldRunVisualCi([]), true);
 });

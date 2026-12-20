@@ -6,10 +6,11 @@ name: CI — Lint, Build, Test & Visual Screenshots
 # - build-and-test: lint + auto-discovered unit tests + production build + rendered-html contract.
 # - visual-screenshots: full-page Playwright captures at 1440 / 768 / 390 px,
 #   uploaded as a PR artifact so breakpoints can be reviewed from the PR.
-#   Runs on every push to main. On pull_request it runs only when UI, CSS,
-#   visual-script, workflow, package, or config files change. Job-level `if`
-#   is used instead of workflow `paths:` filters so required checks do not
-#   stay pending when the visual job is skipped.
+#   Runs on every push to main. On pull_request it skips only when every
+#   changed file is clearly non-visual (docs, markdown, ios/, tests/,
+#   .gitignore, LICENSE*). Job-level `if` is used instead of workflow
+#   `paths:` filters so required checks do not stay pending when the visual
+#   job is skipped.
 
 on:
   # Also verify upper layers whose base is another feature branch.
@@ -57,9 +58,9 @@ jobs:
           BASE_SHA="${{ github.event.pull_request.base.sha }}"
           HEAD_SHA="${{ github.sha }}"
           if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth=1 origin "${BASE_SHA}"
+            git fetch --no-tags --depth=1 origin "${BASE_SHA}" || true
           fi
-          if ! CHANGED="$(git diff --name-only "${BASE_SHA}" "${HEAD_SHA}")"; then
+          if ! CHANGED="$(git diff --name-only --no-renames "${BASE_SHA}" "${HEAD_SHA}")"; then
             echo "run_visual=true" >> "$GITHUB_OUTPUT"
             echo "Could not diff against the PR base; running visual screenshots."
             exit 0
