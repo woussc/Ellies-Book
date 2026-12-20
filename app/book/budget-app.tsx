@@ -57,6 +57,7 @@ import type { CheckInAlert } from "./check-in-model.mjs";
 import { useCheckIns } from "./use-check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
+import AskYourAi from "./ask-your-ai";
 import ProjectGarden, {Stage} from "./project-garden";
 import BoardHeading from "./board-heading";
 import PeriodSwitcher from './period-switcher';
@@ -1200,7 +1201,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
               {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} onClose={() => go("home")}
                 desktopMcpOn={Boolean(desktopMcpToken)} desktopMcpMessage={desktopMcpToken ? desktopMcpMessage : ""}
-                setDesktopMcpToken={setDesktopMcpToken} />}
+                setDesktopMcpToken={setDesktopMcpToken} onNotify={notify} />}
               {page === "activity" && <ActivityPage library={library} currentBook={currentBook} drafts={activityDrafts} onBoard={()=>go("home")}/>}
               {page === "profile" && <ProfilePage library={library} currentBook={currentBook} budget={budget}
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
@@ -1863,6 +1864,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     editingLayout={editingLayout}
                     onEditingLayout={setEditingLayout}
                     checkIns={<CheckInsCard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
+                    askYourAi={<AskYourAi budget={budget} onNotify={notify}/>}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
                     onEntries={()=>{setEntriesSegment("All");go("spend");}}

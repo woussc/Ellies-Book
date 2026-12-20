@@ -19,7 +19,26 @@ test("Connect combines provider keys and local MCP and keeps the exact copy coll
   assert.match(sheet, /<textarea[^>]+readOnly value=\{pack\}/);
   assert.match(sheet, /role="status"/);
   assert.match(app, /<ConnectPage pack=\{buildAiReadyPack\(budget\)\}/);
+  assert.match(sheet, /<AskYourAi budget=\{book\}/);
   assert.doesNotMatch(sheet, /aiProviderPresets|askProvider|saveProviderConnection|Connection key|Your question/);
+});
+
+test("Board and Connect expose one-tap Ask your AI without crowding category cards", () => {
+  const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
+  const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
+  const garden = readFileSync(new URL("../app/book/project-garden.tsx", import.meta.url), "utf8");
+  const ui = readFileSync(new URL("../app/book/ask-your-ai.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/book/ask-your-ai.css", import.meta.url), "utf8");
+  assert.match(app, /askYourAi=\{<AskYourAi budget=\{budget\} onNotify=\{notify\}\/>\}/);
+  assert.match(garden, /askYourAi=\{askYourAi\}/);
+  assert.match(board, /\{!editingLayout && askYourAi\}/);
+  assert.match(board, /check-in-canvas/);
+  for (const text of ["Ask your AI", "Preview", "Snapshot ready to paste into your AI", "Shared snapshot", "Nothing is sent until you pick an app"]) assert.ok(ui.includes(text), text);
+  assert.match(ui, /shareAiSnapshot/);
+  assert.match(ui, /buildAiSnapshot/);
+  assert.doesNotMatch(ui, /Room left/);
+  assert.match(css, /min-height:\s*44px/);
+  assert.match(css, /grid-column:\s*1 \/ -1/);
 });
 
 test("MCP scope radios remain compact and expose accessible names", () => {

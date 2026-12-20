@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { copyAiPack, shareAiPack } from "./ai-share";
+import AskYourAi from "./ask-your-ai";
 import { nativeMcpStatus, nativeSystemAvailable, startNativeMcpConnector, stopNativeMcpConnector, type NativeMcpStatus } from "./native-system";
 import type { Budget } from "./model.mjs";
 import { CaptureGlyph } from "./capture-sheet";
@@ -18,9 +19,10 @@ function mcpSetupText(status: NativeMcpStatus) {
   }, null, 2);
 }
 
-export default function ConnectPage({ pack, book, onClose, desktopMcpOn, desktopMcpMessage, setDesktopMcpToken }: {
+export default function ConnectPage({ pack, book, onClose, desktopMcpOn, desktopMcpMessage, setDesktopMcpToken, onNotify }: {
   pack: string; book: Budget; onClose: () => void;
   desktopMcpOn: boolean; desktopMcpMessage: string; setDesktopMcpToken: (token: string) => void;
+  onNotify?: (text: string, kind?: "success" | "error" | "info") => void;
 }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -121,6 +123,7 @@ export default function ConnectPage({ pack, book, onClose, desktopMcpOn, desktop
     <div className="library-page connect-page">
       <header className="library-heading"><div><p>{book.name}</p><h1>Connect</h1><p>Use your own provider key or let a local MCP client read and propose.</p></div><button type="button" className="connect-back" aria-label="Back to Board" onClick={onClose}><CaptureGlyph name="back"/>Board</button></header>
       <a className="connect-jump" href="#local-mcp"><CaptureGlyph name="arrow"/>Jump to local MCP</a>
+      <AskYourAi budget={book} onNotify={onNotify ?? ((text) => setMessage(text))} />
       <div className="connect-grid">
         <section className="connect-card" aria-label="Provider keys">
           <AgentInputSheet budget={book} configureOnly/>
