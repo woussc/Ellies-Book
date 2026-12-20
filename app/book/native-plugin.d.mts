@@ -47,6 +47,8 @@ export declare const FenuNative: {
   saveSecret(options: { account: string; secret: string }): Promise<void>;
   readSecret(options: { account: string }): Promise<{ secret: string }>;
   deleteSecret(options: { account: string }): Promise<void>;
+  readBookFile(): Promise<{ json: string }>;
+  writeBookFile(options: { json: string }): Promise<void>;
   getCapabilities(): Promise<{
     secureKeychain: boolean;
     widgets: boolean;
@@ -54,5 +56,6 @@ export declare const FenuNative: {
     liveActivities: boolean;
     adaptiveWideLayout: boolean;
     mcpConnector: boolean;
+    bookFileStore?: boolean;
   }>;
 };

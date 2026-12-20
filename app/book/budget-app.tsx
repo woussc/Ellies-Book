@@ -39,6 +39,8 @@ import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
 import { openNativeSource, printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
+import { backupFileName, createJsonBackup, parseJsonBackup } from "./book-persistence-model.mjs";
+import { bookStorage } from "./book-persistence.mjs";
 import { discardNativeSource, importNativeDrafts, syncNativeBudgetStatus } from "./native-system";
 import { nativeIntakeRoute } from "./native-intake-model.mjs";
 import { registerNativeMcpBook } from "./native-mcp";
@@ -281,7 +283,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   nativeCapture: { target: "quick-add" | "queue" } | null;
   clearNativeCapture: () => void;
 }) {
-  const { budget, library, libraryAction, restoreBooks, setBudget: saveBudget, removeExample, status, error, legacy, recovery } = book;
+  const { budget, library, libraryAction, restoreBooks, replaceBooksFromJson, undoJsonRestore, setBudget: saveBudget, removeExample, status, error, legacy, recovery } = book;
   const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   function setBudget(next: SetStateAction<Budget>) {
     return saveBudget(next, budget.id,periodId(budget));
@@ -482,6 +484,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const [receiptSaveError, setReceiptSaveError] = useState('');
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupError, setBackupError] = useState('');
+  const [jsonBackupBusy, setJsonBackupBusy] = useState(false);
+  const [jsonBackupStatus, setJsonBackupStatus] = useState("");
+  const [jsonRestoreUndo, setJsonRestoreUndo] = useState<Record<string, string> | null>(null);
   const [categoryManual,setCategoryManual]=useState(false);
   const newCategoryManual=useRef(false);
   const [learnPayee,setLearnPayee]=useState<LearnPayee|null>(null);
@@ -805,8 +810,63 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     );
     go(destination);
   }
+  async function restoreJsonBackup(file: File | undefined) {
+    if (!file) return;
+    try {
+      if (file.size > 5_000_000) throw new Error("Choose a JSON backup smaller than 5 MB.");
+      const text = await file.text();
+      parseJsonBackup(text);
+      if (!window.confirm("Replace the books on this device with this JSON backup? You can undo right after.")) return;
+      const result = replaceBooksFromJson(text);
+      go("books");
+      if (result.saved) {
+        setJsonRestoreUndo(result.undo);
+        setJsonBackupStatus("Books restored from the JSON backup.");
+        notify("Books restored from the JSON backup.");
+      } else {
+        setJsonBackupStatus("JSON backup is not saved. Keep this page open and download all books.");
+        notify("JSON backup is not saved. Keep this page open and download all books.", "error");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open this JSON backup.";
+      setJsonBackupStatus(message);
+      notify(message, "error");
+    }
+  }
+  function undoJsonBackupRestore() {
+    if (!jsonRestoreUndo) return;
+    const restored = undoJsonRestore(jsonRestoreUndo);
+    setJsonRestoreUndo(null);
+    setJsonBackupStatus(restored ? "Restore undone. Your previous books are back." : "Could not undo this restore. Download all books before leaving.");
+    notify(restored ? "Restore undone. Your previous books are back." : "Could not undo this restore.", restored ? "success" : "error");
+  }
+  async function jsonBackup() {
+    if (jsonBackupBusy) return;
+    setJsonBackupBusy(true);
+    setJsonBackupStatus("");
+    try {
+      const name = backupFileName();
+      const content = createJsonBackup(bookStorage, library);
+      if (await download(content, name, "application/json")) {
+        setJsonBackupStatus(`Backup ready: ${name}`);
+        notify(`Backup ready: ${name}`);
+      } else {
+        setJsonBackupStatus("Could not save this JSON backup. Try again.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not prepare this JSON backup. Try again.";
+      setJsonBackupStatus(message);
+      notify(message, "error");
+    } finally {
+      setJsonBackupBusy(false);
+    }
+  }
   async function restore(file: File | undefined) {
     if (!file) return;
+    if (file.name.toLowerCase().endsWith(".fenu.json")) {
+      await restoreJsonBackup(file);
+      return;
+    }
     try {
       const full = !file.name.toLowerCase().endsWith('.md');
       if (file.size > (full ? 250_000_000 : 5_000_000))
@@ -1135,6 +1195,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
               }} />}
               {page === "books" && <BooksPage library={library} currentBookId={membersBookId} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject}
                 onRestore={restore} onBackup={backupAll} onMarkdown={markdownBackupAll} backupBusy={backupBusy}
+                onJsonBackup={() => void jsonBackup()} onJsonRestore={file => void restoreJsonBackup(file)} onJsonRestoreUndo={undoJsonBackupRestore}
+                jsonBackupBusy={jsonBackupBusy} jsonBackupStatus={jsonBackupStatus} jsonRestoreUndo={Boolean(jsonRestoreUndo)}
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
               {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} onClose={() => go("home")}

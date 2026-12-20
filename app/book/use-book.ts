@@ -28,6 +28,8 @@ import {payPart, undoPartPayment, type PartPaymentReview} from './part-payment-m
 import {saveAutoSortRules} from './auto-sort-storage.mjs';
 import {commitReceiptLibrary} from './receipt-transaction.mjs';
 import type {LocalReceipt} from './receipt-files.mjs';
+import { bookStorage, persistDurableBook, startDurableHydration } from './book-persistence.mjs';
+import { applyBookKeys, collectBookKeys, parseJsonBackup } from './book-persistence-model.mjs';
 
 type Snapshot = {
   library: Library;
@@ -59,13 +61,13 @@ const emit = () => listeners.forEach((listener) => listener());
 function getSnapshot(): Snapshot {
   if (current) return current;
   try {
-    const library = readLibrary(localStorage);
+    const library = readLibrary(bookStorage);
     current = {
       library,
       budget: activeBudget(library) ?? initialProject(),
       status: "saved",
       error: "",
-      legacy: legacyBackup(localStorage),
+      legacy: legacyBackup(bookStorage),
       recovery: "",
       blocked: false,
     };
@@ -80,7 +82,7 @@ function getSnapshot(): Snapshot {
             SAMPLE_STORAGE_KEY,
             "ellies-book:look-a:v1",
             "ellies-book:look-a:example:v1",
-          ].map((key) => [key, localStorage.getItem(key)]),
+          ].map((key) => [key, bookStorage.getItem(key)]),
         ),
         null,
         2,
@@ -102,6 +104,11 @@ function getSnapshot(): Snapshot {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
+  startDurableHydration(() => {
+    if (current?.status === "error") return;
+    current = undefined;
+    emit();
+  });
   const onStorage = (event: StorageEvent) => {
     if (event.key && !event.key.startsWith("ellies-book:")) return;
     if (event.key?.startsWith("ellies-book:agent-proposals:v1:") || event.key?.startsWith("ellies-book:ai-provider") || event.key === "ellies-book:ai-profiles:v1") return;
@@ -132,11 +139,11 @@ function saveLibrary(library: Library, recover = false) {
   try {
     const markdown = serializeLibrary(library);
     if (prev.blocked && recover) {
-      const raw = localStorage.getItem(LIBRARY_KEY);
+      const raw = bookStorage.getItem(LIBRARY_KEY);
       if (raw !== null)
-        localStorage.setItem(`${LIBRARY_KEY}:recovery:${Date.now()}`, raw);
+        bookStorage.setItem(`${LIBRARY_KEY}:recovery:${Date.now()}`, raw);
     }
-    localStorage.setItem(LIBRARY_KEY, markdown);
+    bookStorage.setItem(LIBRARY_KEY, markdown);
     current = {
       ...prev,
       library,
@@ -204,7 +211,7 @@ async function saveAutoSort(change: (budget: Budget) => Budget) {
     const previous=getSnapshot();
     if(previous.budget.id!==projectId)throw new Error('The open project changed. Reopen it before changing rules.');
     if(previous.blocked||previous.status==='error')throw new Error('Save or download your book before changing rules. Your entry is still here.');
-    const next=saveAutoSortRules(localStorage,projectId,change);
+    const next=saveAutoSortRules(bookStorage,projectId,change);
     current={...previous,library:next,budget:activeBudget(next)!,status:'saved',error:''};
     emit();
   });
@@ -217,7 +224,7 @@ async function statementTransaction(change:(library:Library)=>Library) {
   return navigator.locks.request('ellies-book:statement-import',()=>{
     const previous=getSnapshot();
     if(previous.blocked||previous.status==='error')throw new Error('Save or download your book before importing. Nothing changed.');
-    const next=saveStatement(localStorage,change);
+    const next=saveStatement(bookStorage,change);
     current={...previous,library:next,budget:activeBudget(next)??initialProject(),status:'saved',error:''};emit();return next;
   });
 }
@@ -231,7 +238,7 @@ async function receiptTransaction(assets: LocalReceipt[], change: (library: Libr
   };
   assertWritable();
   const {writeReceipts} = await import('./receipt-storage');
-  const next = await commitReceiptLibrary(localStorage, writeReceipts, assets, library => {assertWritable(); return change(library);},
+  const next = await commitReceiptLibrary(bookStorage, writeReceipts, assets, library => {assertWritable(); return change(library);},
     async work => await navigator.locks.request('ellies-book:statement-import', work), previous.blocked && restore ? previous.library : undefined);
   current = {...previous, library: next, budget: activeBudget(next) ?? initialProject(), status: 'saved', error: '', blocked: false, recovery: ''};
   emit();
@@ -245,19 +252,19 @@ async function captureDraft(input: DraftInput, assets: LocalReceipt[], projectId
       const {writeReceipts} = await import('./receipt-storage');
       await writeReceipts(assets);
     }
-    const before = getSnapshot(), fresh = readLibrary(localStorage), project = activeBudget(fresh);
+    const before = getSnapshot(), fresh = readLibrary(bookStorage), project = activeBudget(fresh);
     if (before.blocked || before.status === 'error' || project?.id !== projectId || periodId(project) !== period)
       throw new Error('The destination changed or your book has unsaved changes. Nothing was added to To check.');
-    return stageDraft(localStorage, fresh, input);
+    return stageDraft(bookStorage, fresh, input);
   });
 }
 
 async function stageMonthClose(projectId: string, period: string, now: Date) {
   if (!navigator.locks) return [];
   return navigator.locks.request('ellies-book:statement-import', () => {
-    const before = getSnapshot(), fresh = readLibrary(localStorage), project = activeBudget(fresh);
+    const before = getSnapshot(), fresh = readLibrary(bookStorage), project = activeBudget(fresh);
     if (before.blocked || before.status !== 'saved' || project?.id !== projectId || periodId(project) !== period) return [];
-    return stageMonthCloseDrafts(localStorage, fresh, now);
+    return stageMonthCloseDrafts(bookStorage, fresh, now);
   });
 }
 
@@ -266,7 +273,7 @@ async function captureNativeDraft(input: NativeIntake) {
   return navigator.locks.request('ellies-book:statement-import', () => {
     const before = getSnapshot();
     if (before.blocked || before.status !== 'saved') throw new Error('The project is not ready to import drafts.');
-    return stageNativeDraft(localStorage, readLibrary(localStorage), input);
+    return stageNativeDraft(bookStorage, readLibrary(bookStorage), input);
   });
 }
 
@@ -285,14 +292,14 @@ export function useBook() {
     captureNativeDraft,
     classifyCapture: async (draft: Draft, categoryId: string) => {
       if (!navigator.locks) throw new Error('Safe editing is unavailable in this browser.');
-      return navigator.locks.request('ellies-book:statement-import', () => classifyNativeSpend(localStorage, readLibrary(localStorage), draft, categoryId));
+      return navigator.locks.request('ellies-book:statement-import', () => classifyNativeSpend(bookStorage, readLibrary(bookStorage), draft, categoryId));
     },
     discardCapture: async (draft: Draft | MonthCloseDraft) => {
       if (!navigator.locks) throw new Error('Safe discard is unavailable in this browser.');
-      return navigator.locks.request('ellies-book:statement-import', () => discardDraft(localStorage, readLibrary(localStorage), draft));
+      return navigator.locks.request('ellies-book:statement-import', () => discardDraft(bookStorage, readLibrary(bookStorage), draft));
     },
     approveCapture: async (review: DraftReview<Draft | MonthCloseDraft>, ids: string[]) => {
-      const change = (library: Library) => approveDrafts(library, localStorage, review, ids, library.profile.name || 'Local owner');
+      const change = (library: Library) => approveDrafts(library, bookStorage, review, ids, library.profile.name || 'Local owner');
       const items = review.visible.flatMap(({draft}) => draft.kind === 'receipt' && ids.includes(draft.id) ? draft.assets ?? [] : []);
       if (!items.length) return statementTransaction(change);
       const {readReceipt} = await import('./receipt-storage');
@@ -325,6 +332,21 @@ export function useBook() {
     restoreBooks: (markdown: string) => {
       const prev = getSnapshot();
       return saveLibrary(restoreLibrary(prev.library, markdown), prev.blocked);
+    },
+    replaceBooksFromJson: (text: string) => {
+      const parsed = parseJsonBackup(text);
+      const undo = collectBookKeys(bookStorage);
+      applyBookKeys(bookStorage, parsed.keys);
+      const saved = saveLibrary(parsed.library, getSnapshot().blocked);
+      if (saved) void persistDurableBook();
+      return { saved, undo, savedAt: parsed.savedAt };
+    },
+    undoJsonRestore: (undo: Record<string, string>) => {
+      applyBookKeys(bookStorage, undo);
+      current = undefined;
+      emit();
+      void persistDurableBook();
+      return getSnapshot().status === "saved";
     },
   };
 }

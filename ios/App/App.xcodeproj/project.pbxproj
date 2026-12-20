@@ -22,6 +22,9 @@
 		A30000000000000000000015 /* FenuNativeSecurityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000014 /* FenuNativeSecurityTests.swift */; };
 		A30000000000000000000016 /* FenuMcpAccessGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000001 /* FenuMcpAccessGate.swift */; };
 		A30000000000000000000017 /* FenuDirectSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000002 /* FenuDirectSession.swift */; };
+		A40000000000000000000002 /* FenuBookFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000001 /* FenuBookFileStore.swift */; };
+		A40000000000000000000003 /* FenuBookFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000001 /* FenuBookFileStore.swift */; };
+		A40000000000000000000005 /* FenuBookFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000004 /* FenuBookFileStoreTests.swift */; };
         F10000000000000000000009 /* FenuWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* FenuWidgetShared.swift */; };
         F1000000000000000000000A /* FenuWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* FenuWidgets.swift */; };
         F1000000000000000000000B /* FenuWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* FenuWidgetShared.swift */; };
@@ -60,6 +63,8 @@
 		A30000000000000000000002 /* FenuDirectSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuDirectSession.swift; sourceTree = "<group>"; };
 		A30000000000000000000010 /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A30000000000000000000014 /* FenuNativeSecurityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuNativeSecurityTests.swift; sourceTree = "<group>"; };
+		A40000000000000000000001 /* FenuBookFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuBookFileStore.swift; sourceTree = "<group>"; };
+		A40000000000000000000004 /* FenuBookFileStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuBookFileStoreTests.swift; sourceTree = "<group>"; };
         F10000000000000000000007 /* FenuWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FenuWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
         F10000000000000000000019 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F1000000000000000000001E /* Widget Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -160,6 +165,7 @@
 				F10000000000000000000006 /* FenuNativePlugin.swift */,
 				A30000000000000000000001 /* FenuMcpAccessGate.swift */,
 				A30000000000000000000002 /* FenuDirectSession.swift */,
+				A40000000000000000000001 /* FenuBookFileStore.swift */,
 				F20000000000000000000003 /* FenuAppIntents.swift */,
 				F10000000000000000000005 /* App.entitlements */,
                 A10000000000000000000002 /* NativeBridgeViewController.swift */,
@@ -178,6 +184,7 @@
 			isa = PBXGroup;
 			children = (
 				A30000000000000000000014 /* FenuNativeSecurityTests.swift */,
+				A40000000000000000000004 /* FenuBookFileStoreTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -344,6 +351,7 @@
 				F10000000000000000000008 /* FenuNativePlugin.swift in Sources */,
 				A30000000000000000000003 /* FenuMcpAccessGate.swift in Sources */,
 				A30000000000000000000004 /* FenuDirectSession.swift in Sources */,
+				A40000000000000000000002 /* FenuBookFileStore.swift in Sources */,
 				F10000000000000000000009 /* FenuWidgetShared.swift in Sources */,
 				F20000000000000000000007 /* FenuIncomingDraft.swift in Sources */,
 				F20000000000000000000009 /* FenuAppIntents.swift in Sources */,
@@ -378,6 +386,8 @@
 				A30000000000000000000015 /* FenuNativeSecurityTests.swift in Sources */,
 				A30000000000000000000016 /* FenuMcpAccessGate.swift in Sources */,
 				A30000000000000000000017 /* FenuDirectSession.swift in Sources */,
+				A40000000000000000000003 /* FenuBookFileStore.swift in Sources */,
+				A40000000000000000000005 /* FenuBookFileStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

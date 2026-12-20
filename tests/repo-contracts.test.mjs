@@ -106,9 +106,14 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(pbx, /FenuWidgets\/PrivacyInfo\.xcprivacy|PrivacyInfo\.xcprivacy in Resources/, "widget privacy manifest must be included in the extension bundle");
 
   const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
-  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "saveSecret", "readSecret", "deleteSecret", "aiRequest"]) {
+  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "saveSecret", "readSecret", "deleteSecret", "readBookFile", "writeBookFile", "aiRequest"]) {
     assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
   }
+  const fileStore = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuBookFileStore.swift"), "utf8");
+  assert.match(fileStore, /applicationSupportDirectory/, "native books must live in Application Support, not WebKit localStorage");
+  assert.match(fileStore, /appendingPathComponent\("Fenu"/, "native books must use the Application Support/Fenu directory");
+  assert.match(fileStore, /options: \.atomic/, "native book writes must be atomic");
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "ios/App/App/App.entitlements"), "utf8"), /ubiquity|icloud/i, "iCloud Drive entitlements stay deferred");
   assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
   assert.match(plugin, /await activity\.end\(dismissalPolicy: \.immediate\)/, "stale Live Activities must end before starting the current project");
   assert.match(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "configurable board-block widgets must refresh when the book syncs");

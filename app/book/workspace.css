@@ -339,6 +339,36 @@
   flex-basis: 100%;
   font-size: 14px;
 }
+.json-backup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.json-backup h2,
+.json-backup p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.json-backup h2 {
+  font-size: 20px;
+}
+.json-backup p {
+  font-size: 14px;
+}
+.json-backup .secondary,
+.json-backup .file-button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.json-backup-status {
+  color: var(--text);
+}
 .empty-library {
   border: 1px solid var(--line);
   padding: 48px 32px;
