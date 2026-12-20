@@ -27,4 +27,4 @@ Use Node 22.13 or later. Add this entry to Claude Desktop's `claude_desktop_conf
 
 ## Native wrapper
 
-[Fact] A future Capacitor wrapper can call `registerNativeShare(async (pack) => { /* share the text with @capacitor/share */ })` from `app/book/ai-share.ts`. The web UI needs no change. Call `registerNativeShare()` to remove the handler. Native packaging and the plugin are not included here.
+[Fact] The Capacitor iOS app is in this repository. At startup, `watchNativeKeyboard` in `app/book/platform.ts` calls `registerNativeShare` so Ask AI shares the pack with `@capacitor/share` and the iOS share sheet. The web UI needs no change. Call `registerNativeShare()` to remove the handler. See [Run Fenu on iOS](../ios.md).

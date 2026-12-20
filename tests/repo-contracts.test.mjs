@@ -273,6 +273,30 @@ test("app modules do not call crypto.randomUUID() at module top level (Workerd s
   }
 });
 
+test("README relative links resolve to files that exist in the repository", () => {
+  const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  const links = [...readme.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1]);
+  assert.ok(links.length > 0, "README.md must keep its relative documentation links");
+  for (const href of links) {
+    if (/^(https?:|mailto:|#)/.test(href)) continue;
+    const target = href.split("#")[0];
+    assert.equal(
+      fs.existsSync(path.join(ROOT, target)),
+      true,
+      `README.md links to missing path ${href}`,
+    );
+  }
+});
+
+test("Ask AI docs describe the Capacitor iOS share path that ships on main", () => {
+  const guide = fs.readFileSync(path.join(ROOT, "docs/guides/ask-ai.md"), "utf8");
+  assert.match(guide, /Capacitor iOS app is in this repository/);
+  assert.match(guide, /@capacitor\/share/);
+  assert.match(guide, /\[Run Fenu on iOS\]\(\.\.\/ios\.md\)/);
+  assert.doesNotMatch(guide, /Native packaging and the plugin are not included here/);
+  assert.doesNotMatch(guide, /future Capacitor wrapper/);
+});
+
 test("pruned agent scratch and vendored skill directories do not creep back into the repo", () => {
   for (const rel of [".scratch", ".agent", ".agents", ".taste-skill", "CLAUDE.md", "skills-lock.json"]) {
     assert.equal(
