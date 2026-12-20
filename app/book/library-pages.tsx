@@ -498,7 +498,7 @@ export function BooksPage({
           />
         </label>
       </div>
-      <section className="library-backup json-backup" aria-labelledby="json-backup-heading">
+      <section className="json-backup" aria-labelledby="json-backup-heading">
         <h2 id="json-backup-heading">Backup & Restore JSON</h2>
         <p>Save a dated copy to Files, then keep it in iCloud Drive if you want. Restore checks the file first and asks before replacing the books on this device.</p>
         <button className="secondary" type="button" onClick={onJsonBackup} disabled={jsonBackupBusy || backupBusy}>

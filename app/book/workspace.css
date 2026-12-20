@@ -339,26 +339,34 @@
   flex-basis: 100%;
   font-size: 14px;
 }
-.library-backup.json-backup {
+.json-backup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-top: 20px;
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
 }
-.library-backup.json-backup h2 {
+.json-backup h2,
+.json-backup p {
   flex-basis: 100%;
   margin: 0;
+}
+.json-backup h2 {
   font-size: 20px;
 }
-.library-backup.json-backup .secondary,
-.library-backup.json-backup .file-button {
+.json-backup p {
+  font-size: 14px;
+}
+.json-backup .secondary,
+.json-backup .file-button {
   min-height: 44px;
   min-width: 44px;
 }
-.library-backup .json-backup-status {
-  flex-basis: 100%;
-  margin: 0;
+.json-backup-status {
   color: var(--text);
 }
 .empty-library {
