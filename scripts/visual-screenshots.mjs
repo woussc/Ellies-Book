@@ -623,6 +623,7 @@ async function checkQuickAddDismiss(browser) {
       await note.press("Enter");
       await sheet.waitFor({ state: "hidden" });
       await page.locator(".quick-add-snackbar").getByRole("button", { name: "Undo", exact: true }).waitFor();
+      assert.match(await page.locator(".quick-add-snackbar p").innerText(), /^Left to spend /, "Quick Add snackbar must show Left to spend");
       const after = await readBook();
       const added = after.expenses.filter((entry) => !before.expenses.some((original) => original.id === entry.id));
       assert.equal(added.length, 1, "Enter in the note field must save exactly one entry");
@@ -838,6 +839,7 @@ async function main() {
       await checkCategoryEdit(page);
       await navigate(page, "Your board", "Board");
       await checkBoardLayout(page);
+      assert.equal(await page.locator(".bg-label").first().innerText(), "Left to spend", `Board Budget card must show Left to spend at ${vp.width}px`);
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
       await checkEntriesTimeline(page, vp);

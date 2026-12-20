@@ -67,7 +67,7 @@ export function createAiPortal(book) {
   const statusLines = () => {
     const s = summary();
     return [
-      ...(budget.budgetSet===false?['This period’s approved budget and allocations are not set. Room left is unknown until a budget is set.']:[]),
+      ...(budget.budgetSet===false?['This period’s approved budget and allocations are not set. Left to spend is unknown until a budget is set.']:[]),
       ...(budget.budgetSet===false?[]:[s.remaining < 0 ? `Over budget by ${money(Math.abs(s.remaining))}.` : `Left to spend: ${money(s.remaining)}.`, `Approved Budget: ${money(s.budget)}. Category allocation: ${money(s.allocated)}.`]),
       `Planned estimates: ${money(s.planned)}.`,
       `Spent (paid): ${money(s.paid)}. Still to pay: ${money(s.committed)}.`,

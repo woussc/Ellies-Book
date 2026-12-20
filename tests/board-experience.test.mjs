@@ -1,8 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { sectionLabel } from "../app/book/folio-model.mjs";
+import { quickAddBalance } from "../app/book/quick-add-model.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("Board and Quick Add snackbar show the Left to spend label", () => {
+  assert.equal(sectionLabel("left"), "Left to spend");
+  assert.equal(quickAddBalance(3208.5).label, "Left to spend");
+  assert.equal(quickAddBalance(3208.5).text, "Left to spend $3,208.50");
+  const cards = read("app/book/board-cards.tsx");
+  const provenance = read("app/book/board-provenance.tsx");
+  assert.match(cards, /label:over\?'Over by':'Left to spend'/);
+  assert.match(cards, /label:overage>0\?'Over by':'Left to spend'/);
+  assert.match(provenance, /over \? "Over by" : "Left to spend"/);
+  assert.doesNotMatch(cards, /Room left/);
+  assert.doesNotMatch(provenance, /Room left/);
+});
 
 test("board cards expose accessible quick-look overlays without changing money", () => {
   const objects = read("app/book/signal-objects.tsx");

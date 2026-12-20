@@ -100,6 +100,7 @@ test("native widget blocks preserve not-set budget amounts", () => {
   const budget = { ...source, total: 0, budgetSet: false };
   const blocks = nativeBudgetSnapshot(budget).blocks;
   assert.equal(blocks[0].section, "left");
+  assert.equal(blocks[0].title, "Left to spend");
   assert.equal(blocks[0].amountLabel, "Not set");
   assert.equal(blocks.at(-1).amountLabel, "Not set");
 });

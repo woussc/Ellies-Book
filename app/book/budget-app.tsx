@@ -1178,7 +1178,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     <div className="plan-column">
                       <section className="paper">
                         <div className="section-heading"><h2>Budget for this period</h2><button className="outline-button" onClick={() => setPlanEditor("budget")}>Edit budget</button></div>
-                        <dl className="plan-budget-values"><div><dt>Approved</dt><dd className="money">{budget.budgetSet === false ? "Not set" : money(budget.total)}</dd></div><div><dt>{totals(budget).left < 0 ? "Over by" : "Room left"}</dt><dd className="money">{budget.budgetSet === false ? "Not set" : money(Math.abs(totals(budget).left))}</dd></div></dl>
+                        <dl className="plan-budget-values"><div><dt>Approved</dt><dd className="money">{budget.budgetSet === false ? "Not set" : money(budget.total)}</dd></div><div><dt>{totals(budget).left < 0 ? "Over by" : "Left to spend"}</dt><dd className="money">{budget.budgetSet === false ? "Not set" : money(Math.abs(totals(budget).left))}</dd></div></dl>
                       </section>
                       <section className="paper">
                         <div className="section-heading"><h2>Categories &amp; allocations</h2><button className="outline-button" onClick={() => setPlanEditor("allocations")}>Edit allocations</button></div>
@@ -1814,7 +1814,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       </p>
                       <div className="report-left">
                         <span>
-                          {budget.budgetSet===false?'Room left needs':t.left < 0
+                          {budget.budgetSet===false?'Left to spend needs':t.left < 0
                             ? "That puts us over by"
                             : "That leaves us"}
                         </span>

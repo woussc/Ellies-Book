@@ -37,7 +37,7 @@ export function BoardBudget({budget, data}: {budget: Budget; data: ReturnType<ty
   const committed = data.approved && data.approved > 0 ? Math.min(100 - paid, 100 * data.committed / data.approved) : 0;
   const over = data.left !== null && data.left < 0;
   return <>
-    <div className={`board-main-value${over ? " board-main-over" : ""}`}><span>{over && <SignalIcon kind="warning"/>}{over ? "Over by" : "Room left"}</span><strong className="money">{data.left === null ? "Not set" : money(Math.abs(data.left))}</strong></div>
+    <div className={`board-main-value${over ? " board-main-over" : ""}`}><span>{over && <SignalIcon kind="warning"/>}{over ? "Over by" : "Left to spend"}</span><strong className="money">{data.left === null ? "Not set" : money(Math.abs(data.left))}</strong></div>
     {data.approved !== null && data.approved > 0 && <div className="board-budget-track" role="img" aria-label="Paid, committed and remaining room as portions of the approved budget"><span style={{width:`${paid}%`}}/><span style={{width:`${committed}%`}}/></div>}
     <dl className="board-budget-metrics">
       <div><dt>Approved</dt><dd className="money">{data.approved === null ? "Not set" : money(data.approved)}</dd></div>

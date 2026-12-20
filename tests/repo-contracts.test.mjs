@@ -187,6 +187,15 @@ test("native draft index is readable after first unlock without relaxing payload
   assert.match(store, /func acknowledge[\s\S]*?try remove\(payload\)\s*try remove\(payload\.deletingPathExtension\(\)\.appendingPathExtension\("pending"\)\)/);
 });
 
+test("iOS widgets label the remaining budget Left to spend", () => {
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  assert.match(widgets, /"Left to spend"/);
+  assert.match(widgets, /configurationDisplayName\("Left to spend & Capture"\)/);
+  assert.match(widgets, /See left to spend and open Capture from the Home Screen/);
+  assert.match(widgets, /See left to spend or open Capture from the Lock Screen/);
+  assert.doesNotMatch(widgets, /Room left|room left/);
+});
+
 test("Stage 2 widgets bundle the Fenu fonts and mark and support all four approved sizes", () => {
   const project = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
   const plist = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/Info.plist"), "utf8");

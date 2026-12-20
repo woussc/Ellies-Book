@@ -133,7 +133,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   if(id==='budget'){
    const data=signalData(budget,'budget'),over=data.left!==null&&data.left<0,approved=data.approved??0;
    const rows:Row[]=[{key:'paid',label:'Paid',amount:money(data.paid),swatch:'paid'},{key:'committed',label:'Committed',amount:money(data.committed),swatch:'committed'},{key:'planned',label:'Planned',amount:money(data.planned),swatch:'planned'},{key:'approved',label:'Approved',amount:data.approved===null?'Not set':money(data.approved)},{key:'forecast',label:'Forecast',amount:money(totals(budget).forecast)}];
-   return {name:'Budget',icon:'budget',label:over?'Over by':'Room left',value:data.left===null?'Not set':money(Math.abs(data.left)),over,ratio:approved>0?[data.paid/approved,data.committed/approved]:undefined,foot:data.approved===null?'Set an approved budget':`of ${money(data.approved)} approved`,rows:limit<5?rows.filter(row=>row.key!=='approved'):rows,empty:''};
+   return {name:'Budget',icon:'budget',label:over?'Over by':'Left to spend',value:data.left===null?'Not set':money(Math.abs(data.left)),over,ratio:approved>0?[data.paid/approved,data.committed/approved]:undefined,foot:data.approved===null?'Set an approved budget':`of ${money(data.approved)} approved`,rows:limit<5?rows.filter(row=>row.key!=='approved'):rows,empty:''};
   }
   if(id===plannedCardId){
    const entries=sectionEntries(budget,'budget','planned'),total=signalData(budget,'budget').planned;
@@ -147,7 +147,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   }
   const category=categories.find(c=>c.id===id)!,sum=totals(budget,id),overage=categoryOverage(budget,id),entries=budget.expenses.filter(e=>e.categoryId===id);
   const stage={planned:'Planned',committed:'Committed',paid:'Paid'} as Record<string,string>;
-  return {name:category.name,icon:categoryKind(category.name),label:overage>0?'Over by':'Room left',value:money(overage>0?overage:sum.left),over:overage>0,ratio:category.amount>0?[sum.spent/category.amount,sum.committed/category.amount]:undefined,foot:`of ${money(category.amount)}`,count:entries.length,...listed(entries.map((e:Expense)=>({key:e.id,label:e.description,note:stage[e.status],amount:money(e.amount),onClick:()=>onEntry(e.id)})),limit,onEntries,'in Entries'),empty:'No entries yet'};
+  return {name:category.name,icon:categoryKind(category.name),label:overage>0?'Over by':'Left to spend',value:money(overage>0?overage:sum.left),over:overage>0,ratio:category.amount>0?[sum.spent/category.amount,sum.committed/category.amount]:undefined,foot:`of ${money(category.amount)}`,count:entries.length,...listed(entries.map((e:Expense)=>({key:e.id,label:e.description,note:stage[e.status],amount:money(e.amount),onClick:()=>onEntry(e.id)})),limit,onEntries,'in Entries'),empty:'No entries yet'};
  }
  function listed(rows:Row[],limit:number,onClick:()=>void,where:string){
   if(rows.length<=limit)return {rows};

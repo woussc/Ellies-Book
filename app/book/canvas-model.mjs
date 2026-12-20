@@ -434,7 +434,7 @@ export function canvasGraph(
   add(
     "left",
     "balance",
-    totals(budget).left < 0 ? "Over by" : "Room left",
+    totals(budget).left < 0 ? "Over by" : "Left to spend",
     budget.id,
     "budget",
   );
