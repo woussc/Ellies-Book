@@ -1,12 +1,20 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { localDate, money, totals, type Budget } from "./model.mjs";
+import { localDate, money, round, totals, type Budget } from "./model.mjs";
 import { boardPace } from "./board-pace.mjs";
 import { SignalIcon } from "./signal-display";
+import { AnimatedLeft, SpendDelta, useSpendPulse } from "./quick-add-feedback";
+import { quickAddMoney } from "./quick-add-model.mjs";
 import "./board-hero.css";
 
 const fit = (text: string) => ({ "--n": text.length }) as CSSProperties;
+
+function heroFitText(value: string, left: number, pulse: ReturnType<typeof useSpendPulse>) {
+  if (!pulse || pulse.left !== left) return value;
+  const start = quickAddMoney(round(left - pulse.delta));
+  return start.length > value.length ? start : value;
+}
 
 function PaceRing({ spentPct, daysPct, showTick, over, label, center, centerValue, centerUnit }: {
   spentPct: number;
@@ -86,6 +94,8 @@ export default function BoardHero({ budget, askYourAi }: { budget: Budget; askYo
   });
   const unset = !pace.budgetReady;
   const over = pace.over;
+  const pulse = useSpendPulse();
+  const showPulse = !unset && !over;
   const value = unset ? "Not set" : over ? money(Math.abs(left)) : money(left);
   const subtitle = unset
     ? "Set an approved budget"
@@ -96,7 +106,12 @@ export default function BoardHero({ budget, askYourAi }: { budget: Budget; askYo
       <div className="board-hero-main">
         <div className="board-hero-copy">
           <p className="board-hero-label">{over && <SignalIcon kind="warning" />}Left to spend</p>
-          <strong className={`board-hero-value money${over ? " is-over" : ""}`} style={fit(value)}>{value}</strong>
+          <div className="board-hero-value-row">
+            <strong className={`board-hero-value money${over ? " is-over" : ""}`} style={fit(showPulse ? heroFitText(value, left, pulse) : value)}>
+              {showPulse ? <AnimatedLeft value={left} /> : value}
+            </strong>
+            {showPulse && <SpendDelta />}
+          </div>
           <p className="board-hero-sub money" style={fit(subtitle)}>{subtitle}</p>
         </div>
         <PaceRing
