@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { round } from "./model.mjs";
+import { spendDeltaLabel } from "./board-hero-feedback.mjs";
 import { quickAddMoney } from "./quick-add-model.mjs";
 
 export type SpendPulse = { delta: number; left: number; token: number } | null;
@@ -45,6 +46,5 @@ export function AnimatedLeft({ value }: { value: number }) {
 export function SpendDelta() {
   const pulse = useSpendPulse();
   if (!pulse || pulse.delta === 0 || pulse.left < 0) return null;
-  const sign = pulse.delta < 0 ? "−" : "+";
-  return <span className="quick-add-delta">{sign}{quickAddMoney(Math.abs(pulse.delta))}</span>;
+  return <span className="quick-add-delta">{spendDeltaLabel(pulse.delta)}</span>;
 }

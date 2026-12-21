@@ -21,10 +21,11 @@
 .board-hero-value-row {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  column-gap: 8px;
+  row-gap: 4px;
   min-width: 0;
   max-width: 100%;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .board-hero-value-row .board-hero-value {
   flex: 0 1 auto;
@@ -74,10 +75,6 @@
 @supports (width: 1cqw) {
   .board-hero-value,
   .board-hero .board-hero-value.money { font-size: min(34px, calc((100cqw - 128px) / (var(--n) * 0.62))); }
-  .board-hero-value-row:has(.quick-add-delta) .board-hero-value,
-  .board-hero .board-hero-value-row:has(.quick-add-delta) .board-hero-value.money {
-    font-size: min(34px, calc((100cqw - 128px - 76px) / (var(--n) * 0.62)));
-  }
   .board-hero-sub { font-size: min(13px, calc((100cqw - 140px) / (var(--n) * 0.58))); }
 }
 .board-hero-ring-wrap {
@@ -292,28 +289,11 @@
   @supports (width: 1cqw) {
     .board-hero-value,
     .board-hero .board-hero-value.money { font-size: min(32px, calc((100cqw - 112px) / (var(--n) * 0.62))); }
-    .board-hero-value-row:has(.quick-add-delta) .board-hero-value,
-    .board-hero .board-hero-value-row:has(.quick-add-delta) .board-hero-value.money {
-      font-size: min(32px, calc((100cqw - 112px - 72px) / (var(--n) * 0.62)));
-    }
     .board-hero-sub { font-size: min(12px, calc((100cqw - 112px) / (var(--n) * 0.58))); }
   }
 }
 @media (max-width: 340px) {
   .board-hero-main { grid-template-columns: minmax(0, 1fr); }
   .board-hero-ring-wrap { justify-self: start; }
-  .board-hero-value-row { gap: 6px; }
-  @supports (width: 1cqw) {
-    .board-hero-value-row:has(.quick-add-delta) .board-hero-value,
-    .board-hero .board-hero-value-row:has(.quick-add-delta) .board-hero-value.money {
-      font-size: min(28px, calc((100cqw - 28px - 68px) / (var(--n) * 0.62)));
-    }
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .board-hero-value-row .quick-add-delta,
-  .board-hero .quick-add-delta {
-    animation: none;
-    transition: none;
-  }
+  .board-hero-value-row { column-gap: 6px; }
 }

@@ -1,20 +1,14 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { localDate, money, round, totals, type Budget } from "./model.mjs";
+import { localDate, money, totals, type Budget } from "./model.mjs";
 import { boardPace } from "./board-pace.mjs";
+import { heroFitText } from "./board-hero-feedback.mjs";
 import { SignalIcon } from "./signal-display";
 import { AnimatedLeft, SpendDelta, useSpendPulse } from "./quick-add-feedback";
-import { quickAddMoney } from "./quick-add-model.mjs";
 import "./board-hero.css";
 
 const fit = (text: string) => ({ "--n": text.length }) as CSSProperties;
-
-function heroFitText(value: string, left: number, pulse: ReturnType<typeof useSpendPulse>) {
-  if (!pulse || pulse.left !== left) return value;
-  const start = quickAddMoney(round(left - pulse.delta));
-  return start.length > value.length ? start : value;
-}
 
 function PaceRing({ spentPct, daysPct, showTick, over, label, center, centerValue, centerUnit }: {
   spentPct: number;
