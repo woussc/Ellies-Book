@@ -20,23 +20,46 @@ const compactId=prefix=>`${prefix}${String(parseInt(crypto.randomUUID().replaceA
 const clone=value=>JSON.parse(JSON.stringify(value));
 const secretKey=key=>/secret|token|api[-_ ]?key|authorization|password/i.test(key);
 const trimmed=value=>typeof value==='string'?value.trim():'';
+const MAX_PERIOD_KEY=128;
+const MONTH_INDEX={january:1,jan:1,february:2,feb:2,march:3,mar:3,april:4,apr:4,may:5,june:6,jun:6,july:7,jul:7,august:8,aug:8,september:9,sep:9,sept:9,october:10,oct:10,november:11,nov:11,december:12,dec:12};
+const capPeriodKey=value=>{
+ const text=trimmed(value);
+ return text.length>MAX_PERIOD_KEY?text.slice(0,MAX_PERIOD_KEY):text;
+};
+const canonicalPeriodLabel=period=>{
+ const raw=capPeriodKey(period);
+ if(!raw)return '';
+ if(/^\d{4}-(0[1-9]|1[0-2])$/.test(raw))return raw;
+ const match=/^([A-Za-z]+)\s+(\d{4})$/.exec(raw);
+ const month=match?MONTH_INDEX[match[1].toLowerCase()]:0;
+ return month?`${match[2]}-${String(month).padStart(2,'0')}`:raw;
+};
+const shellPeriodKey=operation=>budgetPeriodKey({period:operation?.period,startDate:operation?.startDate,endDate:operation?.endDate,created:true});
 export function normalizePeriodKey(periodOrBudget){
  if(periodOrBudget==null)return '';
- if(typeof periodOrBudget==='string'||typeof periodOrBudget==='number')return String(periodOrBudget).trim();
+ if(typeof periodOrBudget==='string'||typeof periodOrBudget==='number')return capPeriodKey(canonicalPeriodLabel(String(periodOrBudget)));
  if(typeof periodOrBudget==='object')return budgetPeriodKey(periodOrBudget);
  return '';
 }
 export function budgetPeriodKey(budget){
  if(budget==null)return '';
  if(typeof budget!=='object')return normalizePeriodKey(budget);
- const period=trimmed(budget.period),startDate=trimmed(budget.startDate),endDate=trimmed(budget.endDate);
+ const period=canonicalPeriodLabel(budget.period),startDate=trimmed(budget.startDate),endDate=trimmed(budget.endDate);
  if(budget.created===false&&!(startDate&&endDate))return '';
- if(period)return period;
- if(startDate&&endDate)return `${startDate}:${endDate}`;
- return startDate||endDate;
+ if(period&&startDate&&endDate)return capPeriodKey(`${period}|${startDate}|${endDate}`);
+ if(period)return capPeriodKey(period);
+ if(startDate&&endDate)return capPeriodKey(`${startDate}:${endDate}`);
+ return capPeriodKey(startDate||endDate);
 }
 const proposalPeriodError=(budget,proposal)=>{
- if(budget?.created===false)return null;
+ if(budget?.created===false){
+  const operations=Array.isArray(proposal?.operations)?proposal.operations:[];
+  const shell=operations.find(operation=>operation?.type==='createProjectShell');
+  if(!shell)return schemaError('operations','An uncreated budget can only accept a project-shell proposal.');
+  const proposalKey=trimmed(proposal?.periodKey),expected=shellPeriodKey(shell);
+  if(proposalKey&&expected&&proposalKey!==expected)return schemaError('periodKey','This proposal belongs to a different budget period and cannot be used here.');
+  return null;
+ }
  const key=budgetPeriodKey(budget);
  if(!key)return null;
  const proposalKey=trimmed(proposal?.periodKey);
@@ -47,10 +70,10 @@ const stampProposalPeriod=(budget,input)=>{
  const shell=budget?.created===false&&Array.isArray(input?.operations)?input.operations.find(operation=>operation?.type==='createProjectShell'):null;
  if(shell&&trimmed(shell.period)){
   const period=trimmed(shell.period);
-  return {periodKey:budgetPeriodKey({period,startDate:shell.startDate,endDate:shell.endDate,created:true}),budgetPeriod:period};
+  return {periodKey:shellPeriodKey(shell),budgetPeriod:period};
  }
  const existing=trimmed(input?.periodKey);
- if(existing)return {periodKey:existing,budgetPeriod:trimmed(input?.budgetPeriod)||trimmed(budget?.period)};
+ if(existing)return {periodKey:capPeriodKey(existing),budgetPeriod:trimmed(input?.budgetPeriod)||trimmed(budget?.period)};
  return {periodKey:budgetPeriodKey(budget),budgetPeriod:trimmed(budget?.period)};
 };
 const operationKeys={

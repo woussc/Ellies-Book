@@ -127,14 +127,19 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const native = nativeSystemAvailable();
+  const periodKey = budgetPeriodKey(budget);
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
     if (configureOnly) return;
-    const refresh = () => setConnectorProposals(loadConnectorProposals(budget));
+    const openBudget = budget;
+    const refresh = () => setConnectorProposals(loadConnectorProposals(openBudget));
+    refresh();
     const interval = window.setInterval(refresh, 1500);
     return () => window.clearInterval(interval);
-  }, [budget, configureOnly]);
+    // The sheet remounts on periodKey. Depend on identity, not every budget edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [budget.id, periodKey, configureOnly]);
   useEffect(() => {
     if (generated) proposalRef.current?.scrollIntoView({ block: "start" });
   }, [generated]);
@@ -175,14 +180,14 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
   }
   function persistProposal(proposal: AgentProposal) {
     try {
-      saveAgentProposal(undefined, budget.id, proposal, budgetPeriodKey(budget));
+      saveAgentProposal(undefined, budget.id, proposal, periodKey);
       setConnectorProposals(loadConnectorProposals(budget));
     } catch { /* Review persistence is helpful but must not block the local apply flow. */ }
   }
   async function openConnectorProposal(id: string) {
     setError(""); setMessage("");
     try {
-      const stored = getAgentProposal(undefined, budget.id, id, budgetPeriodKey(budget));
+      const stored = getAgentProposal(undefined, budget.id, id, periodKey);
       if (!stored) throw new Error("That connector proposal is no longer stored on this device.");
       const validation = validateAgentProposal(budget, stored);
       if (onStage && validation.valid) { await onStage(stored); return; }

@@ -5,3 +5,4 @@ export function listAgentProposals(storage:ProposalStorageLike|undefined,project
 export function getAgentProposal(storage:ProposalStorageLike|undefined,projectId:string,id:string,period?:unknown):AgentProposal|null;
 export function proposalSummary(proposal:AgentProposal):Record<string,unknown>;
 export function saveAgentProposal(storage:ProposalStorageLike|undefined,projectId:string,proposal:AgentProposal,period?:unknown):Record<string,unknown>;
+export function clearAgentProposals(storage:ProposalStorageLike|undefined,projectId:string):void;

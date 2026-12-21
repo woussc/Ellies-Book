@@ -63,7 +63,7 @@ if (token || origin) {
       return;
     }
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
-      projectId: snapshot.id, period: periodId(snapshot), proposals: listAgentProposals(undefined, snapshot.id, budgetPeriodKey(snapshot)),
+      projectId: snapshot.id, period: periodId(snapshot), periodKey: budgetPeriodKey(snapshot), proposals: listAgentProposals(undefined, snapshot.id, budgetPeriodKey(snapshot)),
     }));
   });
   await new Promise((resolve, reject) => {
