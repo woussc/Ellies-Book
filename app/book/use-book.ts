@@ -31,7 +31,7 @@ import {commitReceiptLibrary} from './receipt-transaction.mjs';
 import type {LocalReceipt} from './receipt-files.mjs';
 import { bookStorage, persistDurableBook, startDurableHydration } from './book-persistence.mjs';
 import { applyBookKeys, collectBookKeys, parseJsonBackup } from './book-persistence-model.mjs';
-import { dismissBackupNudge as persistBackupNudgeDismiss, recordBackupNudgeBackup, recordBackupNudgeSave } from './backup-nudge-model.mjs';
+import { dismissBackupNudge as persistBackupNudgeDismiss, recordBackupNudgeBackup, recordBackupNudgeSave, restoreBackupNudgeRaw, snapshotBackupNudgeRaw } from './backup-nudge-model.mjs';
 
 type Snapshot = {
   library: Library;
@@ -59,6 +59,7 @@ const serverSnapshot: Snapshot = {
 let current: Snapshot | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
+let nudgeRestoreUndo: string | null | undefined;
 
 function getSnapshot(): Snapshot {
   if (current) return current;
@@ -269,8 +270,8 @@ async function receiptTransaction(assets: LocalReceipt[], change: (library: Libr
   const next = await commitReceiptLibrary(bookStorage, writeReceipts, assets, library => {assertWritable(); return change(library);},
     async work => await navigator.locks.request('ellies-book:statement-import', work), previous.blocked && restore ? previous.library : undefined);
   current = {...previous, library: next, budget: activeBudget(next) ?? initialProject(), status: 'saved', error: '', blocked: false, recovery: ''};
-  if (restore) noteBookBackup();
-  else noteBookSave();
+  // `restore` only unlocks a write while storage is blocked. It is not a user backup restore.
+  noteBookSave();
   emit();
   return true;
 }
@@ -341,7 +342,14 @@ export function useBook() {
       if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
       return changeLibrary(library, {type: 'update', project: change(budget)});
     }),
-    restoreReceiptBooks: (markdown: string, assets: LocalReceipt[]) => receiptTransaction(assets, library => restoreLibrary(library, markdown), true),
+    restoreReceiptBooks: async (markdown: string, assets: LocalReceipt[]) => {
+      const saved = await receiptTransaction(assets, library => restoreLibrary(library, markdown), true);
+      if (saved) {
+        noteBookBackup();
+        publishNudgeChange();
+      }
+      return saved;
+    },
     saveExpenseEdit: (change: (budget: Budget) => Budget, projectId: string, expectedPeriod: string) => statementTransaction(library => {
       const budget = activeBudget(library);
       if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
@@ -371,6 +379,7 @@ export function useBook() {
     replaceBooksFromJson: (text: string) => {
       const parsed = parseJsonBackup(text);
       const undo = collectBookKeys(bookStorage);
+      nudgeRestoreUndo = snapshotBackupNudgeRaw(bookStorage);
       applyBookKeys(bookStorage, parsed.keys);
       const saved = saveLibrary(parsed.library, getSnapshot().blocked);
       if (saved) {
@@ -390,6 +399,10 @@ export function useBook() {
     },
     undoJsonRestore: (undo: Record<string, string>) => {
       applyBookKeys(bookStorage, undo);
+      if (nudgeRestoreUndo !== undefined) {
+        restoreBackupNudgeRaw(bookStorage, nudgeRestoreUndo);
+        nudgeRestoreUndo = undefined;
+      }
       current = undefined;
       emit();
       void persistDurableBook();

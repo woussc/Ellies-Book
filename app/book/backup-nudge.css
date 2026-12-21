@@ -8,10 +8,10 @@
   max-width: 100%;
   margin: 0 0 16px;
   padding: 16px;
-  background: var(--note, #f0eddc);
-  border: 1px solid var(--border, #d9ded3);
+  background: var(--note);
+  border: 1px solid var(--border);
   border-radius: 16px;
-  color: var(--text, #28352e);
+  color: var(--text);
   box-sizing: border-box;
 }
 .backup-nudge-copy {
@@ -30,7 +30,7 @@
 .folio-board .backup-nudge p,
 .backup-nudge p {
   margin: 0;
-  color: var(--muted, #5d6964);
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -54,28 +54,31 @@
   min-width: 44px;
   padding: 10px 16px;
   border-radius: 12px;
-  font: 650 14px/1.3 Manrope, var(--font, inherit);
+  font-family: Manrope, var(--font, sans-serif);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
   cursor: pointer;
   box-sizing: border-box;
 }
 .folio-board .backup-nudge .backup-nudge-save,
 .backup-nudge-save {
   border: 1px solid transparent;
-  background: var(--primary-action, #f47932);
-  color: var(--primary-action-fg, #2c170d);
+  background: var(--primary-action);
+  color: var(--primary-action-fg);
 }
 .folio-board .backup-nudge .backup-nudge-later,
 .backup-nudge-later {
-  border: 1px solid var(--control-boundary, #7c8877);
-  background: var(--surface, #fffef9);
-  color: var(--text, #28352e);
+  border: 1px solid var(--control-boundary);
+  background: var(--surface);
+  color: var(--text);
 }
 .backup-nudge-save:hover:not(:disabled) {
   filter: brightness(0.97);
 }
 .folio-board .backup-nudge .backup-nudge-later:hover,
 .backup-nudge-later:hover {
-  background: var(--bg, #f6f4ed);
+  background: var(--bg);
 }
 .backup-nudge-save:disabled {
   cursor: not-allowed;
@@ -85,7 +88,7 @@
 .folio-board .backup-nudge .backup-nudge-later:focus-visible,
 .backup-nudge-save:focus-visible,
 .backup-nudge-later:focus-visible {
-  outline: 2px solid var(--focus, #b84509);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 @media (max-width: 420px) {

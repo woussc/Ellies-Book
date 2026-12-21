@@ -4,6 +4,26 @@ export const BACKUP_NUDGE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const BACKUP_NUDGE_MIN_SAVES = 3;
 export const BACKUP_NUDGE_SNOOZE_SAVES = 20;
 
+let sessionDismissed = false;
+const listeners = new Set();
+
+export function subscribeBackupNudge(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function publishBackupNudge() {
+  listeners.forEach((listener) => listener());
+}
+
+export function resetBackupNudgeSession() {
+  sessionDismissed = false;
+}
+
+export function isBackupNudgeSessionDismissed() {
+  return sessionDismissed;
+}
+
 export function emptyBackupNudgeState() {
   return {
     savesSinceBackup: 0,
@@ -64,6 +84,25 @@ export function readBackupNudgeState(storage) {
   }
 }
 
+export function snapshotBackupNudgeRaw(storage) {
+  try {
+    return storage?.getItem?.(BACKUP_NUDGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function restoreBackupNudgeRaw(storage, raw) {
+  try {
+    if (raw == null) storage?.removeItem?.(BACKUP_NUDGE_KEY);
+    else storage?.setItem?.(BACKUP_NUDGE_KEY, String(raw));
+  } catch {
+    /* Undo must not throw if nudge metadata cannot be written. */
+  }
+  publishBackupNudge();
+  return readBackupNudgeState(storage);
+}
+
 export function writeBackupNudgeState(storage, state) {
   const next = {
     savesSinceBackup: asCount(state?.savesSinceBackup),
@@ -77,6 +116,7 @@ export function writeBackupNudgeState(storage, state) {
   } catch {
     /* Nudge metadata must never block a book save or backup. */
   }
+  publishBackupNudge();
   return next;
 }
 
@@ -90,6 +130,7 @@ export function recordBackupNudgeSave(storage, now) {
 }
 
 export function recordBackupNudgeBackup(storage, now) {
+  sessionDismissed = false;
   return writeBackupNudgeState(storage, {
     savesSinceBackup: 0,
     lastBackupAt: nudgeInstant(now).toISOString(),
@@ -99,12 +140,15 @@ export function recordBackupNudgeBackup(storage, now) {
 }
 
 export function dismissBackupNudge(storage, now) {
+  sessionDismissed = true;
   const state = readBackupNudgeState(storage);
-  return writeBackupNudgeState(storage, {
+  const next = writeBackupNudgeState(storage, {
     ...state,
     dismissedAt: nudgeInstant(now).toISOString(),
     dismissedAtSaveCount: state.savesSinceBackup,
   });
+  publishBackupNudge();
+  return next;
 }
 
 function ageMs(iso, now) {
@@ -139,6 +183,8 @@ export function backupNudgeReason(state, now) {
 
 export function shouldShowBackupNudge(state, now, book = {}) {
   if (book.sample || book.created === false) return false;
+  // Session fallback covers Later when storage cannot persist dismissedAt.
+  if (sessionDismissed && !state?.dismissedAt) return false;
   if (isBackupNudgeSnoozed(state, now)) return false;
   return backupNudgeReason(state, now) != null;
 }

@@ -892,7 +892,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       );
     }
   }
-  const markdownBackupAll = () => download(serializeLibrary(library), 'fenu-library.md');
+  const markdownBackupAll = async () => {
+    if (await download(serializeLibrary(library), 'fenu-library.md')) noteJsonBackup();
+  };
   async function fullBackup(all = false, project = budget, scope?: LocalBook) {
     if (backupBusy) return;
     setBackupBusy(true);setBackupError('');
@@ -904,7 +906,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           projects: [{ ...project, sample: false, ...(project.sample ? { id: "example-backup" } : {}) }] }],
       };
       const content = await createReceiptBackup(selected, readReceipt);
-      await download(content, all ? 'fenu-all-books.fenu' : 'fenu-project.fenu', 'application/json');
+      if (await download(content, all ? 'fenu-all-books.fenu' : 'fenu-project.fenu', 'application/json'))
+        noteJsonBackup();
     } catch (error) {setBackupError(error instanceof Error ? error.message : 'Could not prepare this backup. Try again.');}
     finally {setBackupBusy(false);}
   }
@@ -1867,7 +1870,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     onEditingLayout={setEditingLayout}
                     checkIns={<CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
                     askYourAi={<AskYourAi compact budget={budget} onNotify={notify}/>}
-                    backupNudge={<BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} revision={`${status}:${budget.id}:${library.books.length}`} onSave={() => void jsonBackup()} onLater={dismissBackupNudge}/>}
+                    backupNudge={<BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge}/>}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
                     onEntries={()=>{setEntriesSegment("All");go("spend");}}

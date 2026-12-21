@@ -23,6 +23,15 @@ export type BackupNudgeBook = {
 
 export type BackupNudgeReason = "saves" | "week" | "unsaved";
 
+export function subscribeBackupNudge(listener: () => void): () => void;
+export function publishBackupNudge(): void;
+export function resetBackupNudgeSession(): void;
+export function isBackupNudgeSessionDismissed(): boolean;
+export function snapshotBackupNudgeRaw(storage?: BackupNudgeStorage | null): string | null;
+export function restoreBackupNudgeRaw(
+  storage: (BackupNudgeStorage & { removeItem?(key: string): void }) | null | undefined,
+  raw: string | null,
+): BackupNudgeState;
 export function emptyBackupNudgeState(): BackupNudgeState;
 export function nudgeInstant(now?: Date | string | number | null): Date;
 export function parseBackupNudgeState(raw: string | null | undefined): BackupNudgeState;

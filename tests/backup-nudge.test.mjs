@@ -11,7 +11,10 @@ import {
   readBackupNudgeState,
   recordBackupNudgeBackup,
   recordBackupNudgeSave,
+  resetBackupNudgeSession,
+  restoreBackupNudgeRaw,
   shouldShowBackupNudge,
+  snapshotBackupNudgeRaw,
 } from "../app/book/backup-nudge-model.mjs";
 import {
   collectBookKeys,
@@ -42,6 +45,10 @@ function saves(store, count, now = NOW) {
   for (let i = 0; i < count; i++) recordBackupNudgeSave(store, now);
   return readBackupNudgeState(store);
 }
+
+test.beforeEach(() => {
+  resetBackupNudgeSession();
+});
 
 test("nudge metadata uses a non-secret ellies-book key that backups skip", () => {
   assert.equal(BACKUP_NUDGE_KEY, "ellies-book:backup-nudge:v1");
@@ -149,6 +156,34 @@ test("sample and uncreated books never show the nudge", () => {
   assert.equal(shouldShowBackupNudge(state, NOW, { sample: false, created: false }), false);
   assert.equal(evaluateBackupNudge({ storage: store, now: NOW, sample: true, created: true }).visible, false);
   assert.equal(evaluateBackupNudge({ storage: store, now: NOW, sample: false, created: false }).visible, false);
+});
+
+test("undoing a JSON restore puts the prior nudge snapshot back", () => {
+  const store = storage();
+  saves(store, 20);
+  const before = snapshotBackupNudgeRaw(store);
+  recordBackupNudgeBackup(store, NOW);
+  assert.equal(shouldShowBackupNudge(readBackupNudgeState(store), NOW, createdBook), false);
+  restoreBackupNudgeRaw(store, before);
+  const restored = readBackupNudgeState(store);
+  assert.equal(restored.savesSinceBackup, 20);
+  assert.equal(restored.lastBackupAt, null);
+  assert.equal(shouldShowBackupNudge(restored, NOW, createdBook), true);
+});
+
+test("Later hides the nudge for the session even when storage writes fail", () => {
+  const data = new Map([[BACKUP_NUDGE_KEY, JSON.stringify({ savesSinceBackup: 20 })]]);
+  const store = {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: () => {
+      throw new Error("quota");
+    },
+    removeItem: (key) => data.delete(key),
+  };
+  assert.equal(evaluateBackupNudge({ storage: store, now: NOW, ...createdBook }).visible, true);
+  dismissBackupNudge(store, NOW);
+  assert.equal(evaluateBackupNudge({ storage: store, now: NOW, ...createdBook }).visible, false);
+  assert.equal(JSON.parse(store.getItem(BACKUP_NUDGE_KEY)).dismissedAt, undefined);
 });
 
 test("missing or corrupt storage stays quiet and never throws", () => {
