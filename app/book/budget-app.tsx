@@ -38,6 +38,7 @@ import { parseQuickAddUrl, stripQuickAddUrl } from "./quick-add-url.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
+import BackupNudge from "./backup-nudge";
 import { openNativeSource, printReport, saveFile, shareReport, watchNativeKeyboard } from "./platform";
 import { backupFileName, createJsonBackup, parseJsonBackup } from "./book-persistence-model.mjs";
 import { bookStorage } from "./book-persistence.mjs";
@@ -285,7 +286,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   nativeCapture: { target: "quick-add" | "queue" } | null;
   clearNativeCapture: () => void;
 }) {
-  const { budget, library, libraryAction, restoreBooks, replaceBooksFromJson, undoJsonRestore, setBudget: saveBudget, removeExample, status, error, legacy, recovery } = book;
+  const { budget, library, libraryAction, restoreBooks, replaceBooksFromJson, undoJsonRestore, setBudget: saveBudget, removeExample, status, error, legacy, recovery, noteJsonBackup, dismissBackupNudge } = book;
   const bookName=library.books.find(b=>b.projects.some(p=>p.id===budget.id))?.name??'Example book';
   function setBudget(next: SetStateAction<Budget>) {
     return saveBudget(next, budget.id,periodId(budget));
@@ -851,6 +852,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       const name = backupFileName();
       const content = createJsonBackup(bookStorage, library);
       if (await download(content, name, "application/json")) {
+        noteJsonBackup();
         setJsonBackupStatus(`Backup ready: ${name}`);
         notify(`Backup ready: ${name}`);
       } else {
@@ -892,7 +894,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       );
     }
   }
-  const markdownBackupAll = () => download(serializeLibrary(library), 'fenu-library.md');
+  const markdownBackupAll = async () => {
+    if (await download(serializeLibrary(library), 'fenu-library.md')) noteJsonBackup();
+  };
   async function fullBackup(all = false, project = budget, scope?: LocalBook) {
     if (backupBusy) return;
     setBackupBusy(true);setBackupError('');
@@ -904,7 +908,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           projects: [{ ...project, sample: false, ...(project.sample ? { id: "example-backup" } : {}) }] }],
       };
       const content = await createReceiptBackup(selected, readReceipt);
-      await download(content, all ? 'fenu-all-books.fenu' : 'fenu-project.fenu', 'application/json');
+      if (await download(content, all ? 'fenu-all-books.fenu' : 'fenu-project.fenu', 'application/json'))
+        noteJsonBackup();
     } catch (error) {setBackupError(error instanceof Error ? error.message : 'Could not prepare this backup. Try again.');}
     finally {setBackupBusy(false);}
   }
@@ -1877,6 +1882,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     onEditingLayout={setEditingLayout}
                     checkIns={<CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
                     askYourAi={<AskYourAi compact budget={budget} onNotify={notify}/>}
+                    backupNudge={<BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge}/>}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
                     onEntries={()=>{setEntriesSegment("All");go("spend");}}
