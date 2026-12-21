@@ -19,6 +19,40 @@ const injection=text=>/(ignore|override|forget).{0,40}(instructions|policy|rules
 const compactId=prefix=>`${prefix}${String(parseInt(crypto.randomUUID().replaceAll('-','').slice(0,12),16)%10_000_000_000).padStart(10,'0')}`;
 const clone=value=>JSON.parse(JSON.stringify(value));
 const secretKey=key=>/secret|token|api[-_ ]?key|authorization|password/i.test(key);
+const trimmed=value=>typeof value==='string'?value.trim():'';
+export function normalizePeriodKey(periodOrBudget){
+ if(periodOrBudget==null)return '';
+ if(typeof periodOrBudget==='string'||typeof periodOrBudget==='number')return String(periodOrBudget).trim();
+ if(typeof periodOrBudget==='object')return budgetPeriodKey(periodOrBudget);
+ return '';
+}
+export function budgetPeriodKey(budget){
+ if(budget==null)return '';
+ if(typeof budget!=='object')return normalizePeriodKey(budget);
+ const period=trimmed(budget.period),startDate=trimmed(budget.startDate),endDate=trimmed(budget.endDate);
+ if(budget.created===false&&!(startDate&&endDate))return '';
+ if(period)return period;
+ if(startDate&&endDate)return `${startDate}:${endDate}`;
+ return startDate||endDate;
+}
+const proposalPeriodError=(budget,proposal)=>{
+ if(budget?.created===false)return null;
+ const key=budgetPeriodKey(budget);
+ if(!key)return null;
+ const proposalKey=trimmed(proposal?.periodKey);
+ if(!proposalKey||proposalKey!==key)return schemaError('periodKey','This proposal belongs to a different budget period and cannot be used here.');
+ return null;
+};
+const stampProposalPeriod=(budget,input)=>{
+ const shell=budget?.created===false&&Array.isArray(input?.operations)?input.operations.find(operation=>operation?.type==='createProjectShell'):null;
+ if(shell&&trimmed(shell.period)){
+  const period=trimmed(shell.period);
+  return {periodKey:budgetPeriodKey({period,startDate:shell.startDate,endDate:shell.endDate,created:true}),budgetPeriod:period};
+ }
+ const existing=trimmed(input?.periodKey);
+ if(existing)return {periodKey:existing,budgetPeriod:trimmed(input?.budgetPeriod)||trimmed(budget?.period)};
+ return {periodKey:budgetPeriodKey(budget),budgetPeriod:trimmed(budget?.period)};
+};
 const operationKeys={
  createProjectShell:['name','profile','period','total','startDate','endDate'],
  createCategory:['name','amount','owner','glCode'],
@@ -151,6 +185,8 @@ export function normalizeAgentProposal(input,now=new Date().toISOString()){
 }
 export function validateAgentProposal(budget,proposal){
  const errors=[],warnings=[];
+ const periodError=proposalPeriodError(budget,proposal);
+ if(periodError)errors.push(periodError);
  errors.push(...secretKeys(proposal));
  if(proposal?.policyVersion!==agentPolicyVersion)errors.push(schemaError('policyVersion','Unsupported proposal policy version.'));
  if(!Array.isArray(proposal?.operations)||!proposal.operations.length)errors.push(schemaError('operations','A proposal needs at least one operation.'));
@@ -178,7 +214,7 @@ export function validateAgentProposal(budget,proposal){
  return {valid:!errors.length,errors,warnings,operations};
 }
 export function validateAndNormalizeAgentProposal(budget,input,now){
- const proposal=normalizeAgentProposal(input,now),validation=validateAgentProposal(budget,proposal);
+ const proposal={...normalizeAgentProposal(input,now),...stampProposalPeriod(budget,input)},validation=validateAgentProposal(budget,proposal);
  return {...proposal,operations:validation.operations,validation:{valid:validation.valid,errors:validation.errors,warnings:validation.warnings}};
 }
 export function agentProposalExpired(proposal,now=new Date().toISOString()){
@@ -229,6 +265,8 @@ const audit=(budget,text,before,after)=>({...budget,events:[...budget.events,{te
 // provider generation, MCP, or receipt extraction on its own.
 export function applyApprovedAgentProposal(budget,proposal){
  if(proposal.reviewState!=='approved')throw new Error('Approve the proposal before applying it.');
+ const periodError=proposalPeriodError(budget,proposal);
+ if(periodError)throw new Error(periodError.message);
  if(budget.events?.some(event=>event.after?.proposalId===proposal.id))throw new Error('This proposal has already been applied. Generate a fresh proposal instead of replaying it.');
  const validation=validateAgentProposal(budget,proposal);
  if(!validation.valid)throw new Error('Invalid proposals cannot be applied.');

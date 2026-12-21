@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
+import { budgetPeriodKey } from "../app/book/agent-proposal-model.mjs";
 import { listAgentProposals } from "../app/book/agent-proposal-store.mjs";
 import { desktopMcpHost, desktopMcpPort, desktopMcpPath } from "../app/book/desktop-mcp-bridge.mjs";
 import { activeBudget, parseLibrary } from "../app/book/library-model.mjs";
@@ -62,7 +63,7 @@ if (token || origin) {
       return;
     }
     response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
-      projectId: snapshot.id, period: periodId(snapshot), proposals: listAgentProposals(undefined, snapshot.id),
+      projectId: snapshot.id, period: periodId(snapshot), proposals: listAgentProposals(undefined, snapshot.id, budgetPeriodKey(snapshot)),
     }));
   });
   await new Promise((resolve, reject) => {

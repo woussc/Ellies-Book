@@ -1,6 +1,6 @@
 import { money, reportText, round, totals, validateBudget, incomeTotals, balanceProfile } from "./model.mjs";
 import { compactAgentContext, agentContextScopes } from "./agent-input-model.mjs";
-import { validateAndNormalizeAgentProposal, agentPolicyVersion } from "./agent-proposal-model.mjs";
+import { validateAndNormalizeAgentProposal, agentPolicyVersion, budgetPeriodKey } from "./agent-proposal-model.mjs";
 import { sha256Hex } from "./folio-export.mjs";
 import { getAgentProposal, listAgentProposals, proposalSummary, saveAgentProposal } from "./agent-proposal-store.mjs";
 
@@ -231,7 +231,7 @@ function proposalTools(book, storage, notesAccess = true) {
         text: `Proposal ${proposal.id} rejected by policy with ${proposal.validation.errors.length} errors. It was not stored or applied.`,
       };
     }
-    const summary = saveAgentProposal(storage, budget.id, proposal);
+    const summary = saveAgentProposal(storage, budget.id, proposal, budgetPeriodKey(budget));
     return {
       json: { proposal: summary, validation: proposal.validation, stored: true, applied: false, writeToolsExposed: false },
       text: `Proposal ${proposal.id} stored for user review. ${proposal.operations.length} operations; policy valid. Nothing was applied.`,
@@ -265,7 +265,7 @@ function proposalTools(book, storage, notesAccess = true) {
       additionalProperties: false,
     }, (args) => {
       checkProposalArgs(args, ["includeExpired"]);
-      const proposals = listAgentProposals(storage, budget.id).map(proposalSummary).filter(proposal => args.includeExpired || !proposal.expired);
+      const proposals = listAgentProposals(storage, budget.id, budgetPeriodKey(budget)).map(proposalSummary).filter(proposal => args.includeExpired || !proposal.expired);
       return { json: { proposals }, text: proposals.map(proposal => `${proposal.id}: ${proposal.operationCount} operations · ${proposal.reviewState} · ${proposal.valid ? "policy valid" : `${proposal.errorCount} errors`}`).join("\n") || "No stored proposals." };
     }),
     tool("get_proposal", "Read one AI proposal", "Read one stored proposal for inspection. This does not approve or apply it.", {
@@ -275,7 +275,7 @@ function proposalTools(book, storage, notesAccess = true) {
       additionalProperties: false,
     }, (args) => {
       checkProposalArgs(args, ["id"], ["id"]);
-      const stored = getAgentProposal(storage, budget.id, args.id);
+      const stored = getAgentProposal(storage, budget.id, args.id, budgetPeriodKey(budget));
       if (!stored) throw new RangeError("No stored proposal has that ID.");
       const proposal = notesAccess ? stored : omitProposalNotes(stored);
       return { json: { proposal }, text: JSON.stringify(proposal, null, 2) };

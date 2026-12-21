@@ -41,6 +41,8 @@ test('valid agent proposals normalize into reviewable structured operations with
  const before=structuredClone(budget),proposal=validateAndNormalizeAgentProposal(budget,validInput(),'2026-11-20T12:00:00.000Z');
  assert.equal(proposal.policyVersion,agentPolicyVersion);
  assert.equal(proposal.validation.valid,true,JSON.stringify(proposal.validation.errors));
+ assert.equal(proposal.periodKey,'2026-11');
+ assert.equal(proposal.budgetPeriod,'2026-11');
  assert.equal(proposal.operations[0].id,'OP0001');
  assert.equal(proposal.reviewState,'proposed');
  assert.deepEqual(budget,before);
@@ -158,6 +160,8 @@ test('project shells apply only to an uncreated draft project',()=>{
  ];
  const proposal=validateAndNormalizeAgentProposal(shellBudget,input,'2026-11-20T12:00:00.000Z');
  assert.equal(proposal.validation.valid,true,JSON.stringify(proposal.validation.errors));
+ assert.equal(proposal.periodKey,'2027-01');
+ assert.equal(proposal.budgetPeriod,'2027-01');
  const result=applyApprovedAgentProposal(shellBudget,reviewAgentProposal(proposal,'approved','Shuai','2026-11-20T12:05:00.000Z'));
  assert.equal(result.budget.created,true);
  assert.equal(result.budget.name,'Studio January');
