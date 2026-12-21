@@ -24,6 +24,8 @@ test("active current month counts today in days left, including the last day", (
   assert.equal(mid.daysLeft, 11);
   assert.equal(mid.daysGone, 20);
   assert.equal(mid.ringCenter, "11 days left");
+  assert.equal(mid.ringCenterValue, "11");
+  assert.equal(mid.ringCenterUnit, "days left");
   assert.equal(mid.showTodayTick, true);
   assert.equal(mid.showPacePill, true);
   assert.match(mid.pacePill, /\/day pace$/);
@@ -33,6 +35,8 @@ test("active current month counts today in days left, including the last day", (
   const last = pace({ today: "2026-12-31", spent: 100, left: 2900 });
   assert.equal(last.daysLeft, 1);
   assert.equal(last.ringCenter, "1 day left");
+  assert.equal(last.ringCenterValue, "1");
+  assert.equal(last.ringCenterUnit, "day left");
   assert.notEqual(last.daysLeft, 0);
 });
 
@@ -52,6 +56,8 @@ test("day 1 starts with zero days gone and skips faster/slower unless something 
 test("past, future, custom, and unparseable periods use the locked ring labels", () => {
   assert.equal(pace({ today: "2027-01-01" }).state, "closed");
   assert.equal(pace({ today: "2027-01-01" }).ringCenter, "Month closed");
+  assert.equal(pace({ today: "2027-01-01" }).ringCenterValue, "");
+  assert.equal(pace({ today: "2027-01-01" }).ringCenterUnit, "");
   assert.equal(pace({ today: "2027-01-01" }).showPacePill, false);
   assert.equal(pace({ today: "2027-01-01" }).showTodayTick, false);
 

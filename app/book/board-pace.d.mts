@@ -36,6 +36,8 @@ export type BoardPace = {
   showOverPill: boolean;
   showTodayTick: boolean;
   ringCenter: string;
+  ringCenterValue: string;
+  ringCenterUnit: string;
   pacePill: string;
   overPill: string;
   verdict: string;

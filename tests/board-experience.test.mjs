@@ -20,7 +20,10 @@ test("Board hero keeps Left to spend glanceable without becoming a Board card", 
   assert.match(board, /Categories/);
   assert.match(board, /aria-label="Project budget and category map"|check-in-canvas/);
   assert.match(heading, /board-heading-compact/);
+  assert.match(heading, /distinctBoardProject/);
   assert.doesNotMatch(heading, /board-capture-actions/);
+  assert.match(hero, /board-hero-ring-value/);
+  assert.match(hero, /days left|centerUnit/);
 });
 
 test("Board and Quick Add snackbar show the Left to spend label", () => {

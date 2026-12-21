@@ -70,6 +70,18 @@ function ringCenter({ state, daysLeft, budgetReady }) {
   return daysLeftLabel(daysLeft);
 }
 
+function ringCenterParts({ state, daysLeft, budgetReady }) {
+  const label = ringCenter({ state, daysLeft, budgetReady });
+  if (state === "active" && budgetReady && daysLeft > 0) {
+    return {
+      ringCenter: label,
+      ringCenterValue: String(daysLeft),
+      ringCenterUnit: daysLeft === 1 ? "day left" : "days left",
+    };
+  }
+  return { ringCenter: label, ringCenterValue: "", ringCenterUnit: "" };
+}
+
 function ariaLabel({ state, budgetReady, left, approved, daysLeft }) {
   if (!budgetReady) {
     if (state === "upcoming") return "No budget, upcoming period";
@@ -162,7 +174,7 @@ export function boardPace({ today, period, approved, spent, left, budgetSet }) {
     showPacePill,
     showOverPill,
     showTodayTick,
-    ringCenter: ringCenter({ state, daysLeft, budgetReady }),
+    ...ringCenterParts({ state, daysLeft, budgetReady }),
     pacePill: showPacePill ? `${money(pacePerDay ?? 0)}/day pace` : "",
     overPill: showOverPill ? `Over by ${money(Math.abs(leftAmount))}` : "",
     verdict: verdict({ state, budgetReady, left: leftAmount, spent: spentAmount, spentPct, daysPct, daysGone, monthly }),

@@ -81,9 +81,14 @@
 .connect-page > .ask-your-ai { margin: 0 0 16px; }
 .board-hero-ask,
 .board-hero-preview {
-  min-height: 44px;
+  min-height: 38px;
   min-width: 44px;
   max-width: 100%;
+}
+.board-hero-ask {
+  height: 38px;
+  border-radius: 999px;
+  padding: 0 12px;
 }
 .board-hero-preview {
   padding: 0 10px;

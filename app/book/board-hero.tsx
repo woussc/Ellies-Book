@@ -8,13 +8,15 @@ import "./board-hero.css";
 
 const fit = (text: string) => ({ "--n": text.length }) as CSSProperties;
 
-function PaceRing({ spentPct, daysPct, showTick, over, label, center }: {
+function PaceRing({ spentPct, daysPct, showTick, over, label, center, centerValue, centerUnit }: {
   spentPct: number;
   daysPct: number;
   showTick: boolean;
   over: boolean;
   label: string;
   center: string;
+  centerValue: string;
+  centerUnit: string;
 }) {
   const size = 112;
   const stroke = 8;
@@ -28,32 +30,44 @@ function PaceRing({ spentPct, daysPct, showTick, over, label, center }: {
   const outer = radius + 7;
   const cx = size / 2;
   const cy = size / 2;
+  const stacked = Boolean(centerValue && centerUnit);
   return (
-    <svg className={`board-hero-ring${over ? " is-over" : ""}`} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
-      <circle className="board-hero-ring-track" cx={cx} cy={cy} r={radius} fill="none" strokeWidth={stroke} />
-      <circle
-        className="board-hero-ring-spent"
-        cx={cx}
-        cy={cy}
-        r={radius}
-        fill="none"
-        strokeWidth={stroke}
-        strokeDasharray={`${dash} ${circumference}`}
-        strokeLinecap={clamped > 0 ? "round" : "butt"}
-        transform={`rotate(-90 ${cx} ${cy})`}
-      />
-      {showTick && (
-        <line
-          className="board-hero-ring-tick"
-          aria-hidden="true"
-          x1={cx + inner * Math.cos(tickRad)}
-          y1={cy + inner * Math.sin(tickRad)}
-          x2={cx + outer * Math.cos(tickRad)}
-          y2={cy + outer * Math.sin(tickRad)}
+    <div className={`board-hero-ring-wrap${over ? " is-over" : ""}`}>
+      <svg className={`board-hero-ring${over ? " is-over" : ""}`} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
+        <circle className="board-hero-ring-track" cx={cx} cy={cy} r={radius} fill="none" strokeWidth={stroke} />
+        <circle
+          className="board-hero-ring-spent"
+          cx={cx}
+          cy={cy}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          strokeDasharray={`${dash} ${circumference}`}
+          strokeLinecap={clamped > 0 ? "round" : "butt"}
+          transform={`rotate(-90 ${cx} ${cy})`}
         />
-      )}
-      <text className="board-hero-ring-center" x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">{center}</text>
-    </svg>
+        {showTick && (
+          <line
+            className="board-hero-ring-tick"
+            aria-hidden="true"
+            x1={cx + inner * Math.cos(tickRad)}
+            y1={cy + inner * Math.sin(tickRad)}
+            x2={cx + outer * Math.cos(tickRad)}
+            y2={cy + outer * Math.sin(tickRad)}
+          />
+        )}
+      </svg>
+      <div className="board-hero-ring-label" aria-hidden="true">
+        {stacked ? (
+          <>
+            <strong className="board-hero-ring-value">{centerValue}</strong>
+            <span className="board-hero-ring-unit">{centerUnit}</span>
+          </>
+        ) : (
+          <span className="board-hero-ring-status">{center}</span>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -92,6 +106,8 @@ export default function BoardHero({ budget, askYourAi }: { budget: Budget; askYo
           over={over}
           label={pace.ariaLabel}
           center={pace.ringCenter}
+          centerValue={pace.ringCenterValue}
+          centerUnit={pace.ringCenterUnit}
         />
       </div>
       <div className="board-hero-actions">
