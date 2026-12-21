@@ -3,7 +3,9 @@
 import type { CSSProperties, ReactNode } from "react";
 import { localDate, money, totals, type Budget } from "./model.mjs";
 import { boardPace } from "./board-pace.mjs";
+import { heroFitText } from "./board-hero-feedback.mjs";
 import { SignalIcon } from "./signal-display";
+import { AnimatedLeft, SpendDelta, useSpendPulse } from "./quick-add-feedback";
 import "./board-hero.css";
 
 const fit = (text: string) => ({ "--n": text.length }) as CSSProperties;
@@ -86,6 +88,8 @@ export default function BoardHero({ budget, askYourAi }: { budget: Budget; askYo
   });
   const unset = !pace.budgetReady;
   const over = pace.over;
+  const pulse = useSpendPulse();
+  const showPulse = !unset && !over;
   const value = unset ? "Not set" : over ? money(Math.abs(left)) : money(left);
   const subtitle = unset
     ? "Set an approved budget"
@@ -96,7 +100,12 @@ export default function BoardHero({ budget, askYourAi }: { budget: Budget; askYo
       <div className="board-hero-main">
         <div className="board-hero-copy">
           <p className="board-hero-label">{over && <SignalIcon kind="warning" />}Left to spend</p>
-          <strong className={`board-hero-value money${over ? " is-over" : ""}`} style={fit(value)}>{value}</strong>
+          <div className="board-hero-value-row">
+            <strong className={`board-hero-value money${over ? " is-over" : ""}`} style={fit(showPulse ? heroFitText(value, left, pulse) : value)}>
+              {showPulse ? <AnimatedLeft value={left} /> : value}
+            </strong>
+            {showPulse && <SpendDelta />}
+          </div>
           <p className="board-hero-sub money" style={fit(subtitle)}>{subtitle}</p>
         </div>
         <PaceRing

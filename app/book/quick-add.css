@@ -140,6 +140,12 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+@media (prefers-reduced-motion: reduce) {
+  .quick-add-delta {
+    animation: none;
+    transition: none;
+  }
+}
 
 .quick-add-dialog {
   width: min(440px, calc(100vw - 32px));
