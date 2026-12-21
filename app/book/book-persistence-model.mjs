@@ -1,5 +1,6 @@
 import { LIBRARY_KEY, parseLibrary, serializeLibrary } from "./library-model.mjs";
 import { SAMPLE_STORAGE_KEY, STORAGE_KEY } from "./model.mjs";
+import { BACKUP_NUDGE_KEY } from "./backup-nudge-model.mjs";
 
 export const JSON_BACKUP_SCHEMA = "fenu/json-backup-v1";
 export const DEVICE_STORE_SCHEMA = "fenu/device-store-v1";
@@ -17,7 +18,8 @@ export function isDurableBookKey(key) {
   return typeof key === "string"
     && key.startsWith("ellies-book:")
     && !key.startsWith(SECRET_KEY_PREFIX)
-    && !key.includes(":recovery:");
+    && !key.includes(":recovery:")
+    && key !== BACKUP_NUDGE_KEY;
 }
 
 export function backupFileName(date = new Date()) {

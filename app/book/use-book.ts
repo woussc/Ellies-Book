@@ -31,6 +31,7 @@ import {commitReceiptLibrary} from './receipt-transaction.mjs';
 import type {LocalReceipt} from './receipt-files.mjs';
 import { bookStorage, persistDurableBook, startDurableHydration } from './book-persistence.mjs';
 import { applyBookKeys, collectBookKeys, parseJsonBackup } from './book-persistence-model.mjs';
+import { dismissBackupNudge as persistBackupNudgeDismiss, recordBackupNudgeBackup, recordBackupNudgeSave, restoreBackupNudgeRaw, snapshotBackupNudgeRaw } from './backup-nudge-model.mjs';
 
 type Snapshot = {
   library: Library;
@@ -58,6 +59,7 @@ const serverSnapshot: Snapshot = {
 let current: Snapshot | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
+let nudgeRestoreUndo: string | null | undefined;
 
 function getSnapshot(): Snapshot {
   if (current) return current;
@@ -165,8 +167,32 @@ function saveLibrary(library: Library, recover = false) {
           : "Changes are on this page only. Device storage is full or unavailable. Download all books before leaving.",
     };
   }
+  if (current.status === "saved") noteBookSave();
   emit();
   return current.status === "saved";
+}
+
+function noteBookSave() {
+  try {
+    const budget = current?.budget;
+    if (!budget || budget.sample || !budget.created) return;
+    recordBackupNudgeSave(bookStorage, new Date().toISOString());
+  } catch {
+    /* Nudge metadata must never block a book save. */
+  }
+}
+
+function noteBookBackup() {
+  try {
+    recordBackupNudgeBackup(bookStorage, new Date().toISOString());
+  } catch {
+    /* Nudge metadata must never block a backup or restore. */
+  }
+}
+
+function publishNudgeChange() {
+  if (current) current = { ...current };
+  emit();
 }
 
 function libraryAction(action: LibraryAction) {
@@ -215,6 +241,7 @@ async function saveAutoSort(change: (budget: Budget) => Budget) {
     if(previous.blocked||previous.status==='error')throw new Error('Save or download your book before changing rules. Your entry is still here.');
     const next=saveAutoSortRules(bookStorage,projectId,change);
     current={...previous,library:next,budget:activeBudget(next)!,status:'saved',error:''};
+    noteBookSave();
     emit();
   });
 }
@@ -227,7 +254,7 @@ async function statementTransaction(change:(library:Library)=>Library) {
     const previous=getSnapshot();
     if(previous.blocked||previous.status==='error')throw new Error('Save or download your book before importing. Nothing changed.');
     const next=saveStatement(bookStorage,change);
-    current={...previous,library:next,budget:activeBudget(next)??initialProject(),status:'saved',error:''};emit();return next;
+    current={...previous,library:next,budget:activeBudget(next)??initialProject(),status:'saved',error:''};noteBookSave();emit();return next;
   });
 }
 
@@ -243,6 +270,8 @@ async function receiptTransaction(assets: LocalReceipt[], change: (library: Libr
   const next = await commitReceiptLibrary(bookStorage, writeReceipts, assets, library => {assertWritable(); return change(library);},
     async work => await navigator.locks.request('ellies-book:statement-import', work), previous.blocked && restore ? previous.library : undefined);
   current = {...previous, library: next, budget: activeBudget(next) ?? initialProject(), status: 'saved', error: '', blocked: false, recovery: ''};
+  // `restore` only unlocks a write while storage is blocked. It is not a user backup restore.
+  noteBookSave();
   emit();
   return true;
 }
@@ -313,7 +342,14 @@ export function useBook() {
       if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
       return changeLibrary(library, {type: 'update', project: change(budget)});
     }),
-    restoreReceiptBooks: (markdown: string, assets: LocalReceipt[]) => receiptTransaction(assets, library => restoreLibrary(library, markdown), true),
+    restoreReceiptBooks: async (markdown: string, assets: LocalReceipt[]) => {
+      const saved = await receiptTransaction(assets, library => restoreLibrary(library, markdown), true);
+      if (saved) {
+        noteBookBackup();
+        publishNudgeChange();
+      }
+      return saved;
+    },
     saveExpenseEdit: (change: (budget: Budget) => Budget, projectId: string, expectedPeriod: string) => statementTransaction(library => {
       const budget = activeBudget(library);
       if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
@@ -333,18 +369,40 @@ export function useBook() {
     undoStatement:(projectId:string,batchId:string)=>statementTransaction(library=>undoStatement(library,projectId,batchId)),
     restoreBooks: (markdown: string) => {
       const prev = getSnapshot();
-      return saveLibrary(restoreLibrary(prev.library, markdown), prev.blocked);
+      const saved = saveLibrary(restoreLibrary(prev.library, markdown), prev.blocked);
+      if (saved) {
+        noteBookBackup();
+        publishNudgeChange();
+      }
+      return saved;
     },
     replaceBooksFromJson: (text: string) => {
       const parsed = parseJsonBackup(text);
       const undo = collectBookKeys(bookStorage);
+      nudgeRestoreUndo = snapshotBackupNudgeRaw(bookStorage);
       applyBookKeys(bookStorage, parsed.keys);
       const saved = saveLibrary(parsed.library, getSnapshot().blocked);
-      if (saved) void persistDurableBook();
+      if (saved) {
+        noteBookBackup();
+        publishNudgeChange();
+        void persistDurableBook();
+      }
       return { saved, undo, savedAt: parsed.savedAt };
+    },
+    noteJsonBackup: () => {
+      noteBookBackup();
+      publishNudgeChange();
+    },
+    dismissBackupNudge: () => {
+      try { persistBackupNudgeDismiss(bookStorage, new Date().toISOString()); } catch { /* keep the board usable */ }
+      publishNudgeChange();
     },
     undoJsonRestore: (undo: Record<string, string>) => {
       applyBookKeys(bookStorage, undo);
+      if (nudgeRestoreUndo !== undefined) {
+        restoreBackupNudgeRaw(bookStorage, nudgeRestoreUndo);
+        nudgeRestoreUndo = undefined;
+      }
       current = undefined;
       emit();
       void persistDurableBook();
