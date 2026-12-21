@@ -94,6 +94,15 @@ async function checkSkipLink(page) {
   const before = await layout();
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).position), "fixed");
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).clipPath), "inset(50%)");
+  // First-run focuses the monthly amount after load. Chromium keeps that field
+  // as the sequential Tab start even after blur, so return focus to the
+  // document before proving Skip to content is the first keyboard stop.
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body) active.blur();
+    document.body.tabIndex = -1;
+    document.body.focus();
+  });
   await page.keyboard.press("Tab");
   assert.equal(await skip.evaluate((element) => element.matches(":focus-visible")), true);
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).clipPath), "none");
