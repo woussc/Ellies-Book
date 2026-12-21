@@ -49,6 +49,7 @@ import { reportCustomization } from "./customization-model.mjs";
 import ConnectPage from "./connect-page";
 import { receiveDesktopMcpDrafts } from "./desktop-mcp-bridge.mjs";
 import AgentInputSheet from "./agent-input-sheet";
+import { budgetPeriodKey } from "./agent-proposal-model.mjs";
 import { CaptureSheet, ToCheck } from "./capture-sheet";
 import PayPartSheet from "./pay-part-sheet";
 import { listDrafts, listProjectDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
@@ -2100,8 +2101,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           onPlan={() => { dismissQuickAddUrlLaunch(); setQuickAdd(null); go("plan"); setPlanEditor("allocations"); }}
         />
       )}
-      {activeCapture === "agent" && <AgentInputSheet budget={budget} onConnect={() => go("connect")} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
-      {agentInput && <AgentInputSheet budget={budget} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onConnect={() => { setAgentInput(null); go("connect"); }} onStage={async proposal => {
+      {activeCapture === "agent" && <AgentInputSheet budget={budget} key={`${budget.id}:${budgetPeriodKey(budget)}`} onConnect={() => go("connect")} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
+      {agentInput && <AgentInputSheet budget={budget} key={`${budget.id}:${budgetPeriodKey(budget)}`} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onConnect={() => { setAgentInput(null); go("connect"); }} onStage={async proposal => {
         await book.captureDraft({kind:"agent",proposal}, [], budget.id, periodId(budget));
         refreshDrafts(value => value + 1);
         setAgentInput(null);

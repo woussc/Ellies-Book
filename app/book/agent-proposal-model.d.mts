@@ -1,8 +1,11 @@
 export const agentPolicyVersion:string;
 export const allowedAgentOperations:string[];
+export function normalizePeriodKey(periodOrBudget:unknown):string;
+export function budgetPeriodKey(budget:unknown):string;
 export type AgentProposal = {
  id:string;policyVersion:string;provider:string;model:string;inputHash:string;operations:Record<string,unknown>[];
  reviewState:string;createdAt:string;expiresAt:string;audit:{at:string;actor:string;event:string}[];
+ periodKey?:string;budgetPeriod?:string;
  validation?:{valid:boolean;errors:unknown[];warnings:unknown[]};
 };
 export function normalizeAgentProposal(input:unknown,now?:string):AgentProposal;

@@ -19,6 +19,7 @@ import {
 } from "./library-model.mjs";
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
+import {clearAgentProposals} from './agent-proposal-store.mjs';
 import {approveDrafts, classifyNativeSpend, discardDraft, stageDraft, stageNativeDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
 import type {MonthCloseDraft} from './check-in-model.mjs';
 import type { NativeIntake } from './native-intake-model.mjs';
@@ -111,7 +112,7 @@ function subscribe(listener: () => void) {
   });
   const onStorage = (event: StorageEvent) => {
     if (event.key && !event.key.startsWith("ellies-book:")) return;
-    if (event.key?.startsWith("ellies-book:agent-proposals:v1:") || event.key?.startsWith("ellies-book:ai-provider") || event.key === "ellies-book:ai-profiles:v1") return;
+    if (event.key?.startsWith("ellies-book:agent-proposals:v1:") || event.key?.startsWith("ellies-book:agent-proposals:v2:") || event.key?.startsWith("ellies-book:ai-provider") || event.key === "ellies-book:ai-profiles:v1") return;
     // Do not replace unsaved edits when the browser cannot persist them.
     if (current?.status === "error") return;
     current = undefined;
@@ -197,6 +198,7 @@ function setBudget(next: SetStateAction<Budget>, projectId?: string, expectedPer
 
 function removeExample() {
   libraryAction({ type: "remove-example" });
+  try { clearAgentProposals(bookStorage, "example"); } catch { /* proposal cleanup must not block removing the example */ }
   return getSnapshot().budget;
 }
 

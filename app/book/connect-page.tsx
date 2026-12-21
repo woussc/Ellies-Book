@@ -7,6 +7,7 @@ import { nativeMcpStatus, nativeSystemAvailable, startNativeMcpConnector, stopNa
 import type { Budget } from "./model.mjs";
 import { CaptureGlyph } from "./capture-sheet";
 import AgentInputSheet from "./agent-input-sheet";
+import { budgetPeriodKey } from "./agent-proposal-model.mjs";
 import "./connect-page.css";
 
 function mcpSetupText(status: NativeMcpStatus) {
@@ -126,7 +127,7 @@ export default function ConnectPage({ pack, book, onClose, desktopMcpOn, desktop
       <AskYourAi budget={book} onNotify={onNotify ?? ((text) => setMessage(text))} />
       <div className="connect-grid">
         <section className="connect-card" aria-label="Provider keys">
-          <AgentInputSheet budget={book} configureOnly/>
+          <AgentInputSheet budget={book} configureOnly key={`${book.id}:${budgetPeriodKey(book)}`}/>
           <aside className="connect-disclosure"><strong>What leaves this device</strong><p>Your prompt and the selected budget fields go to the provider you choose. A receipt photo goes only when you choose to send a scan. The provider gets your key for authentication; Fenu does not relay the request.</p></aside>
         </section>
       <section id="local-mcp" className="ai-connect" aria-labelledby="ai-connect-title" tabIndex={-1}>
