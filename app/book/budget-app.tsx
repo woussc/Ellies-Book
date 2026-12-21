@@ -75,6 +75,7 @@ import {SignalIcon} from "./signal-display";
 import SpendingTimeline, {ReconciliationNotice} from "./spending-timeline";
 import {statementEntryProvenance,timelineFilterEntries} from "./spending-timeline-model.mjs";
 import { BookSetup, BooksPage } from "./library-pages";
+import FirstRunSetup from "./first-run-setup";
 import { ActivityPage, ProfilePage, initials } from "./account-pages";
 import IncomePage from "./income-page";
 import { editIncome } from "./income-model.mjs";
@@ -586,6 +587,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     setPage(next);
     window.scrollTo({ top: 0 });
     setTimeout(() => {
+      if (next === "start" && !budget.created && library.books.length === 0) return;
       const heading = titleRef.current ?? document.querySelector<HTMLElement>("#main h1");
       heading?.setAttribute("tabindex", "-1");
       heading?.focus({preventScroll:true});
@@ -1025,6 +1027,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     </header>
   );
   const needsBudget = !budget.created && !["start", "books", "activity", "profile"].includes(page);
+  const firstRun = !budget.created && library.books.length === 0 && page === "start";
+  const hideFirstRunChrome = firstRun && status === "saved";
   const currentBook = library.books.find(book => book.projects.some(project => project.id === budget.id));
   const plan = library.profile.plan ?? "Free";
   const reportCustom = page === "report" ? reportCustomization(budget, plan) : [];
@@ -1081,7 +1085,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   );
   return (
     <SpendPulseProvider pulse={spendPulse}>
-    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose?.length) ? " check-in-page" : ""}`} inert={status === "loading" ? true : undefined}>
+    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${hideFirstRunChrome ? " first-run" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose?.length) ? " check-in-page" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -1187,13 +1191,21 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
             </>
           ) : (
             <>
-              {page === "start" && <BookSetup key={setupBookId || "new-book"} book={library.books.find(book => book.id === setupBookId)} actor={library.profile.name} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
+              {page === "start" && (firstRun
+                ? <FirstRunSetup actor={library.profile.name} ready={status === "saved"} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => void restore(file)} onCreate={(name, project) => {
+                  const saved = libraryAction({type:"book",name,project});
+                  setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
+                  setCategoryManual(false);setLearnPayee(null);
+                  go("home");
+                  notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
+                }} />
+                : <BookSetup key={setupBookId || "new-book"} book={library.books.find(book => book.id === setupBookId)} actor={library.profile.name} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
                 const saved = libraryAction(setupBookId ? {type:"project",bookId:setupBookId,project} : {type:"book",name,project});
                 setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
                 setCategoryManual(false);setLearnPayee(null);
                 go("home");
                 notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
-              }} />}
+              }} />)}
               {page === "books" && <BooksPage library={library} currentBookId={membersBookId} onNewBook={() => newBook()} onNewProject={id => newBook(id)} onOpen={selectProject}
                 onRestore={restore} onBackup={backupAll} onMarkdown={markdownBackupAll} backupBusy={backupBusy}
                 onJsonBackup={() => void jsonBackup()} onJsonRestore={file => void restoreJsonBackup(file)} onJsonRestoreUndo={undoJsonBackupRestore}

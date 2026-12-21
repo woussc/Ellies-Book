@@ -431,16 +431,16 @@ for(const engine of engines){
   assert.equal(response.status,200,'Local extraction asset is unavailable: '+url);
  }
  await p.goto(base);
- await nav('Books');await p.getByRole('heading',{name:'A place for your next chapter.',exact:true}).waitFor();
+ await p.getByRole('heading',{name:/What's your budget for/}).waitFor();
+ await p.locator('.opening-book').waitFor({state:'hidden'});
  for(const md of selectedModes){
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:w===430?932:w===768?1024:900});
-   await nav('Books');await snap('empty-books',md,w,{shot:w===390});
-   await nav('Activity');await snap('empty-activity',md,w,{shot:w===390});
+   await p.getByRole('heading',{name:/What's your budget for/}).waitFor();
+   await snap('first-run',md,w,{shot:w===390||w===320});
   }
  }
- await nav('Books');
- await p.getByLabel('Restore / add books',{exact:true}).setInputFiles(root+'/fixtures.fennuma');
+ await p.getByLabel('Restore backup',{exact:true}).setInputFiles(root+'/fixtures.fennuma');
  await p.getByText('Backup added as new books. Your other projects are unchanged.',{exact:true}).waitFor();
  await p.getByRole('button',{name:'Select book: Long currency Household book (restored)',exact:true})
   .getByText('1 member · 1 project',{exact:true}).waitFor();

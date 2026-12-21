@@ -106,10 +106,12 @@ async function checkSkipLink(page) {
 
 // Exercise the public editing/activity seam in each reviewed viewport. Typing
 // the final amount must not turn its intermediate digits into audit events.
+async function openSampleBook(page) {
+  await page.getByRole("button", { name: "Try sample book", exact: true }).click();
+}
+
 async function checkCategoryEdit(page) {
-  await page.getByRole("textbox", {name: "Book name", exact: true}).fill("Example book");
-  await page.getByRole("button", {name: /^Continue/}).click();
-  await page.getByRole("button", { name: /Explore an example/ }).click();
+  await openSampleBook(page);
   await navigate(page, "Activity", "Activity");
   await page.getByText("No changes recorded yet.", { exact: true }).waitFor();
   await openAllocations(page);
@@ -495,9 +497,7 @@ async function checkQuickAddDismiss(browser) {
   try {
     const page = await context.newPage();
     await page.goto(BASE_URL);
-    await page.getByRole("textbox", { name: "Book name", exact: true }).fill("Example book");
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    await page.getByRole("button", { name: /Explore an example/ }).click();
+    await page.getByRole("button", { name: "Try sample book", exact: true }).click();
     const nav = page.getByRole("navigation", { name: "Mobile navigation", exact: true });
     const launch = nav.getByRole("button", { name: "Add a spend", exact: true });
     await launch.waitFor();
@@ -652,8 +652,11 @@ async function checkStarterSetup(browser, starter) {
     const category = page.getByLabel("Category 1", { exact: true });
     const allocation = page.getByLabel("Allocation ($)", { exact: true }).first();
     await page.goto(BASE_URL);
+    await page.getByLabel("Monthly budget", { exact: true }).fill("500");
+    await page.getByRole("button", { name: "Open my board", exact: true }).click();
+    await page.getByText("Your project is ready. Welcome to your board.", { exact: true }).waitFor();
     await navigate(page, "Your books", "Books");
-    await click("Create my first book");
+    await click("+ New book");
     await page.getByLabel("Book name", { exact: true }).fill("Starter regression");
     await click(starter);
     await next();
@@ -783,9 +786,7 @@ async function checkBoardResize(browser) {
   });
   try {
     await page.goto(BASE_URL, { waitUntil: "networkidle" });
-    await page.getByRole("textbox", { name: "Book name", exact: true }).fill("Example book");
-    await page.getByRole("button", { name: /^Continue/ }).click();
-    await page.getByRole("button", { name: /Explore an example/ }).click();
+    await page.getByRole("button", { name: "Try sample book", exact: true }).click();
     await navigate(page, "Your board", "Board");
     await page.locator(".board-grid").waitFor();
     const started = await page.evaluate(() => document.querySelectorAll(".board-card").length);
