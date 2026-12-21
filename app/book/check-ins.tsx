@@ -49,6 +49,38 @@ export function CheckInsCard({ alerts, lastDelivery, error, onOpen, onSettings }
   </section>;
 }
 
+export function CheckInsBoard({ alerts, lastDelivery, error, onOpen, onSettings }: {
+  alerts: CheckInAlert[]; lastDelivery: { count: number; at: string } | null; error: string;
+  onOpen: (alert: CheckInAlert) => void; onSettings: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [open, setOpen] = useState(false);
+  const count = alerts.length;
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    if (open && !node.open) node.showModal();
+    if (!open && node.open) node.close();
+  }, [open]);
+  const label = error ? "Check-ins need attention" : count > 0 ? `Check-ins, ${count} ${count === 1 ? "alert" : "alerts"}` : "Check-ins";
+  return <>
+    <button type="button" className="outline-button board-check-ins-pill" aria-haspopup="dialog" aria-label={label} onClick={() => setOpen(true)}>
+      Check-ins {count > 0 && <span>{count}</span>}
+    </button>
+    <dialog
+      ref={dialog}
+      className="board-check-ins-dialog"
+      aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); setOpen(false); }}
+      onClose={() => setOpen(false)}
+    >
+      <div hidden id={titleId}>Check-ins</div>
+      <CheckInsCard alerts={alerts} lastDelivery={lastDelivery} error={error} onOpen={alert => { setOpen(false); onOpen(alert); }} onSettings={() => { setOpen(false); onSettings(); }} />
+    </dialog>
+  </>;
+}
+
 function Destination({ eyebrow, title, subtitle, onBack, children }: {
   eyebrow: string; title: string; subtitle: React.ReactNode; onBack: () => void; children: React.ReactNode;
 }) {

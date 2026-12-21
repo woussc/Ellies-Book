@@ -8,9 +8,10 @@ import "./ask-your-ai.css";
 
 type NoticeKind = "success" | "error" | "info";
 
-export default function AskYourAi({ budget, onNotify }: {
+export default function AskYourAi({ budget, onNotify, compact = false }: {
   budget: Budget;
   onNotify: (text: string, kind?: NoticeKind) => void;
+  compact?: boolean;
 }) {
   const titleId = useId();
   const previewTitleId = useId();
@@ -68,21 +69,7 @@ export default function AskYourAi({ budget, onNotify }: {
     }
   }
 
-  return (
-    <section className="ask-your-ai" aria-labelledby={titleId}>
-      <div className="ask-your-ai-copy">
-        <h2 id={titleId}>Ask your AI</h2>
-        <p>Share a local snapshot of this period. Nothing is sent until you pick an app.</p>
-        {status && <p className="ask-your-ai-status" role="status">{status}</p>}
-      </div>
-      <div className="ask-your-ai-actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => void shareSnapshot()}>
-          {busy ? "Opening share…" : "Ask your AI"}
-        </button>
-        <button type="button" className="outline-button" onClick={() => setPreviewOpen(true)}>
-          Preview
-        </button>
-      </div>
+  const preview = (
       <dialog
         ref={dialog}
         className="ask-your-ai-preview"
@@ -111,6 +98,38 @@ export default function AskYourAi({ budget, onNotify }: {
           </button>
         </div>
       </dialog>
+  );
+
+  if (compact) {
+    return (
+      <>
+        <button type="button" className="outline-button board-hero-ask" disabled={busy} onClick={() => void shareSnapshot()}>
+          {busy ? "Opening share…" : "Ask your AI"}
+        </button>
+        <button type="button" className="board-hero-preview" onClick={() => setPreviewOpen(true)}>
+          Preview
+        </button>
+        {preview}
+      </>
+    );
+  }
+
+  return (
+    <section className="ask-your-ai" aria-labelledby={titleId}>
+      <div className="ask-your-ai-copy">
+        <h2 id={titleId}>Ask your AI</h2>
+        <p>Share a local snapshot of this period. Nothing is sent until you pick an app.</p>
+        {status && <p className="ask-your-ai-status" role="status">{status}</p>}
+      </div>
+      <div className="ask-your-ai-actions">
+        <button type="button" className="primary" disabled={busy} onClick={() => void shareSnapshot()}>
+          {busy ? "Opening share…" : "Ask your AI"}
+        </button>
+        <button type="button" className="outline-button" onClick={() => setPreviewOpen(true)}>
+          Preview
+        </button>
+      </div>
+      {preview}
     </section>
   );
 }

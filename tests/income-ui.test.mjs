@@ -41,7 +41,8 @@ test('Board and Plan use the approved navigation controls',()=>{
  assert.match(app,/const launchSpend[^\n]*<Icon name="add"/);
  assert.match(app,/add: <path d="M12 5v14M5 12h14"/);
  assert.match(heading,/className="board-period-short">\{shortPeriod\}/);
- assert.match(css,/\.workspace-board-heading\.folio-project-heading \.board-capture-actions \{[^}]*gap: 8px/);
+ assert.match(heading,/board-heading-compact/);
+ assert.match(read('app/book/board-hero.css'),/\.board-capture-actions \{[^}]*display: contents/);
  assert.match(app,/className="plan-stream-row"[^\n]*setStreamEdit/);
  assert.match(css,/\.plan-stream-row \{[^}]*border: 0;[^}]*border-top: 1px/);
 });
