@@ -130,8 +130,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
-  height: 38px;
+  min-height: 44px;
+  height: 44px;
   max-width: 100%;
   min-width: 0;
   padding: 0 12px;
@@ -141,6 +141,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.folio-board .board-hero-actions .board-hero-ask,
+.board-hero-actions .board-hero-ask {
+  min-width: 44px;
 }
 .board-hero-pill-pace {
   background: var(--text, #28352e);
@@ -230,8 +234,9 @@
 }
 .board-project-name { overflow-wrap: anywhere; }
 .board-hero-actions .board-hero-preview {
-  min-height: 38px;
-  height: 38px;
+  min-height: 44px;
+  height: 44px;
+  min-width: 44px;
   padding-inline: 8px;
 }
 .board-categories-row h2 { font-size: 16px; }
