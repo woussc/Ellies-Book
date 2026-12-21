@@ -6,6 +6,23 @@ import { quickAddBalance } from "../app/book/quick-add-model.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("Board hero keeps Left to spend glanceable without becoming a Board card", () => {
+  const hero = read("app/book/board-hero.tsx");
+  const board = read("app/book/folio-board.tsx");
+  const heading = read("app/book/board-heading.tsx");
+  assert.match(hero, /data-testid="board-hero"/);
+  assert.doesNotMatch(hero, /data-board-card|data-folio-content|data-source-id/);
+  assert.match(hero, /Left to spend/);
+  assert.match(hero, /role="img"/);
+  assert.match(hero, /aria-hidden="true"/);
+  assert.doesNotMatch(hero, /role="status"/);
+  assert.match(board, /data-testid="board-hero"|<BoardHero /);
+  assert.match(board, /Categories/);
+  assert.match(board, /aria-label="Project budget and category map"|check-in-canvas/);
+  assert.match(heading, /board-heading-compact/);
+  assert.doesNotMatch(heading, /board-capture-actions/);
+});
+
 test("Board and Quick Add snackbar show the Left to spend label", () => {
   assert.equal(sectionLabel("left"), "Left to spend");
   assert.equal(quickAddBalance(3208.5).label, "Left to spend");

@@ -52,7 +52,7 @@ import AgentInputSheet from "./agent-input-sheet";
 import { CaptureSheet, ToCheck } from "./capture-sheet";
 import PayPartSheet from "./pay-part-sheet";
 import { listDrafts, listProjectDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
-import { CheckInRecord, CheckInsCard, QuietHoursPage } from "./check-ins";
+import { CheckInRecord, CheckInsBoard, QuietHoursPage } from "./check-ins";
 import type { CheckInAlert } from "./check-in-model.mjs";
 import { useCheckIns } from "./use-check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
@@ -1854,17 +1854,16 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                   <ProjectGarden
                     drafts={queue.drafts}
                     onCheck={() => {setCapture("queue");window.scrollTo(0,0);}}
-                    heading={<BoardHeading project={budget.name} period={periodLabel} shortPeriod={shortPeriodLabel} book={bookName} actions={
-                      <div className="board-capture-actions">
+                    heading={<BoardHeading project={budget.name} period={periodLabel} shortPeriod={shortPeriodLabel} book={bookName}/>}
+                    boardActions={<div className="board-capture-actions">
                         <button type="button" className="outline-button" onClick={() => setCapture("choose")}>Capture</button>
-                        <button type="button" className="outline-button" onClick={() => setCapture("queue")}>To check <span>{queue.count}</span></button>
-                        {!editingLayout && <button type="button" className="outline-button" aria-pressed={false} onClick={() => setEditingLayout(true)}>Edit layout</button>}
-                      </div>
-                    }/>}
+                        <button type="button" className="outline-button" aria-label={queue.count > 0 ? `To check ${queue.count}` : "To check"} onClick={() => setCapture("queue")}>To check {queue.count > 0 && <span>{queue.count}</span>}</button>
+                        {!editingLayout && <button type="button" className="outline-button signal-edit" aria-pressed={false} onClick={() => setEditingLayout(true)}>Edit layout</button>}
+                      </div>}
                     editingLayout={editingLayout}
                     onEditingLayout={setEditingLayout}
-                    checkIns={<CheckInsCard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
-                    askYourAi={<AskYourAi budget={budget} onNotify={notify}/>}
+                    checkIns={<CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
+                    askYourAi={<AskYourAi compact budget={budget} onNotify={notify}/>}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
                     onEntries={()=>{setEntriesSegment("All");go("spend");}}

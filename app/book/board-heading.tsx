@@ -1,17 +1,15 @@
-import type { ReactNode } from "react";
-
-export default function BoardHeading({ project, period, shortPeriod, book, actions }: {
-  project: string;
+export default function BoardHeading({ period, shortPeriod, book }: {
+  project?: string;
   period: string;
   shortPeriod: string;
   book: string;
-  actions: ReactNode;
 }) {
-  return <header className="folio-project-heading workspace-board-heading">
-    <div>
-      <h1>{project}</h1>
-      <p><span className="board-period-wide">{period}</span><span className="board-period-short">{shortPeriod}</span> · {book}</p>
-    </div>
-    {actions}
+  return <header className="folio-project-heading workspace-board-heading board-heading-compact">
+    <h1>
+      <span className="board-period-wide">{period}</span>
+      <span className="board-period-short">{shortPeriod}</span>
+      {" · "}
+      {book}
+    </h1>
   </header>;
 }
