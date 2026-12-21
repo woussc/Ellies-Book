@@ -17,8 +17,8 @@ import type {EntryProvenance} from './provenance-model.mjs';
 function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'add'}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M6 18 18 6M6 6h12v12',back:'M19 12H5m6-6-6 6 6 6',arrange:'m4 17 12-12 4 4L8 21H4ZM14 7l4 4',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
-type Props={tools:ReactNode;heading:ReactNode;boardActions?:ReactNode;editingLayout:boolean;onEditingLayout:(editing:boolean)=>void;checkIns?:ReactNode;askYourAi?:ReactNode;income:BoardIncome;recordFor:(entry:Expense)=>EntryProvenance|null;onPayPart:(entry:Expense)=>void;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onPlanEntry:(status:'planned'|'committed', categoryId?:string)=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onConnect:()=>void};
-export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onPlanEntry,onEntries,onConnect,heading,boardActions,editingLayout,onEditingLayout,checkIns,askYourAi,income,recordFor,onPayPart,tools}:Props){
+type Props={tools:ReactNode;heading:ReactNode;boardActions?:ReactNode;editingLayout:boolean;onEditingLayout:(editing:boolean)=>void;checkIns?:ReactNode;askYourAi?:ReactNode;backupNudge?:ReactNode;income:BoardIncome;recordFor:(entry:Expense)=>EntryProvenance|null;onPayPart:(entry:Expense)=>void;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onPlanEntry:(status:'planned'|'committed', categoryId?:string)=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void;onConnect:()=>void};
+export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onPlanEntry,onEntries,onConnect,heading,boardActions,editingLayout,onEditingLayout,checkIns,askYourAi,backupNudge,income,recordFor,onPayPart,tools}:Props){
   const [owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
   const [ghost,setGhost]=useState<{x:number;y:number;text:string}|null>(null);
@@ -142,6 +142,7 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
       {heading}
       {editingLayout&&<button className="outline-button signal-edit" aria-pressed="true" onClick={()=>onEditingLayout(false)}><Glyph kind="arrange"/>Finish editing layout</button>}
       {!editingLayout && <BoardHero budget={budget} askYourAi={askYourAi}/>}
+      {!editingLayout && backupNudge}
       {!editingLayout && <div className="board-categories-row">
         <h2>Categories</h2>
         <div className="board-categories-controls">
