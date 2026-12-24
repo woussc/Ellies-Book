@@ -34,7 +34,7 @@ import {
 import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
 import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
 import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
-import { parseQuickAddUrl, stripQuickAddUrl } from "./quick-add-url.mjs";
+import { parseQuickAddUrl, planQuickAddUrlHandoff, rematchQuickAddUrlLaunch, stripQuickAddUrl } from "./quick-add-url.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
@@ -229,9 +229,10 @@ function openNativeLink(url: string) {
   window.dispatchEvent(new CustomEvent("fenu:open-board", { detail: id }));
 }
 
-type QuickAddUrlLaunch = { amountRaw: string; note: string; categoryId: string | null };
+type QuickAddUrlLaunch = { amountRaw: string; note: string; categoryQuery: string; categoryId: string | null };
 let quickAddUrlLaunch: QuickAddUrlLaunch | null | undefined;
 let quickAddUrlLaunchDismissed = false;
+let quickAddUrlRestoreRequested = false;
 
 function readQuickAddUrlLaunch(categories: Budget["categories"]) {
   if (typeof window === "undefined") return null;
@@ -240,7 +241,12 @@ function readQuickAddUrlLaunch(categories: Budget["categories"]) {
     if (!parsed.open) {
       quickAddUrlLaunch = null;
     } else {
-      quickAddUrlLaunch = { amountRaw: parsed.amountRaw, note: parsed.note, categoryId: parsed.categoryId };
+      quickAddUrlLaunch = {
+        amountRaw: parsed.amountRaw,
+        note: parsed.note,
+        categoryQuery: parsed.categoryQuery,
+        categoryId: parsed.categoryId,
+      };
       window.history.replaceState(window.history.state, "", stripQuickAddUrl(window.location.href));
     }
   }
@@ -249,6 +255,15 @@ function readQuickAddUrlLaunch(categories: Budget["categories"]) {
 
 function dismissQuickAddUrlLaunch() {
   quickAddUrlLaunchDismissed = true;
+}
+
+function discardQuickAddUrlLaunchForRestore() {
+  quickAddUrlRestoreRequested = true;
+  quickAddUrlLaunchDismissed = true;
+}
+
+function pendingQuickAddUrlLaunch() {
+  return !quickAddUrlLaunchDismissed && !!quickAddUrlLaunch;
 }
 
 export default function BudgetApp() {
@@ -589,6 +604,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     window.scrollTo({ top: 0 });
     setTimeout(() => {
       if (next === "start" && !budget.created && library.books.length === 0) return;
+      if (document.querySelector("dialog.quick-add-dialog[open]")) return;
+      if (pendingQuickAddUrlLaunch()) return;
       const heading = titleRef.current ?? document.querySelector<HTMLElement>("#main h1");
       heading?.setAttribute("tabindex", "-1");
       heading?.focus({preventScroll:true});
@@ -598,13 +615,20 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   goRef.current = go;
   useEffect(() => {
     if (status !== "saved" || typeof window === "undefined") return;
-    const launch = readQuickAddUrlLaunch(budget.categories);
-    if (!launch) return;
-    if (!budget.created) {
+    const launch = rematchQuickAddUrlLaunch(readQuickAddUrlLaunch(budget.categories), budget.categories);
+    const handoff = planQuickAddUrlHandoff({
+      launch,
+      created: budget.created,
+      restoreRequested: quickAddUrlRestoreRequested,
+      consumed: quickAddUrlLaunchDismissed,
+    });
+    if (handoff.action === "discard") {
       dismissQuickAddUrlLaunch();
       return;
     }
-    setQuickAdd((current) => current ?? { key: 1, categoryId: launch.categoryId, amountRaw: launch.amountRaw, note: launch.note });
+    if (handoff.action !== "open" || !handoff.launch) return;
+    const ready = handoff.launch;
+    setQuickAdd((current) => current ?? { key: 1, categoryId: ready.categoryId, amountRaw: ready.amountRaw, note: ready.note });
   }, [status, budget.created, budget.categories]);
   useEffect(() => {
     if (!nativeCapture || status !== "saved") return;
@@ -1197,7 +1221,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           ) : (
             <>
               {page === "start" && (firstRun
-                ? <FirstRunSetup actor={library.profile.name} ready={status === "saved"} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => void restore(file)} onCreate={(name, project) => {
+                ? <FirstRunSetup actor={library.profile.name} ready={status === "saved"} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => { discardQuickAddUrlLaunchForRestore(); void restore(file); }} onCreate={(name, project) => {
                   const saved = libraryAction({type:"book",name,project});
                   setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
                   setCategoryManual(false);setLearnPayee(null);

@@ -86,22 +86,46 @@ export function matchQuickAddCategory(value, categories = []) {
 }
 
 export function parseQuickAddUrl(search, categories = []) {
-  const empty = { open: false, amount: null, amountRaw: "", note: "", categoryId: null };
+  const empty = { open: false, amount: null, amountRaw: "", note: "", categoryQuery: "", categoryId: null };
   try {
     const raw = typeof search === "string" ? search : "";
     const params = new URLSearchParams(raw.startsWith("?") ? raw.slice(1) : raw);
     if (!parseQuickAddFlag(firstParam(params, "quickadd") ?? "")) return empty;
     const amount = parseQuickAddAmount(firstParam(params, "amount") ?? "");
+    const categoryQuery = firstParam(params, "category") ?? "";
     return {
       open: true,
       amount,
       amountRaw: amount == null ? "" : quickAddAmountRaw(amount),
       note: parseQuickAddNote(firstParam(params, "note") ?? ""),
-      categoryId: matchQuickAddCategory(firstParam(params, "category") ?? "", categories),
+      categoryQuery,
+      categoryId: matchQuickAddCategory(categoryQuery, categories),
     };
   } catch {
     return empty;
   }
+}
+
+export function rematchQuickAddUrlLaunch(launch, categories = []) {
+  if (!launch || typeof launch !== "object") return null;
+  return {
+    amountRaw: typeof launch.amountRaw === "string" ? launch.amountRaw : "",
+    note: typeof launch.note === "string" ? launch.note : "",
+    categoryQuery: typeof launch.categoryQuery === "string" ? launch.categoryQuery : "",
+    categoryId: matchQuickAddCategory(launch.categoryQuery ?? "", categories),
+  };
+}
+
+export function planQuickAddUrlHandoff({
+  launch = null,
+  created = false,
+  restoreRequested = false,
+  consumed = false,
+} = {}) {
+  if (consumed || !launch || launch.open === false) return { action: "idle", pending: false, launch: null };
+  if (restoreRequested) return { action: "discard", pending: false, launch: null };
+  if (!created) return { action: "hold", pending: true, launch };
+  return { action: "open", pending: false, launch };
 }
 
 export function stripQuickAddUrl(href) {

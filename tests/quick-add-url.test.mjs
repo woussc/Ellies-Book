@@ -7,7 +7,9 @@ import {
   parseQuickAddAmount,
   parseQuickAddNote,
   parseQuickAddUrl,
+  planQuickAddUrlHandoff,
   quickAddAmountRaw,
+  rematchQuickAddUrlLaunch,
   stripQuickAddUrl,
 } from "../app/book/quick-add-url.mjs";
 
@@ -88,12 +90,74 @@ test("URL cleanup strips consumed Quick Add params and keeps hash and unrelated 
   assert.equal(stripQuickAddUrl("/?foo=1"), "/?foo=1");
 });
 
+test("first-run Quick Add URL stays pending until a book exists, then opens once", () => {
+  const parsed = parseQuickAddUrl("?quickAdd=1&amount=12.50&note=Coffee&category=Unknown", []);
+  assert.equal(parsed.open, true);
+  assert.equal(parsed.amountRaw, "12.50");
+  assert.equal(parsed.note, "Coffee");
+  assert.equal(parsed.categoryQuery, "Unknown");
+  assert.equal(parsed.categoryId, null);
+
+  const held = planQuickAddUrlHandoff({ launch: parsed, created: false });
+  assert.equal(held.action, "hold");
+  assert.equal(held.pending, true);
+  assert.equal(held.launch?.amountRaw, "12.50");
+
+  const created = rematchQuickAddUrlLaunch(held.launch, categories);
+  const opened = planQuickAddUrlHandoff({ launch: created, created: true });
+  assert.equal(opened.action, "open");
+  assert.equal(opened.pending, false);
+  assert.equal(opened.launch?.note, "Coffee");
+  assert.equal(opened.launch?.categoryId, null, "unknown category falls back after first-run");
+
+  const food = rematchQuickAddUrlLaunch(
+    parseQuickAddUrl("quickAdd=1&amount=8&category=Food", []),
+    categories,
+  );
+  assert.equal(food?.categoryId, "category-1");
+  assert.equal(planQuickAddUrlHandoff({ launch: food, created: true }).action, "open");
+
+  const empty = parseQuickAddUrl("quickAdd=1", categories);
+  assert.equal(empty.open, true);
+  assert.equal(empty.amountRaw, "");
+  assert.equal(empty.note, "");
+  assert.equal(planQuickAddUrlHandoff({ launch: empty, created: false }).action, "hold");
+  assert.equal(planQuickAddUrlHandoff({ launch: empty, created: true }).action, "open");
+
+  assert.equal(planQuickAddUrlHandoff({ launch: parsed, created: true, consumed: true }).action, "idle");
+  assert.equal(planQuickAddUrlHandoff({ launch: parseQuickAddUrl("quickAdd=yes&amount=12.50", categories).open ? parseQuickAddUrl("quickAdd=yes&amount=12.50", categories) : null, created: false }).action, "idle");
+  assert.equal(planQuickAddUrlHandoff({ created: false }).action, "idle");
+});
+
+test("first-run create and sample book open the held Quick Add URL, restore discards it", () => {
+  const launch = rematchQuickAddUrlLaunch(
+    parseQuickAddUrl("?quickAdd=1&amount=12.50&note=Coffee", categories),
+    categories,
+  );
+  assert.equal(planQuickAddUrlHandoff({ launch, created: false }).action, "hold");
+  assert.equal(planQuickAddUrlHandoff({ launch, created: true }).action, "open", "creating a budget opens the held spend");
+  assert.equal(planQuickAddUrlHandoff({ launch, created: true }).launch?.amountRaw, "12.50");
+
+  const sample = rematchQuickAddUrlLaunch(launch, categories);
+  assert.equal(planQuickAddUrlHandoff({ launch: sample, created: true }).action, "open", "Try sample book opens the held spend");
+
+  const restored = planQuickAddUrlHandoff({ launch, created: false, restoreRequested: true });
+  assert.equal(restored.action, "discard");
+  assert.equal(restored.launch, null);
+  assert.equal(planQuickAddUrlHandoff({ launch, created: true, restoreRequested: true }).action, "discard");
+  assert.equal(planQuickAddUrlHandoff({ launch: null, created: true }).action, "idle", "normal first-run stays closed");
+});
+
 test("Quick Add URL boot never auto-saves and stays on the Paid sheet", () => {
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
   const sheet = readFileSync(new URL("../app/book/quick-add-sheet.tsx", import.meta.url), "utf8");
   const parser = readFileSync(new URL("../app/book/quick-add-url.mjs", import.meta.url), "utf8");
   assert.match(app, /parseQuickAddUrl\(window\.location\.search, categories\)/);
   assert.match(app, /window\.history\.replaceState\(window\.history\.state, "", stripQuickAddUrl\(window\.location\.href\)\)/);
+  assert.match(app, /planQuickAddUrlHandoff\(/);
+  assert.match(app, /discardQuickAddUrlLaunchForRestore/);
+  assert.match(app, /if \(handoff\.action !== "open"/);
+  assert.doesNotMatch(app, /if \(!budget\.created\) \{\s*dismissQuickAddUrlLaunch\(\);/);
   assert.match(app, /presetAmountRaw=\{quickAdd\.amountRaw\}/);
   assert.match(app, /presetNote=\{quickAdd\.note\}/);
   assert.doesNotMatch(app, /parseQuickAddUrl[\s\S]{0,400}applyQuickAdd/);
@@ -101,4 +165,7 @@ test("Quick Add URL boot never auto-saves and stays on the Paid sheet", () => {
   assert.match(sheet, /useState\(presetAmountRaw \?\? ""\)/);
   assert.doesNotMatch(sheet, /Planned|Committed|Income/);
   assert.doesNotMatch(parser, /\b(?:window|document|localStorage|applyQuickAdd)\b/);
+  const browserTest = readFileSync(new URL("./quick-add-url-browser.test.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(browserTest, /new URL\("\/\?quickAdd/);
+  assert.match(browserTest, /replace\(\/\^\\\/\/, ""\)/);
 });

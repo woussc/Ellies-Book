@@ -180,6 +180,7 @@ jobs:
           node scripts/visual-screenshots.mjs || CAPTURE_FAILED=1
           MCP_EVIDENCE_OUT=artifacts/mcp node scripts/stage1-mcp-browser.mjs || CAPTURE_FAILED=1
           STAGE1_UI_OUT=artifacts/stage1 node scripts/stage1-ui-audit.mjs || CAPTURE_FAILED=1
+          BASE_URL="$BASE_URL" node --test tests/entry-date.test.mjs tests/quick-add-url-browser.test.mjs || CAPTURE_FAILED=1
           # Always stop the server.
           kill "$SERVER_PID" 2>/dev/null || true
           if [ "$CAPTURE_FAILED" != "0" ]; then

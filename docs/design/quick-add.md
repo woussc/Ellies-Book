@@ -52,6 +52,8 @@ Example: `https://woussc.github.io/Ellies-Book/?quickAdd=1&amount=12.50&note=Tio
 
 After the sheet opens, Fenu strips `quickAdd`, `amount`, `note`, and `category` from the address with `history.replaceState`, and keeps the hash and any unrelated query parameters. Refreshing does not reopen the sheet. Dismissing never saves.
 
+If a Shortcut URL arrives before the first book exists, Fenu still strips those query parameters, holds the parsed spend, and opens Quick Add once after the person creates a monthly budget or tries the sample book. Restore backup discards the held spend so a restored library does not surprise-open the sheet.
+
 ## Where it lives
 
 - `app/book/quick-add-model.mjs` — amount keypad, label fallback, paid save, undo, and category preselect.
