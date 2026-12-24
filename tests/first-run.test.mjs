@@ -86,6 +86,8 @@ test("first-run screen contract keeps one amount, accessible errors, and quiet h
   assert.match(setup, /Open my board/);
   assert.match(setup, /Try sample book/);
   assert.match(setup, /Restore backup/);
+  assert.match(setup, /first-run-pending/);
+  assert.match(css, /\.first-run-pending/);
   assert.match(setup, /amountRef\.current\?\.focus\(\)/);
   assert.match(css, /min-height:\s*48px/);
   assert.match(css, /min-height:\s*44px/);

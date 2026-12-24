@@ -141,3 +141,162 @@ export function stripQuickAddUrl(href) {
     return "/";
   }
 }
+
+export const QUICK_ADD_URL_HOLD_KEY = "ellies-book:quick-add-url:v1";
+
+function holdPayload(launch) {
+  if (!launch || typeof launch !== "object") return null;
+  return {
+    amountRaw: typeof launch.amountRaw === "string" ? launch.amountRaw : "",
+    note: typeof launch.note === "string" ? launch.note : "",
+    categoryQuery: typeof launch.categoryQuery === "string" ? launch.categoryQuery : "",
+    categoryId: typeof launch.categoryId === "string" ? launch.categoryId : null,
+  };
+}
+
+export function readQuickAddUrlHold(storage) {
+  try {
+    const raw = storage?.getItem?.(QUICK_ADD_URL_HOLD_KEY);
+    if (!raw) return null;
+    return holdPayload(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function writeQuickAddUrlHold(storage, launch) {
+  try {
+    if (!storage) return;
+    const payload = holdPayload(launch);
+    if (!payload) {
+      storage.removeItem?.(QUICK_ADD_URL_HOLD_KEY);
+      return;
+    }
+    storage.setItem?.(QUICK_ADD_URL_HOLD_KEY, JSON.stringify(payload));
+  } catch {
+    // Private mode or a blocked store must not drop the in-memory hold.
+  }
+}
+
+function formatHeldAmount(amountRaw) {
+  if (typeof amountRaw !== "string" || !amountRaw.trim()) return "";
+  const amount = Number(amountRaw);
+  if (!Number.isFinite(amount) || amount <= 0) return "";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+export function firstRunQuickAddCue(launch) {
+  if (!launch || typeof launch !== "object") return "";
+  const note = typeof launch.note === "string" ? launch.note.trim() : "";
+  const amount = formatHeldAmount(launch.amountRaw);
+  if (note && amount) return `We'll open Quick Add with ${note} · ${amount} once your board is ready.`;
+  if (note) return `We'll open Quick Add with ${note} once your board is ready.`;
+  if (amount) return `We'll open Quick Add with ${amount} once your board is ready.`;
+  return "We'll open Quick Add once your board is ready.";
+}
+
+export function createQuickAddUrlHold(storage) {
+  let launch = null;
+  let consumed = false;
+  let restoreSucceeded = false;
+  let created = false;
+
+  const snapshot = () => ({
+    launch,
+    consumed,
+    restoreSucceeded,
+    created,
+    stored: readQuickAddUrlHold(storage),
+    pending: !consumed && !restoreSucceeded && !!launch && !created,
+  });
+
+  const plan = () => planQuickAddUrlHandoff({
+    launch,
+    created,
+    restoreRequested: restoreSucceeded,
+    consumed,
+  });
+
+  const persistHold = () => {
+    if (!consumed && !restoreSucceeded && launch && !created) writeQuickAddUrlHold(storage, launch);
+  };
+
+  const clearHold = () => {
+    writeQuickAddUrlHold(storage, null);
+  };
+
+  return {
+    boot(search, categories = []) {
+      consumed = false;
+      restoreSucceeded = false;
+      created = false;
+      const parsed = parseQuickAddUrl(search, categories);
+      launch = parsed.open ? rematchQuickAddUrlLaunch(parsed, categories) : readQuickAddUrlHold(storage);
+      const handoff = plan();
+      if (handoff.action === "hold") persistHold();
+      return handoff;
+    },
+    reload(categories = []) {
+      consumed = false;
+      restoreSucceeded = false;
+      created = false;
+      launch = readQuickAddUrlHold(storage);
+      if (launch) launch = rematchQuickAddUrlLaunch(launch, categories);
+      const handoff = plan();
+      if (handoff.action === "hold") persistHold();
+      return handoff;
+    },
+    createBudget(categories = []) {
+      created = true;
+      if (launch) launch = rematchQuickAddUrlLaunch(launch, categories);
+      const handoff = plan();
+      if (handoff.action === "open") {
+        consumed = true;
+        launch = null;
+        restoreSucceeded = false;
+        clearHold();
+      }
+      return handoff;
+    },
+    sampleBook(categories = []) {
+      created = true;
+      if (launch) launch = rematchQuickAddUrlLaunch(launch, categories);
+      const handoff = plan();
+      if (handoff.action === "open") {
+        consumed = true;
+        launch = null;
+        restoreSucceeded = false;
+        clearHold();
+      }
+      return handoff;
+    },
+    restoreFailed() {
+      created = false;
+      restoreSucceeded = false;
+      const handoff = plan();
+      if (handoff.action === "hold") persistHold();
+      return handoff;
+    },
+    restoreSucceeded() {
+      restoreSucceeded = true;
+      consumed = true;
+      created = true;
+      launch = null;
+      clearHold();
+      return plan();
+    },
+    consume() {
+      consumed = true;
+      restoreSucceeded = false;
+      launch = null;
+      clearHold();
+      return plan();
+    },
+    snapshot,
+  };
+}

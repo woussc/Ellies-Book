@@ -3,15 +3,38 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { blankBudget } from "../app/book/model.mjs";
 import {
+  createQuickAddUrlHold,
+  firstRunQuickAddCue,
   matchQuickAddCategory,
   parseQuickAddAmount,
   parseQuickAddNote,
   parseQuickAddUrl,
   planQuickAddUrlHandoff,
+  QUICK_ADD_URL_HOLD_KEY,
   quickAddAmountRaw,
+  readQuickAddUrlHold,
   rematchQuickAddUrlLaunch,
   stripQuickAddUrl,
+  writeQuickAddUrlHold,
 } from "../app/book/quick-add-url.mjs";
+
+function memoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    getItem: (key) => (values.has(key) ? values.get(key) : null),
+    setItem: (key, value) => { values.set(key, String(value)); },
+    removeItem: (key) => { values.delete(key); },
+    values,
+  };
+}
+
+function blockedStorage() {
+  return {
+    getItem() { throw new Error("blocked"); },
+    setItem() { throw new Error("blocked"); },
+    removeItem() { throw new Error("blocked"); },
+  };
+}
 
 const categories = blankBudget().categories;
 
@@ -148,6 +171,100 @@ test("first-run create and sample book open the held Quick Add URL, restore disc
   assert.equal(planQuickAddUrlHandoff({ launch: null, created: true }).action, "idle", "normal first-run stays closed");
 });
 
+test("first-run hold session survives reload, sample book, and a failed restore", () => {
+  const storage = memoryStorage();
+  const hold = createQuickAddUrlHold(storage);
+
+  const started = hold.boot("?quickAdd=1&amount=12.50&note=Coffee&category=Food", []);
+  assert.equal(started.action, "hold");
+  assert.equal(started.launch?.amountRaw, "12.50");
+  assert.equal(started.launch?.note, "Coffee");
+  assert.equal(hold.snapshot().pending, true);
+  assert.equal(readQuickAddUrlHold(storage)?.note, "Coffee");
+  assert.equal(storage.getItem(QUICK_ADD_URL_HOLD_KEY)?.includes("Coffee"), true);
+
+  const reloaded = hold.reload([]);
+  assert.equal(reloaded.action, "hold", "refresh during first-run restores the held spend");
+  assert.equal(reloaded.launch?.amountRaw, "12.50");
+  assert.equal(reloaded.launch?.note, "Coffee");
+  assert.equal(hold.snapshot().stored?.categoryQuery, "Food");
+
+  const failed = hold.restoreFailed();
+  assert.equal(failed.action, "hold", "a failed restore keeps the held spend");
+  assert.equal(hold.snapshot().pending, true);
+  assert.equal(hold.snapshot().consumed, false);
+  assert.equal(hold.snapshot().restoreSucceeded, false);
+  assert.equal(readQuickAddUrlHold(storage)?.amountRaw, "12.50");
+
+  const opened = hold.createBudget(categories);
+  assert.equal(opened.action, "open", "creating a budget after a failed restore still opens Quick Add");
+  assert.equal(opened.launch?.note, "Coffee");
+  assert.equal(opened.launch?.categoryId, "category-1");
+  assert.equal(hold.snapshot().launch, null);
+  assert.equal(hold.snapshot().consumed, true);
+  assert.equal(hold.snapshot().stored, null);
+  assert.equal(storage.getItem(QUICK_ADD_URL_HOLD_KEY), null);
+});
+
+test("sample book opens the held spend and a successful restore discards it", () => {
+  const sampleStorage = memoryStorage();
+  const sampleHold = createQuickAddUrlHold(sampleStorage);
+  assert.equal(sampleHold.boot("quickAdd=1&amount=8&note=Tea", []).action, "hold");
+  const sampled = sampleHold.sampleBook(categories);
+  assert.equal(sampled.action, "open", "Try sample book opens the held spend");
+  assert.equal(sampled.launch?.amountRaw, "8");
+  assert.equal(sampled.launch?.note, "Tea");
+  assert.equal(sampleHold.snapshot().consumed, true);
+  assert.equal(sampleHold.snapshot().stored, null);
+
+  const restoreStorage = memoryStorage();
+  const restoreHold = createQuickAddUrlHold(restoreStorage);
+  assert.equal(restoreHold.boot("quickAdd=1&amount=12.50&note=Coffee", []).action, "hold");
+  const discarded = restoreHold.restoreSucceeded();
+  assert.equal(discarded.action, "idle");
+  assert.equal(restoreHold.snapshot().launch, null);
+  assert.equal(restoreHold.snapshot().consumed, true);
+  assert.equal(restoreHold.snapshot().restoreSucceeded, true);
+  assert.equal(restoreHold.snapshot().stored, null);
+  assert.equal(restoreHold.reload(categories).action, "idle", "a successful restore does not revive the hold");
+});
+
+test("normal first-run stays closed and blocked storage still holds in memory", () => {
+  const storage = memoryStorage();
+  const hold = createQuickAddUrlHold(storage);
+  assert.equal(hold.boot("", categories).action, "idle");
+  assert.equal(hold.createBudget(categories).action, "idle", "normal first-run stays closed");
+  assert.equal(hold.snapshot().stored, null);
+
+  const blocked = createQuickAddUrlHold(blockedStorage());
+  assert.equal(blocked.boot("quickAdd=1&amount=12.50&note=Coffee", []).action, "hold");
+  assert.equal(blocked.snapshot().launch?.note, "Coffee");
+  assert.equal(blocked.restoreFailed().action, "hold");
+  assert.equal(blocked.createBudget(categories).action, "open");
+  writeQuickAddUrlHold(blockedStorage(), { amountRaw: "1", note: "x", categoryQuery: "", categoryId: null });
+  assert.equal(readQuickAddUrlHold(blockedStorage()), null);
+});
+
+test("first-run waiting cue names the held note and amount when present", () => {
+  assert.equal(
+    firstRunQuickAddCue({ amountRaw: "12.50", note: "Coffee", categoryQuery: "", categoryId: null }),
+    "We'll open Quick Add with Coffee · $12.50 once your board is ready.",
+  );
+  assert.equal(
+    firstRunQuickAddCue({ amountRaw: "", note: "Coffee", categoryQuery: "", categoryId: null }),
+    "We'll open Quick Add with Coffee once your board is ready.",
+  );
+  assert.equal(
+    firstRunQuickAddCue({ amountRaw: "12.50", note: "", categoryQuery: "", categoryId: null }),
+    "We'll open Quick Add with $12.50 once your board is ready.",
+  );
+  assert.equal(
+    firstRunQuickAddCue({ amountRaw: "", note: "", categoryQuery: "", categoryId: null }),
+    "We'll open Quick Add once your board is ready.",
+  );
+  assert.equal(firstRunQuickAddCue(null), "");
+});
+
 test("Quick Add URL boot never auto-saves and stays on the Paid sheet", () => {
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
   const sheet = readFileSync(new URL("../app/book/quick-add-sheet.tsx", import.meta.url), "utf8");
@@ -155,17 +272,33 @@ test("Quick Add URL boot never auto-saves and stays on the Paid sheet", () => {
   assert.match(app, /parseQuickAddUrl\(window\.location\.search, categories\)/);
   assert.match(app, /window\.history\.replaceState\(window\.history\.state, "", stripQuickAddUrl\(window\.location\.href\)\)/);
   assert.match(app, /planQuickAddUrlHandoff\(/);
-  assert.match(app, /discardQuickAddUrlLaunchForRestore/);
+  assert.match(app, /discardQuickAddUrlLaunchAfterRestore/);
+  assert.match(app, /writeQuickAddUrlHold/);
+  assert.match(app, /readQuickAddUrlHold/);
+  assert.match(app, /sessionStorage/);
   assert.match(app, /if \(handoff\.action !== "open"/);
   assert.doesNotMatch(app, /if \(!budget\.created\) \{\s*dismissQuickAddUrlLaunch\(\);/);
+  assert.doesNotMatch(app, /onRestore=\{file => \{ discardQuickAddUrlLaunch/);
+  assert.match(app, /discardQuickAddUrlLaunchAfterRestore\(\);\s*go\("books"\)/);
+  assert.match(app, /pendingCue=\{heldQuickAddCue\}/);
+  assert.match(app, /saved && holdQuickAdd/);
   assert.match(app, /presetAmountRaw=\{quickAdd\.amountRaw\}/);
   assert.match(app, /presetNote=\{quickAdd\.note\}/);
   assert.doesNotMatch(app, /parseQuickAddUrl[\s\S]{0,400}applyQuickAdd/);
   assert.match(sheet, /presetAmountRaw/);
   assert.match(sheet, /useState\(presetAmountRaw \?\? ""\)/);
+  assert.match(sheet, /quick-add-launch/);
   assert.doesNotMatch(sheet, /Planned|Committed|Income/);
   assert.doesNotMatch(parser, /\b(?:window|document|localStorage|applyQuickAdd)\b/);
+  const setup = readFileSync(new URL("../app/book/first-run-setup.tsx", import.meta.url), "utf8");
+  assert.match(setup, /first-run-pending/);
+  assert.match(setup, /pendingCue/);
+  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  assert.match(workflow, /BASE_URL is empty; browser tests cannot run/);
   const browserTest = readFileSync(new URL("./quick-add-url-browser.test.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(browserTest, /new URL\("\/\?quickAdd/);
   assert.match(browserTest, /replace\(\/\^\\\/\/, ""\)/);
+  assert.match(browserTest, /reload during first-run/);
+  assert.match(browserTest, /Try sample book/);
+  assert.match(browserTest, /failed restore/);
 });

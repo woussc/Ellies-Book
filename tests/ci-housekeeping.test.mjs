@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -74,6 +74,13 @@ test("run-unit-tests --list still discovers tests when invoked through a symlink
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("visual CI fails loudly when BASE_URL is empty", () => {
+  const workflow = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+  assert.match(workflow, /if \[ -z "\$\{BASE_URL:-\}" \]; then/);
+  assert.match(workflow, /BASE_URL is empty; browser tests cannot run/);
+  assert.match(workflow, /CAPTURE_FAILED=1/);
 });
 
 test("shouldRunVisualCi skips only clearly non-visual denylist paths and fail-opens otherwise", () => {

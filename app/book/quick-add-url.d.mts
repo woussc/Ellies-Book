@@ -36,3 +36,32 @@ export function planQuickAddUrlHandoff(input?: {
   consumed?: boolean;
 }): QuickAddUrlHandoff;
 export function stripQuickAddUrl(href: string): string;
+
+export const QUICK_ADD_URL_HOLD_KEY: "ellies-book:quick-add-url:v1";
+
+export type QuickAddUrlHoldStorage = {
+  getItem?(key: string): string | null;
+  setItem?(key: string, value: string): void;
+  removeItem?(key: string): void;
+};
+
+export function readQuickAddUrlHold(storage?: QuickAddUrlHoldStorage | null): QuickAddUrlLaunch | null;
+export function writeQuickAddUrlHold(storage: QuickAddUrlHoldStorage | null | undefined, launch: QuickAddUrlLaunch | null): void;
+export function firstRunQuickAddCue(launch: Partial<QuickAddUrlLaunch> | null | undefined): string;
+export function createQuickAddUrlHold(storage?: QuickAddUrlHoldStorage | null): {
+  boot(search: string, categories?: QuickAddUrlCategory[]): QuickAddUrlHandoff;
+  reload(categories?: QuickAddUrlCategory[]): QuickAddUrlHandoff;
+  createBudget(categories?: QuickAddUrlCategory[]): QuickAddUrlHandoff;
+  sampleBook(categories?: QuickAddUrlCategory[]): QuickAddUrlHandoff;
+  restoreFailed(): QuickAddUrlHandoff;
+  restoreSucceeded(): QuickAddUrlHandoff;
+  consume(): QuickAddUrlHandoff;
+  snapshot(): {
+    launch: QuickAddUrlLaunch | null;
+    consumed: boolean;
+    restoreSucceeded: boolean;
+    created: boolean;
+    stored: QuickAddUrlLaunch | null;
+    pending: boolean;
+  };
+};

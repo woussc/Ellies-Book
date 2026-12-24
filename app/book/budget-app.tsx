@@ -34,7 +34,7 @@ import {
 import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
 import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
 import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
-import { parseQuickAddUrl, planQuickAddUrlHandoff, rematchQuickAddUrlLaunch, stripQuickAddUrl } from "./quick-add-url.mjs";
+import { firstRunQuickAddCue, parseQuickAddUrl, planQuickAddUrlHandoff, readQuickAddUrlHold, rematchQuickAddUrlLaunch, stripQuickAddUrl, writeQuickAddUrlHold } from "./quick-add-url.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
@@ -232,15 +232,27 @@ function openNativeLink(url: string) {
 type QuickAddUrlLaunch = { amountRaw: string; note: string; categoryQuery: string; categoryId: string | null };
 let quickAddUrlLaunch: QuickAddUrlLaunch | null | undefined;
 let quickAddUrlLaunchDismissed = false;
-let quickAddUrlRestoreRequested = false;
+let quickAddUrlRestoreSucceeded = false;
+let quickAddUrlLaunchOpened = false;
+
+function quickAddUrlHoldStorage() {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function persistQuickAddUrlHold(launch: QuickAddUrlLaunch | null) {
+  writeQuickAddUrlHold(quickAddUrlHoldStorage(), launch);
+}
 
 function readQuickAddUrlLaunch(categories: Budget["categories"]) {
   if (typeof window === "undefined") return null;
   if (quickAddUrlLaunch === undefined) {
     const parsed = parseQuickAddUrl(window.location.search, categories);
-    if (!parsed.open) {
-      quickAddUrlLaunch = null;
-    } else {
+    if (parsed.open) {
       quickAddUrlLaunch = {
         amountRaw: parsed.amountRaw,
         note: parsed.note,
@@ -248,22 +260,33 @@ function readQuickAddUrlLaunch(categories: Budget["categories"]) {
         categoryId: parsed.categoryId,
       };
       window.history.replaceState(window.history.state, "", stripQuickAddUrl(window.location.href));
+    } else {
+      quickAddUrlLaunch = readQuickAddUrlHold(quickAddUrlHoldStorage());
     }
+    if (quickAddUrlLaunch && !quickAddUrlLaunchOpened) persistQuickAddUrlHold(quickAddUrlLaunch);
   }
-  return quickAddUrlLaunchDismissed ? null : quickAddUrlLaunch;
+  return quickAddUrlLaunchDismissed || quickAddUrlRestoreSucceeded ? null : quickAddUrlLaunch;
+}
+
+function resetQuickAddUrlLaunch() {
+  quickAddUrlLaunch = null;
+  quickAddUrlLaunchDismissed = true;
+  quickAddUrlLaunchOpened = false;
+  persistQuickAddUrlHold(null);
 }
 
 function dismissQuickAddUrlLaunch() {
-  quickAddUrlLaunchDismissed = true;
+  quickAddUrlRestoreSucceeded = false;
+  resetQuickAddUrlLaunch();
 }
 
-function discardQuickAddUrlLaunchForRestore() {
-  quickAddUrlRestoreRequested = true;
-  quickAddUrlLaunchDismissed = true;
+function discardQuickAddUrlLaunchAfterRestore() {
+  resetQuickAddUrlLaunch();
+  quickAddUrlRestoreSucceeded = true;
 }
 
 function pendingQuickAddUrlLaunch() {
-  return !quickAddUrlLaunchDismissed && !!quickAddUrlLaunch;
+  return !quickAddUrlLaunchDismissed && !quickAddUrlRestoreSucceeded && !!quickAddUrlLaunch;
 }
 
 export default function BudgetApp() {
@@ -435,6 +458,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }, [desktopMcpToken, projectId, projectPeriod]);
   const [spendPulse, setSpendPulse] = useState<SpendPulse>(null);
   const [spendUndo, setSpendUndo] = useState<{ id: string; left: number; budgetSet: boolean } | null>(null);
+  const [heldQuickAddCue, setHeldQuickAddCue] = useState("");
   const [removalUndo, setRemovalUndo] = useState<{ expense: Expense; index: number } | null>(null);
   const [restoredAnnouncement, setRestoredAnnouncement] = useState("");
   const restoreFocus = useRef<string | null>(null);
@@ -619,15 +643,23 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     const handoff = planQuickAddUrlHandoff({
       launch,
       created: budget.created,
-      restoreRequested: quickAddUrlRestoreRequested,
+      restoreRequested: quickAddUrlRestoreSucceeded,
       consumed: quickAddUrlLaunchDismissed,
     });
+    if (handoff.action === "hold" && handoff.launch) {
+      persistQuickAddUrlHold(handoff.launch);
+      setHeldQuickAddCue(firstRunQuickAddCue(handoff.launch));
+      return;
+    }
+    setHeldQuickAddCue("");
     if (handoff.action === "discard") {
-      dismissQuickAddUrlLaunch();
+      discardQuickAddUrlLaunchAfterRestore();
       return;
     }
     if (handoff.action !== "open" || !handoff.launch) return;
     const ready = handoff.launch;
+    quickAddUrlLaunchOpened = true;
+    persistQuickAddUrlHold(null);
     setQuickAdd((current) => current ?? { key: 1, categoryId: ready.categoryId, amountRaw: ready.amountRaw, note: ready.note });
   }, [status, budget.created, budget.categories]);
   useEffect(() => {
@@ -712,6 +744,17 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       target?.scrollIntoView({ block: "nearest" });
     });
   }
+  function restoreQuickAddHandoffFocus() {
+    requestAnimationFrame(() => {
+      if (document.querySelector("dialog.quick-add-dialog[open]")) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active !== document.body && active !== document.documentElement && active.isConnected) return;
+      const add = [...document.querySelectorAll<HTMLElement>(".quick-add-launch")].find((el) => el.getClientRects().length > 0);
+      const heading = titleRef.current ?? document.querySelector<HTMLElement>("#main h1");
+      if (heading) heading.tabIndex = -1;
+      (add ?? heading)?.focus({ preventScroll: true });
+    });
+  }
   function openQuickAdd(categoryId?: string) {
     if (!budget.created) return;
     if (!categoryId && performance.now() < launchQuietUntil.current) return;
@@ -730,6 +773,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     launchQuietUntil.current = performance.now() + 400;
     dismissQuickAddUrlLaunch();
     setQuickAdd(null);
+    restoreQuickAddHandoffFocus();
     setSpendPulse({ delta, left: totals(next).left, token: Date.now() });
     setRemovalUndo(null);
     setRestoredAnnouncement("");
@@ -839,13 +883,14 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     go(destination);
   }
   async function restoreJsonBackup(file: File | undefined) {
-    if (!file) return;
+    if (!file) return false;
     try {
       if (file.size > 5_000_000) throw new Error("Choose a JSON backup smaller than 5 MB.");
       const text = await file.text();
       parseJsonBackup(text);
-      if (!window.confirm("Replace the books on this device with this JSON backup? You can undo right after.")) return;
+      if (!window.confirm("Replace the books on this device with this JSON backup? You can undo right after.")) return false;
       const result = replaceBooksFromJson(text);
+      discardQuickAddUrlLaunchAfterRestore();
       go("books");
       if (result.saved) {
         setJsonRestoreUndo(result.undo);
@@ -855,10 +900,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         setJsonBackupStatus("JSON backup is not saved. Keep this page open and download all books.");
         notify("JSON backup is not saved. Keep this page open and download all books.", "error");
       }
+      return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not open this JSON backup.";
       setJsonBackupStatus(message);
       notify(message, "error");
+      return false;
     }
   }
   function undoJsonBackupRestore() {
@@ -891,19 +938,19 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     }
   }
   async function restore(file: File | undefined) {
-    if (!file) return;
+    if (!file) return false;
     if (file.name.toLowerCase().endsWith(".fenu.json")) {
-      await restoreJsonBackup(file);
-      return;
+      return restoreJsonBackup(file);
     }
     try {
       const full = !file.name.toLowerCase().endsWith('.md');
       if (file.size > (full ? 250_000_000 : 5_000_000))
         throw new Error(full ? 'Choose a full backup smaller than 250 MB.' : 'Choose a Markdown backup smaller than 5 MB.');
-      if (recovery && !window.confirm("Add these books to a recovered library? Download the saved copy first. The unreadable original will also be retained on this device.")) return;
+      if (recovery && !window.confirm("Add these books to a recovered library? Download the saved copy first. The unreadable original will also be retained on this device.")) return false;
       const text = await file.text();
       const archive = full ? await parseReceiptBackup(text) : null;
       const saved = archive ? await book.restoreReceiptBooks(archive.markdown, archive.assets) : restoreBooks(text);
+      discardQuickAddUrlLaunchAfterRestore();
       go("books");
       notify(
         saved
@@ -911,11 +958,13 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           : "Backup is not saved. Keep this page open and download all books.",
         saved ? "success" : "error",
       );
+      return true;
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Could not open this backup.",
         "error",
       );
+      return false;
     }
   }
   const markdownBackupAll = async () => {
@@ -1221,12 +1270,13 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           ) : (
             <>
               {page === "start" && (firstRun
-                ? <FirstRunSetup actor={library.profile.name} ready={status === "saved"} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => { discardQuickAddUrlLaunchForRestore(); void restore(file); }} onCreate={(name, project) => {
+                ? <FirstRunSetup actor={library.profile.name} ready={status === "saved"} pendingCue={heldQuickAddCue} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => { void restore(file); }} onCreate={(name, project) => {
                   const saved = libraryAction({type:"book",name,project});
+                  const holdQuickAdd = pendingQuickAddUrlLaunch();
                   setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
                   setCategoryManual(false);setLearnPayee(null);
                   go("home");
-                  notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
+                  if (!(saved && holdQuickAdd)) notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
                 }} />
                 : <BookSetup key={setupBookId || "new-book"} book={library.books.find(book => book.id === setupBookId)} actor={library.profile.name} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
                 const saved = libraryAction(setupBookId ? {type:"project",bookId:setupBookId,project} : {type:"book",name,project});
@@ -2138,7 +2188,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
             setCaptureReceipt(file);
             setCapture(source);
           }}
-          onClose={() => { dismissQuickAddUrlLaunch(); setQuickAdd(null); }}
+          onClose={() => { dismissQuickAddUrlLaunch(); setQuickAdd(null); restoreQuickAddHandoffFocus(); }}
           onPlan={() => { dismissQuickAddUrlLaunch(); setQuickAdd(null); go("plan"); setPlanEditor("allocations"); }}
         />
       )}

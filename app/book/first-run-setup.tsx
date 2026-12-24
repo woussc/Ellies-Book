@@ -15,12 +15,14 @@ import "./first-run-setup.css";
 export default function FirstRunSetup({
   actor,
   ready = true,
+  pendingCue = "",
   onCreate,
   onExample,
   onRestore,
 }: {
   actor: string;
   ready?: boolean;
+  pendingCue?: string;
   onCreate: (bookName: string, project: Budget) => void;
   onExample: () => void;
   onRestore: (file?: File) => void;
@@ -76,6 +78,7 @@ export default function FirstRunSetup({
         <p className="first-run-kicker">fenu</p>
         <h1>{firstRunQuestion()}</h1>
         <p className="first-run-lead">One number opens your Board. Home, food, getting around, family, and a little extra already share it.</p>
+        {pendingCue ? <p className="first-run-pending">{pendingCue}</p> : null}
         <label className="first-run-amount" htmlFor="first-run-amount">
           Monthly budget
           <input
