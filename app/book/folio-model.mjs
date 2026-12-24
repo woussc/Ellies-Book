@@ -2,7 +2,7 @@ import {boardLayout, orderedNodes} from './board-model.mjs';
 import {totals, round} from './model.mjs';
 
 export const budgetSections = ['left', 'planned', 'committed', 'paid'];
-export const sectionLabel = key => ({left:'Room left',planned:'Planned',committed:'Committed',paid:'Paid',spending:'Spending',entries:'Entries'})[key];
+export const sectionLabel = key => ({left:'Left to spend',planned:'Planned',committed:'Committed',paid:'Paid',spending:'Spending',entries:'Entries'})[key];
 export const parentId = owner => owner === 'budget' ? 'budget' : 'category:' + owner;
 export const sourceId = (owner, section) => `${parentId(owner)}/section:${section}`;
 export function folioView(budget) {
@@ -12,6 +12,14 @@ export function sections(budget, owner) {
   const available = owner === 'budget' ? budgetSections : ['spending', ...['planned','committed','paid'].filter(s=>budget.expenses.some(e=>e.categoryId===owner&&e.status===s)), 'entries'];
   const order = folioView(budget).orders[parentId(owner)] ?? [];
   return [...order.filter(s=>available.includes(s)), ...available.filter(s=>!order.includes(s))];
+}
+// Planned and Committed lists open the detailed entry form at that stage.
+// Paid stays on Quick Add, which only saves a paid spend.
+export function sectionAdd(section, categoryId = '') {
+  if (section === 'planned') return { mode: 'form', status: 'planned', categoryId, label: 'Plan a spend' };
+  if (section === 'committed') return { mode: 'form', status: 'committed', categoryId, label: 'Add a bill' };
+  if (section === 'paid') return { mode: 'quick-add', status: 'paid', categoryId, label: 'Add a spend' };
+  return null;
 }
 export function sectionEntries(budget, owner, section) {
   return budget.expenses.filter(e=>(owner==='budget'||e.categoryId===owner)&&(section!=='spending'||e.status!=='planned')&&(!['planned','committed','paid'].includes(section)||e.status===section));

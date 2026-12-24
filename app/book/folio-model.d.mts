@@ -1,12 +1,13 @@
 import type {Budget} from './model.mjs';
 export type FolioWindow={sourceNodeId:string;parentId:string;owner:string;section:string;webSpan:4|6};
-export type FolioView={windows:FolioWindow[];orders:Record<string,string[]>;layouts?:Record<string,import('./folio-layout.mjs').FolioRect[]>;hidden?:string[];displays?:Record<string,Record<string,import('./signal-model.mjs').Display>>};
+export type FolioView={windows:FolioWindow[];orders:Record<string,string[]>;layouts?:Record<string,import('./folio-layout.mjs').FolioRect[]>;hidden?:string[];grid?:{order:string[];sizes:Record<string,import('./board-grid.mjs').BoardSize>};displays?:Record<string,Record<string,import('./signal-model.mjs').Display>>};
 export type FolioAction={type:'lift';owner:string;section:string}|{type:'return'|'size';id:string}|{type:'order';id:string;direction:number;owner?:string}|{type:'reset'};
 export const budgetSections:string[];
 export function sectionLabel(key:string):string;
 export function parentId(owner:string):string;
 export function sourceId(owner:string,section:string):string;
 export function folioView(budget:Budget):FolioView;
+export function sectionAdd(section:string, categoryId?:string):{mode:'form'|'quick-add';status:'planned'|'committed'|'paid';categoryId:string;label:string}|null;
 export function sections(budget:Budget,owner:string):string[];
 export function sectionEntries(budget:Budget,owner:string,section:string):Budget['expenses'];
 export function sectionAmount(budget:Budget,owner:string,section:string):number;

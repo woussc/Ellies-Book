@@ -1,0 +1,23 @@
+import type {Budget} from './model.mjs';
+export type BoardSize='icon'|'pill'|'small'|'medium'|'large';
+export type BoardItem={i:string;x:number;y:number;w:number;h:number};
+// sizes: what every card shows on this screen. picked: the sizes a person chose, the only ones stored.
+export type BoardGrid={order:string[];sizes:Record<string,BoardSize>;picked?:Record<string,BoardSize>};
+export const incomeCardId:'income';
+export const boardGap:number;
+export const boardSizes:Record<BoardSize,{w:number;h:number;label:string;widget:string}>;
+export const boardSizeOrder:BoardSize[];
+export function boardColumns(width:number):4|8|12;
+export function boardMaxWidth(columns:number):number;
+export function boardUnit(width:number,columns:number):number;
+export function boardAllowedSizes(id:string):BoardSize[];
+export function boardCardIds(budget:Budget):string[];
+export function boardGridState(budget:Budget,columns?:number):BoardGrid;
+export function boardHoles(layout:{w:number;h:number;y:number}[],columns:number):number;
+export const denseCompactor:{type:string;allowOverlap:boolean;compact(layout:BoardItem[],cols:number):BoardItem[]};
+export function packBoard(order:string[],sizes:Record<string,BoardSize>,columns:number):BoardItem[];
+export function boardRows(layout:BoardItem[]):number;
+export function moveBoardCard(order:string[],sizes:Record<string,BoardSize>,columns:number,id:string,x:number,y:number):string[];
+export function nearestBoardSize(id:string,w:number,h:number,columns:number):BoardSize;
+export function stepBoardSize(id:string,size:BoardSize,direction?:number):BoardSize;
+export function saveBoardGrid(budget:Budget,grid:BoardGrid|null|undefined):Budget;

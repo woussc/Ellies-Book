@@ -109,16 +109,40 @@ const selectedModes=process.env.MODES?process.env.MODES.split(','):modes;
 const bottomTabStates=new Set(['board','entries-add','entries-edit','entries-filter','income','books','activity','profile-free',
  'setup-book','budget-settings','allocations','carryover-review','statement-source-choice','report','report-pro-customization','future-report']);
 for(const engine of engines){
- const browser=await ({chromium,webkit}[engine]).launch({headless:true});
+ const browser=await ({chromium,webkit}[engine]).launch({headless:true,...(engine==='chromium'&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:1,...(engine==='webkit'?{isMobile:true}:{})});
  let p=await context.newPage();p.setDefaultTimeout(8000);
  const runtimeErrors=[];
  p.on('pageerror',e=>runtimeErrors.push(String(e)));
  const settle=()=>p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
- const click=async n=>{const button=p.getByRole('button',{name:n,exact:true});if(!await button.isVisible()&&await p.getByRole('button',{name:'More',exact:true}).isVisible())await p.getByRole('button',{name:'More',exact:true}).click();await button.click();};
+ const click=async n=>{
+  if(n==='Open budget details'){
+   const details=p.getByRole('button',{name:'Budget details & settings',exact:true});
+   if(!await details.isVisible())await p.locator('[data-folio-content="budget"] .folio-grid-open').click();
+   await details.click();
+  } else if(n==='Import statement'){
+   const capture=p.getByRole('dialog',{name:'Capture',exact:true});
+   if(!await capture.isVisible()){
+    await p.getByRole('button',{name:'Add a spend',exact:true}).click();
+    await p.getByRole('button',{name:'Statement',exact:true}).click();
+   } else await capture.getByRole('button',{name:/^Statement file/}).click();
+  } else await p.getByRole('button',{name:n,exact:true}).click();
+ };
  const dismissToast=async()=>{const dismiss=p.getByRole('button',{name:'Dismiss notification',exact:true});if(await dismiss.count())await dismiss.click();else if(await p.locator('.toast').count())await p.locator('.toast').waitFor({state:'detached'});};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
+  else if(n==='Books'){
+   const books=p.locator('.library-backup');
+   if(await books.isVisible())return;
+   const browse=p.getByRole('button',{name:'Browse books',exact:true});
+   if(await browse.isVisible())await browse.click();
+   else {
+    const back=p.getByRole('button',{name:'Back to project',exact:true});
+    if(await back.isVisible())await back.click();
+    await p.getByRole('button',{name:/^Switch book or project:/}).click();await click('Manage books');
+   }
+   await books.waitFor();
+  }
   else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
@@ -180,7 +204,7 @@ for(const engine of engines){
  async function snap(state,md,w,{shot=true}={}){
   // Sample final geometry, not a content reflow's FLIP transition.
   await settle();
-  if(w===390&&bottomTabStates.has(state))await checkBottomTabClearance(state);
+  if(w===390&&bottomTabStates.has(state)&&!await p.locator('dialog:modal').count())await checkBottomTabClearance(state);
   const data=await p.evaluate((state)=>{
    const modal=document.querySelector('dialog[open],.ai-sheet');
    const visible=e=>{let r=e.getBoundingClientRect();const closed=e.closest('details:not([open])');return (!closed||closed.querySelector('summary')?.contains(e))&&r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&(!modal||modal.contains(e));};
@@ -190,7 +214,8 @@ for(const engine of engines){
     const label=e.closest('label'),r=rr(e),l=label?rr(label):null;
     return {name:text(label||e),type:e.type,rect:r,label:l,overflow:l?Math.max(0,r.right-l.right,l.x-r.x):0,appearance:getComputedStyle(e).appearance};
    });
-   const controls=[...document.querySelectorAll('main button,main summary,dialog button,.ai-sheet button')].filter(visible);
+   // Edit layout makes card contents inert; only the card and its handle take input.
+   const controls=[...document.querySelectorAll('main button,main summary,dialog button,.ai-sheet button')].filter(e=>visible(e)&&!e.closest('.board-card-body[inert]'));
    const small=controls.filter(e=>{let r=rr(e);return r.w<43.5||r.h<43.5;}).map(e=>({name:text(e),rect:rr(e)}));
    const overlaps=[];
    for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
@@ -228,9 +253,15 @@ for(const engine of engines){
    }
    const mobileNav=document.querySelector('.mobile-nav');
    if(mobileNav&&visible(mobileNav)){
-    const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button')].map(rr);
-    const expectedTabs=5;
-    if(tabs.length!==expectedTabs||tabs.some((tab,i)=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1||(i>0&&tab.x-tabs[i-1].right<7.5)))spacingIssues.push('Phone tabs need five aligned targets with 8px gaps');
+    const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button:not(.quick-add-launch)')].map(rr);
+    const controls=[...mobileNav.querySelectorAll('button')].map(rr);
+    if(tabs.length!==4||tabs.some(tab=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1))spacingIssues.push('Phone tabs need four aligned targets');
+    if(controls.some((control,i)=>i>0&&control.x-controls[i-1].right<7.5))spacingIssues.push('Phone nav controls need 8px gaps');
+    const addButton=mobileNav.querySelector('.quick-add-launch');
+    if(addButton){
+     const add=rr(addButton);
+     if(add.w<43.5||add.h<43.5||add.y>=tabs[0]?.y||Math.abs(add.x+add.w/2-nav.x-nav.w/2)>1)spacingIssues.push('Phone Add needs a raised, centered target');
+    }
     if(tabs.length&&(tabs[0].x-nav.x<15.5||nav.right-tabs.at(-1).right<15.5))spacingIssues.push('Phone tabs need 16px side insets');
    }
    const color=document.querySelector('.custom-color input'),resetColor=document.querySelector('.custom-color button');
@@ -341,7 +372,7 @@ for(const engine of engines){
    const textInsets=[];
    for(const heading of document.querySelectorAll('.signal-card-heading')){
     if(!visible(heading))continue;
-    const node=heading.closest('.folio-grid-node'),button=rr(heading),card=rr(heading.closest('.board-budget-income > .board-card-content')??node);
+    const node=heading.closest('.folio-grid-node');if(!node)continue;const button=rr(heading),card=rr(heading.closest('.board-budget-income > .board-card-content')??node);
     const category=node.classList.contains('category-grid-node');
     const compact=category&&innerWidth<=640&&Number(node.dataset.folioColumns)<=2;
     const style=getComputedStyle(heading);
@@ -370,8 +401,9 @@ for(const engine of engines){
    for(const el of document.querySelectorAll('.folio-grid .money')){
     if(!visible(el)||!/[0-9]/.test(el.textContent))continue;
     const range=document.createRange();range.selectNodeContents(el);
-    const boxes=[...range.getClientRects()].filter(r=>r.width>0),card=rr(el.closest('.folio-grid-node'));
+    const boxes=[...range.getClientRects()].filter(r=>r.width>0),card=rr(el.closest('.folio-grid-node,.board-card'));
     if(boxes.some(r=>Math.abs(r.top-boxes[0].top)>1)||boxes.some(r=>r.left<card.x+15||r.right>card.right-15))currencyIssues.push(text(el));
+    if(el.matches('.board-budget-metrics dd')&&boxes.some(r=>r.right>rr(el).right+1))currencyIssues.push('Budget metric crosses its column: '+text(el));
    }
    for(const el of document.querySelectorAll('.garden-node h2,.garden-node h3,.garden-node .money')){
     if(!visible(el))continue;
@@ -399,16 +431,16 @@ for(const engine of engines){
   assert.equal(response.status,200,'Local extraction asset is unavailable: '+url);
  }
  await p.goto(base);
- await nav('Books');await p.getByRole('heading',{name:'A place for your next chapter.',exact:true}).waitFor();
+ await p.getByRole('heading',{name:/What's your budget for/}).waitFor();
+ await p.locator('.opening-book').waitFor({state:'hidden'});
  for(const md of selectedModes){
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:w===430?932:w===768?1024:900});
-   await nav('Books');await snap('empty-books',md,w,{shot:w===390});
-   await nav('Activity');await snap('empty-activity',md,w,{shot:w===390});
+   await p.getByRole('heading',{name:/What's your budget for/}).waitFor();
+   await snap('first-run',md,w,{shot:w===390||w===320});
   }
  }
- await nav('Books');
- await p.getByLabel('Restore / add books',{exact:true}).setInputFiles(root+'/fixtures.fennuma');
+ await p.getByLabel('Restore backup',{exact:true}).setInputFiles(root+'/fixtures.fennuma');
  await p.getByText('Backup added as new books. Your other projects are unchanged.',{exact:true}).waitFor();
  await p.getByRole('button',{name:'Select book: Long currency Household book (restored)',exact:true})
   .getByText('1 member · 1 project',{exact:true}).waitFor();
@@ -427,21 +459,23 @@ for(const engine of engines){
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
-   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
+   assert.ok(await p.locator('.product-topbar .nav-item, .product-topbar .brand, .mobile-nav button:not(.quick-add-launch)').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{
     const s=getComputedStyle(el);return s.borderTopColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none';
    })),'Workspace navigation is flat before hover or focus');
    if(w===768){
-    const previous=lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'];
+    const frames=()=>p.locator('.board-card').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect(),g=el.parentElement.getBoundingClientRect();return [el.dataset.boardCard,el.dataset.boardSize,r.x-g.x,r.y-g.y];}));
+    const previous=await frames();
     await click('Edit layout');
-    const budgetCard=p.locator('.budget-grid-node');
-    await budgetCard.focus();await budgetCard.press('ArrowDown');
-    await click('Undo layout');
-    assert.deepEqual(lm.activeBudget(await getLibrary()).board?.folio?.layouts?.['web:tablet'],previous,'Undo restores the authored tablet key, not its inherited desktop fallback');
+    const budgetCard=p.locator('.board-card-budget');
+    await budgetCard.focus();await budgetCard.press('ArrowRight');await settle();
+    assert.notDeepEqual(await frames(),previous,'A keyboard move changes the Board');
+    await click('Undo layout');await settle();
+    assert.deepEqual(await frames(),previous,'Undo restores every card to its place and size');
     await click('Finish editing layout');
    }
-   const plannedSource=p.locator('.signal-planned-node');
-   const plannedTotal=await plannedSource.locator('.signal-planned-value>.money').innerText();
-   await plannedSource.locator('.signal-card-heading').click();
+   const plannedSource=p.locator('.board-card-planned');
+   const plannedTotal=await plannedSource.locator('.bg-pill-value,.bg-value').first().innerText();
+   await plannedSource.locator('.bg-primary').click();
    const plannedBreakdown=p.getByRole('region',{name:'Planned breakdown',exact:true});
    await plannedBreakdown.waitFor();
    await p.waitForFunction(()=>document.activeElement?.matches('.folio-selected'));
@@ -449,20 +483,18 @@ for(const engine of engines){
    await snap('planned-source',md,w,{shot:shots});
    if(w===390){
     await click('Pull out Planned from Budget');await click('Back to project');
-    await plannedSource.locator('.signal-card-heading').click();
+    await plannedSource.locator('.bg-primary').click();
     assert.equal(await p.locator('.folio-window').count(),1,'A lifted source is reused, not duplicated');
     assert.equal(await p.getByRole('region',{name:'Planned breakdown',exact:true}).count(),0,'The original section is not rendered twice');
     await snap('planned-source-lifted',md,w,{shot:shots});
     await click('Return Planned to Budget');
    }
    await click('Back to project');
-   await p.waitForFunction(()=>document.activeElement?.matches('.signal-planned-node .signal-card-heading'));
+   await p.waitForFunction(()=>document.activeElement?.matches('.board-card-planned .bg-primary'));
    await click('Edit layout');await snap('arrange',md,w,{shot:shots});
-   const display=p.getByRole('combobox',{name:'Display for Budget',exact:true});
-   await display.selectOption('values');await snap('board-display-values',md,w,{shot:shots});
-   await display.selectOption('allocation');await click('Finish editing layout');
+   await click('Finish editing layout');
    await click('Open budget details');await snap('budget-detail',md,w,{shot:shots});
-   await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+   await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();await click('Back to project');
    if(md==='Household'&&w===390){
     const project=lm.activeBudget(await getLibrary());
     const category=project.categories.find(c=>!project.expenses.some(e=>e.categoryId===c.id));
@@ -482,7 +514,7 @@ for(const engine of engines){
    // The returning canvas measures and animates its cards after mounting.
    // Wait before aiming a pointer at a heading, not only before measuring it.
    await settle();
-   await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();
+   await p.locator('.board-card-category .folio-grid-open').first().click();
    await p.locator('.folio-parent.category-parent').waitFor();
    await snap('category-stack',md,w,{shot:shots});
    await click('Category details');await snap('category-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
@@ -526,8 +558,19 @@ for(const engine of engines){
    await p.getByLabel('Payee (optional)',{exact:true}).fill('Netflix');await snap('auto-sort-suggested',md,w,{shot:shots});
    await p.getByLabel('Payee (optional)',{exact:true}).fill('');
    await click('Import statement');await p.getByLabel('Account label',{exact:true}).fill('Statement spacing account');await snap('statement-source-choice',md,w,{shot:shots});
-   await p.getByLabel('Choose CSV file',{exact:true}).setInputFiles('tests/fixtures/statement-import/statement.csv');
-   await p.getByRole('heading',{name:'Check your columns',exact:true}).waitFor();await snap('statement-csv-columns',md,w,{shot:shots});
+   const csvColumns=p.getByRole('heading',{name:'Check your columns',exact:true});
+   const csvError=p.locator('.statement-flow .statement-error');
+   await p.getByLabel('Choose CSV file',{exact:true}).setInputFiles({
+    name:'statement.csv',mimeType:'text/csv',buffer:await fs.readFile('tests/fixtures/statement-import/statement.csv'),
+   });
+   try{
+    await csvColumns.or(csvError).waitFor();
+   }catch(cause){
+    const state=await p.locator('.statement-flow h1,.statement-flow h2,.statement-progress p').allTextContents();
+    throw new Error(`CSV did not reach column review (${engine} ${md} ${w}px): ${state.join(' | ')||'import not visible'}`,{cause});
+   }
+   assert.equal(await csvError.count(),0,'CSV rejected: '+(await csvError.allTextContents()).join(' '));
+   await snap('statement-csv-columns',md,w,{shot:shots});
    await click('Check extracted rows');await snap('statement-reading',md,w,{shot:shots});
    await p.getByLabel('Payee (optional)',{exact:true}).fill('Netflix');await snap('auto-sort-import-suggested',md,w,{shot:shots});
    await p.getByLabel('Payee (optional)',{exact:true}).fill('NETFL1X');await snap('auto-sort-import-uncertain',md,w,{shot:shots});
@@ -542,6 +585,8 @@ for(const engine of engines){
    await p.getByLabel('PDF password',{exact:true}).fill('fixture-only');await click('Open PDF');await p.getByRole('heading',{name:'How does your bank write payments?',exact:true}).waitFor();await snap('statement-pdf-column',md,w,{shot:shots});await click('Check extracted rows');await snap('statement-pdf-reading',md,w,{shot:shots});await click('Cancel import');
    await click('Import statement');await p.getByLabel('Account label',{exact:true}).fill('Statement spacing account');await p.getByLabel('Choose Screenshots',{exact:true}).setInputFiles('tests/fixtures/statement-import/screenshot.png');await snap('statement-image-order',md,w,{shot:shots});
    await p.getByText('Crop edges',{exact:true}).click();await snap('statement-image-crop',md,w,{shot:shots});await click('Read these images');await p.getByRole('heading',{name:'How does your bank write payments?',exact:true}).waitFor({timeout:45000});await click('Check extracted rows');await snap('statement-ocr-reading',md,w,{shot:shots});await click('Cancel import');
+   await p.getByRole('dialog',{name:'Capture',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
+   await nav('Entries');await click('Add entry');
    await p.getByLabel('Repeat',{exact:true}).selectOption('monthly');await snap('repeat-monthly-preview',md,w,{shot:shots});
    await p.getByLabel('End repeat',{exact:true}).selectOption('date');await p.getByLabel('Last bill date',{exact:true}).fill('2027-03-01');await snap('repeat-end-date',md,w,{shot:shots});
    await p.getByLabel('Repeat',{exact:true}).selectOption('none');
@@ -558,10 +603,20 @@ for(const engine of engines){
    await p.locator('.remove-entry').evaluate(el=>el.scrollIntoView({block:'center'}));await snap('entries-action-clearance',md,w,{shot:shots});
    await click('Remove entry');await snap('entries-remove-confirm',md,w,{shot:shots});await click('Keep entry');
    await click('Cancel');
-   await p.getByRole('button',{name:/^Next period/}).click();await snap('period-date-confirm',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+   await nav('Board');
+   assert.equal(await p.getByRole('button',{name:/^Viewing period:/}).count(),0);
+   await nav('Plan');
+   await p.locator('.page-heading').getByRole('button',{name:/^Viewing period:/}).click();
+   const periodPicker=p.getByRole('dialog',{name:'Viewing period',exact:true});
+   await periodPicker.getByRole('button',{name:/^Start next period December 2026/}).waitFor();
+   const current=periodPicker.locator('[aria-current="true"]');
+   assert.match(await current.innerText(), /November 2026\s+✓ Current/);
+   assert.equal(await current.evaluate(row=>getComputedStyle(row).opacity),'1');
+   await snap('period-picker',md,w,{shot:shots});await periodPicker.getByRole('button',{name:'Close',exact:true}).click();
+   await nav('Entries');
    await p.locator('.entry-filters').getByRole('button',{name:'Committed',exact:true}).click();await snap('entries-filter',md,w,{shot:shots});
    await nav('Books');await snap('books',md,w,{shot:shots});
-   await p.locator('.library-book').filter({has:p.getByRole('button',{name:'Open '+md+' November project',exact:true})}).getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});
+   await p.locator('.library-book').getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});
    assert.equal(await p.getByRole('group',{name:'Starter categories',exact:true}).count(),0);
    await click('Cancel');
    if(w===390||w===1440){
@@ -663,17 +718,18 @@ for(const engine of engines){
    if(w<=430)await p.screenshot({path:root+`/${engine}-${md.replaceAll(' ','-')}-${w}-dates-viewport.png`});
    await click('Edit category allocations');await snap('allocations',md,w,{shot:shots});
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
-   if(w===390){await nav('Income');await snap('income',md,w,{shot:shots});}
+   await p.getByRole('dialog',{name:'Category allocations'}).getByRole('button',{name:'Close',exact:true}).click();
+   if(w===390){await nav('Entries');await click('Income');await snap('income',md,w,{shot:shots});await click('All');}
    await openReport();await snap('report',md,w,{shot:shots});
    const incomeTable=p.getByRole('table',{name:'Income and balance',exact:true});
    if(w===390){
     await checkBottomTabClearance('report',32);
     const addSpend=p.getByRole('button',{name:'Add a spend',exact:true});
     assert.ok(await addSpend.evaluate(button=>{
-     const header=button.closest('.product-topbar')?.getBoundingClientRect();
+     const nav=button.closest('.mobile-nav')?.getBoundingClientRect();
      const add=button.getBoundingClientRect();
-     return header&&add.top>=header.top&&add.bottom<=header.bottom;
-    }), 'Add a spend must stay in the top bar, outside the report');
+     return nav&&add.top<nav.top+12&&add.bottom<=nav.bottom&&Math.abs(add.left+add.width/2-nav.left-nav.width/2)<2;
+    }), 'Add a spend must be centered in the bottom nav, outside the report');
     const lastAmount=p.locator('.report-income .money').last();
     await lastAmount.evaluate(amount=>amount.scrollIntoView({block:'center'}));
     const [amount,header,nav]=await Promise.all([lastAmount.boundingBox(),p.locator('.product-topbar').boundingBox(),p.locator('.mobile-nav').boundingBox()]);
@@ -712,9 +768,10 @@ for(const engine of engines){
   await openProject('Future '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
-   await nav('Board');await snap('future-budget-unset',md,w,{shot:w===390});
+   await nav('Plan');await snap('future-budget-unset',md,w,{shot:w===390});
    await click('Start from November');await snap('carryover-ahead-large',md,w,{shot:w===390||w===1440});await click('Cancel');
-   await p.locator('.folio-grid-node.category-grid-node .folio-grid-open').first().click();await snap('future-repeat-card',md,w,{shot:w===390});
+   await nav('Board');
+   await p.locator('.board-card-category .folio-grid-open').first().click();await snap('future-repeat-card',md,w,{shot:w===390});
    await click('Back to project');
    await nav('Entries');await snap('future-planned-entries',md,w,{shot:w===390});
    await p.locator('.expense-edit').first().click();await snap('future-repeat-edit',md,w,{shot:w===390});await click('Cancel');
@@ -723,7 +780,7 @@ for(const engine of engines){
   await openProject('Carryover unset '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
-   await nav('Board');await click('Start from October');await snap('carryover-review',md,w,{shot:w===390||w===1440});
+   await nav('Plan');await click('Start from October');await snap('carryover-review',md,w,{shot:w===390||w===1440});
    assert.equal(await p.locator('.carryover-toggle[aria-pressed=true]').count(),0);
    await p.locator('.carryover-toggle').nth(0).click();await p.locator('.carryover-toggle').nth(1).click();
    await snap('carryover-selected',md,w,{shot:w===390||w===1440});
@@ -740,7 +797,7 @@ for(const engine of engines){
    await click('Open budget details');await p.getByRole('dialog').getByText('Budget approval history',{exact:true}).click();await snap('carryover-history',md,w,{shot:w===390});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
   }
   await openProject('Carryover empty '+md);
-  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
+  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Plan');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
   await openProject('Long currency '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
   const overage=m.money(-m.totals(lm.activeBudget(await getLibrary())).left);
@@ -748,17 +805,17 @@ for(const engine of engines){
   const leftTile=p.locator('.folio-tile[data-section="left"]');
   assert.equal(await leftTile.locator('.folio-tile-label').innerText(),'Over by');
   assert.equal(await leftTile.locator('.folio-tile-read>strong').innerText(),overage);
-  await click('Pull out Room left from Budget');
+  await click('Pull out Left to spend from Budget');
   const leftWindow=p.locator('.folio-window');
   assert.equal(await leftWindow.getByRole('heading',{name:'Over by',exact:true}).count(),1);
   assert.equal(await leftWindow.locator('.folio-window-total').innerText(),overage);
-  await click('Return Room left to Budget');
+  await click('Return Left to spend to Budget');
   await openProject('Clear Signal QA '+md);
   for(const w of selectedWidths.filter(w=>w<=430)){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Board');
    await snap('qa-phone-board',md,w);
    if(md==='Household'&&w===390){
-    const title=p.getByRole('heading',{name:'Home & bills',exact:true}).locator('span');
+    const title=p.getByRole('heading',{name:'Home & bills',exact:true});
     assert.equal(await title.evaluate(el=>{
      const range=document.createRange();range.selectNodeContents(el);
      return range.getClientRects().length;
@@ -768,7 +825,7 @@ for(const engine of engines){
   if(md==='Household'){
    for(const w of selectedWidths.filter(w=>[390,768,1440].includes(w))){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
-    await p.locator('.budget-grid-node .folio-grid-open').click();
+    await p.locator('.board-card-budget .folio-grid-open').click();
     const stack=p.getByRole('region',{name:'Budget smart stack'});
     assert.ok(await stack.evaluate(el=>Math.abs(el.getBoundingClientRect().width-el.parentElement.clientWidth)<2),'Budget fills the workspace with no pulled-out cards');
     if(w===1440){
@@ -816,10 +873,10 @@ for(const engine of engines){
    }
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
     await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
-    const budget=p.locator('.budget-grid-node');
-    assert.match((await budget.locator('.signal-headline').innerText()).trim(),/^Over by\s+\$250\.00$/);
-    assert.doesNotMatch(await budget.locator('.signal-allocation-key').innerText(),/Left/);
-    assert.match(await budget.locator('.signal-allocation-limit').innerText(),/\$4,800\.00 approved limit[\s\S]+\$5,050\.00 total paid plus open commitments/);
+    const budget=p.locator('.board-card-budget');
+    assert.equal((await budget.locator('.bg-figure .bg-label').innerText()).trim(),'Over by');
+    assert.equal((await budget.locator('.bg-value').innerText()).trim(),'$250.00');
+    assert.match(await budget.locator('.bg-foot').innerText(),/\$4,800\.00 approved/);
     const editBorder=await budget.evaluate(el=>{
      const probe=document.createElement('span');
      probe.style.color='var(--accent)';
@@ -828,35 +885,8 @@ for(const engine of engines){
      probe.remove();
      return color;
     });
-    const routineControls=p.locator('.signal-card-heading,.folio-preview,.folio-grid-open-tail');
-    assert.ok(await routineControls.evaluateAll((nodes,accent)=>nodes.every(el=>getComputedStyle(el).borderTopColor!==accent),editBorder),'Routine Board controls do not share the primary action outline');
+    assert.ok(await p.locator('.board-card').evaluateAll((nodes,accent)=>nodes.every(el=>getComputedStyle(el).borderTopColor!==accent),editBorder),'Board cards do not share the primary action outline');
     await snap('qa-over-budget',md,w);
-    const history=p.locator('.category-grid-node .signal-history');
-    if(w===390)assert.equal(await history.locator('xpath=ancestor::*[@data-folio-columns][1]').getAttribute('data-folio-columns'),'2');
-    for(const [iso,short,medium,full] of [['2026-11-01','Nov ’26','Nov 1 ’26','Nov 1, 2026'],['2027-01-31','Jan ’27','Jan 31 ’27','Jan 31, 2027']]){
-     const time=history.locator(`time[datetime="${iso}"]`),label=time.locator('span[aria-hidden="true"]:visible');
-     assert.equal(await label.innerText(),w===390?short:full);
-     assert.equal(await time.getAttribute('title'),full);
-     assert.equal(await label.evaluate(el=>el.getClientRects().length),1,'Each date fits on one line');
-     assert.equal(await time.locator('.signal-history-medium').textContent(),medium);
-    }
-    const captions=history.locator('.signal-history-dates');
-    assert.match(await history.getAttribute('aria-label'),/Nov 1, 2026 – Jan 31, 2027/);
-    assert.ok(await captions.evaluate(el=>{
-     const [start,end]=el.querySelectorAll('time');
-     return start.scrollWidth<=start.clientWidth+1 && end.scrollWidth<=end.clientWidth+1
-       && start.getBoundingClientRect().right<=end.getBoundingClientRect().left;
-    }),'Cross-year dates fit without overlap on the card');
-    assert.ok(await captions.evaluate(el=>{
-     el.style.width='40px';
-     const truncated=[...el.querySelectorAll('time')].every(label=>{
-      const style=getComputedStyle(label);
-      return label.scrollWidth>label.clientWidth && style.overflowX==='hidden' && style.textOverflow==='ellipsis';
-     });
-     el.style.removeProperty('width');
-     return truncated;
-    }),'Labels truncate instead of overlapping when squeezed');
-    await history.screenshot({path:`${root}/${engine}-Household-${w}-qa-paid-history.png`});
     await budget.locator('.folio-grid-open').click();
     const labels=p.locator('.folio-tile-label .signal-stage');
     assert.equal(await labels.count(),3);
@@ -887,25 +917,21 @@ for(const engine of engines){
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w<=430});
    if(w===320){
-    const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator('.folio-grid-node').filter({has:p.locator(`[data-folio-content="${category.id}"]`)});
-    assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2','$1,000.00 fits a two-column phone category');
-    await click('Edit layout');await card.locator('.folio-grid-open').click();
-    const narrowDisplay=p.getByRole('combobox',{name:`Display for ${category.name}`,exact:true});
-    assert.equal(await narrowDisplay.isDisabled(),false,'A half-width 320px category keeps Values selectable while charts are explained');
-    assert.equal(await narrowDisplay.inputValue(),'values');
-    const chartStates=await narrowDisplay.locator('option').evaluateAll(options=>options.filter(o=>o.value!=='values').map(o=>[o.textContent,o.disabled]));
-    assert.ok(chartStates.length&&chartStates.every(([,disabled])=>disabled),'A half-width 320px category cannot save a chart it cannot show');
-    assert.ok(chartStates.every(([label])=>label.includes('Widen the card')||label.includes('Needs')),'Width and data constraints explain themselves in the picker');
-    const before=await card.evaluate(el=>el.getBoundingClientRect().x);
-    await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.ok(await card.evaluate(el=>el.getBoundingClientRect().x)>before,'A safely narrow category can move horizontally');
-    await click('Undo layout');await click('Finish editing layout');
+    const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator(`.board-card[data-board-card="${category.id}"]`);
+    await click('Edit layout');await card.focus();
+    for(let i=0;i<4&&await card.getAttribute('data-board-size')!=='small';i++){await card.press('Shift+ArrowLeft');await settle();}
+    assert.equal(await card.evaluate(el=>getComputedStyle(el).gridColumnEnd),'span 2');
+    assert.ok(await card.locator('.bg-value').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'$1,000.00 fits a two-column phone category');
+    await snap('half-width-currency-small',md,w,{shot:true});
+    const before=await card.evaluate(el=>{const r=el.getBoundingClientRect();return r.x+','+r.y;});
+    await card.focus();await card.press('ArrowRight');await p.waitForTimeout(320);assert.notEqual(await card.evaluate(el=>{const r=el.getBoundingClientRect();return r.x+','+r.y;}),before,'A keyboard move changes where the card sits');
+    await click('Finish editing layout');
    }
   }
   if(selectedWidths.includes(430)){
    await p.setViewportSize({width:430,height:844});await openProject('Compact budget '+md);await nav('Board');
-   const compactBudget=p.locator('.budget-grid-node');
-   assert.equal(await compactBudget.getAttribute('data-folio-columns'),'2','A fitting phone Budget keeps its saved two-column span');
-   assert.equal(await compactBudget.evaluate(el=>getComputedStyle(el).gridColumnStart),'3','A fitting phone Budget keeps its saved x position');
+   const compactBudget=p.locator('.board-card-budget');
+   assert.equal(await compactBudget.getAttribute('data-folio-columns'),'4','Budget never drops below its Medium frame');
    await snap('compact-phone-budget',md,430,{shot:true});
   }
   await openProject('Empty '+md);

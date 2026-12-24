@@ -19,7 +19,27 @@ test("Connect combines provider keys and local MCP and keeps the exact copy coll
   assert.match(sheet, /<textarea[^>]+readOnly value=\{pack\}/);
   assert.match(sheet, /role="status"/);
   assert.match(app, /<ConnectPage pack=\{buildAiReadyPack\(budget\)\}/);
+  assert.match(sheet, /<AskYourAi budget=\{book\}/);
   assert.doesNotMatch(sheet, /aiProviderPresets|askProvider|saveProviderConnection|Connection key|Your question/);
+});
+
+test("Board and Connect expose one-tap Ask your AI without crowding category cards", () => {
+  const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
+  const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
+  const garden = readFileSync(new URL("../app/book/project-garden.tsx", import.meta.url), "utf8");
+  const ui = readFileSync(new URL("../app/book/ask-your-ai.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/book/ask-your-ai.css", import.meta.url), "utf8");
+  assert.match(app, /askYourAi=\{<AskYourAi compact budget=\{budget\} onNotify=\{notify\}\/>\}/);
+  assert.match(garden, /askYourAi=\{askYourAi\}/);
+  assert.match(board, /<BoardHero budget=\{budget\} askYourAi=\{askYourAi\}\/>/);
+  assert.match(board, /check-in-canvas/);
+  for (const text of ["Ask your AI", "Preview", "Snapshot ready to paste into your AI", "Shared snapshot", "Nothing is sent until you pick an app"]) assert.ok(ui.includes(text), text);
+  assert.match(ui, /compact/);
+  assert.match(ui, /shareAiSnapshot/);
+  assert.match(ui, /buildAiSnapshot/);
+  assert.doesNotMatch(ui, /Room left/);
+  assert.match(css, /min-height:\s*44px/);
+  assert.match(css, /grid-column:\s*1 \/ -1/);
 });
 
 test("MCP scope radios remain compact and expose accessible names", () => {
@@ -37,7 +57,6 @@ test("agentic input exposes provider setup, exact context, detailed review and e
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
   const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
   const setup = readFileSync(new URL("../app/book/library-pages.tsx", import.meta.url), "utf8");
-  const income = readFileSync(new URL("../app/book/income-page.tsx", import.meta.url), "utf8");
   const providerStore = readFileSync(new URL("../app/book/ai-provider-profiles.ts", import.meta.url), "utf8");
   for (const text of ["Create with AI", "Connected provider", "Connector proposals", "External MCP agents can store proposals here only", "Provider key", "Context scope", "See exactly what will be sent", "Generate proposal", "Proposal review", "Approve proposal", "Apply proposal", "Reject proposal", "AI cannot write, delete, mark paid or mark received directly", "Nothing was saved", "Token use"]) assert.ok(sheet.includes(text), text);
   for (const text of ["operationDetails", "Before", "After", "Receipt confidence", "agent-operation-details"]) assert.ok(sheet.includes(text), text);
@@ -48,6 +67,6 @@ test("agentic input exposes provider setup, exact context, detailed review and e
   assert.doesNotMatch(sheet, /applyApprovedAgentProposal\(budget, generated\.proposal\)[\s\S]{0,120}reviewAgentProposal/, "apply must not precede explicit approval");
   assert.match(board, /onClick=\{onConnect\}>Connect/);
   assert.ok(setup.includes("Generate board with AI"));
-  assert.ok(income.includes("AI assist"));
+  assert.match(app, /className="outline-button plan-income-assist"[^\n]*>AI assist/);
   assert.match(app, /<AgentInputSheet budget=\{budget\}/);
 });

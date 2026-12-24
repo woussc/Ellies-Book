@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { displayDate, money, type Budget } from "./model.mjs";
 import { quickAddDate } from "./quick-add-model.mjs";
-import type { DraftInput, DraftReview } from "./draft-queue-model.mjs";
+import type { Draft, DraftInput, DraftReview } from "./draft-queue-model.mjs";
+import type { MonthCloseDraft } from "./check-in-model.mjs";
+import { MonthCloseReview } from "./check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import ReceiptAiScanPanel from "./receipt-ai-scan";
+import { applyReceiptCaptureScan, receiptDateForEntry } from "./receipt-ai-model.mjs";
 import "./capture-sheet.css";
 
 export type CaptureSource = "receipt" | "statement" | "paste" | "agent";
@@ -32,16 +35,25 @@ export function CaptureGlyph({ name }: { name: string }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
 }
 
-export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQuickAdd }: {
+export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQuickAdd, initialReceipt }: {
   budget: Budget; source: "choose" | "receipt" | "paste"; onSource: (kind: CaptureSource) => void;
   onStage: (input: DraftInput, assets?: LocalReceipt[]) => Promise<void>; onClose: () => void; onQuickAdd: () => void;
+  initialReceipt?: File;
 }) {
   const dialog = useRef<HTMLDialogElement>(null), photoInput = useRef<HTMLInputElement>(null);
   const alive = useRef(false);
   const [photo, setPhoto] = useState<LocalReceipt | null>(null);
-  const [busy, setBusy] = useState(false), [scanBusy, setScanBusy] = useState(false), [error, setError] = useState("");
-  const [description, setDescription] = useState(""), [amount, setAmount] = useState(""), [text, setText] = useState("");
-  const [categoryId, setCategory] = useState(budget.categories[0]?.id ?? ""), [date, setDate] = useState(() => quickAddDate(budget));
+  const [busy, setBusy] = useState(!!initialReceipt), [scanBusy, setScanBusy] = useState(false), [error, setError] = useState("");
+  const [text, setText] = useState("");
+  const [descriptionOverride, setDescription] = useState<string>();
+  const [amountOverride, setAmount] = useState<string>();
+  const [dateOverride, setDate] = useState<string>();
+  const [defaultDate] = useState(() => quickAddDate(budget));
+  const pastedText = source === "paste" ? text : "";
+  const description = descriptionOverride ?? pastedText.trim().split(/\r?\n/, 1)[0].slice(0, 100);
+  const amount = amountOverride ?? (/\$\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)/.exec(pastedText)?.[1].replaceAll(",", "") ?? "");
+  const date = dateOverride ?? /\b\d{4}-\d{2}-\d{2}\b/.exec(pastedText)?.[0] ?? defaultDate;
+  const [categoryId, setCategory] = useState(budget.categories[0]?.id ?? "");
   const [status, setStatus] = useState<"planned" | "committed" | "paid">("planned");
   useEffect(() => {
     const element = dialog.current;
@@ -52,6 +64,18 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
     element.show();
     return () => { alive.current = false; element.close(); trigger?.focus({preventScroll:true}); };
   }, []);
+  useEffect(() => {
+    if (!initialReceipt) return;
+    let current = true;
+    void import("./receipt-storage").then(({prepareReceipt}) => prepareReceipt(initialReceipt)).then(next => {
+      if (current) setPhoto(next);
+    }).catch(problem => {
+      if (current) setError(problem instanceof Error ? problem.message : "Could not open this photo.");
+    }).finally(() => {
+      if (current) setBusy(false);
+    });
+    return () => { current = false; };
+  }, [initialReceipt]);
   async function choosePhoto(file?: File) {
     if (!file || busy) return;
     onSource("receipt"); setBusy(true); setError(""); setPhoto(null);
@@ -66,7 +90,9 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
     if (busy) return;
     setError(""); setBusy(true);
     try {
-      const entry = { description: scanned?.vendor || description, amount: scanned?.total ?? Number(amount), date: scanned?.date || date, categoryId, status };
+      const nextDate = scanned ? receiptDateForEntry(date, scanned.date, dateOverride !== undefined) : date;
+      const current = { description, amount: Number(amount), date: nextDate, categoryId, status };
+      const entry = scanned ? applyReceiptCaptureScan(current, { ...scanned, date: nextDate }) : current;
       if (!entry.description.trim() || !categoryId || !entry.date || !Number.isFinite(entry.amount) || entry.amount <= 0)
         throw new Error("Add a description, category, date and positive amount before review.");
       if (source === "receipt" && photo) await onStage({kind: "receipt", entry, assets: [photo.meta]}, [photo]);
@@ -87,19 +113,11 @@ export function CaptureSheet({ budget, source, onSource, onStage, onClose, onQui
         {source === "receipt" && <>
           <button type="button" className="outline-button" disabled={busy || scanBusy} onClick={() => photoInput.current?.click()}>{busy && !photo ? "Preparing photo…" : photo ? "Choose another photo" : "Choose photo"}</button>
           {photo && <ReceiptAiScanPanel inline key={photo.meta.id} receipt={photo} disabled={busy} onBusy={setScanBusy} onApply={scan => {
-            setDescription(scan.vendor); setAmount(String(scan.total)); setDate(scan.date); void stage(scan);
+            const nextDate = receiptDateForEntry(date, scan.date, dateOverride !== undefined);
+            setDescription(scan.vendor); setAmount(String(scan.total)); if (dateOverride === undefined) setDate(nextDate); void stage(scan);
           }}/>}
         </>}
-        {source === "paste" && <label className="field">Invoice or payment text<textarea rows={4} maxLength={20000} required value={text} onChange={event => {
-          const raw = event.target.value;
-          setText(raw);
-          const first = raw.trim().split(/\r?\n/)[0];
-          const dollars = /\$\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/.exec(raw);
-          const iso = /\b\d{4}-\d{2}-\d{2}\b/.exec(raw);
-          if (!description && first) setDescription(first.slice(0, 100));
-          if (!amount && dollars) setAmount(dollars[1].replaceAll(",", ""));
-          if (iso) setDate(iso[0]);
-        }}/></label>}
+        {source === "paste" && <label className="field">Invoice or payment text<textarea rows={4} maxLength={20000} required value={text} onChange={event => setText(event.target.value)}/></label>}
         <label className="field">Description<input required maxLength={100} value={description} onChange={event => setDescription(event.target.value)}/></label>
         <div className="capture-fields"><label className="field">Amount<input type="number" inputMode="decimal" min=".01" max="1000000000" step=".01" required value={amount} onChange={event => setAmount(event.target.value)}/></label>
           <label className="field">Date<input type="date" required value={date} onChange={event => setDate(event.target.value)}/></label>
@@ -127,19 +145,23 @@ function DraftPhoto({ id }: { id: string }) {
   return error ? <p role="alert">{error}</p> : url ? <img className="capture-receipt" src={url} alt="Captured receipt"/> : <p role="status">Opening photo…</p>;
 }
 
-type VisibleDraft = DraftReview["visible"][number]["draft"];
-
-export function ToCheck({ budget, bookName, actor, review, loadingError, onClose, onApprove, onClassify, onOpenSource, onDiscard }: {
-  budget: Budget; bookName: string; actor: string; review: DraftReview | null; loadingError: string; onClose: () => void;
-  onApprove: (ids: string[]) => Promise<void>; onClassify: (draft: VisibleDraft, categoryId: string) => Promise<void>;
-  onOpenSource: (id: string, name: string, format: "photo" | "pdf" | "email") => Promise<void>; onDiscard: (draft: VisibleDraft) => Promise<void>;
+export function ToCheck({ budget, bookName, actor, review, monthCloseTarget, loadingError, onClose, onApprove, onClassify, onOpenSource, onDiscard, onCategory }: {
+  budget: Budget; bookName: string; actor: string; review: DraftReview<Draft | MonthCloseDraft> | null; loadingError: string; onClose: () => void;
+  onApprove: (ids: string[]) => Promise<void>; onClassify: (draft: Draft, categoryId: string) => Promise<void>;
+  onOpenSource: (id: string, name: string, format: "photo" | "pdf" | "email") => Promise<void>; onDiscard: (draft: Draft | MonthCloseDraft) => Promise<void>;
+  monthCloseTarget: string | null;
+  onCategory: (draft: MonthCloseDraft, category: MonthCloseDraft["summary"]["flaggedCategories"][number]) => void;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [saving, setSaving] = useState(false), [feedback, setFeedback] = useState(""), [error, setError] = useState("");
   const visible = review?.visible ?? [];
-  const ready = visible.filter(row => !row.error && (row.draft.kind !== "native" || expanded.includes(row.draft.id))).map(row => row.draft.id);
-  const blocked = visible.filter(row => row.error).length;
-  const hasNative = visible.some(row => row.draft.kind === "native");
+  const monthCloses = visible.filter(row => row.draft.kind === "month-close")
+    .sort((a, b) => Number(b.draft.id === monthCloseTarget) - Number(a.draft.id === monthCloseTarget));
+  const hasMonthClose = monthCloses.length > 0;
+  const otherDrafts = visible.filter(row => row.draft.kind !== "month-close");
+  const ready = otherDrafts.filter(row => !row.error && (row.draft.kind !== "native" || expanded.includes(row.draft.id))).map(row => row.draft.id);
+  const blocked = otherDrafts.filter(row => row.error).length;
+  const hasNative = otherDrafts.some(row => row.draft.kind === "native");
   async function updateDraft(action: () => Promise<void>) {
     if (saving) return;
     setSaving(true); setError(""); setFeedback("");
@@ -147,7 +169,7 @@ export function ToCheck({ budget, bookName, actor, review, loadingError, onClose
     catch (problem) { setError(problem instanceof Error ? problem.message : "The draft could not be updated."); }
     finally { setSaving(false); }
   }
-  async function discard(draft: DraftReview["visible"][number]["draft"]) {
+  async function discard(draft: Draft | MonthCloseDraft) {
     if (saving) return;
     setSaving(true); setError(""); setFeedback("");
     try { await onDiscard(draft); setFeedback("Draft discarded. Nothing was saved to the ledger."); }
@@ -161,12 +183,20 @@ export function ToCheck({ budget, bookName, actor, review, loadingError, onClose
     catch (problem) { setError(problem instanceof Error ? problem.message : "Nothing was approved."); }
     finally { setSaving(false); }
   }
-  return <section className="capture-queue" aria-labelledby="capture-queue-title">
+  return <section className={hasMonthClose ? "capture-queue has-month-close" : "capture-queue"} aria-labelledby="capture-queue-title">
+    {hasMonthClose && <button type="button" className="check-ins-link" onClick={onClose}><CaptureGlyph name="back"/>Back to Check-ins</button>}
     <header className="capture-head"><div><p className="capture-brow">{hasNative ? `${bookName} · ${budget.name}` : budget.name}</p><h1 id="capture-queue-title">To check</h1><p>{visible.length ? `${visible.length} draft${visible.length === 1 ? "" : "s"} · Nothing here is in your ledger.` : "No drafts to check for this period."}</p></div>
-      <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Board</button></header>
+      {!hasMonthClose && <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Board</button>}</header>
     {feedback && <p role="status" className="capture-confirmation"><CaptureGlyph name="check"/>{feedback}</p>}
     {(loadingError || error) && <p role="alert" className="error">{loadingError || error}</p>}
-    <div className="capture-review-grid">{visible.map(({draft, changes, error}) => {
+    {monthCloses.map(({ draft, error }) => {
+      if (draft.kind !== "month-close") return null;
+      const label = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" }).format(new Date(draft.summary.endDate));
+      return <MonthCloseReview key={draft.id} draft={draft} label={label} error={error} saving={saving}
+        onApprove={() => void approve([draft.id])} onDiscard={() => void discard(draft)} onCategory={category => onCategory(draft, category)}/>;
+    })}
+    <div className="capture-review-grid">{otherDrafts.map(({draft, changes, error}) => {
+      if (draft.kind === "month-close") return null;
       const input = draft.kind === "receipt" || draft.kind === "paste" ? draft.entry : null;
       const entries = changes ? [...changes.expenses, ...changes.income] : [];
       const multiple = entries.length > 1;
@@ -206,7 +236,7 @@ export function ToCheck({ budget, bookName, actor, review, loadingError, onClose
           </dl>)}
           {changes.categories.map(({before,after}) => <p key={after.id}>{after.name} allocation: {before ? `${money(before.amount)} → ` : ""}{money(after.amount)}</p>)}
           {changes.notes && <p className="capture-note-change">{changes.notes.after}</p>}
-          <div className="capture-effect"><strong>Room left: {money(changes.totals.before.left)} → {money(changes.totals.after.left)}</strong><span>Forecast: {money(changes.totals.before.forecast)} → {money(changes.totals.after.forecast)}</span></div>
+          <div className="capture-effect"><strong>Left to spend: {money(changes.totals.before.left)} → {money(changes.totals.after.left)}</strong><span>Forecast: {money(changes.totals.before.forecast)} → {money(changes.totals.after.forecast)}</span></div>
         </>}
         {open && native?.kind === "log-spend" && draft.kind === "native" && <label className="field">Category<select
           value={budget.categories.some(category => category.id === (draft.reviewedCategoryId ?? native.categoryId)) ? draft.reviewedCategoryId ?? native.categoryId : ""}

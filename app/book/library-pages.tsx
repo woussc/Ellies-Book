@@ -310,6 +310,7 @@ export function BookSetup({
         </form>
       </div>
       {aiOpen && <AgentInputSheet
+        key="uncreated-project-shell"
         budget={blankBudget(profile)}
         requireProjectShell
         initialPrompt={`Create a complete ${profile.toLowerCase()} project shell for ${book?.name ?? name}. Include createProjectShell first, then concise category allocations, planned spending and expected income drafts appropriate for an average user. Use exact USD amounts and dates in the next monthly period.`}
@@ -341,6 +342,12 @@ export function BooksPage({
   onBackup,
   onMarkdown,
   backupBusy,
+  onJsonBackup,
+  onJsonRestore,
+  onJsonRestoreUndo,
+  jsonBackupBusy,
+  jsonBackupStatus,
+  jsonRestoreUndo,
 }: {
   library: Library;
   currentBookId: string | null;
@@ -355,6 +362,12 @@ export function BooksPage({
   onBackup: () => void;
   onMarkdown: () => void;
   backupBusy: boolean;
+  onJsonBackup: () => void;
+  onJsonRestore: (file?: File) => void;
+  onJsonRestoreUndo: () => void;
+  jsonBackupBusy: boolean;
+  jsonBackupStatus: string;
+  jsonRestoreUndo: boolean;
 }) {
   const [selectedId, setSelectedId] = useState(currentBookId);
   const [tab, setTab] = useState<"Overview" | "Members" | "Exports">(currentBookId ? "Members" : "Overview");
@@ -486,6 +499,30 @@ export function BooksPage({
           />
         </label>
       </div>
+      <section className="json-backup" aria-labelledby="json-backup-heading">
+        <h2 id="json-backup-heading">Backup & Restore JSON</h2>
+        <p>Save a dated copy to Files, then keep it in iCloud Drive if you want. Restore checks the file first and asks before replacing the books on this device.</p>
+        <button className="secondary" type="button" onClick={onJsonBackup} disabled={jsonBackupBusy || backupBusy}>
+          {jsonBackupBusy ? "Preparing JSON backup…" : "Backup JSON"}
+        </button>
+        <label className="secondary file-button">
+          Restore JSON backup
+          <input
+            type="file"
+            accept=".fenu.json,application/json"
+            onChange={(e) => {
+              onJsonRestore(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {jsonRestoreUndo && (
+          <button className="secondary" type="button" onClick={onJsonRestoreUndo}>
+            Undo restore
+          </button>
+        )}
+        {jsonBackupStatus && <p role="status" className="json-backup-status">{jsonBackupStatus}</p>}
+      </section>
     </div>
   );
 }

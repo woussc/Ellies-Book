@@ -171,7 +171,7 @@ export default function ReceiptAiScanPanel({ receipt, disabled, onBusy, onApply,
           <div><dt>Vendor</dt><dd>{result.extraction.vendor}</dd></div>
           <div><dt>Date</dt><dd>{result.extraction.date}</dd></div>
           <div><dt>Total</dt><dd>${result.extraction.total.toFixed(2)} USD</dd></div>
-          {result.extraction.tax !== undefined && <div><dt>Tax</dt><dd>${result.extraction.tax.toFixed(2)}</dd></div>}
+          {typeof result.extraction.tax === "number" && <div><dt>Tax</dt><dd>${result.extraction.tax.toFixed(2)}</dd></div>}
           <div><dt>Confidence</dt><dd>{result.extraction.confidence.toFixed(2)} · {result.source === "ai" ? "vision provider" : "local OCR fallback"}</dd></div>
           {result.requestBytes !== undefined && <div><dt>Payload use</dt><dd>{formatBytes(result.requestBytes)} sent · {formatBytes(result.responseBytes ?? 0)} received</dd></div>}
         </dl>

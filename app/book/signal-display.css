@@ -116,7 +116,7 @@
 @media (max-width:640px) {
   .app-shell .product-topbar {min-height:64px;padding-block:8px}
   .app-shell.project-app-shell.board-page main {padding-top:12px}
-  .folio-board .folio-scope-bar,.folio-board .folio-project-heading,.folio-board .folio-project-period {margin-bottom:12px}
+  .folio-board .folio-scope-bar,.folio-board .folio-project-heading {margin-bottom:12px}
   .folio-board .folio-project-heading h1 {font-size:26px}
   .folio-board .folio-project-actions {margin-top:0}
   .budget-grid-node .signal-headline strong {font-size:32px}

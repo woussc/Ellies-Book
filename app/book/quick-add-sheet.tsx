@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { Budget } from "./model.mjs";
 import {
   keypadAmount,
   keypadDisplay,
   keypadPush,
+  QUICK_ADD_UNDO_MS,
   quickAddBalance,
   quickAddCanSave,
   quickAddCurrencyMark,
@@ -37,13 +38,19 @@ export type QuickAddInput = { amount: number; label: string; categoryId: string 
 export default function QuickAddSheet({
   budget,
   presetCategoryId,
+  presetAmountRaw,
+  presetNote,
   onSave,
+  onCapture,
   onClose,
   onPlan,
 }: {
   budget: Budget;
   presetCategoryId?: string | null;
+  presetAmountRaw?: string;
+  presetNote?: string;
   onSave: (input: QuickAddInput) => string | null;
+  onCapture: (source: "receipt" | "statement" | "paste", file?: File) => void;
   onClose: () => void;
   onPlan: () => void;
 }) {
@@ -52,11 +59,12 @@ export default function QuickAddSheet({
   const amountRef = useRef<HTMLParagraphElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
+  const receiptInput = useRef<HTMLInputElement>(null);
   const selection = quickAddSelection(budget, presetCategoryId);
   const datePlan = quickAddDatePlan(budget);
-  const [raw, setRaw] = useState("");
-  const [label, setLabel] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
+  const [raw, setRaw] = useState(presetAmountRaw ?? "");
+  const [label, setLabel] = useState(presetNote ?? "");
+  const [noteOpen, setNoteOpen] = useState(Boolean(presetNote));
   const [categoryId, setCategoryId] = useState(selection.selectedId);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(0);
@@ -148,7 +156,14 @@ export default function QuickAddSheet({
       header?.removeEventListener("pointerup", up);
       header?.removeEventListener("pointercancel", up);
       if (el?.open) el.close();
-      previous?.focus({ preventScroll: true });
+      if (previous?.isConnected && previous !== document.body && previous !== document.documentElement) {
+        previous.focus({ preventScroll: true });
+      } else {
+        const add = [...document.querySelectorAll<HTMLElement>(".quick-add-launch")].find((node) => node.getClientRects().length > 0);
+        const heading = document.querySelector<HTMLElement>("#main h1");
+        if (heading) heading.tabIndex = -1;
+        (add ?? heading)?.focus({ preventScroll: true });
+      }
     };
   }, []);
 
@@ -296,6 +311,15 @@ export default function QuickAddSheet({
             </button>
           </>
         )}
+        <div className="quick-add-capture" role="group" aria-label="Capture instead">
+          <span>Capture instead:</span>
+          <input type="file" hidden ref={receiptInput} aria-label="Choose receipt photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={event => {
+            const file = event.target.files?.[0];
+            if (file) onCapture("receipt", file);
+            event.target.value = "";
+          }}/>
+          {(["receipt", "statement", "paste"] as const).map(source => <button key={source} type="button" className="outline-button" onClick={() => source === "receipt" ? receiptInput.current?.click() : onCapture(source)}>{source[0].toUpperCase() + source.slice(1)}</button>)}
+        </div>
       </div>
     </dialog>
   );
@@ -303,18 +327,24 @@ export default function QuickAddSheet({
 
 export function QuickAddSnackbar({
   left,
-  budgetSet,
+  budgetSet = true,
+  text,
   onUndo,
   onExpire,
+  focusUndo = false,
 }: {
-  left: number;
-  budgetSet: boolean;
+  left?: number;
+  budgetSet?: boolean;
+  text?: string;
   onUndo: () => void;
   onExpire: () => void;
+  focusUndo?: boolean;
 }) {
   const [paused, setPaused] = useState(false);
-  const remaining = useRef(8000);
+  const remaining = useRef(QUICK_ADD_UNDO_MS);
   const onExpireRef = useRef(onExpire);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const messageId = useId();
   useEffect(() => {
     onExpireRef.current = onExpire;
   });
@@ -327,7 +357,10 @@ export function QuickAddSnackbar({
       window.clearTimeout(id);
     };
   }, [paused]);
-  const balance = quickAddBalance(left, budgetSet);
+  useEffect(() => {
+    if (focusUndo) undoButton.current?.focus({ preventScroll: true });
+  }, [focusUndo]);
+  const message = text ?? quickAddBalance(left ?? 0, budgetSet).text;
   return (
     <div
       className="quick-add-snackbar"
@@ -339,8 +372,8 @@ export function QuickAddSnackbar({
       }}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
-      <p>{balance.text}</p>
-      <button type="button" className="quick-add-undo" onClick={onUndo}>Undo</button>
+      <p id={messageId}>{message}</p>
+      <button ref={undoButton} type="button" className="quick-add-undo" aria-describedby={messageId} onClick={onUndo}>Undo</button>
     </div>
   );
 }

@@ -13,6 +13,7 @@
 .connect-page .agent-provider { margin:0; border:0; padding:0; background:none; }
 .connect-page .ai-connect h2,.connect-page .agent-provider h3 { margin:0; font-size:20px; }
 .connect-page button,.connect-page select,.connect-page input:not([type=checkbox]) { min-height:44px; }
+.connect-page .ai-connect > button { max-width:100%; white-space:normal; }
 .connect-page summary,.connect-page .agent-checks label { min-height:44px; }
 .connect-page summary { cursor:pointer; padding:12px 0; }
 .connect-providers { padding:0; margin:8px 0 16px; list-style:none; }

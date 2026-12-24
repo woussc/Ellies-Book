@@ -19,25 +19,17 @@ Worker (SSR + D1) build is untouched and stays the production target.
 
 ## When the preview publishes (read this first)
 
-> [!IMPORTANT]
-> [Fact] This work lives on the branch `feat/github-pages-preview`. It is NOT
-> merged to `main` yet. The push trigger watches `main` only, so pushing the
-> feature branch does NOT publish a preview by itself.
-
-- [Fact] Auto-publish starts only AFTER this branch merges to `main`. From then
-  on, every push to `main` publishes the preview automatically.
-- [Inference] Before merge, SHUAI can still get a pre-merge preview on demand.
-  Run the workflow manually with `workflow_dispatch`:
+- [Fact] `.github/workflows/pages.yml` is on `main`. Every push to `main`
+  publishes the preview automatically.
+- [Fact] SHUAI can also publish on demand with `workflow_dispatch`:
   1. Open the repository on GitHub: `Actions` tab.
   2. Select the workflow **Deploy static preview to GitHub Pages**.
-  3. Click **Run workflow**, then set the branch to
-     `feat/github-pages-preview` and run it.
+  3. Click **Run workflow**, choose the branch, and run it.
 - [Fact] A manual dispatch uses the workflow file AND the build from the branch
-  you pick. Running it from `feat/github-pages-preview` deploys that branch's
-  build, so SHUAI sees the pre-merge UI. The one published Pages site is shared,
-  so a later push to `main` overwrites a pre-merge preview with the merged one.
+  you pick. The one published Pages site is shared, so a later push to `main`
+  overwrites a branch preview with the `main` build.
 - [Assumption] Pages must already be enabled (see the manual action below)
-  before any dispatch can publish. Verify on the first run.
+  before any deploy can publish.
 
 ## SHUAI manual action (required, cannot be done via API)
 
@@ -49,10 +41,8 @@ Worker (SSR + D1) build is untouched and stays the production target.
 2. Under `Build and deployment`, set `Source` to **GitHub Actions**.
 3. Save.
 
-[Inference] After this one-time setting, every push to `main` publishes the
+[Fact] After this one-time setting, every push to `main` publishes the
 preview automatically, and a manual `workflow_dispatch` run publishes on demand.
-Before this branch merges to `main`, use the manual `workflow_dispatch` path
-described above in "When the preview publishes (read this first)".
 
 ## Where to find the live URL
 
@@ -68,8 +58,8 @@ deploy succeeds.
 ## Notes and known behavior
 
 - [Fact] The preview is client-only. There is no `/api/sync` server route on
-  Pages. The book is explicitly saved only in this browser; Markdown backup and
-  restore work without a server. No cloud-sync control or promise is shown.
+  Pages. The book is saved local-first in this browser; JSON backup and restore
+  work without a server. No live cloud-sync control or promise is shown.
 - [Unknown -> adjust-after-first-CI-run] The build command `pnpm run build:pages`
   and the upload `path: dist-pages` must match `outDir` in
   `vite.config.pages.ts`. If the first CI run shows the static build emits to a

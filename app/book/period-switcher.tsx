@@ -2,29 +2,52 @@
 
 import {useEffect,useRef,useState} from 'react';
 import type {Budget} from './model.mjs';
-import {freshPeriod,nextPeriodId,periodId,type BudgetPeriod} from './repeat-model.mjs';
+import {freshPeriod,nextPeriodId,periodDateBounds,periodId,type BudgetPeriod} from './repeat-model.mjs';
 import {displayDate} from './repeat-entry';
 import {budgetMonth,previousBudgetPeriod} from './carryover-model.mjs';
+import {WorkspaceSheet} from './project-switcher';
 
 function monthName(id:string) {
   return /^\d{4}-\d{2}$/.test(id)?new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(id+'-01T00:00:00Z')):id;
 }
 export default function PeriodSwitcher({budget,onOpen,onSettings,onStart}:{budget:Budget;onOpen:(id:string,dates?:{startDate:string;endDate:string})=>boolean;onSettings:()=>void;onStart:()=>void}) {
   const [pending,setPending]=useState<BudgetPeriod|null>(null);
+  const [pickerOpen,setPickerOpen]=useState(false);
   let upcoming:string|null=null;try {upcoming=nextPeriodId(budget);}catch{/* Old undated books keep their date-confirmation path. */}
-  const options=[{...budget,periodId:periodId(budget)},...(budget.periods??[])].sort((a,b)=>(a.startDate??a.period).localeCompare(b.startDate??b.period));
+  const current=periodId(budget);
+  const options=[{...budget,periodId:current},...(budget.periods??[])].sort((a,b)=>(a.startDate??a.period).localeCompare(b.startDate??b.period));
+  const next=upcoming ? options.find(period=>period.periodId===upcoming)??freshPeriod(budget,upcoming) : null;
   const source=previousBudgetPeriod(budget);
-  function select(id:string) {
-    const period=options.find(p=>p.periodId===id);
-    if(!period||period.periodConfirmed===false) {
-      setPending(period??freshPeriod(budget,id));return;
+  function select(period:BudgetPeriod) {
+    if(period.periodConfirmed!==false) {
+      if(onOpen(period.periodId))setPickerOpen(false);
+      return;
     }
-    onOpen(id);
+    const dates=periodDateBounds(period);
+    const overlaps=dates&&options.some(other=>{
+      if(other.periodId===period.periodId)return false;
+      const range=periodDateBounds(other);
+      return range&&dates.startDate<=range.endDate&&dates.endDate>=range.startDate;
+    });
+    if(!dates||overlaps||period.expenses.some(entry=>entry.date<dates.startDate||entry.date>dates.endDate)) {
+      setPickerOpen(false);
+      setPending(period);
+      return;
+    }
+    if(onOpen(period.periodId,dates))setPickerOpen(false);
   }
-  return <section className="period-switcher" aria-label="Budget period navigation">
-    <div className="period-controls"><label className="field"><span className="period-picker-label">Viewing period</span><select aria-label="Viewing period" value={periodId(budget)} onChange={e=>select(e.target.value)}>{options.map(p=><option key={p.periodId} value={p.periodId}>{monthName(p.period)}{p.periodConfirmed===false?' · Planned ahead':''}</option>)}</select></label>
-    {upcoming?<button className="outline-button" onClick={()=>select(upcoming)}>Next period <span aria-hidden="true">→</span></button>:<button className="outline-button" onClick={onSettings}>Confirm period dates</button>}</div>
-    {budget.budgetSet===false&&<div className="period-budget-notice"><p>{source?'A new month, a familiar starting point. Reuse the previous month’s amounts, or start fresh.':'Planned ahead. Set this period’s budget and category allocations before using Room left.'} This period’s Approved Budget is Not set.</p><div className="carryover-actions"><button className="outline-button" onClick={onSettings}>{source?'Start fresh':'Set period budget'}</button>{source&&<button className="primary" onClick={onStart}>Start from {budgetMonth(source).replace(/ \d{4}$/,'')}</button>}</div></div>}
+  return <section className="period-switcher period-switcher-compact" aria-label="Budget period navigation">
+    <div className="period-controls"><button type="button" className="outline-button period-picker-trigger" aria-haspopup="dialog" aria-label={`Viewing period: ${monthName(budget.period)}`} onClick={()=>setPickerOpen(true)}>{monthName(budget.period)} <span aria-hidden="true">▾</span></button>
+    {!upcoming&&<button type="button" className="outline-button" onClick={onSettings}>Confirm period dates</button>}</div>
+    {budget.budgetSet===false&&<div className="period-budget-notice"><p>{source?'A new month, a familiar starting point. Reuse the previous month’s amounts, or start fresh.':'Planned ahead. Set this period’s budget and category allocations before using left to spend.'} This period’s Approved Budget is Not set.</p><div className="carryover-actions"><button className="outline-button" onClick={onSettings}>{source?'Start fresh':'Set period budget'}</button>{source&&<button className="primary" onClick={onStart}>Start from {budgetMonth(source).replace(/ \d{4}$/,'')}</button>}</div></div>}
+    {pickerOpen&&<WorkspaceSheet title="Viewing period" className="period-picker-sheet" onClose={()=>setPickerOpen(false)}>
+      <div className="workspace-choice-list">
+        {next&&<button type="button" onClick={()=>select(next)}><span><strong>{next.periodConfirmed===false?'Start next period':'Open next period'}</strong><small>{monthName(next.period)}{next.periodConfirmed===false?' · Budget not set':''}</small></span><span aria-hidden="true">›</span></button>}
+        {options.filter(period=>period.periodId!==upcoming).map(period=>period.periodId===current
+          ? <div className="current-period" key={period.periodId} aria-current="true"><span>{monthName(period.period)}</span><span className="project-switch-current">✓ Current</span></div>
+          : <button key={period.periodId} type="button" onClick={()=>select(period)}>{monthName(period.period)}{period.periodConfirmed===false?' · Planned ahead':''}</button>)}
+      </div>
+    </WorkspaceSheet>}
     {pending&&<ConfirmPeriod key={pending.periodId} period={pending} onClose={()=>setPending(null)} onOpen={(dates)=>{if(onOpen(pending.periodId,dates))setPending(null);}}/>}
   </section>;
 }

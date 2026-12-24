@@ -105,7 +105,7 @@ export async function sendAiProviderRequest(profile,request,options={},fetcher=f
  let timedOut=false;
  const timeoutMs=options.timeoutMs??45000,timeout=setTimeout(()=>{timedOut=true;controller.abort();},timeoutMs);
  try{
-  const response=await fetcher(request.url,{...request.init,signal:controller.signal});
+  const response=await fetcher(request.url,{...request.init,signal:controller.signal,redirect:'error'});
   const maxResponseBytes=options.maxResponseBytes??200000,declared=Number(response.headers?.get?.('content-length')??0);
   if(declared>maxResponseBytes)throw new Error('The provider response is too large for a bounded budget proposal.');
   let textBody;

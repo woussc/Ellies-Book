@@ -3,6 +3,7 @@ import { localDate, money, removeExpense, round, totals } from "./model.mjs";
 import { saveRepeatingEntry } from "./repeat-model.mjs";
 
 const MAX_WHOLE = 9;
+export const QUICK_ADD_UNDO_MS = 8000;
 
 export function keypadPush(raw, key) {
   const current = typeof raw === "string" ? raw : "";
@@ -118,6 +119,7 @@ export function applyQuickAdd(budget, input) {
   if (!category) throw new Error("Choose a category.");
   const description = quickAddDescription(input.label, category.name);
   const date = input.date ?? quickAddDate(budget);
+  if (input.status !== undefined && input.status !== "paid") throw new Error("Quick Add saves a paid spend.");
   const entry = {
     id: input.id ?? crypto.randomUUID(),
     categoryId: category.id,

@@ -9,6 +9,38 @@ export async function copyAiPack(pack: string) {
   await navigator.clipboard.writeText(pack);
 }
 
+export const AI_SNAPSHOT_SHARE_TITLE = "Fenu · Ask your AI";
+
+function shareCancelled(error: unknown) {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+/** One-tap snapshot share: native sheet, Web Share text, then clipboard. Never uploads. */
+export async function shareAiSnapshot(text: string, title = AI_SNAPSHOT_SHARE_TITLE) {
+  if (nativeShare) {
+    try {
+      await nativeShare(text);
+      return { method: "native" as const };
+    } catch (error) {
+      if (shareCancelled(error)) return { method: "cancelled" as const };
+    }
+  }
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, text });
+      return { method: "share" as const };
+    } catch (error) {
+      if (shareCancelled(error)) return { method: "cancelled" as const };
+    }
+  }
+  try {
+    await copyAiPack(text);
+    return { method: "clipboard" as const };
+  } catch {
+    return { method: "failed" as const };
+  }
+}
+
 export async function shareAiPack(pack: string) {
   if (nativeShare) {
     try {

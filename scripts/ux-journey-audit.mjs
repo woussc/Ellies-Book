@@ -90,17 +90,42 @@ journeys.push(await runJourney(browser,'add-expected-income',async({page,click})
  await page.waitForSelector('text=December invoice',{timeout:5000});
 }));
 journeys.push(await runJourney(browser,'balance-profile-from-board',async({page,click})=>{
- await click(page.getByRole('button',{name:'Income',exact:true}).first(),{tab:true});
- await page.waitForSelector('.income-metrics',{timeout:5000});
+ await click(page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('button',{name:'Entries',exact:true}),{tab:true});
+ await click(page.getByRole('button',{name:'Income',exact:true}));
+ await click(page.getByRole('button',{name:'Full balance',exact:true}));
+ await page.getByRole('dialog',{name:'Full balance',exact:true}).waitFor();
  return {profile:'visible'};
 }));
 journeys.push(await runJourney(browser,'switch-period-open',async({page,click})=>{
- await click(page.getByRole('button',{name:/Next period/i}).first());
- await page.waitForTimeout(400);
+ await click(page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('button',{name:'Plan',exact:true}),{tab:true});
+ await click(page.locator('.page-heading').getByRole('button',{name:/^Viewing period:/}));
+ await click(page.getByRole('dialog',{name:'Viewing period',exact:true}).getByRole('button',{name:/^Start next period/}));
+ await page.locator('.page-heading').getByRole('button',{name:'Viewing period: December 2026',exact:true}).waitFor();
 }));
 async function ledgerCount(page) {
  return activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem('ellies-book:library:v1.md')))).expenses.length;
 }
+journeys.push(await runJourney(browser,'capture-pasted-text-corrections',async({page,click})=>{
+ const field=name=>page.getByLabel(name,{exact:true});
+ await click(page.getByRole('button',{name:'Capture',exact:true}));
+ await click(page.getByRole('button',{name:/^Pasted text/}));
+ const text=page.getByRole('textbox',{name:'Invoice or payment text',exact:true});
+ await text.pressSequentially('Paper $42.80');
+ assert.equal(await field('Description').inputValue(),'Paper $42.80');
+ assert.equal(await field('Amount').inputValue(),'42.80');
+ await text.fill('Corrected invoice\n$65.37\n2026-12-18');
+ assert.equal(await field('Description').inputValue(),'Corrected invoice');
+ assert.equal(await field('Amount').inputValue(),'65.37');
+ assert.equal(await field('Date').inputValue(),'2026-12-18');
+ await field('Description').fill('My label');
+ await field('Date').fill('2026-12-19');
+ await text.fill('Replaced invoice\n$18.50\n2026-12-20');
+ assert.equal(await field('Description').inputValue(),'My label');
+ assert.equal(await field('Date').inputValue(),'2026-12-19');
+ assert.equal(await field('Amount').inputValue(),'18.50');
+ await text.fill('No amount');
+ assert.equal(await field('Amount').inputValue(),'');
+}));
 journeys.push(await runJourney(browser,'capture-receipt-to-review',async({page,click})=>{
  const before=await ledgerCount(page);
  await click(page.getByRole('button',{name:'Capture',exact:true}));

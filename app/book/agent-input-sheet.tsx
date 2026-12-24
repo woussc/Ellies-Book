@@ -7,7 +7,7 @@ import type { AgentProposal } from "./agent-proposal-model.mjs";
 import type { AiProviderProfile } from "./ai-provider-model.mjs";
 import { aiProviderRequest, normalizeAiProviderProfile, validateAiProviderProfile } from "./ai-provider-model.mjs";
 import { buildAgentInputRequest, generateAgentProposal } from "./agent-input-model.mjs";
-import { agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, reviewAgentProposal, validateAgentProposal } from "./agent-proposal-model.mjs";
+import { agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, budgetPeriodKey, connectorProposalCanReview, reviewAgentProposal, validateAgentProposal } from "./agent-proposal-model.mjs";
 import { getAgentProposal, listAgentProposals, saveAgentProposal } from "./agent-proposal-store.mjs";
 import { nativeAiFetch, nativeSystemAvailable } from "./native-system";
 import { loadAiProviderProfiles as loadProfiles, removeAiProviderKey as removeProviderKey, saveAiProviderProfiles as saveProfiles, storeAiProviderKey as storeProviderKey, readAiProviderKey as readProviderKey } from "./ai-provider-profiles";
@@ -45,9 +45,9 @@ function parseHeaders(text: string) {
   return headers;
 }
 
-function loadConnectorProposals(projectId: string): AgentProposal[] {
+function loadConnectorProposals(budget: Budget): AgentProposal[] {
   if (typeof window === "undefined") return [];
-  try { return listAgentProposals(undefined, projectId); }
+  try { return listAgentProposals(undefined, budget.id, budgetPeriodKey(budget)); }
   catch { return []; }
 }
 function operationSummary(operation: Record<string, unknown>) {
@@ -117,7 +117,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
   const [selectedId, setSelectedId] = useState(() => loadProfiles()[0]?.id ?? "");
   const selected = profiles.find((profile) => profile.id === selectedId) ?? profiles[0];
   const [providerDraft, setProviderDraft] = useState<ProviderDraft>(blankProvider);
-  const [connectorProposals, setConnectorProposals] = useState<AgentProposal[]>(() => loadConnectorProposals(budget.id));
+  const [connectorProposals, setConnectorProposals] = useState<AgentProposal[]>(() => loadConnectorProposals(budget));
   const [showProviderForm, setShowProviderForm] = useState(() => !configureOnly && !onConnect && loadProfiles().length === 0);
   const [keyInput, setKeyInput] = useState("");
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -127,14 +127,19 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const native = nativeSystemAvailable();
+  const periodKey = budgetPeriodKey(budget);
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
     if (configureOnly) return;
-    const refresh = () => setConnectorProposals(loadConnectorProposals(budget.id));
+    const openBudget = budget;
+    const refresh = () => setConnectorProposals(loadConnectorProposals(openBudget));
+    refresh();
     const interval = window.setInterval(refresh, 1500);
     return () => window.clearInterval(interval);
-  }, [budget.id, configureOnly]);
+    // The sheet remounts on periodKey. Depend on identity, not every budget edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [budget.id, periodKey, configureOnly]);
   useEffect(() => {
     if (generated) proposalRef.current?.scrollIntoView({ block: "start" });
   }, [generated]);
@@ -175,14 +180,14 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
   }
   function persistProposal(proposal: AgentProposal) {
     try {
-      saveAgentProposal(undefined, budget.id, proposal);
-      setConnectorProposals(loadConnectorProposals(budget.id));
+      saveAgentProposal(undefined, budget.id, proposal, periodKey);
+      setConnectorProposals(loadConnectorProposals(budget));
     } catch { /* Review persistence is helpful but must not block the local apply flow. */ }
   }
   async function openConnectorProposal(id: string) {
     setError(""); setMessage("");
     try {
-      const stored = getAgentProposal(undefined, budget.id, id);
+      const stored = getAgentProposal(undefined, budget.id, id, periodKey);
       if (!stored) throw new Error("That connector proposal is no longer stored on this device.");
       const validation = validateAgentProposal(budget, stored);
       if (onStage && validation.valid) { await onStage(stored); return; }
@@ -305,7 +310,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
       <div className="agent-section-head"><h3 id="connector-proposals-title">Connector proposals</h3><span>{connectorProposals.length} stored</span></div>
       <ul>{connectorProposals.map((proposal) => {
         const expired = agentProposalExpired(proposal);
-        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={proposal.reviewState !== "proposed" || expired} onClick={() => void openConnectorProposal(proposal.id)}>Review</button></li>;
+        return <li key={proposal.id}><span><strong>{proposal.id}</strong> · {proposal.operations.length} {proposal.operations.length === 1 ? "operation" : "operations"} · {proposal.reviewState}{expired ? " · expired" : ""}</span><button type="button" className="secondary" disabled={!connectorProposalCanReview(proposal, !onStage)} onClick={() => void openConnectorProposal(proposal.id)}>Review</button></li>;
       })}</ul>
       <p className="hint">External MCP agents can store proposals here only. They cannot apply, overwrite or delete financial records.</p>
     </section>}

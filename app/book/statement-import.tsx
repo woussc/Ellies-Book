@@ -10,7 +10,6 @@ import {
   reviewStatement,
   type StatementRow,
   type StatementRequest,
-  type StatementBatch,
 } from "./statement-model.mjs";
 import {
   inspectCsv,
@@ -190,12 +189,12 @@ export default function StatementImport({
 }: {
   book: Book;
   onClose: () => void;
-  onStage?: (request: StatementRequest) => Promise<void>;
+  onStage: (request: StatementRequest) => Promise<void>;
 }) {
   const { budget, library } = book,
     accounts = statementAccounts(library, budget.id);
   const [step, setStep] = useState<
-    "choose" | "images" | "reading" | "columns" | "rows" | "review" | "done"
+    "choose" | "images" | "reading" | "columns" | "rows" | "review"
   >("choose");
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "new"),
     [accountLabel, setAccountLabel] = useState(""),
@@ -223,8 +222,7 @@ export default function StatementImport({
   const [split, setSplit] = useState(false),
     [error, setError] = useState(""),
     [progress, setProgress] = useState(""),
-    [busy, setBusy] = useState(false),
-    [result, setResult] = useState<StatementBatch | null>(null);
+    [busy, setBusy] = useState(false);
   const [unlock, setUnlock] = useState<{
       wrong: boolean;
       resolve: (s: string | null) => void;
@@ -474,26 +472,8 @@ export default function StatementImport({
     setBusy(true);
     setError("");
     try {
-      if (onStage) {
-        await onStage({ ...request, rows: request.rows.map((row, index) =>
-          review[index].state === "ready" ? row : { ...row, decision: "skip" }) });
-        return;
-      }
-      const next = await book.importStatement(request),
-        p =
-          next.books
-            .flatMap((b) => b.projects)
-            .find((p) => p.id === budget.id) ?? next.example,
-        batch = p?.statementImports?.batches.find((b) => b.id === batchId);
-      if (!batch)
-        throw new Error(
-          "Could not find the saved import. Reopen Entries to check.",
-        );
-      setResult(batch);
-      setSources([]);
-      setRows([]);
-      clearUrls();
-      setStep("done");
+      await onStage({ ...request, rows: request.rows.map((row, index) =>
+        review[index].state === "ready" ? row : { ...row, decision: "skip" }) });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -561,9 +541,7 @@ export default function StatementImport({
       <div className="statement-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>
-            {step === "done"
-              ? "Statement imported"
-              : unlock
+            {unlock
                 ? "Open your statement"
                 : step === "rows"
                   ? "Check the reading"
@@ -577,7 +555,7 @@ export default function StatementImport({
           </p>
         </div>
         <button className="secondary" disabled={busy} onClick={leave}>
-          {step === "done" ? "View entries" : "Cancel import"}
+          Cancel import
         </button>
       </div>
       {error && (
@@ -706,7 +684,8 @@ export default function StatementImport({
           <p className="hint">
             Destination dates: {budget.startDate ?? budget.period} –{" "}
             {budget.endDate ?? budget.period}. To change the destination, cancel
-            and open it in Books first. Read on this device only. No bank login,
+            and choose another project from the project name on the Board.
+            Read on this device only. No bank login,
             cloud reading, or saved passwords. Source pages are discarded when
             you leave. Only reviewed transactions and their duplicate-check history
             are saved. Money in is never counted automatically; you choose
@@ -1447,66 +1426,10 @@ export default function StatementImport({
             >
               {busy
                 ? "Saving together…"
-                : onStage ? "Review statement draft" : `Confirm ${plural(counts.ready, "transaction", "transactions")}`}
+                : "Review statement draft"}
             </button>
           </div>
         </>
-      )}
-      {step === "done" && result && (
-        <div className="paper statement-complete">
-          <h2>Your transactions are in place.</h2>
-          <PaidSummary
-            added={result.items.filter((i) => i.kind === "new").length}
-            matched={
-              result.items.filter((i) => i.kind === "match" && !i.remaining)
-                .length
-            }
-            partial={
-              result.items.filter((i) => i.kind === "match" && !!i.remaining)
-                .length
-            }
-            linked={result.items.filter((i) => i.kind === "link").length}
-            amount={
-              result.items
-                .filter((i) => i.kind !== "link" && i.kind !== "income")
-                .reduce((n, i) => n + Math.round(i.after.amount * 100), 0) / 100
-            }
-          />
-          <IncomeSummary
-            count={result.items.filter((i) => i.kind === "income").length}
-            amount={
-              result.items
-                .filter((i) => i.kind === "income")
-                .reduce((n, i) => n + Math.round(i.after.amount * 100), 0) / 100
-            }
-          />
-          <p>
-            No source pages or passwords were saved. Your account nickname and
-            minimal payment references keep future imports safe.
-          </p>
-          <div className="statement-actions">
-            <button className="primary" onClick={leave}>
-              View entries
-            </button>
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await book.undoStatement(budget.id, result.id);
-                  leave();
-                } catch (e) {
-                  setError(message(e));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Undo import
-            </button>
-          </div>
-        </div>
       )}
     </section>
   );

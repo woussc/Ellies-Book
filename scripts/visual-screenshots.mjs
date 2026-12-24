@@ -15,8 +15,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { LIBRARY_KEY, activeBudget, changeLibrary, emptyLibrary, parseLibrary, serializeLibrary } from "../app/book/library-model.mjs";
-import { blankBudget, serializeBook } from "../app/book/model.mjs";
-import { folioSnapshot } from "../app/book/folio-export.mjs";
+import { balanceProfile, blankBudget, money, serializeBook, totals } from "../app/book/model.mjs";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000/";
 const OUT_DIR = process.env.SCREENSHOT_OUT || "artifacts/screenshots";
@@ -47,9 +46,11 @@ async function waitForServer(url, { attempts = 60, delayMs = 1000 } = {}) {
 }
 
 async function openProjectTool(page,name) {
-  const button=page.getByRole('button',{name,exact:true});
-  if(!await button.isVisible())await page.getByRole('button',{name:'More',exact:true}).click();
-  await button.click();
+  if(name==='Open budget details'){
+    const details=page.getByRole('button',{name:'Budget details & settings',exact:true});
+    if(!await details.isVisible())await page.locator('[data-folio-content="budget"] .folio-grid-open').click();
+    await details.click();
+  }else await page.getByRole('button',{name,exact:true}).click();
 }
 
 async function visibleNavigation(page) {
@@ -59,7 +60,18 @@ async function visibleNavigation(page) {
 }
 
 async function navigate(page, desktop, mobile) {
-  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Activity'].includes(name))?await visibleNavigation(page):page;
+  if(mobile==="Books"){
+    if(await page.locator('.library-page:not(.setup-page)').isVisible())return;
+    const empty=page.getByRole('button',{name:'Browse books',exact:true});
+    if(await empty.isVisible())await empty.click();
+    else {
+      await page.getByRole('button',{name:/^Switch book or project:/}).click();
+      await page.getByRole('button',{name:'Manage books',exact:true}).click();
+    }
+    await page.waitForFunction(()=>document.activeElement?.tagName==="H1");
+    return;
+  }
+  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Plan','Activity'].includes(name))?await visibleNavigation(page):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button
@@ -82,6 +94,15 @@ async function checkSkipLink(page) {
   const before = await layout();
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).position), "fixed");
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).clipPath), "inset(50%)");
+  // First-run focuses the monthly amount after load. Chromium keeps that field
+  // as the sequential Tab start even after blur, so return focus to the
+  // document before proving Skip to content is the first keyboard stop.
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body) active.blur();
+    document.body.tabIndex = -1;
+    document.body.focus();
+  });
   await page.keyboard.press("Tab");
   assert.equal(await skip.evaluate((element) => element.matches(":focus-visible")), true);
   assert.equal(await skip.evaluate((element) => getComputedStyle(element).clipPath), "none");
@@ -94,10 +115,12 @@ async function checkSkipLink(page) {
 
 // Exercise the public editing/activity seam in each reviewed viewport. Typing
 // the final amount must not turn its intermediate digits into audit events.
+async function openSampleBook(page) {
+  await page.getByRole("button", { name: "Try sample book", exact: true }).click();
+}
+
 async function checkCategoryEdit(page) {
-  await page.getByRole("textbox", {name: "Book name", exact: true}).fill("Example book");
-  await page.getByRole("button", {name: /^Continue/}).click();
-  await page.getByRole("button", { name: /Explore an example/ }).click();
+  await openSampleBook(page);
   await navigate(page, "Activity", "Activity");
   await page.getByText("No changes recorded yet.", { exact: true }).waitFor();
   await openAllocations(page);
@@ -107,6 +130,7 @@ async function checkCategoryEdit(page) {
   await amount.fill("");
   await amount.pressSequentially("375");
   await amount.press("Enter");
+  await closeAllocations(page);
   const changes = (category) => page.locator(".activity-timeline li").filter({ has: page.getByRole("heading", { level: 3, name: new RegExp(` changed: ${category} allocation$`) }) })
     .locator(".activity-delta span").allTextContents();
   const expected = ["Home & bills · $2,000.00", "Home & bills · $375.00"];
@@ -139,17 +163,21 @@ async function checkCategoryEdit(page) {
   await openAllocations(page);
   assert.equal(await amount.inputValue(), "375");
   assert.equal(await zeroAmount.inputValue(), "");
+  await closeAllocations(page);
   await navigate(page, "Activity", "Activity");
   assert.deepEqual(await changes("Home & bills"), expected);
   assert.deepEqual(await changes("Food & groceries"), ["Food & groceries · $900.00", "Food & groceries · $0.00"], "Normalized no-ops must not create audit events");
 }
 
 async function openAllocations(page) {
-  await navigate(page, "Your board", "Board");
-  await openProjectTool(page,'Open budget details');
-  await navigate(page, "Budget settings", "Budget settings");
-  await navigate(page, "Edit category allocations", "Edit category allocations");
+  await navigate(page, "Plan", "Plan");
+  await page.getByRole("button", {name: "Edit allocations", exact: true}).click();
   await page.getByRole("heading", {name: "Category allocations", exact: true}).waitFor();
+}
+
+async function closeAllocations(page) {
+  await page.getByRole("dialog", {name: "Category allocations", exact: true})
+    .getByRole("button", {name: "Close", exact: true}).click();
 }
 
 async function checkNoteModes(page) {
@@ -192,9 +220,34 @@ async function checkEntriesTimeline(page, viewport) {
   const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   await navigate(page, "Entries", "Entries");
   const before = await stored();
+  assert.equal(before.incomeEntries?.length ?? 0, 0, "The example period has spending and no income");
+  const balance = balanceProfile(before);
+  assert.ok(balance.projectedPosition < balance.cashPosition && balance.cashPosition < 0);
+  const segments = page.getByRole("group", { name: "Entry type" });
+  await segments.getByRole("button", { name: "Income", exact: true }).click();
+  const summary = page.locator(".income-summary");
+  await summary.waitFor();
+  for (const [label, amount] of [["Cash position", balance.cashPosition], ["Projected position", balance.projectedPosition]]) {
+    assert.equal(await summary.locator("div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd").innerText(), money(amount));
+  }
+  const balanceButton = page.getByRole("button", { name: "Full balance", exact: true });
+  const balanceSpacing = await balanceButton.evaluate(button => ({
+    padding: parseFloat(getComputedStyle(button).paddingInlineStart),
+    clearance: button.parentElement.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom,
+  }));
+  assert.ok(balanceSpacing.padding >= 12 && balanceSpacing.clearance >= 12);
+  await balanceButton.click();
+  const fullBalance = page.getByRole("dialog", { name: "Full balance", exact: true });
+  assert.deepEqual(await fullBalance.locator("dd").allInnerTexts(), [
+    balance.receivedIncome, balance.expectedIncome, balance.approvedBudget, balance.allocatedBudget,
+    balance.paidSpend, balance.committedSpend, balance.plannedSpend, balance.budgetRoom,
+    balance.cashPosition, balance.projectedPosition,
+  ].map(value => value === null ? "Not set" : money(value)));
+  await fullBalance.getByRole("button", { name: "Close", exact: true }).click();
+  await segments.getByRole("button", { name: "All", exact: true }).click();
   const timeline = page.locator('.spending-timeline');
   await timeline.waitFor();
-  assert.equal(await page.getByLabel('Viewing period',{exact:true}).inputValue(),'2026-11','The example period picker and spending timeline must describe the same period');
+  assert.equal(await page.getByRole('button',{name:/^Viewing period:/}).count(),0,'Entries must not repeat the Plan period switcher');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),'Entries timeline must not create horizontal page overflow');
   await timeline.getByRole('button',{name:/Nov 1, 2026: 1 entry/}).click();
   assert.equal(await page.locator('.expense-row').count(),1,'Timeline day selection filters the accessible entry list');
@@ -236,7 +289,8 @@ async function checkRemovedCategory(page, viewport) {
   await page.getByRole("dialog").getByRole("button", { name: "Edit allocation", exact: true }).click();
   await page.getByRole("heading", { name: "Category allocations", exact: true }).waitFor();
   await page.getByRole("button", { name: "Remove A little extra", exact: true }).click();
-  await navigate(page, "Save allocations", "Save allocations");
+  await page.getByRole("button", {name: "Save allocations", exact: true}).click();
+  await navigate(page, "Your board", "Board");
   assert.equal(await page.getByRole("button", { name: "Back to project", exact: true }).isVisible(), false, "Saving after removing the open category must return directly to the Board");
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').waitFor();
   assert.equal(await page.locator('[data-folio-content="category-4"]').count(),0);
@@ -259,7 +313,7 @@ async function checkReportAndAudit(page) {
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.startDate));
   assert.ok((await page.locator(".report-period").innerText()).includes(budget.endDate));
   assert.match(await page.locator(".report-entry-notes").innerText(),/November rent[\s\S]*Home repairs[\s\S]*Keep this edit/);
-  assert.equal(await page.getByLabel("Viewing period",{exact:true}).isVisible(),true);
+  assert.equal(await page.getByRole("button",{name:/^Viewing period:/}).count(),0,"Only Plan should have a period switcher");
   await page.emulateMedia({media:"print"});
   assert.equal(await page.locator(".report-entry-notes").isVisible(),true);
   assert.equal(await page.locator(".report-period").isVisible(),true);
@@ -283,7 +337,7 @@ async function checkReportAndAudit(page) {
   }
 }
 
-async function checkBoardLayout(page, viewport) {
+async function checkBoardLayout(page) {
   await page.locator('.folio-grid').waitFor();
   const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
   const before = await stored();
@@ -291,46 +345,56 @@ async function checkBoardLayout(page, viewport) {
   assert.equal(await page.locator('.garden-links').count(),0,'Board is line-free');
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:/^(Move left|Wider|Earlier|Later)$/}).count(),0);
-  const budgetCard=page.locator('.folio-grid-node').filter({has:page.locator('[data-folio-content="budget"]')});
-  const originalBox=await budgetCard.boundingBox();
-  await budgetCard.locator('.folio-grid-open').click();
-  const selectedBox=await budgetCard.boundingBox();
-  assert.equal(selectedBox.height,originalBox.height,'Selection never adds editor height');
-  await budgetCard.focus();await budgetCard.press('Shift+ArrowDown');
+  assert.equal(await page.locator('.folio-edge').count(),0,'Cards have one corner handle, not edge handles');
+  const frames=()=>page.locator('.board-card').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {id:el.dataset.boardCard,size:el.dataset.boardSize,x:r.x,y:r.y,w:r.width,h:r.height};}));
+  const settled=()=>page.waitForTimeout(350);
+  const checkFrames=async label=>{
+    await settled();const all=await frames(),spans={icon:[1,1],pill:[2,1],small:[2,2],medium:[4,2],large:[4,4]};
+    assert.ok(all.length,`${label}: the Board shows cards`);
+    const rows=spans[all[0].size][1],unit=(all[0].h-(rows-1)*16)/rows;
+    for(const f of all){
+      const [cw,ch]=spans[f.size];
+      assert.ok(Math.abs(f.w-(cw*unit+(cw-1)*16))<1&&Math.abs(f.h-(ch*unit+(ch-1)*16))<1,`${label}: ${f.id} keeps its fixed ${f.size} frame`);
+    }
+    for(const a of all)for(const b of all)if(a.id<b.id)assert.ok(a.x+a.w<=b.x+1||b.x+b.w<=a.x+1||a.y+a.h<=b.y+1||b.y+b.h<=a.y+1,`${label}: ${a.id} and ${b.id} do not overlap`);
+    return all;
+  };
+  await checkFrames('Edit layout');
+  const budgetCard=page.locator('.board-card-budget');
+  assert.equal(await budgetCard.getAttribute('data-board-size'),'medium');
+  await budgetCard.focus();await budgetCard.press('Shift+ArrowLeft');await settled();
+  assert.equal(await budgetCard.getAttribute('data-board-size'),'medium','Budget never shrinks below Medium');
+  await budgetCard.press('Shift+ArrowRight');await settled();
+  assert.equal(await budgetCard.getAttribute('data-board-size'),'large','Keyboard steps Budget to its next fixed size');
+  await checkFrames('Budget large');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   const after = await stored();
-  const profile=page.viewportSize().width<=640?'phone':page.viewportSize().width<1100?'web:tablet':'web';
-  const columns=profile==='phone'?4:profile==='web:tablet'?8:12;
-  const displayProfile=profile==='phone'?'phone':'web';
-  const height=after.board.folio.layouts[profile].find(rect=>rect.id==='budget').h;
+  assert.equal(after.board.folio.grid.sizes.budget,'large');
+  const grid=after.board.folio.grid;
   delete before.board; delete after.board;
   assert.deepEqual(after,before,'Layout must not change records, notes, or money');
   await page.reload({waitUntil:'networkidle'});
-  assert.equal((await stored()).board.folio.layouts[profile].find(rect=>rect.id==='budget').h,height,'Layout persists');
-  // Fold a real populated category, then drag through the preview's unfolding
-  // threshold. Release must keep the requested authored width, not snap back.
-  const initial=await stored(),category=initial.categories[0],rect=()=>stored().then(b=>b.board.folio.layouts[profile].find(r=>r.id===category.id));
+  assert.deepEqual((await stored()).board.folio.grid,grid,'Layout persists as card order and size');
+  // Drag the corner handle of a populated category: it snaps to the nearest
+  // fixed size, neighbours close the gap, and Undo puts everything back.
+  const initial=await stored(),category=initial.categories[0];
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
-  const card=page.locator('.folio-grid-node').filter({has:page.locator(`[data-folio-content="${category.id}"]`)});
-  await card.scrollIntoViewIfNeeded();await card.locator('.folio-grid-open').click();
-  const unfoldedWidth=(await rect()).w;
-  let foldedEdits=0;
-  for(let i=0;i<12;i++){const w=(await rect()).w;await card.focus();await card.press('Shift+ArrowLeft');if((await rect()).w===w)break;foldedEdits++;}
-  assert.equal(await card.evaluate(el=>el.classList.contains('folded')),true,'Keyboard reaches the readable compact minimum');
-  const foldedWidth=(await rect()).w;
+  const card=page.locator(`.board-card[data-board-card="${category.id}"]`);
+  const original=await checkFrames('Edit layout again');
   await card.scrollIntoViewIfNeeded();
-  const start=await card.evaluate((el,columns)=>({w:Number(getComputedStyle(el).gridColumnEnd.split('span ')[1]),pitch:(el.parentElement.getBoundingClientRect().width+16)/columns}),columns);
-  const handle=await card.locator('.folio-edge.e').boundingBox(),x=handle.x+handle.width-3,y=handle.y+handle.height/2;
-  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+(unfoldedWidth-start.w)*start.pitch,y,{steps:8});
-  await page.waitForFunction(id=>!document.querySelector(`[data-folio-content="${id}"]`).parentElement.classList.contains('folded'),category.id);
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  await page.mouse.up();
-  assert.equal((await rect()).w,unfoldedWidth,'A folded resize keeps its exact content-space width on release');
-  assert.equal(await card.evaluate(el=>el.classList.contains('folded')),false,'The card remains expanded after release');
-  await page.getByRole('button',{name:'Undo layout',exact:true}).click();
-  assert.equal((await rect()).w,foldedWidth,'Undo restores the folded authored width');
-  for(let i=0;i<foldedEdits;i++)await page.getByRole('button',{name:'Undo layout',exact:true}).click();
-  const restored=await stored();assert.deepEqual(restored,initial,'Resize and Undo leave all project facts and the original layout intact');
+  const startSize=await card.getAttribute('data-board-size'),box=await card.boundingBox();
+  const handle=await card.locator('.board-card-handle').boundingBox(),x=handle.x+handle.width/2,y=handle.y+handle.height/2;
+  const smaller=startSize==='medium'||startSize==='large';
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.mouse.move(smaller?box.x+box.width/4:box.x+box.width*2,smaller?box.y+box.height/4:box.y+box.height,{steps:8});
+  await page.mouse.up();await settled();
+  assert.notEqual(await card.getAttribute('data-board-size'),startSize,'Dragging the corner snaps the card to another fixed size');
+  await checkFrames('Corner resize');
+  await page.getByRole('button',{name:'Undo layout',exact:true}).click();await settled();
+  assert.equal(await card.getAttribute('data-board-size'),startSize,'Undo restores the size');
+  assert.deepEqual((await checkFrames('Undo')).map(f=>[f.id,f.size,f.x]),original.map(f=>[f.id,f.size,f.x]),'Undo restores the original Board');
+  const restored=await stored();delete restored.board;const facts=structuredClone(initial);delete facts.board;
+  assert.deepEqual(restored,facts,'Resize and Undo leave all project facts intact');
   await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
   await page.locator('[data-folio-content="budget"] .folio-grid-open').click();
   await page.getByRole('button',{name:'Arrange Budget sections',exact:true}).click();
@@ -355,33 +419,9 @@ async function checkBoardLayout(page, viewport) {
   await page.getByRole('button',{name:'Budget settings',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
   await navigate(page,'Your board','Board');
+  await page.getByRole('button',{name:'Back to project',exact:true}).click();
 
-  const beforeDisplay = folioSnapshot(await stored());
-  await page.getByRole('button',{name:'Edit layout',exact:true}).click();
-  await budgetCard.locator('.folio-grid-open').click();
-  const display=page.getByRole('combobox',{name:'Display for Budget',exact:true});
-  await display.selectOption('values');
-  assert.equal(await budgetCard.locator('.signal-allocation').count(),0);
-  await display.selectOption('history');
-  const history=budgetCard.locator('.signal-history');
-  const plot=await history.getByRole('img').boundingBox();
-  const {startDate,endDate}=await stored();
-  const startLabel=await history.locator(`time[datetime="${startDate}"]`).boundingBox();
-  const endLabel=await history.locator(`time[datetime="${endDate}"]`).boundingBox();
-  const zero=await history.getByText('$0.00',{exact:true}).boundingBox();
-  assert.ok(plot&&startLabel&&endLabel&&zero,'Paid history must show the plot and both axes');
-  assert.ok(Math.abs(startLabel.x-plot.x)<1,'The start date must begin at the plot origin');
-  assert.ok(Math.abs(endLabel.x+endLabel.width-plot.x-plot.width)<1,'The end date must align with the end of the plot');
-  assert.ok(zero.x+zero.width<plot.x,'Zero belongs on the vertical axis');
-  await history.screenshot({path:`${OUT_DIR}/${viewport.label}-paid-history.png`});
-  await display.selectOption('ring');
-  await budgetCard.locator('.signal-left-dial').waitFor();
-  await display.selectOption('allocation');
-  await budgetCard.locator('.signal-allocation').waitFor();
-  await page.getByRole('button',{name:'Finish editing layout',exact:true}).click();
-  await page.reload({waitUntil:'networkidle'});
-  assert.equal((await stored()).board.folio.displays[displayProfile].budget,'allocation');
-  assert.deepEqual(folioSnapshot(await stored()),beforeDisplay,'Display changes must not change records or exports');
+  assert.equal(await page.getByRole('combobox',{name:/^Display for /}).count(),0,'Board cards use one fixed template per size');
 }
 
 async function checkRestoreFeedback(page) {
@@ -401,19 +441,14 @@ async function checkRestoreFeedback(page) {
   assert.equal(after.books.length, before.books.length + 1);
 }
 
-async function checkSetupToastTapThrough(page) {
+async function checkSetupToastAndSpend(page) {
   const toast = page.locator(".toast").filter({ hasText: "Your project is ready. Welcome to your board." });
   const spend = page.getByRole("button", { name: "Add a spend", exact: true });
-  const s = await spend.boundingBox();
-  await toast.evaluate((element, y) => Object.assign(element.style, { animation: "none", bottom: "auto", top: `${y}px` }), s.y);
-  const t = await toast.boundingBox();
-  const left = Math.max(t.x, s.x), right = Math.min(t.x + t.width, s.x + s.width);
-  const top = Math.max(t.y, s.y), bottom = Math.min(t.y + t.height, s.y + s.height);
-  assert.ok(left < right && top < bottom, "Setup toast should overlap Add a spend at 390px");
-  const x = (left + right) / 2, y = (top + bottom) / 2;
-  const hit = await spend.evaluate((button, [x, y]) => button.contains(document.elementFromPoint(x, y)), [x, y]);
-  assert.equal(hit, true, "Setup toast must let taps through to Add a spend");
-  await page.touchscreen.tap(x, y);
+  const [s, t] = await Promise.all([spend.boundingBox(), toast.boundingBox()]);
+  assert.ok(s && t, "Setup toast and Add a spend must both be visible");
+  assert.ok(t.x + t.width <= s.x || s.x + s.width <= t.x || t.y + t.height <= s.y || s.y + s.height <= t.y,
+    "Setup toast must not overlap Add a spend at 390px");
+  await spend.tap();
   await page.getByRole("heading", { name: "Add a spend", exact: true }).waitFor();
   assert.equal(await toast.isVisible(), true);
   await page.getByRole("button", { name: "Close add a spend", exact: true }).click();
@@ -458,6 +493,163 @@ async function checkQuickAddSaveLabel(browser, vp) {
   }
 }
 
+// Dismissing Quick Add must never create an entry. Re-lands the guarantee from
+// the unmerged PR #50 against the phone centre + control, including backdrop
+// and drag. Enter saves only from the note field (when the amount is above
+// zero) or the Save button. Close, chips, and keypad keys keep native Enter.
+async function checkQuickAddDismiss(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(BASE_URL);
+    await page.getByRole("button", { name: "Try sample book", exact: true }).click();
+    const nav = page.getByRole("navigation", { name: "Mobile navigation", exact: true });
+    const launch = nav.getByRole("button", { name: "Add a spend", exact: true });
+    await launch.waitFor();
+    const centred = await launch.evaluate((button) => {
+      const children = [...button.parentElement.children];
+      return children.indexOf(button) === Math.floor(children.length / 2);
+    });
+    assert.equal(centred, true, "Add a spend must be the centre control of the bottom nav");
+
+    const readBook = async () => {
+      const markdown = await page.evaluate((key) => localStorage.getItem(key), LIBRARY_KEY);
+      const budget = activeBudget(parseLibrary(markdown));
+      const pick = ({ id, amount, status, description, categoryId }) => ({ id, amount, status, description, categoryId });
+      return {
+        expenses: budget.expenses.map(pick),
+        income: (budget.incomeEntries ?? []).map(pick),
+        totals: totals(budget),
+      };
+    };
+    const visibleTotals = async () => {
+      const card = page.locator("[data-board-card='budget']");
+      const text = async (locator) => (await locator.innerText()).replace(/\s+/g, " ").trim();
+      const row = (label) => text(card.locator(".bg-row", { hasText: label }).locator(".money"));
+      return {
+        room: await text(card.locator(".bg-value")),
+        paid: await row("Paid"),
+        committed: await row("Committed"),
+        planned: await row("Planned"),
+        forecast: await row("Forecast"),
+      };
+    };
+    const before = await readBook();
+    const beforeTotals = await visibleTotals();
+    const unchanged = async (method) => {
+      assert.deepEqual(await readBook(), before, `${method} must not create an entry or change totals`);
+      assert.deepEqual(await visibleTotals(), beforeTotals, `${method} must leave the board totals unchanged`);
+      assert.equal(await page.locator(".quick-add-snackbar").count(), 0, `${method} must not confirm a save`);
+    };
+    const fill = async () => {
+      await launch.click();
+      const sheet = page.getByRole("dialog", { name: "Add a spend", exact: true });
+      await sheet.waitFor();
+      assert.equal(await sheet.getByRole("group", { name: "Stage", exact: true }).count(), 0, "Quick Add is paid-only and has no stage picker");
+      assert.equal(await sheet.getByRole("group", { name: "Income stage", exact: true }).count(), 0, "Quick Add has no income stage");
+      assert.equal(await sheet.getByRole("group", { name: "Record type", exact: true }).count(), 0, "Quick Add has no Spend or Income switch");
+      const category = sheet.getByRole("button", { name: "Getting around", exact: true });
+      await category.click();
+      assert.equal(await category.getAttribute("aria-pressed"), "true");
+      const keypad = sheet.getByRole("group", { name: "Amount keypad" });
+      for (const key of ["8", "Decimal point", "4", "0"]) {
+        await keypad.getByRole("button", { name: key, exact: true }).click();
+      }
+      await sheet.getByRole("button", { name: "Add note", exact: true }).click();
+      const note = sheet.getByRole("textbox", { name: "Note", exact: true });
+      await note.pressSequentially("Market flowers");
+      const save = sheet.getByRole("button", { name: "Save $8.40 to Getting around", exact: true });
+      assert.equal(await save.getAttribute("aria-disabled"), "false", "A filled sheet must be savable before it is dismissed");
+      return { sheet, note, category, keypad };
+    };
+
+    {
+      const { sheet } = await fill();
+      await sheet.getByRole("button", { name: "Close add a spend", exact: true }).click();
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Close");
+    }
+    {
+      const { sheet } = await fill();
+      const close = sheet.getByRole("button", { name: "Close add a spend", exact: true });
+      await close.focus();
+      await close.press("Enter");
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Close + Enter");
+    }
+    {
+      const { sheet } = await fill();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Escape");
+    }
+    {
+      const { sheet } = await fill();
+      const box = await sheet.boundingBox();
+      assert.ok(box && box.y >= 24, "The phone sheet must leave a backdrop above it");
+      await page.mouse.click(box.x + box.width / 2, box.y - 12);
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Backdrop");
+    }
+    {
+      const { sheet } = await fill();
+      const handle = sheet.getByRole("button", { name: "Drag down to close", exact: true });
+      const box = await handle.boundingBox();
+      assert.ok(box, "Drag down to close must be visible");
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, Math.min(y + 180, 820), { steps: 20 });
+      await page.mouse.up();
+      await sheet.waitFor({ state: "hidden" });
+      await unchanged("Drag down");
+    }
+    {
+      const { sheet, category } = await fill();
+      await category.press("Enter");
+      assert.equal(await sheet.isVisible(), true, "Enter on a category chip must leave the sheet open");
+      assert.equal(await category.getAttribute("aria-pressed"), "true");
+      await unchanged("Enter on a category chip");
+      await sheet.getByRole("button", { name: "Close add a spend", exact: true }).click();
+      await sheet.waitFor({ state: "hidden" });
+    }
+    {
+      const { sheet, keypad } = await fill();
+      const key = keypad.getByRole("button", { name: "1", exact: true });
+      await key.press("Enter");
+      assert.equal(await sheet.isVisible(), true, "Enter on a keypad key must leave the sheet open");
+      await unchanged("Enter on a keypad key");
+      await sheet.getByRole("button", { name: "Close add a spend", exact: true }).click();
+      await sheet.waitFor({ state: "hidden" });
+    }
+    {
+      const { sheet, note } = await fill();
+      await note.press("Enter");
+      await sheet.waitFor({ state: "hidden" });
+      await page.locator(".quick-add-snackbar").getByRole("button", { name: "Undo", exact: true }).waitFor();
+      assert.match(await page.locator(".quick-add-snackbar p").innerText(), /^Left to spend /, "Quick Add snackbar must show Left to spend");
+      const after = await readBook();
+      const added = after.expenses.filter((entry) => !before.expenses.some((original) => original.id === entry.id));
+      assert.equal(added.length, 1, "Enter in the note field must save exactly one entry");
+      assert.equal(added[0].amount, 8.4);
+      assert.equal(added[0].status, "paid");
+      assert.equal(added[0].description, "Market flowers");
+      assert.equal(added[0].categoryId, "category-2");
+      assert.notEqual(after.totals.left, before.totals.left, "Saving must change Left to spend");
+      assert.notDeepEqual(await visibleTotals(), beforeTotals, "Saving must change the board totals");
+      assert.deepEqual(after.income, before.income);
+    }
+    console.log("Passed quick-add dismiss regression");
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkStarterSetup(browser, starter) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   try {
@@ -469,8 +661,11 @@ async function checkStarterSetup(browser, starter) {
     const category = page.getByLabel("Category 1", { exact: true });
     const allocation = page.getByLabel("Allocation ($)", { exact: true }).first();
     await page.goto(BASE_URL);
+    await page.getByLabel("Monthly budget", { exact: true }).fill("500");
+    await page.getByRole("button", { name: "Open my board", exact: true }).click();
+    await page.getByText("Your project is ready. Welcome to your board.", { exact: true }).waitFor();
     await navigate(page, "Your books", "Books");
-    await click("Create my first book");
+    await click("+ New book");
     await page.getByLabel("Book name", { exact: true }).fill("Starter regression");
     await click(starter);
     await next();
@@ -490,7 +685,7 @@ async function checkStarterSetup(browser, starter) {
     assert.equal(await allocation.inputValue(), "19");
     await click("Open my board");
     await page.getByText("Your project is ready. Welcome to your board.", { exact: true }).waitFor();
-    await checkSetupToastTapThrough(page);
+    await checkSetupToastAndSpend(page);
     await page.reload();
     const library = parseLibrary(await page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md")));
     assert.equal(library.profile.plan ?? "Free", "Free");
@@ -503,12 +698,125 @@ async function checkStarterSetup(browser, starter) {
       const detail = page.getByRole("dialog");
       await detail.getByText("Owner: Not assigned · GL code: Not assigned", { exact: true }).waitFor();
       await detail.getByRole("button", { name: "Close", exact: true }).click();
+      await click("Back to project");
     }
-    await navigate(page, "Entries", "Entries");
-    await click("Add entry");
-    await click("Import statement");
+    await click("Capture");
+    await page.getByRole("button", { name: /^Statement file/ }).click();
     await page.getByText(new RegExp(`^${starter} · Starter regression / General · `)).waitFor();
     console.log(`Passed starter draft and saved profile regression for ${starter}`);
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkTopbarNavigation(browser) {
+  const project = { ...blankBudget(), name: "Household repairs and long-term renovation reserve", created: true };
+  const library = changeLibrary(emptyLibrary(), { type: "book", name: "Household", project });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  try {
+    await page.addInitScript(([key, markdown]) => localStorage.setItem(key, markdown), [LIBRARY_KEY, serializeLibrary(library)]);
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    for (const width of [1024, 1025, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const nav = await visibleNavigation(page);
+      let board;
+      for (const tab of ["Board", "Entries", "Plan", "Activity"]) {
+        const button = nav.getByRole("button", { name: tab, exact: true });
+        await button.click();
+        await button.and(nav.locator('[aria-current="page"]')).waitFor();
+        const geometry = await page.locator(".product-topbar").evaluate(bar => {
+          const rect = el => {
+            const { left, right } = el.getBoundingClientRect();
+            return { left, right };
+          };
+          const nav = bar.querySelector("nav");
+          return {
+            bar: rect(bar),
+            brand: rect(bar.querySelector(".brand")),
+            project: bar.querySelector(".project-switch-trigger") ? rect(bar.querySelector(".project-switch-trigger")) : null,
+            avatar: rect(bar.querySelector(".account-avatar")),
+            nav: nav.checkVisibility() ? rect(nav) : null,
+            buttons: [...nav.children].filter(el => el.checkVisibility()).map(rect),
+          };
+        });
+        const { bar, brand, project, avatar, nav: center, buttons } = geometry;
+        assert.ok(project, `${tab} must have a project switcher in the top bar`);
+        assert.ok(brand.left >= bar.left && avatar.right <= bar.right);
+        if (project) assert.ok(brand.right <= project.left);
+        assert.ok((project ?? brand).right <= (center ?? avatar).left);
+        assert.equal(!!center, width > 1024);
+        if (center) {
+          assert.ok(center.right <= avatar.left);
+          assert.ok(Math.abs((center.left + center.right - bar.left - bar.right) / 2) < 1);
+          if (tab === "Board") board = buttons;
+          else assert.deepEqual(buttons, board, `${width}px: ${tab} must keep each desktop nav control in place`);
+        }
+        if (tab === "Board" || tab === "Plan") await page.locator(".product-topbar").screenshot({path: `${OUT_DIR}/topbar-${width}-${tab.toLowerCase()}.png`});
+      }
+      console.log(`Passed top bar overlap and ${width > 1024 ? "desktop nav position" : "bottom nav breakpoint"} checks at ${width}px${board ? ` (Plan x=${board[2].left}px on all four tabs)` : ""}`);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+// The open example Board used to crash with React error #185 (maximum update
+// depth) while the window moved from a desktop width to a phone width.
+// Step through that resize, then swap a phone portrait and landscape.
+async function checkBoardResize(browser) {
+  const widths = [];
+  for (let width = 1440; width >= 390; width -= 50) widths.push(width);
+  if (widths.at(-1) !== 390) widths.push(390);
+  for (const edge of [1100, 1040, 1039, 1024, 768, 641, 640, 639]) {
+    if (!widths.includes(edge)) widths.push(edge);
+  }
+  widths.sort((a, b) => b - a);
+  const frame = (width) => ({ width, height: width <= 500 ? 844 : 900 });
+  const steps = [
+    ...widths.map((width) => ({ label: `down-${width}`, ...frame(width) })),
+    ...[...widths].reverse().map((width) => ({ label: `up-${width}`, ...frame(width) })),
+    { label: "portrait-390x844", width: 390, height: 844 },
+    { label: "landscape-844x390", width: 844, height: 390 },
+    { label: "portrait-again-390x844", width: 390, height: 844 },
+    { label: "desktop-again-1440x900", width: 1440, height: 900 },
+  ];
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on("pageerror", (error) => {
+    pageErrors.push(String(error));
+    console.log(`Board resize pageerror: ${error}`);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() !== "error" && msg.type() !== "warning") return;
+    consoleErrors.push(`${msg.type()}: ${msg.text()}`);
+    console.log(`Board resize console ${msg.type()}: ${msg.text()}`);
+  });
+  try {
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Try sample book", exact: true }).click();
+    await navigate(page, "Your board", "Board");
+    await page.locator(".board-grid").waitFor();
+    const started = await page.evaluate(() => document.querySelectorAll(".board-card").length);
+    console.log(`Board resize ready at 1440: cards=${started} pageerrors=${pageErrors.length} console=${consoleErrors.length}`);
+    assert.ok(started > 0, "The example Board must be open before the resize sweep");
+    for (const step of steps) {
+      await page.setViewportSize({ width: step.width, height: step.height });
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const live = await page.evaluate(() => ({
+        innerWidth: window.innerWidth,
+        cards: document.querySelectorAll(".board-card").length,
+        columns: document.querySelector(".board-grid")?.getAttribute("data-board-columns") ?? "",
+        crashed: /couldn.?t load|maximum update depth/i.test(document.body?.innerText ?? ""),
+      }));
+      console.log(`Board resize ${step.label}: inner=${live.innerWidth} cols=${live.columns} cards=${live.cards} pageerrors=${pageErrors.length} console=${consoleErrors.length}`);
+      assert.equal(live.crashed, false, `Board crashed at ${step.width}x${step.height}`);
+      assert.ok(live.cards > 0, `Board cards disappeared at ${step.width}x${step.height}`);
+    }
+    assert.deepEqual(pageErrors, [], "Board resize raised a page error");
+    assert.deepEqual(consoleErrors, [], "Board resize logged a console error");
+    console.log(`Board resize sweep passed: ${steps.length} steps, 1440→390→1440 and 390×844↔844×390, no console or page errors`);
   } finally {
     await context.close();
   }
@@ -520,6 +828,9 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
+    await checkBoardResize(browser);
+    await checkQuickAddDismiss(browser);
+    await checkTopbarNavigation(browser);
     for (const vp of VIEWPORTS.filter(({ width }) => width === 390 || width === 1440)) {
       await checkQuickAddSaveLabel(browser, vp);
     }
@@ -537,7 +848,8 @@ async function main() {
       console.log(`Captured ${vp.label} (${vp.width}px) -> ${outPath}`);
       await checkCategoryEdit(page);
       await navigate(page, "Your board", "Board");
-      await checkBoardLayout(page, vp);
+      await checkBoardLayout(page);
+      assert.equal(await page.locator(".bg-label").first().innerText(), "Left to spend", `Board Budget card must show Left to spend at ${vp.width}px`);
       await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
       await checkNoteModes(page);
       await checkEntriesTimeline(page, vp);

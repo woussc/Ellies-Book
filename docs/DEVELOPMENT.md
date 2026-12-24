@@ -143,24 +143,51 @@ longer than the fast domain test because it builds the app.
 pnpm run lint
 ```
 
-> Tip: the cloud CI (GitHub Actions) runs lint, build, both test suites, and the
-> visual screenshots automatically on every pull request. Running them locally
-> first just helps you catch problems sooner.
+### Typecheck
+
+```bash
+pnpm run typecheck
+```
+
+### Unit and contract tests
+
+```bash
+pnpm run test:unit
+```
+
+This auto-discovers `tests/*.test.mjs`, except the suites that need a prior
+build or extra Node flags (`rendered-html`, Stage 1 harness, and native
+contracts).
+
+### Full verification gate
+
+```bash
+pnpm run verify
+```
+
+This is the same gate named in [AGENTS.md](../AGENTS.md): lint, typecheck,
+unit/contract tests, native contracts, build, and the rendered-HTML check.
+
+> Tip: the cloud CI (GitHub Actions) runs lint, typecheck, unit tests, build,
+> native contracts, the rendered-HTML check, and visual screenshots. Running
+> `pnpm run verify` locally first just helps you catch problems sooner.
 
 ---
 
-## 4. Local Cloudflare / Wrangler data (hybrid sync)
+## 4. Where your book is saved
 
-Fenu uses a **hybrid local-first + cloud** persistence model (ADR 0001,
-Decision 1). The app targets Cloudflare Workers with a D1 (SQLite) database, and
-`pnpm run dev` runs it through the Cloudflare Vite plugin, which uses a local
-Wrangler/Miniflare emulation under the hood.
+Fenu is **local-first**. On the web, the current book is saved in this browser.
+Download a JSON backup (`.fenu.json`) before changing devices or clearing
+browser data, then restore that file on the other device. There is **no live
+cloud sync** yet.
 
-For normal local work you do **not** need a Cloudflare account: the dev server
-emulates D1 locally, so the hybrid sync endpoint (`/api/sync`) works against a
-local SQLite file on your machine. The emulated data lives in Wrangler's local
-state folder (commonly under `.wrangler/` in the project). You can delete that
-folder to reset local data.
+`pnpm run dev` still runs the Cloudflare Worker locally through the Cloudflare
+Vite plugin, which uses Wrangler/Miniflare emulation under the hood. That local
+Worker serves the app. It is not a live book-sync service. For normal local
+work you do **not** need a Cloudflare account. Emulated Worker state lives in
+Wrangler's local state folder (commonly under `.wrangler/` in the project). You
+can delete that folder to reset Worker emulation data; it does not replace a
+JSON backup of your books.
 
 If you later want to generate or update the database schema migrations, the
 project uses Drizzle:
@@ -169,7 +196,7 @@ project uses Drizzle:
 pnpm run db:generate
 ```
 
-> You only need real Cloudflare credentials when you deploy to the cloud, not for
+> You only need real Cloudflare credentials when you deploy the Worker, not for
 > local development.
 
 ---

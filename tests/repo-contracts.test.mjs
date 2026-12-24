@@ -127,9 +127,14 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(pbx, /FenuWidgets\/PrivacyInfo\.xcprivacy|PrivacyInfo\.xcprivacy in Resources/, "widget privacy manifest must be included in the extension bundle");
 
   const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
-  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "saveSecret", "readSecret", "deleteSecret", "aiRequest"]) {
+  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "saveSecret", "readSecret", "deleteSecret", "readBookFile", "writeBookFile", "aiRequest"]) {
     assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
   }
+  const fileStore = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuBookFileStore.swift"), "utf8");
+  assert.match(fileStore, /applicationSupportDirectory/, "native books must live in Application Support, not WebKit localStorage");
+  assert.match(fileStore, /appendingPathComponent\("Fenu"/, "native books must use the Application Support/Fenu directory");
+  assert.match(fileStore, /options: \.atomic/, "native book writes must be atomic");
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "ios/App/App/App.entitlements"), "utf8"), /ubiquity|icloud/i, "iCloud Drive entitlements stay deferred");
   assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
   assert.match(plugin, /await activity\.end\(dismissalPolicy: \.immediate\)/, "stale Live Activities must end before starting the current project");
   assert.match(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "configurable board-block widgets must refresh when the book syncs");
@@ -206,6 +211,15 @@ test("native draft index is readable after first unlock without relaxing payload
   assert.match(store, /encode\(draft\)\.write\(to: pending, options: \[\.atomic, \.completeFileProtection\]\)/);
   assert.match(store, /attachment\.write\(to: original, options: \[\.atomic, \.completeFileProtection\]\)/);
   assert.match(store, /func acknowledge[\s\S]*?try remove\(payload\)\s*try remove\(payload\.deletingPathExtension\(\)\.appendingPathExtension\("pending"\)\)/);
+});
+
+test("iOS widgets label the remaining budget Left to spend", () => {
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  assert.match(widgets, /"Left to spend"/);
+  assert.match(widgets, /configurationDisplayName\("Left to spend & Capture"\)/);
+  assert.match(widgets, /See left to spend and open Capture from the Home Screen/);
+  assert.match(widgets, /See left to spend or open Capture from the Lock Screen/);
+  assert.doesNotMatch(widgets, /Room left|room left/);
 });
 
 test("Stage 2 widgets bundle the Fenu fonts and mark and support all four approved sizes", () => {
@@ -292,6 +306,30 @@ test("app modules do not call crypto.randomUUID() at module top level (Workerd s
       }
     }
   }
+});
+
+test("README relative links resolve to files that exist in the repository", () => {
+  const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  const links = [...readme.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1]);
+  assert.ok(links.length > 0, "README.md must keep its relative documentation links");
+  for (const href of links) {
+    if (/^(https?:|mailto:|#)/.test(href)) continue;
+    const target = href.split("#")[0];
+    assert.equal(
+      fs.existsSync(path.join(ROOT, target)),
+      true,
+      `README.md links to missing path ${href}`,
+    );
+  }
+});
+
+test("Ask AI docs describe the Capacitor iOS share path that ships on main", () => {
+  const guide = fs.readFileSync(path.join(ROOT, "docs/guides/ask-ai.md"), "utf8");
+  assert.match(guide, /Capacitor iOS app is in this repository/);
+  assert.match(guide, /@capacitor\/share/);
+  assert.match(guide, /\[Run Fenu on iOS\]\(\.\.\/ios\.md\)/);
+  assert.doesNotMatch(guide, /Native packaging and the plugin are not included here/);
+  assert.doesNotMatch(guide, /future Capacitor wrapper/);
 });
 
 test("pruned agent scratch and vendored skill directories do not creep back into the repo", () => {

@@ -1,5 +1,6 @@
 import { appendActivity, validEvidence } from "./activity-model.mjs";
 import { applyApprovedAgentProposal, reviewAgentProposal, validateAndNormalizeAgentProposal } from "./agent-proposal-model.mjs";
+import { draftMonthClose, monthCloseId } from "./check-in-model.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import { activeBudget, updateLibraryProject } from "./library-model.mjs";
 import { totals, validateBudget } from "./model.mjs";
@@ -10,11 +11,14 @@ import { includesPeriodDate, periodId } from "./repeat-model.mjs";
 import { applyStatement, reviewStatement } from "./statement-model.mjs";
 
 const key = projectId => `ellies-book:draft-queue:v1:${projectId}`;
+const dismissedKey = projectId => `ellies-book:draft-queue:dismissed-month-close:v1:${projectId}`;
+const dismissedIds = (storage, projectId) => new Set(JSON.parse(storage.getItem(dismissedKey(projectId)) ?? "[]"));
 const stable = value => JSON.stringify(value, (_key, item) =>
   item && typeof item === "object" && !Array.isArray(item)
     ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
     : item);
 const same = (a, b) => stable(a) === stable(b);
+const dismissalId = draft => stable([draft.id, draft.summary]);
 const destination = project => ({ projectId: project.id, period: periodId(project) });
 
 function projectOf(library) {
@@ -31,22 +35,36 @@ function read(storage, projectId) {
   return value;
 }
 
-const appliedIds = project => new Set(project.events.filter(event => event.after?.action === "approved-draft").map(event => event.after.draftId));
+const appliedIds = project => new Set(project.events.filter(event => event.after?.action === "approved-draft")
+  .map(({ after }) => after.summary && typeof after.period === "string" ? monthCloseId(project.id, after.period) : after.draftId));
 
-export function listDrafts(storage, library) {
+const findPeriod = (project, id) => [project, ...(project.periods ?? [])].find(item => periodId(item) === id);
+const monthCloseBudget = (project, period) => ({
+  ...project, ...period, startDate: period.startDate, endDate: period.endDate, budgetSet: period.budgetSet,
+});
+
+export function listDrafts(storage, library, options) {
   const project = projectOf(library);
-  return listProjectDrafts(storage, project).filter(draft => draft.period === periodId(project));
+  return listProjectDrafts(storage, project, options).filter(draft => draft.kind === "month-close" || draft.period === periodId(project));
 }
 
-export function listProjectDrafts(storage, project) {
+export function listProjectDrafts(storage, project, { includeMonthClose = false } = {}) {
   const applied = appliedIds(project);
-  return read(storage, project.id).filter(draft => !applied.has(draft.id));
+  const dismissed = includeMonthClose ? dismissedIds(storage, project.id) : null;
+  return read(storage, project.id).filter(draft => !applied.has(draft.id) &&
+    (draft.kind !== "month-close" || (dismissed && !dismissed.has(dismissalId(draft)))));
 }
 
 export function discardDraft(storage, library, draft) {
   const project = projectOf(library);
-  const current = listDrafts(storage, library).find(item => item.id === draft.id);
+  const current = listDrafts(storage, library, { includeMonthClose: true }).find(item => item.id === draft.id);
   if (!same(current, draft)) throw new Error("This draft changed. Reopen To check before discarding it.");
+  if (draft.kind === "month-close") {
+    const dismissed = dismissedIds(storage, project.id);
+    dismissed.add(dismissalId(draft));
+    storage.setItem(dismissedKey(project.id), JSON.stringify([...dismissed]));
+    return;
+  }
   storage.setItem(key(project.id), JSON.stringify(read(storage, project.id).filter(item => item.id !== draft.id)));
 }
 
@@ -76,6 +94,8 @@ export function classifyNativeSpend(storage, library, draft, categoryId) {
     item.id === draft.id ? { ...current, reviewedCategoryId: categoryId } : item)));
 }
 
+export class InvalidAgentDraftError extends Error {}
+
 export function stageDraft(storage, library, input) {
   const project = projectOf(library);
   const intake = input.kind === "native" ? parseNativeIntake(input.intake) : null;
@@ -101,9 +121,11 @@ export function stageDraft(storage, library, input) {
     }) };
     draft = { ...base, kind: input.kind, request, evidence };
   } else if (input.kind === "agent") {
+    if (!Number.isFinite(Date.parse(input.proposal.createdAt)) || input.proposal.reviewState !== "proposed")
+      throw new InvalidAgentDraftError("Only valid, unreviewed proposals can be added to the queue.");
     const proposal = validateAndNormalizeAgentProposal(project, input.proposal, input.proposal.createdAt);
-    if (!proposal.validation.valid || !Number.isFinite(Date.parse(proposal.createdAt)) || input.proposal.reviewState !== "proposed")
-      throw new Error("Only valid, unreviewed proposals can be added to the queue.");
+    if (!proposal.validation.valid)
+      throw new InvalidAgentDraftError("Only valid, unreviewed proposals can be added to the queue.");
     draft = { ...base, kind: input.kind, proposal, evidence: [...evidence, { kind: "proposal", id: proposal.id }] };
   } else if (input.kind === "receipt" || input.kind === "paste") {
     const { description, categoryId, amount, status, date, payee, notes } = input.entry;
@@ -119,10 +141,35 @@ export function stageDraft(storage, library, input) {
   } else {
     throw new Error("This capture source is not supported.");
   }
+  return addDraft(storage, project, draft);
+}
+
+export function stageMonthCloseDrafts(storage, library, now) {
+  const project = projectOf(library);
+  if (!project.created || project.sample) return [];
+  const queued = listProjectDrafts(storage, project, { includeMonthClose: true });
+  const seen = new Set([...appliedIds(project), ...queued.map(draft => draft.id)]);
+  const dismissed = dismissedIds(storage, project.id);
+  const added = [];
+  for (const period of [project, ...(project.periods ?? [])]) {
+    if (seen.has(monthCloseId(project.id, periodId(period)))) continue;
+    const draft = draftMonthClose(monthCloseBudget(project, period), now);
+    if (draft && !dismissed.has(dismissalId(draft))) added.push(draft);
+  }
+  if (queued.length + added.length > 100) throw new Error("Review your existing drafts before adding more.");
+  added.forEach(validateDraftSize);
+  if (added.length) storage.setItem(key(project.id), JSON.stringify([...queued, ...added]));
+  return added;
+}
+
+function validateDraftSize(draft) {
   if (!validEvidence(draft.evidence) || JSON.stringify(draft).length > 512_000)
     throw new Error("This draft is too large for the local review queue.");
-  const applied = appliedIds(project);
-  const old = read(storage, project.id).filter(item => !applied.has(item.id));
+}
+
+function addDraft(storage, project, draft) {
+  validateDraftSize(draft);
+  const old = listProjectDrafts(storage, project, { includeMonthClose: true });
   if (old.length >= 100) throw new Error("Review your existing drafts before adding more.");
   storage.setItem(key(project.id), JSON.stringify([...old, draft]));
   return structuredClone(draft);
@@ -146,8 +193,16 @@ function stageExpense(project, draft) {
 
 function prepare(library, draft, actor) {
   const before = projectOf(library);
-  if (!same(destination(before), { projectId: draft.projectId, period: draft.period }) || appliedIds(before).has(draft.id))
+  if (before.id !== draft.projectId || appliedIds(before).has(draft.id) ||
+      (draft.kind !== "month-close" && draft.period !== periodId(before)))
     throw new Error("The draft destination changed or the draft was already approved.");
+  if (draft.kind === "month-close") {
+    const period = findPeriod(before, draft.period);
+    if (!period || !same(draft, draftMonthClose(monthCloseBudget(before, period), new Date(draft.createdAt))))
+      throw new Error(period ? "The month-close figures changed. Dismiss this draft to get a corrected summary."
+        : "This period is no longer available. Dismiss this draft to remove it from To check.");
+    return { before, project: before, affected: [], evidenceFor: () => [] };
+  }
   let project, affected, evidenceFor;
   if (draft.kind === "statement") {
     const reviews = reviewStatement(library, draft.request);
@@ -224,8 +279,8 @@ const recordsChanged = (before, after) => {
     : kind === "notes" && records ? ["project:notes"] : []);
 };
 
-export function reviewDrafts(library, storage, visibleIds) {
-  const drafts = listDrafts(storage, library);
+export function reviewDrafts(library, storage, visibleIds, options) {
+  const drafts = listDrafts(storage, library, options);
   if (new Set(visibleIds).size !== visibleIds.length) throw new Error("Choose each visible draft only once.");
   const visible = visibleIds.map(id => {
     const draft = drafts.find(item => item.id === id);
@@ -240,17 +295,27 @@ export function reviewDrafts(library, storage, visibleIds) {
   return structuredClone({ state: reviewState(library), visible });
 }
 
-export function approveDrafts(library, storage, review, selectedIds, actor) {
+export function approveDrafts(library, storage, review, selectedIds, actor, now = new Date()) {
   if (typeof actor !== "string" || !actor.trim()) throw new Error("A person must confirm approval.");
   if (!selectedIds.length || new Set(selectedIds).size !== selectedIds.length || selectedIds.some(id => !review.visible.some(row => row.draft.id === id)))
     throw new Error("Select only visible drafts from this review.");
   if (!same(review.state, reviewState(library))) throw new Error("The book changed. Review these drafts again.");
-  const fresh = listDrafts(storage, library);
+  const fresh = listDrafts(storage, library, { includeMonthClose: true });
   const selected = review.visible.filter(row => selectedIds.includes(row.draft.id));
   let next = library;
   const touched = new Set();
   for (const { draft, error } of selected) {
     if (error || !same(draft, fresh.find(item => item.id === draft.id))) throw new Error(error || "The draft changed or was already approved.");
+    if (draft.kind === "month-close") {
+      prepare(library, draft, actor);
+      const project = projectOf(next);
+      const event = {
+        at: now.toISOString(), text: "Approved month-close summary",
+        after: { action: "approved-draft", draftId: draft.id, period: draft.period, approvedBy: actor, summary: structuredClone(draft.summary) },
+      };
+      next = updateLibraryProject(next, { ...project, events: [...project.events, event] });
+      continue;
+    }
     if (draft.kind === "statement" && next !== library) {
       const ready = snapshot => reviewStatement(snapshot, draft.request).filter(row => row.state === "ready").map(row => row.id);
       if (!same(ready(library), ready(next))) throw new Error("The statement matches changed. Review the statement again.");

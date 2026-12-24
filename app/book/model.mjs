@@ -172,6 +172,7 @@ export function validateBudget(b) {
         throw new Error('Could not read the smart-stack layout in this backup.');
       if(f.hidden!==undefined&&(!Array.isArray(f.hidden)||f.hidden.length>1000||!f.hidden.every(id=>text(id)&&id!=='budget')||new Set(f.hidden).size!==f.hidden.length))throw new Error('Could not read the hidden Folio cards in this backup.');
       if(f.layouts!==undefined&&(!object(f.layouts)||!Object.entries(f.layouts).every(([key,rects])=>/^(phone|web)(:.+)?$/.test(key)&&Array.isArray(rects)&&rects.length<=1000&&new Set(rects.map(r=>r.id)).size===rects.length&&rects.every(r=>object(r)&&text(r.id)&&['x','y','w','h'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=10000)&&r.w>=1&&r.h>=1&&r.x+r.w<=(key.startsWith('phone')?4:12)))))throw new Error('Could not read the Folio grid in this backup.');
+      if(f.grid!==undefined&&(!object(f.grid)||!Array.isArray(f.grid.order)||f.grid.order.length>1000||!f.grid.order.every(text)||new Set(f.grid.order).size!==f.grid.order.length||!object(f.grid.sizes)||!Object.entries(f.grid.sizes).every(([id,size])=>text(id)&&['icon','pill','small','medium','large'].includes(size))))throw new Error('Could not read the Board card sizes in this backup.');
       if(f.layouts&&Object.values(f.layouts).some(rects=>rects.some(r=>r.heightEdited!==undefined&&typeof r.heightEdited!=='boolean')))throw new Error('Could not read the Folio height preference in this backup.');
       if(f.displays!==undefined&&(!object(f.displays)||!Object.entries(f.displays).every(([key,choices])=>['phone','web'].includes(key)&&object(choices)&&Object.keys(choices).length<=2000&&Object.values(choices).every(choice=>['values','allocation','split','ring','comparison','history'].includes(choice)))))throw new Error('Could not read the Folio display preferences in this backup.');
     }
@@ -518,6 +519,43 @@ export function removeExpense(budget, id) {
     }],
   };
 }
+export function removalUndoText(expense) {
+  return `Removed ${expense.description} · ${money(expense.amount)}`;
+}
+// The snackbar waits QUICK_ADD_UNDO_MS, then drops this token. A closed window
+// keeps the entry removed. While it is open, Undo inserts this same snapshot.
+export function tickRemovalUndo(undo, elapsed) {
+  if (!undo || typeof undo.remaining !== "number") return null;
+  const remaining = undo.remaining - Math.max(0, Number(elapsed) || 0);
+  if (!(remaining > 0)) return null;
+  return { ...undo, remaining };
+}
+// Puts the same entry back at its list index, including stage, note, category
+// and amount, and clears the repeat date this removal had marked skipped.
+export function restoreRemovedExpense(budget, expense, index = budget.expenses.length) {
+  if (!expense || typeof expense !== "object" || budget.expenses.some((entry) => entry.id === expense.id)) return budget;
+  const copy = structuredClone(expense);
+  const expenses = budget.expenses.slice();
+  const at = Number.isInteger(index) ? Math.max(0, Math.min(index, expenses.length)) : expenses.length;
+  expenses.splice(at, 0, copy);
+  let repeatRules = budget.repeatRules;
+  if (copy.repeatId && typeof copy.occurrenceDate === "string" && Array.isArray(repeatRules)) {
+    repeatRules = repeatRules.map((rule) => rule.id === copy.repeatId
+      ? { ...rule, skipped: (rule.skipped ?? []).filter((date) => date !== copy.occurrenceDate) }
+      : rule);
+  }
+  return validateBudget({
+    ...budget,
+    expenses,
+    ...(repeatRules ? { repeatRules } : {}),
+    events: [...budget.events, {
+      text: `Restored ${copy.description} · ${money(copy.amount)} · ${copy.status}. It counts in totals again.`,
+      at: new Date().toISOString(),
+      before: null,
+      after: copy,
+    }],
+  });
+}
 export function editBudgetDetails(budget, details) {
   const labels = { name: "Name", total: "Budget total", profile: "Profile", period: "Period", startDate: "Start date", endDate: "End date" };
   const before = Object.fromEntries(Object.keys(labels).filter(key=>budget[key]!==undefined).map((key) => [key, budget[key]]));
@@ -585,7 +623,7 @@ export function reportText(budget, plan) {
   const t = totals(budget);
   const overage = overBudgetDisplay(budget.budgetSet === false ? null : budget.total, t.left);
   const roomLeft = budget.budgetSet === false
-    ? "Set a budget before using Room left."
+    ? "Set a budget before using left to spend."
     : overage
       ? `${overage.label} ${overage.amount} after those commitments.`
       : `That leaves ${money(t.left)} available after those commitments.`;

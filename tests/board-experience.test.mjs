@@ -1,8 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { sectionLabel } from "../app/book/folio-model.mjs";
+import { quickAddBalance } from "../app/book/quick-add-model.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("Board hero keeps Left to spend glanceable without becoming a Board card", () => {
+  const hero = read("app/book/board-hero.tsx");
+  const board = read("app/book/folio-board.tsx");
+  const heading = read("app/book/board-heading.tsx");
+  assert.match(hero, /data-testid="board-hero"/);
+  assert.doesNotMatch(hero, /data-board-card|data-folio-content|data-source-id/);
+  assert.match(hero, /Left to spend/);
+  assert.match(hero, /role="img"/);
+  assert.match(hero, /aria-hidden="true"/);
+  assert.doesNotMatch(hero, /role="status"/);
+  assert.match(board, /data-testid="board-hero"|<BoardHero /);
+  assert.match(board, /Categories/);
+  assert.match(board, /aria-label="Project budget and category map"|check-in-canvas/);
+  assert.match(heading, /board-heading-compact/);
+  assert.match(heading, /distinctBoardProject/);
+  assert.doesNotMatch(heading, /board-capture-actions/);
+  assert.match(hero, /board-hero-ring-value/);
+  assert.match(hero, /days left|centerUnit/);
+});
+
+test("Board and Quick Add snackbar show the Left to spend label", () => {
+  assert.equal(sectionLabel("left"), "Left to spend");
+  assert.equal(quickAddBalance(3208.5).label, "Left to spend");
+  assert.equal(quickAddBalance(3208.5).text, "Left to spend $3,208.50");
+  const cards = read("app/book/board-cards.tsx");
+  const provenance = read("app/book/board-provenance.tsx");
+  assert.match(cards, /label:over\?'Over by':'Left to spend'/);
+  assert.match(cards, /label:overage>0\?'Over by':'Left to spend'/);
+  assert.match(provenance, /over \? "Over by" : "Left to spend"/);
+  assert.doesNotMatch(cards, /Room left/);
+  assert.doesNotMatch(provenance, /Room left/);
+});
 
 test("board cards expose accessible quick-look overlays without changing money", () => {
   const objects = read("app/book/signal-objects.tsx");
@@ -73,13 +108,36 @@ test("widget actions deep-link to board and AI while refresh stays non-mutating"
   assert.doesNotMatch(widgets, /mark.*paid|update.*expense|mutat/i);
 });
 
+test("a widget opens the Board when a check-in destination is covering it", () => {
+  const app = read("app/book/budget-app.tsx");
+  const listener = app.slice(app.indexOf("function openBoard(event"), app.indexOf('window.addEventListener("fenu:open-board"'));
+  assert.match(listener, /if \(page === "home" && !checkInView\)/);
+  assert.match(listener, /goRef\.current\("home"\);\s*forward\(\);/);
+  assert.match(app, /}, \[page, editingId, checkInView\]\);/);
+  assert.match(app, /function go\([^\n]+\n\s*setCapture\(null\);\s*setCheckInView\(null\);/);
+});
 
-test("board exposes direct audit export and empty timeline dates stay non-interactive", () => {
-  const board = read("app/book/folio-board.tsx");
+test("check-in bill details select Entries and check-in destinations theme the app shell", () => {
+  const app = read("app/book/budget-app.tsx");
+  const css = read("app/book/check-ins.css");
+  assert.match(app, /checkInDestination = page === "home" && checkInView/);
+  assert.match(app, /checkInDestination\.kind === "bill"\)\?'spend'/);
+  assert.match(app, /checkInDestination \|\| \(activeCapture === "queue" && queue\.monthClose\?\.length\) \? " check-in-page"/);
+  assert.match(css, /\.app-shell\.check-in-page\{background:#f6f4ed\}/);
+});
+
+
+test("the Board's project switcher exposes export choices and empty timeline dates stay non-interactive", () => {
+  const switcher = read("app/book/project-switcher.tsx");
   const app = read("app/book/budget-app.tsx");
   const timeline = read("app/book/spending-timeline.tsx");
-  assert.ok(board.includes("Export audit"));
-  assert.match(app, /onExport=\{\(\) => void exportProject\(budget/);
+  assert.match(switcher, /onClick=\{\(\) => setExporting\(true\)\}>Export/);
+  assert.match(switcher, /exportChoice\(onShare\)\}>Share report/);
+  assert.match(switcher, /exportChoice\(onFinance\)\}>Finance CSV/);
+  assert.match(switcher, /exportChoice\(onExport\)\}><span>Markdown backup/);
+  assert.match(app, /onExport=\{markdownBackupAll\}/);
+  assert.match(app, /markdownBackupAll = async \(\) => \{/);
+  assert.match(app, /download\(serializeLibrary\(library\), 'fenu-library\.md'\)/);
   assert.match(timeline, /if \(!day\.count\) return <span/);
   assert.match(timeline, /timeline-empty-day/);
   assert.doesNotMatch(timeline, /!day\.count[\s\S]{0,160}<button type="button"/);

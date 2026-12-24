@@ -19,14 +19,19 @@ import {
 } from "./library-model.mjs";
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
-import {approveDrafts, classifyNativeSpend, discardDraft, stageDraft, stageNativeDraft, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import {clearAgentProposals} from './agent-proposal-store.mjs';
+import {approveDrafts, classifyNativeSpend, discardDraft, stageDraft, stageNativeDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import type {MonthCloseDraft} from './check-in-model.mjs';
 import type { NativeIntake } from './native-intake-model.mjs';
-import {applyStatement,undoStatement,type StatementRequest} from './statement-model.mjs';
+import {undoStatement} from './statement-model.mjs';
 import {saveStatement} from './statement-storage.mjs';
 import {payPart, undoPartPayment, type PartPaymentReview} from './part-payment-model.mjs';
 import {saveAutoSortRules} from './auto-sort-storage.mjs';
 import {commitReceiptLibrary} from './receipt-transaction.mjs';
 import type {LocalReceipt} from './receipt-files.mjs';
+import { bookStorage, persistDurableBook, startDurableHydration } from './book-persistence.mjs';
+import { applyBookKeys, collectBookKeys, parseJsonBackup } from './book-persistence-model.mjs';
+import { dismissBackupNudge as persistBackupNudgeDismiss, recordBackupNudgeBackup, recordBackupNudgeSave, restoreBackupNudgeRaw, snapshotBackupNudgeRaw } from './backup-nudge-model.mjs';
 
 type Snapshot = {
   library: Library;
@@ -54,17 +59,18 @@ const serverSnapshot: Snapshot = {
 let current: Snapshot | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
+let nudgeRestoreUndo: string | null | undefined;
 
 function getSnapshot(): Snapshot {
   if (current) return current;
   try {
-    const library = readLibrary(localStorage);
+    const library = readLibrary(bookStorage);
     current = {
       library,
       budget: activeBudget(library) ?? initialProject(),
       status: "saved",
       error: "",
-      legacy: legacyBackup(localStorage),
+      legacy: legacyBackup(bookStorage),
       recovery: "",
       blocked: false,
     };
@@ -79,7 +85,7 @@ function getSnapshot(): Snapshot {
             SAMPLE_STORAGE_KEY,
             "ellies-book:look-a:v1",
             "ellies-book:look-a:example:v1",
-          ].map((key) => [key, localStorage.getItem(key)]),
+          ].map((key) => [key, bookStorage.getItem(key)]),
         ),
         null,
         2,
@@ -101,9 +107,14 @@ function getSnapshot(): Snapshot {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
+  startDurableHydration(() => {
+    if (current?.status === "error") return;
+    current = undefined;
+    emit();
+  });
   const onStorage = (event: StorageEvent) => {
     if (event.key && !event.key.startsWith("ellies-book:")) return;
-    if (event.key?.startsWith("ellies-book:agent-proposals:v1:") || event.key?.startsWith("ellies-book:ai-provider") || event.key === "ellies-book:ai-profiles:v1") return;
+    if (event.key?.startsWith("ellies-book:agent-proposals:v1:") || event.key?.startsWith("ellies-book:agent-proposals:v2:") || event.key?.startsWith("ellies-book:ai-provider") || event.key === "ellies-book:ai-profiles:v1") return;
     // Do not replace unsaved edits when the browser cannot persist them.
     if (current?.status === "error") return;
     current = undefined;
@@ -131,11 +142,11 @@ function saveLibrary(library: Library, recover = false) {
   try {
     const markdown = serializeLibrary(library);
     if (prev.blocked && recover) {
-      const raw = localStorage.getItem(LIBRARY_KEY);
+      const raw = bookStorage.getItem(LIBRARY_KEY);
       if (raw !== null)
-        localStorage.setItem(`${LIBRARY_KEY}:recovery:${Date.now()}`, raw);
+        bookStorage.setItem(`${LIBRARY_KEY}:recovery:${Date.now()}`, raw);
     }
-    localStorage.setItem(LIBRARY_KEY, markdown);
+    bookStorage.setItem(LIBRARY_KEY, markdown);
     current = {
       ...prev,
       library,
@@ -156,8 +167,32 @@ function saveLibrary(library: Library, recover = false) {
           : "Changes are on this page only. Device storage is full or unavailable. Download all books before leaving.",
     };
   }
+  if (current.status === "saved") noteBookSave();
   emit();
   return current.status === "saved";
+}
+
+function noteBookSave() {
+  try {
+    const budget = current?.budget;
+    if (!budget || budget.sample || !budget.created) return;
+    recordBackupNudgeSave(bookStorage, new Date().toISOString());
+  } catch {
+    /* Nudge metadata must never block a book save. */
+  }
+}
+
+function noteBookBackup() {
+  try {
+    recordBackupNudgeBackup(bookStorage, new Date().toISOString());
+  } catch {
+    /* Nudge metadata must never block a backup or restore. */
+  }
+}
+
+function publishNudgeChange() {
+  if (current) current = { ...current };
+  emit();
 }
 
 function libraryAction(action: LibraryAction) {
@@ -189,6 +224,7 @@ function setBudget(next: SetStateAction<Budget>, projectId?: string, expectedPer
 
 function removeExample() {
   libraryAction({ type: "remove-example" });
+  try { clearAgentProposals(bookStorage, "example"); } catch { /* proposal cleanup must not block removing the example */ }
   return getSnapshot().budget;
 }
 
@@ -203,8 +239,9 @@ async function saveAutoSort(change: (budget: Budget) => Budget) {
     const previous=getSnapshot();
     if(previous.budget.id!==projectId)throw new Error('The open project changed. Reopen it before changing rules.');
     if(previous.blocked||previous.status==='error')throw new Error('Save or download your book before changing rules. Your entry is still here.');
-    const next=saveAutoSortRules(localStorage,projectId,change);
+    const next=saveAutoSortRules(bookStorage,projectId,change);
     current={...previous,library:next,budget:activeBudget(next)!,status:'saved',error:''};
+    noteBookSave();
     emit();
   });
 }
@@ -216,8 +253,8 @@ async function statementTransaction(change:(library:Library)=>Library) {
   return navigator.locks.request('ellies-book:statement-import',()=>{
     const previous=getSnapshot();
     if(previous.blocked||previous.status==='error')throw new Error('Save or download your book before importing. Nothing changed.');
-    const next=saveStatement(localStorage,change);
-    current={...previous,library:next,budget:activeBudget(next)??initialProject(),status:'saved',error:''};emit();return next;
+    const next=saveStatement(bookStorage,change);
+    current={...previous,library:next,budget:activeBudget(next)??initialProject(),status:'saved',error:''};noteBookSave();emit();return next;
   });
 }
 
@@ -230,9 +267,11 @@ async function receiptTransaction(assets: LocalReceipt[], change: (library: Libr
   };
   assertWritable();
   const {writeReceipts} = await import('./receipt-storage');
-  const next = await commitReceiptLibrary(localStorage, writeReceipts, assets, library => {assertWritable(); return change(library);},
+  const next = await commitReceiptLibrary(bookStorage, writeReceipts, assets, library => {assertWritable(); return change(library);},
     async work => await navigator.locks.request('ellies-book:statement-import', work), previous.blocked && restore ? previous.library : undefined);
   current = {...previous, library: next, budget: activeBudget(next) ?? initialProject(), status: 'saved', error: '', blocked: false, recovery: ''};
+  // `restore` only unlocks a write while storage is blocked. It is not a user backup restore.
+  noteBookSave();
   emit();
   return true;
 }
@@ -244,10 +283,19 @@ async function captureDraft(input: DraftInput, assets: LocalReceipt[], projectId
       const {writeReceipts} = await import('./receipt-storage');
       await writeReceipts(assets);
     }
-    const before = getSnapshot(), fresh = readLibrary(localStorage), project = activeBudget(fresh);
+    const before = getSnapshot(), fresh = readLibrary(bookStorage), project = activeBudget(fresh);
     if (before.blocked || before.status === 'error' || project?.id !== projectId || periodId(project) !== period)
       throw new Error('The destination changed or your book has unsaved changes. Nothing was added to To check.');
-    return stageDraft(localStorage, fresh, input);
+    return stageDraft(bookStorage, fresh, input);
+  });
+}
+
+async function stageMonthClose(projectId: string, period: string, now: Date) {
+  if (!navigator.locks) return [];
+  return navigator.locks.request('ellies-book:statement-import', () => {
+    const before = getSnapshot(), fresh = readLibrary(bookStorage), project = activeBudget(fresh);
+    if (before.blocked || before.status !== 'saved' || project?.id !== projectId || periodId(project) !== period) return [];
+    return stageMonthCloseDrafts(bookStorage, fresh, now);
   });
 }
 
@@ -256,7 +304,7 @@ async function captureNativeDraft(input: NativeIntake) {
   return navigator.locks.request('ellies-book:statement-import', () => {
     const before = getSnapshot();
     if (before.blocked || before.status !== 'saved') throw new Error('The project is not ready to import drafts.');
-    return stageNativeDraft(localStorage, readLibrary(localStorage), input);
+    return stageNativeDraft(bookStorage, readLibrary(bookStorage), input);
   });
 }
 
@@ -271,17 +319,18 @@ export function useBook() {
     setBudget,
     saveAutoSort,
     captureDraft,
+    stageMonthClose,
     captureNativeDraft,
     classifyCapture: async (draft: Draft, categoryId: string) => {
       if (!navigator.locks) throw new Error('Safe editing is unavailable in this browser.');
-      return navigator.locks.request('ellies-book:statement-import', () => classifyNativeSpend(localStorage, readLibrary(localStorage), draft, categoryId));
+      return navigator.locks.request('ellies-book:statement-import', () => classifyNativeSpend(bookStorage, readLibrary(bookStorage), draft, categoryId));
     },
-    discardCapture: async (draft: Draft) => {
+    discardCapture: async (draft: Draft | MonthCloseDraft) => {
       if (!navigator.locks) throw new Error('Safe discard is unavailable in this browser.');
-      return navigator.locks.request('ellies-book:statement-import', () => discardDraft(localStorage, readLibrary(localStorage), draft));
+      return navigator.locks.request('ellies-book:statement-import', () => discardDraft(bookStorage, readLibrary(bookStorage), draft));
     },
-    approveCapture: async (review: DraftReview, ids: string[]) => {
-      const change = (library: Library) => approveDrafts(library, localStorage, review, ids, library.profile.name || 'Local owner');
+    approveCapture: async (review: DraftReview<Draft | MonthCloseDraft>, ids: string[]) => {
+      const change = (library: Library) => approveDrafts(library, bookStorage, review, ids, library.profile.name || 'Local owner');
       const items = review.visible.flatMap(({draft}) => draft.kind === 'receipt' && ids.includes(draft.id) ? draft.assets ?? [] : []);
       if (!items.length) return statementTransaction(change);
       const {readReceipt} = await import('./receipt-storage');
@@ -293,7 +342,14 @@ export function useBook() {
       if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
       return changeLibrary(library, {type: 'update', project: change(budget)});
     }),
-    restoreReceiptBooks: (markdown: string, assets: LocalReceipt[]) => receiptTransaction(assets, library => restoreLibrary(library, markdown), true),
+    restoreReceiptBooks: async (markdown: string, assets: LocalReceipt[]) => {
+      const saved = await receiptTransaction(assets, library => restoreLibrary(library, markdown), true);
+      if (saved) {
+        noteBookBackup();
+        publishNudgeChange();
+      }
+      return saved;
+    },
     saveExpenseEdit: (change: (budget: Budget) => Budget, projectId: string, expectedPeriod: string) => statementTransaction(library => {
       const budget = activeBudget(library);
       if (!budget || budget.id !== projectId || periodId(budget) !== expectedPeriod) throw new Error('The open project or month changed. Reopen the entry before saving.');
@@ -301,7 +357,6 @@ export function useBook() {
     }),
     removeExample,
     libraryAction,
-    importStatement:(request:StatementRequest)=>statementTransaction(library=>applyStatement(library,request)),
     savePartPayment:(review:PartPaymentReview)=>statementTransaction(library=>{
       const project=activeBudget(library);
       if(!project)throw new Error('Open the project that recorded this payment.');
@@ -314,7 +369,44 @@ export function useBook() {
     undoStatement:(projectId:string,batchId:string)=>statementTransaction(library=>undoStatement(library,projectId,batchId)),
     restoreBooks: (markdown: string) => {
       const prev = getSnapshot();
-      return saveLibrary(restoreLibrary(prev.library, markdown), prev.blocked);
+      const saved = saveLibrary(restoreLibrary(prev.library, markdown), prev.blocked);
+      if (saved) {
+        noteBookBackup();
+        publishNudgeChange();
+      }
+      return saved;
+    },
+    replaceBooksFromJson: (text: string) => {
+      const parsed = parseJsonBackup(text);
+      const undo = collectBookKeys(bookStorage);
+      nudgeRestoreUndo = snapshotBackupNudgeRaw(bookStorage);
+      applyBookKeys(bookStorage, parsed.keys);
+      const saved = saveLibrary(parsed.library, getSnapshot().blocked);
+      if (saved) {
+        noteBookBackup();
+        publishNudgeChange();
+        void persistDurableBook();
+      }
+      return { saved, undo, savedAt: parsed.savedAt };
+    },
+    noteJsonBackup: () => {
+      noteBookBackup();
+      publishNudgeChange();
+    },
+    dismissBackupNudge: () => {
+      try { persistBackupNudgeDismiss(bookStorage, new Date().toISOString()); } catch { /* keep the board usable */ }
+      publishNudgeChange();
+    },
+    undoJsonRestore: (undo: Record<string, string>) => {
+      applyBookKeys(bookStorage, undo);
+      if (nudgeRestoreUndo !== undefined) {
+        restoreBackupNudgeRaw(bookStorage, nudgeRestoreUndo);
+        nudgeRestoreUndo = undefined;
+      }
+      current = undefined;
+      emit();
+      void persistDurableBook();
+      return getSnapshot().status === "saved";
     },
   };
 }

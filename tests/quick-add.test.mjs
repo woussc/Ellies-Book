@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { blankBudget, totals } from "../app/book/model.mjs";
 import {
   applyQuickAdd,
@@ -98,6 +99,38 @@ test("undo removes the quick-add entry and restores left to spend", () => {
   assert.equal(undoQuickAdd(undone, "till"), undone);
 });
 
+test("a Quick Add save is a paid spend in the chosen category, and Undo removes it", () => {
+  const before = book();
+  const saved = applyQuickAdd(before, {
+    id: "till",
+    amount: 12.4,
+    label: "Market",
+    categoryId: "category-0",
+    date: "2026-12-07",
+  });
+  const entry = saved.expenses.find((item) => item.id === "till");
+  assert.equal(entry.categoryId, "category-0");
+  assert.equal(entry.description, "Market");
+  assert.equal(entry.amount, 12.4);
+  assert.equal(entry.status, "paid");
+  assert.deepEqual(entry.history, ["paid"]);
+  assert.equal(leftToSpendDelta(before, saved), -12.4);
+  assert.equal(totals(saved).spent, totals(before).spent + 12.4);
+  const undone = undoQuickAdd(saved, "till");
+  assert.equal(undone.expenses.some((item) => item.id === "till"), false);
+  assert.equal(totals(undone).left, totals(before).left);
+  assert.equal(totals(undone).spent, totals(before).spent);
+});
+
+test("Quick Add refuses a stage other than paid", () => {
+  const before = book();
+  assert.throws(() => applyQuickAdd(before, { amount: 12.4, categoryId: "category-1", status: "planned" }), /paid spend/);
+  assert.throws(() => applyQuickAdd(before, { amount: 12.4, categoryId: "category-1", status: "committed" }), /paid spend/);
+  const saved = applyQuickAdd(before, { id: "explicit", amount: 12.4, categoryId: "category-1", date: "2026-12-07", status: "paid" });
+  assert.equal(saved.expenses.find((item) => item.id === "explicit").status, "paid");
+  assert.equal(before.expenses.some((item) => item.id === "explicit"), false);
+});
+
 test("a category card preset wins over the last-used category", () => {
   const budget = book();
   const lastUsed = quickAddSelection(budget, null);
@@ -117,10 +150,34 @@ test("a category card preset wins over the last-used category", () => {
   assert.deepEqual(quickAddDatePlan(budget, "2026-11-02"), { date: "2026-12-01", clamped: true, label: "Dec 1, 2026" });
   assert.equal(quickAddDatePlan(budget, "2026-12-07").clamped, false);
   assert.equal(quickAddBalance(-500).text, "Over by $500.00");
+  assert.equal(quickAddBalance(3560.1).label, "Left to spend");
   assert.equal(quickAddBalance(3560.1).text, "Left to spend $3,560.10");
   assert.equal(quickAddBalance(-12, false).text, "Saved as paid");
+});
+
+test("the Quick Add snackbar names the remaining budget Left to spend", () => {
+  const sheet = readFileSync(new URL("../app/book/quick-add-sheet.tsx", import.meta.url), "utf8");
+  assert.equal(quickAddBalance(3196.1).text, "Left to spend $3,196.10");
+  assert.match(sheet, /quickAddBalance\(left \?\? 0, budgetSet\)\.text/);
+  assert.doesNotMatch(sheet, /Room left/);
 });
 
 function roundLeft(budget, delta) {
   return totals(budget).left + delta;
 }
+
+test("entry removal reuses the quick-add snackbar, its window, and a polite undo", () => {
+  const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
+  const sheet = readFileSync(new URL("../app/book/quick-add-sheet.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../app/book/quick-add.css", import.meta.url), "utf8");
+  assert.match(sheet, /useRef\(QUICK_ADD_UNDO_MS\)/);
+  assert.match(sheet, /aria-describedby=\{messageId\}/);
+  assert.match(app, /aria-live="polite" aria-atomic="true"/);
+  assert.match(app, /text=\{removalUndoText\(removalUndo\.expense\)\}/);
+  assert.match(app, /onExpire=\{\(\) => expireSnackbar\(\(\) => setRemovalUndo\(null\)\)\}/);
+  assert.match(app, /restoreRemovedExpense\(current, expense, index\)/);
+  assert.match(app, /focusUndo/);
+  assert.match(app, /data-entry-id=\{e\.id\}/);
+  assert.doesNotMatch(app, /Entry removed\. Your totals are up to date/);
+  assert.doesNotMatch(css, /\.quick-add-snackbar \{[^}]*position:\s*(?:fixed|absolute)/);
+});

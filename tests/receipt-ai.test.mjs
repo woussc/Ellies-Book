@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseReceiptAiExtraction,compareReceiptExtraction,receiptFallbackExtraction,receiptScanPrompt} from '../app/book/receipt-ai-model.mjs';
-import {aiVisionProviderRequest} from '../app/book/ai-provider-model.mjs';
+import {autofillReceiptEntry,parseReceiptAiExtraction,compareReceiptExtraction,receiptFallbackExtraction,receiptScanPrompt,receiptDateForEntry} from '../app/book/receipt-ai-model.mjs';
+import {aiVisionProviderRequest,sendAiProviderRequest} from '../app/book/ai-provider-model.mjs';
 import fs from 'node:fs';
 
 const profile={id:'p',name:'Vision',kind:'openai-compatible',endpoint:'http://127.0.0.1:8766',model:'vision',visionEnabled:true,persistKey:false,customHeaders:{},createdAt:'',updatedAt:''};
@@ -44,5 +44,70 @@ test('receipt scan UI requires exact send approval and never autostores payment 
  const app=fs.readFileSync('app/book/budget-app.tsx','utf8');
  const apply=app.slice(app.indexOf('function applyReceiptScan'),app.indexOf('const periodControls'));
  assert.equal(apply.includes('status:'),false);
- assert.ok(apply.includes('current.amount.trim() ? current.amount'));
+ assert.ok(apply.includes('autofillReceiptEntry(current, scan)'));
+ const current = {payee:'',description:'',amount:'37.50',date:'2026-11-01',notes:'',status:'committed',categoryId:'utilities'};
+ const {extraction} = receiptFallbackExtraction('Corner Cafe\n2026-11-09\nTotal $12.40');
+ const filled = autofillReceiptEntry(current, extraction);
+ assert.equal(filled.amount, '37.50');
+ assert.equal(filled.payee, 'Corner Cafe');
+ assert.equal(filled.date, '2026-11-01');
+ assert.equal(filled.status, current.status);
+ assert.equal(filled.categoryId, current.categoryId);
+});
+
+test('a receipt scan keeps a date already on the entry and fills only a blank date',()=>{
+ const {extraction}=parseReceiptAiExtraction(JSON.stringify({vendor:'Cafe',date:'2026-12-07',total:12.4,currency:'USD',confidence:.8}));
+ const dated={payee:'Market',description:'Groceries',amount:'',date:'2026-12-08',notes:'',status:'planned',categoryId:'food'};
+ const kept=autofillReceiptEntry(dated,extraction);
+ assert.equal(kept.date,'2026-12-08');
+ assert.equal(kept.amount,'12.40');
+ assert.equal(kept.description,'Groceries');
+ const blank=autofillReceiptEntry({...dated,date:'   '},extraction);
+ assert.equal(blank.date,'2026-12-07');
+ assert.equal(receiptDateForEntry('2026-12-08','2026-12-07',true),'2026-12-08');
+ assert.equal(receiptDateForEntry('2026-12-01','2026-12-07',false),'2026-12-07');
+ const capture=fs.readFileSync('app/book/capture-sheet.tsx','utf8');
+ assert.match(capture,/receiptDateForEntry\(date, scanned\.date, dateOverride !== undefined\)/);
+});
+
+test('zero tax is shown as zero and invalid tax is rejected before review',()=>{
+ const zero=parseReceiptAiExtraction(JSON.stringify({vendor:'Cafe',date:'2026-11-20',total:12.4,currency:'USD',tax:0,confidence:.5}));
+ assert.equal(zero.extraction.tax,0);
+ const omitted=parseReceiptAiExtraction(JSON.stringify({vendor:'Cafe',date:'2026-11-20',total:12.4,currency:'USD',tax:null,confidence:.5}));
+ assert.equal(Object.hasOwn(omitted.extraction,'tax'),false);
+ for(const tax of [-1,1.005,'0',12.345])assert.throws(()=>parseReceiptAiExtraction(JSON.stringify({vendor:'Cafe',date:'2026-11-20',total:12.4,currency:'USD',tax,confidence:.5})),/Tax must be an exact USD amount/);
+ const scan=fs.readFileSync('app/book/receipt-ai-scan.tsx','utf8');
+ assert.match(scan,/typeof result\.extraction\.tax === "number"/);
+ assert.equal(scan.includes('result.extraction.tax.toFixed'),true);
+});
+
+test('OCR confirms a whole-dollar total only when the cents agree',()=>{
+ const {extraction}=parseReceiptAiExtraction(JSON.stringify({vendor:'Cafe',date:'2026-11-20',total:12,currency:'USD',confidence:.5}));
+ assert.equal(compareReceiptExtraction(extraction,'CAFE\nTOTAL $12.00').totalSeen,true);
+ assert.equal(compareReceiptExtraction(extraction,'CAFE\nTOTAL $12').totalSeen,true);
+ assert.equal(compareReceiptExtraction(extraction,'CAFE\nTOTAL 12.00').totalSeen,true);
+ assert.equal(compareReceiptExtraction(extraction,'CAFE\nTOTAL $12.99').totalSeen,false);
+ assert.equal(compareReceiptExtraction(extraction,'CAFE\n12 items\nTOTAL $11.99').totalSeen,false);
+ const thousands=parseReceiptAiExtraction(JSON.stringify({vendor:'Cafe',date:'2026-11-20',total:1234.56,currency:'USD',confidence:.5}));
+ assert.equal(compareReceiptExtraction(thousands.extraction,'TOTAL $1,234.56').totalSeen,true);
+ assert.equal(compareReceiptExtraction(thousands.extraction,'TOTAL $1,234.00').totalSeen,false);
+});
+
+test('local OCR uses the labeled total instead of cash tendered',()=>{
+ const fallback=receiptFallbackExtraction('CAFE SHOP\n11/20/2026\nSUBTOTAL $10.00\nTAX $2.40\nTOTAL $12.40\nCASH $20.00\nCHANGE $7.60');
+ assert.equal(fallback.extraction.total,12.4);
+ assert.throws(()=>receiptFallbackExtraction('CAFE SHOP\n11/20/2026\nCASH $20.00\nCHANGE $7.60'),/could not read enough/);
+});
+
+test('a receipt upload does not follow a provider redirect',async()=>{
+ let seen;
+ const fetcher=async(_url,init)=>{
+  seen=init;
+  return {ok:true,status:200,headers:{get:()=>null},text:async()=>JSON.stringify({choices:[{message:{content:'{"vendor":"Cafe"}'}}]})};
+ };
+ const request=aiVisionProviderRequest(profile,'secret-key',receiptScanPrompt,'QUJD');
+ await sendAiProviderRequest(profile,request,{maxResponseBytes:100_000},fetcher);
+ assert.equal(seen.redirect,'error');
+ assert.equal(seen.body.includes('secret-key'),false);
+ assert.match(String(seen.body),/QUJD/);
 });

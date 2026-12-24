@@ -1,5 +1,6 @@
 import type { EvidenceRef } from "./activity-model.mjs";
 import type { AgentProposal } from "./agent-proposal-model.mjs";
+import type { MonthCloseDraft } from "./check-in-model.mjs";
 import type { Library } from "./library-model.mjs";
 import type { Category, Expense, IncomeEntry, totals } from "./model.mjs";
 import type { NativeIntake } from "./native-intake-model.mjs";
@@ -16,6 +17,8 @@ export type DraftInput = { evidence?: EvidenceRef[] } & (
   | { kind: "native"; intake: NativeIntake; reviewedCategoryId?: string }
 );
 export type Draft = DraftInput & { id: string; projectId: string; period: string; createdAt: string; evidence: EvidenceRef[] };
+type QueueDraft = Draft | MonthCloseDraft;
+type MonthCloseOption = { includeMonthClose: true };
 type Change<T> = { before: T | null; after: T };
 type DraftChanges = {
   expenses: Change<Expense>[];
@@ -24,16 +27,20 @@ type DraftChanges = {
   notes: Change<string> | null;
   totals: { before: ReturnType<typeof totals>; after: ReturnType<typeof totals> };
 };
-export type DraftReview = {
+export type DraftReview<T extends QueueDraft = Draft> = {
   state: unknown;
-  visible: ({ draft: Draft } & ({ changes: DraftChanges; error: null } | { changes: null; error: string }))[];
+  visible: ({ draft: T } & ({ changes: DraftChanges; error: null } | { changes: null; error: string }))[];
 };
 type DraftStorage = Pick<Storage, "getItem" | "setItem">;
 export function stageDraft(storage: DraftStorage, library: Library, input: DraftInput): Draft;
+export function stageMonthCloseDrafts(storage: DraftStorage, library: Library, now: Date): MonthCloseDraft[];
 export function stageNativeDraft(storage: DraftStorage, library: Library, input: unknown): Draft | null;
 export function classifyNativeSpend(storage: DraftStorage, library: Library, draft: Draft, categoryId: string): void;
 export function listDrafts(storage: DraftStorage, library: Library): Draft[];
-export function discardDraft(storage: DraftStorage, library: Library, draft: Draft): void;
+export function listDrafts(storage: DraftStorage, library: Library, options: MonthCloseOption): QueueDraft[];
+export function discardDraft(storage: DraftStorage, library: Library, draft: QueueDraft): void;
 export function listProjectDrafts(storage: DraftStorage, project: import("./model.mjs").Budget): Draft[];
+export function listProjectDrafts(storage: DraftStorage, project: import("./model.mjs").Budget, options: MonthCloseOption): QueueDraft[];
 export function reviewDrafts(library: Library, storage: DraftStorage, visibleIds: string[]): DraftReview;
-export function approveDrafts(library: Library, storage: DraftStorage, review: DraftReview, selectedIds: string[], actor: string): Library;
+export function reviewDrafts(library: Library, storage: DraftStorage, visibleIds: string[], options: MonthCloseOption): DraftReview<QueueDraft>;
+export function approveDrafts(library: Library, storage: DraftStorage, review: DraftReview<QueueDraft>, selectedIds: string[], actor: string, now?: Date): Library;

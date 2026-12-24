@@ -14,10 +14,16 @@ import {
   persistBudget,
   readStoredBudget,
   reportText,
+  balanceProfile,
+  removalUndoText,
   removeExpense,
+  restoreRemovedExpense,
   serializeBook,
+  tickRemovalUndo,
   totals,
 } from "../app/book/model.mjs";
+import { QUICK_ADD_UNDO_MS } from "../app/book/quick-add-model.mjs";
+import { saveRepeatingEntry } from "../app/book/repeat-model.mjs";
 
 test("report headings omit legacy presets and retain the period dates", () => {
   for (const profile of ["Household", "Just me", "Team"]) {
@@ -44,7 +50,7 @@ test("shared reports describe a budget deficit as Over by a positive amount", ()
   assert.match(reportText({ ...budget, total: 105 }), /That leaves \$0\.00 available/);
   assert.match(reportText({ ...budget, total: 110 }), /That leaves \$5\.00 available/);
   assert.match(reportText({ ...budget, total: 0 }), /Unbudgeted \$105\.00/);
-  assert.match(reportText({ ...budget, budgetSet: false }), /Set a budget before using Room left\./);
+  assert.match(reportText({ ...budget, budgetSet: false }), /Set a budget before using left to spend\./);
   assert.match(reportText({ ...budget, budgetSet: false }), /- Home & bills: not set allocated, \$105\.00 paid, \$0\.00 still to pay, not set left\./);
 });
 
@@ -187,6 +193,81 @@ test("removal excludes spending from projections but keeps a complete, persisten
   const removed = removeExpense(b, "shop");
   assert.match(reportText(removed), /We've paid \$1,600/);
   assert.match(csvText(removed), /"Food & groceries","900","0","0","900"/);
+});
+
+test("remove then Undo restores the entry and the totals; the snackbar timeout keeps it removed", () => {
+  const before = exampleBudget();
+  const lunch = {
+    id: "lunch",
+    categoryId: "category-1",
+    description: "Lunch",
+    payee: "Corner cafe",
+    amount: 12.4,
+    status: "committed",
+    date: "2026-11-12",
+    history: ["planned", "committed"],
+    notes: "Window seat",
+  };
+  const book = { ...before, expenses: before.expenses.toSpliced(1, 0, lunch) };
+  assert.equal(removalUndoText(lunch), "Removed Lunch · $12.40");
+  assert.equal(QUICK_ADD_UNDO_MS, 8000);
+  const removed = removeExpense(book, lunch.id);
+  const pending = { expense: lunch, index: 1, remaining: QUICK_ADD_UNDO_MS };
+  assert.equal(removed.expenses.some((entry) => entry.id === lunch.id), false);
+  assert.deepEqual(removed.expenses.map((entry) => entry.id), ["rent", "shop", "internet", "weekend"]);
+
+  const waiting = tickRemovalUndo(pending, QUICK_ADD_UNDO_MS - 1);
+  const restored = restoreRemovedExpense(removed, waiting.expense, waiting.index);
+  assert.deepEqual(restored.expenses.map((entry) => entry.id), ["rent", "lunch", "shop", "internet", "weekend"]);
+  assert.deepEqual(restored.expenses[1], lunch);
+  assert.equal(restored.expenses[1].notes, "Window seat");
+  assert.equal(restored.expenses[1].payee, "Corner cafe");
+  assert.equal(restored.expenses[1].status, "committed");
+  assert.equal(restored.expenses[1].categoryId, "category-1");
+  assert.equal(restored.expenses[1].amount, 12.4);
+  assert.deepEqual(totals(restored), totals(book));
+  assert.deepEqual(totals(restored, "category-1"), totals(book, "category-1"));
+  assert.deepEqual(balanceProfile(restored), balanceProfile(book));
+  assert.match(restored.events.at(-1).text, /Restored Lunch · \$12\.40 · committed/);
+  assert.equal(restoreRemovedExpense(restored, lunch, 1), restored);
+
+  assert.equal(tickRemovalUndo(pending, QUICK_ADD_UNDO_MS), null);
+  assert.equal(tickRemovalUndo(waiting, 1), null);
+  assert.equal(removed.expenses.some((entry) => entry.id === lunch.id), false);
+  assert.deepEqual(totals(removed), totals(removeExpense(book, lunch.id)));
+  assert.notDeepEqual(totals(removed), totals(book));
+  assert.notDeepEqual(balanceProfile(removed), balanceProfile(book));
+});
+
+test("undoing a repeating removal puts that occurrence back and unskips its date", () => {
+  const budget = blankBudget();
+  budget.created = true;
+  budget.total = 2000;
+  budget.categories[0].amount = 2000;
+  budget.period = "2026-11";
+  budget.startDate = "2026-11-01";
+  budget.endDate = "2026-11-30";
+  const saved = saveRepeatingEntry(budget, {
+    id: "rent",
+    description: "Rent",
+    amount: 1450,
+    categoryId: budget.categories[0].id,
+    status: "paid",
+    date: "2026-11-01",
+    notes: "Receipt only for November",
+    history: ["paid"],
+  }, { frequency: "monthly", startDate: "2026-11-01", endDate: "" });
+  const entry = saved.expenses[0];
+  const removed = removeExpense(saved, entry.id);
+  assert.ok(removed.repeatRules[0].skipped.includes(entry.occurrenceDate));
+  const restored = restoreRemovedExpense(removed, entry, 0);
+  assert.deepEqual(restored.expenses[0], entry);
+  assert.equal(restored.expenses[0].notes, "Receipt only for November");
+  assert.ok(!restored.repeatRules[0].skipped.includes(entry.occurrenceDate));
+  assert.deepEqual(totals(restored), totals(saved));
+  assert.equal(tickRemovalUndo({ expense: entry, index: 0, remaining: QUICK_ADD_UNDO_MS }, QUICK_ADD_UNDO_MS), null);
+  assert.equal(removed.expenses.length, 0);
+  assert.equal(totals(removed).spent, 0);
 });
 
 test("invalid corrections cannot replace a valid book or rewrite immutable entry identity", () => {

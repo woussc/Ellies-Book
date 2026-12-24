@@ -92,6 +92,25 @@ test('receipt drafts are proposal-only and cannot establish payment',()=>{
  assert.match(JSON.stringify(created),/writeToolsExposed":false/);
 });
 
+test('get_proposal hides note text when the connector token excludes notes',()=>{
+ const store=storage(),book=exampleBudget();
+ const writer=createMcpAdapter(book,{proposalAccess:true,notesAccess:true,storage:store.storage});
+ const created=writer.callTool('create_board_proposal',{operations:[
+  {type:'attachNote',targetType:'project',note:'Private rent arrangement'},
+  {type:'createPlannedExpense',description:'Groceries',amount:12.4,date:'2026-11-20',categoryId:'category-1',notes:'Private receipt note'},
+ ],agent:'local-ai',model:'fixture'}).structuredContent;
+ assert.equal(created.stored,true);
+ const id=created.proposal.id;
+ const hidden=createMcpAdapter(book,{proposalAccess:true,notesAccess:false,storage:store.storage}).callTool('get_proposal',{id});
+ assert.equal(hidden.structuredContent.proposal.operations[0].note,undefined);
+ assert.equal(hidden.structuredContent.proposal.operations[1].notes,undefined);
+ assert.equal(JSON.stringify(hidden).includes('Private rent arrangement'),false);
+ assert.equal(JSON.stringify(hidden).includes('Private receipt note'),false);
+ const visible=writer.callTool('get_proposal',{id}).structuredContent.proposal;
+ assert.equal(visible.operations[0].note,'Private rent arrangement');
+ assert.equal(visible.operations[1].notes,'Private receipt note');
+});
+
 test('notes access is explicit and blocks notes context reports and resources',()=>{
  const handler=createMcpRequestHandler(()=>exampleBudget(),undefined,{proposalAccess:true,notesAccess:false});
  const request=(id,method,params={})=>JSON.stringify({jsonrpc:'2.0',id,method,params});

@@ -19,18 +19,12 @@ test("the real app renders Book-first onboarding and the approved navigation", a
   const html = await response.text();
   for (const text of [
     "fenu",
-    "Create a book",
-    "Book name",
-    "Starter categories",
-    ">Household<",
-    ">Just me<",
-    ">Team<",
-    "Continue",
-    "Entries",
-    "Board",
-    "Books",
-    "Activity",
-    "Open your profile",
+    "budget for",
+    "Monthly budget",
+    "Currency",
+    "Open my board",
+    "Try sample book",
+    "Restore backup",
     "Skip to content",
   ])
     assert.ok(html.includes(text), text);
