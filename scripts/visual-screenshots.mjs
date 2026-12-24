@@ -71,7 +71,13 @@ async function navigate(page, desktop, mobile) {
     await page.waitForFunction(()=>document.activeElement?.tagName==="H1");
     return;
   }
-  const navigation=[desktop,mobile].some(name=>['Your board','Board','Entries','Books','Plan','Activity'].includes(name))?await visibleNavigation(page):page;
+  if (desktop === "Activity" || mobile === "Activity") {
+    await page.getByRole("button", { name: "Open your profile", exact: true }).click();
+    await page.locator("#main").getByRole("button", { name: "Activity", exact: true }).click();
+    await page.waitForFunction(() => document.activeElement?.tagName === "H1");
+    return;
+  }
+  const navigation=[desktop,mobile].some(name=>['Today','Insights','Books','Plan'].includes(name))?await visibleNavigation(page):page;
   const button = navigation.getByRole("button", { name: desktop, exact: true });
   await (await button.isVisible()
     ? button
@@ -182,7 +188,7 @@ async function closeAllocations(page) {
 
 async function checkNoteModes(page) {
   const note = "# Home repairs\nKeep this edit. [[Home & bills]]";
-  await navigate(page, "Entries", "Entries");
+  await navigate(page, "Insights", "Insights");
   await page.getByRole("button", {name: /^Edit November rent,/}).click();
   // The entry editor hands focus to its first input on the next animation
   // frame. Let that finish before filling a different field.
@@ -195,8 +201,8 @@ async function checkNoteModes(page) {
   // that handoff finishes can race the next Board interaction on a fast runner.
   await page.waitForFunction(() => document.activeElement?.classList.contains('expense-edit'));
   const saved = activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
-  assert.equal(saved.expenses.find(entry => entry.id === 'rent').notes, note, 'The note must be committed before leaving Entries');
-  await navigate(page, "Your board", "Board");
+  assert.equal(saved.expenses.find(entry => entry.id === 'rent').notes, note, 'The note must be committed before leaving Insights');
+  await navigate(page, "Today", "Today");
   // Narrow overview cards are intentionally summary-only. Open the original
   // through the category's Entries tile at every width.
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
@@ -206,18 +212,30 @@ async function checkNoteModes(page) {
   await detail.getByRole("button", {name:"[[Home & bills]]",exact:true}).click();
   await detail.getByRole("heading", {name:"Home & bills",exact:true}).waitFor({state:"visible"});
   await detail.getByRole("button", {name:"Close",exact:true}).click();
-  await navigate(page, "Entries", "Entries");
+  await navigate(page, "Insights", "Insights");
   await page.getByRole("button", {name:/^Edit November rent,/}).click();
   assert.equal(await editor.inputValue(),note);
   await page.locator(".spending-form").getByRole("button", {name:"Cancel",exact:true}).click();
-  await navigate(page, "Your board", "Board");
+  await navigate(page, "Today", "Today");
   await page.getByRole('button',{name:'Back to project',exact:true}).click();
 }
 
 
+async function openInsightsFilters(page) {
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  if (await filters.getAttribute("aria-expanded") !== "true") await filters.click();
+}
+
 async function checkEntriesTimeline(page, viewport) {
   const stored = async () => activeBudget(parseLibrary(await page.evaluate(() => localStorage.getItem('ellies-book:library:v1.md'))));
-  await navigate(page, "Entries", "Entries");
+  await navigate(page, "Insights", "Insights");
+  const firstEntry = page.locator(".expense-row").first();
+  await firstEntry.waitFor();
+  if (viewport.width === 390) {
+    const box = await firstEntry.boundingBox();
+    assert.ok(box && box.y + 24 < 844, "Insights history must be visible above the fold at 390×844");
+  }
+  await openInsightsFilters(page);
   const before = await stored();
   assert.equal(before.incomeEntries?.length ?? 0, 0, "The example period has spending and no income");
   const balance = balanceProfile(before);
@@ -246,8 +264,8 @@ async function checkEntriesTimeline(page, viewport) {
   await segments.getByRole("button", { name: "All", exact: true }).click();
   const timeline = page.locator('.spending-timeline');
   await timeline.waitFor();
-  assert.equal(await page.getByRole('button',{name:/^Viewing period:/}).count(),0,'Entries must not repeat the Plan period switcher');
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),'Entries timeline must not create horizontal page overflow');
+  assert.equal(await page.getByRole('button',{name:/^Viewing period:/}).count(),0,'Insights must not repeat the Plan period switcher');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),'Insights timeline must not create horizontal page overflow');
   await timeline.getByRole('button',{name:/Nov 1, 2026: 1 entry/}).click();
   assert.equal(await page.locator('.expense-row').count(),1,'Timeline day selection filters the accessible entry list');
   assert.match(await page.locator('.expense-row').first().innerText(),/November rent/);
@@ -263,7 +281,7 @@ async function checkEntriesTimeline(page, viewport) {
     const selected = document.querySelector('.timeline-calendar-cell.selected');
     return selected && getComputedStyle(selected).backgroundColor !== 'rgb(255, 255, 255)';
   });
-  await page.screenshot({ path: `${OUT_DIR}/${viewport.label}-entries-calendar.png`, fullPage: true });
+  await page.screenshot({ path: `${OUT_DIR}/${viewport.label}-insights-calendar.png`, fullPage: true });
   await timeline.getByRole('button',{name:/Clear Nov 20/}).click();
 
   await page.getByRole('button',{name:'Add entry',exact:true}).click();
@@ -289,8 +307,8 @@ async function checkRemovedCategory(page, viewport) {
   await page.getByRole("heading", { name: "Category allocations", exact: true }).waitFor();
   await page.getByRole("button", { name: "Remove A little extra", exact: true }).click();
   await page.getByRole("button", {name: "Save allocations", exact: true}).click();
-  await navigate(page, "Your board", "Board");
-  assert.equal(await page.getByRole("button", { name: "Back to project", exact: true }).isVisible(), false, "Saving after removing the open category must return directly to the Board");
+  await navigate(page, "Today", "Today");
+  assert.equal(await page.getByRole("button", { name: "Back to project", exact: true }).isVisible(), false, "Saving after removing the open category must return directly to Today");
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').waitFor();
   assert.equal(await page.locator('[data-folio-content="category-4"]').count(),0);
   await page.screenshot({ path: `${OUT_DIR}/${viewport.label}-selected-category-removed.png`, fullPage: true });
@@ -324,7 +342,7 @@ async function checkReportAndAudit(page) {
   assert.equal(await page.locator(".connect-page").getByText(`${entryNoteCount} entry ${entryNoteCount===1?"note":"notes"}`).count(),1,"Sharing disclosure must count entry-owned notes, not only project notes");
   await page.getByText("See exactly what’s shared",{exact:true}).click();
   assert.match(await page.getByRole("textbox",{name:"Exact copy",exact:true}).inputValue(),/Home repairs[\s\S]*Keep this edit/);
-  const connectBack = page.getByRole("button", { name: /^(Board|Settings)$/ });
+  const connectBack = page.getByRole("button", { name: /^(Today|Settings)$/ });
   await connectBack.click();
   await navigate(page,"Activity","Activity");
   const mobileNav=page.locator(".mobile-nav");
@@ -418,7 +436,7 @@ async function checkBoardLayout(page) {
   await openProjectTool(page,'Open budget details');
   await page.getByRole('button',{name:'Budget settings',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('dialog[open]') && document.body.style.overflow!=='hidden');
-  await navigate(page,'Your board','Board');
+  await navigate(page,'Today','Today');
   await page.getByRole('button',{name:'Back to project',exact:true}).click();
 
   assert.equal(await page.getByRole('combobox',{name:/^Display for /}).count(),0,'Board cards use one fixed template per size');
@@ -726,7 +744,7 @@ async function checkTopbarNavigation(browser) {
       await page.setViewportSize({ width, height: 900 });
       const nav = await visibleNavigation(page);
       let board;
-      for (const tab of ["Board", "Entries", "Plan", "Activity"]) {
+      for (const tab of ["Today", "Plan", "Insights"]) {
         const button = nav.getByRole("button", { name: tab, exact: true });
         await button.click();
         await button.and(nav.locator('[aria-current="page"]')).waitFor();
@@ -754,12 +772,12 @@ async function checkTopbarNavigation(browser) {
         if (center) {
           assert.ok(center.right <= avatar.left);
           assert.ok(Math.abs((center.left + center.right - bar.left - bar.right) / 2) < 1);
-          if (tab === "Board") board = buttons;
+          if (tab === "Today") board = buttons;
           else assert.deepEqual(buttons, board, `${width}px: ${tab} must keep each desktop nav control in place`);
         }
-        if (tab === "Board" || tab === "Plan") await page.locator(".product-topbar").screenshot({path: `${OUT_DIR}/topbar-${width}-${tab.toLowerCase()}.png`});
+        if (tab === "Today" || tab === "Plan") await page.locator(".product-topbar").screenshot({path: `${OUT_DIR}/topbar-${width}-${tab.toLowerCase()}.png`});
       }
-      console.log(`Passed top bar overlap and ${width > 1024 ? "desktop nav position" : "bottom nav breakpoint"} checks at ${width}px${board ? ` (Plan x=${board[2].left}px on all four tabs)` : ""}`);
+      console.log(`Passed top bar overlap and ${width > 1024 ? "desktop nav position" : "bottom nav breakpoint"} checks at ${width}px${board ? ` (Plan x=${board[1].left}px on all three tabs)` : ""}`);
     }
   } finally {
     await page.close();
@@ -802,7 +820,7 @@ async function checkBoardResize(browser) {
   try {
     await page.goto(BASE_URL, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Try sample book", exact: true }).click();
-    await navigate(page, "Your board", "Board");
+    await navigate(page, "Today", "Today");
     await page.locator(".board-grid").waitFor();
     const started = await page.evaluate(() => document.querySelectorAll(".board-card").length);
     console.log(`Board resize ready at 1440: cards=${started} pageerrors=${pageErrors.length} console=${consoleErrors.length}`);
@@ -853,14 +871,32 @@ async function main() {
       await page.screenshot({ path: outPath, fullPage: true });
       console.log(`Captured ${vp.label} (${vp.width}px) -> ${outPath}`);
       await checkCategoryEdit(page);
-      await navigate(page, "Your board", "Board");
+      await navigate(page, "Today", "Today");
       await checkBoardLayout(page);
-      assert.equal(await page.locator(".bg-label").first().innerText(), "Left to spend", `Board Budget card must show Left to spend at ${vp.width}px`);
-      await page.screenshot({ path: `${OUT_DIR}/${vp.label}-board.png`, fullPage: true });
+      assert.equal(await page.locator(".bg-label").first().innerText(), "Left to spend", `Today Budget card must show Left to spend at ${vp.width}px`);
+      // Card neighbours FLIP for 280ms after a layout change. Measure only after
+      // those transforms settle, or adjacent cards look overlapped.
+      await page.waitForFunction(() => [...document.querySelectorAll(".board-card")].every(el => {
+        const transform = getComputedStyle(el).transform;
+        return transform === "none" || transform === "matrix(1, 0, 0, 1, 0, 0)";
+      }));
+      const cardBoxes = await page.locator(".board-card").evaluateAll(nodes => nodes.map(el => {
+        const r = el.getBoundingClientRect();
+        const title = el.querySelector("h2")?.getBoundingClientRect();
+        return { id: el.dataset.boardCard, x: r.x, y: r.y, w: r.width, h: r.height, title };
+      }));
+      for (const a of cardBoxes) for (const b of cardBoxes) if (a.id < b.id) {
+        assert.ok(a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1, `${vp.width}px: ${a.id} and ${b.id} cards overlap`);
+      }
+      for (const card of cardBoxes) if (card.title) {
+        assert.ok(card.title.left >= card.x - 1 && card.title.right <= card.x + card.w + 1, `${vp.width}px: ${card.id} title stays inside its card`);
+      }
+      await page.locator(".today-recent-spends").waitFor();
+      await page.screenshot({ path: `${OUT_DIR}/${vp.label}-today.png`, fullPage: true });
       await checkNoteModes(page);
       await checkEntriesTimeline(page, vp);
       await checkReportAndAudit(page);
-      await navigate(page, "Your board", "Board");
+      await navigate(page, "Today", "Today");
       await checkRemovedCategory(page, vp);
       await checkRestoreFeedback(page);
       console.log(`Passed keyboard, category-edit, note-mode and removed-category regressions at ${vp.width}px`);

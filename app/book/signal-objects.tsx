@@ -132,7 +132,7 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
         </button>
         <div className="board-category-amount"><strong className="money">{money(entry.amount)}</strong>{entry.status!=='paid'&&onPayPart&&<button type="button" className="board-quiet-action" aria-label={`Pay part of ${entry.description}`} onClick={()=>onPayPart(entry)}>Pay part</button>}</div>
       </div>)}<BoardDraftRows budget={budget} categoryId={id}/></div>
-      {!entries.length&&onEntries&&<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Entries</button>}
+      {!entries.length&&onEntries&&<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Insights</button>}
     </>)}
     {!folded&&!overview&&<>
       {project?<div className={`signal-balance-screen${projectOverage?' signal-balance-over':''}${long?' signal-balance-long':''}`}>
@@ -152,7 +152,7 @@ export function SignalCard({budget,id,name,profile,width,height,baseHeight,folde
         </div>:!(display==='values'&&width>=215&&entries.length>0)&&<SignalFigures data={{...data,paid:0}} project={false}/>}
         {entries.length>0&&(recordFor||(!paired&&display==='values'&&width>=215))&&<div className="folio-grid-previews signal-previews">{entries.slice(0,recordFor?widthPreviewLimit:previewLimit).map(previewRow)}</div>}
         {!recordFor&&!paired&&display!=='values'&&entries.length>0&&densityRowCount>0&&<div className="folio-grid-previews signal-previews signal-density-previews" data-density-optional="true">{entries.slice(0,densityRowCount).map(previewRow)}</div>}
-        {entries.length===0&&onEntries&&<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Entries</button>}
+        {entries.length===0&&onEntries&&<button className="folio-grid-open-tail" onClick={onEntries}>0 entries · Go to Insights</button>}
       </>}
     </>}
   </>;

@@ -1,6 +1,6 @@
 # Information architecture
 
-Fenu’s approved direction is **Bold**. This document locks the destination IA and the Human-Shoe QC checklist. Phase 1 cleans labels, Board clutter, Settings placement, and the live-audit bugs. The bottom navigation rebuild (`Today · Plan · + · Insights`) is Phase 2 and is not part of this lock’s first shipping slice.
+Fenu’s approved direction is **Bold**. This document locks the destination IA and the Human-Shoe QC checklist. Phase 1 cleaned labels, Board clutter, Settings placement, and the live-audit bugs. Phase 2 ships the `Today · Plan · + · Insights` navigation rebuild.
 
 ## Approved Bold IA
 
@@ -17,7 +17,7 @@ Today is the glanceable home:
 
 Today stays calm. Connect, Legend, provider keys, and Local MCP do not sit on this canvas.
 
-Until Phase 2 ships, the current Board tab is the Today surface. The overflow menu, copy, and Settings moves in Phase 1 apply to that Board.
+The Today tab is the glanceable home. The overflow menu, copy, and Settings moves from Phase 1 stay on Today.
 
 ### Plan
 
@@ -50,7 +50,7 @@ Insights is the look-back surface:
 - Simple spending trends
 - One primary **Share snapshot** button for BYO-AI (Claude / ChatGPT / Grok)
 
-Until Phase 2 ships, Entries remains the current look-back tab. The single AI door still uses **Ask your AI** on Today and **Share snapshot** where exporting.
+The single AI door uses **Ask your AI** on Today and **Share snapshot** on Insights.
 
 ### Settings (behind the top-right profile avatar)
 
@@ -97,4 +97,4 @@ Walk these journeys on a phone-width screen before calling a change done. Geomet
 ## Phase split
 
 - **Phase 1 (this slice):** lock this document; Board ••• menu; move Connect and Legend into Settings; copy contracts; category detail title with one summary and one entries list; Quick Add first-spend category; bottom Undo snackbar.
-- **Phase 2 (separate PR):** rebuild the bottom navigation to `Today · Plan · + · Insights`. Do not change those tabs in Phase 1.
+- **Phase 2:** rebuild navigation to `Today · Plan · + · Insights`, with Recent spends on Today, Plan commitments, and collapsed Insights filters.

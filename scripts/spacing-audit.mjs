@@ -134,9 +134,16 @@ for(const engine of engines){
    const connect=p.getByRole('button',{name:'Connect',exact:true});
    if(!await connect.isVisible())await click('Open your profile');
    await p.getByRole('button',{name:'Connect',exact:true}).click();
-  } else if(n==='Back to Board'){
+  } else if(n==='Back to Today'){
    const settings=p.getByRole('button',{name:'Settings',exact:true});
    if(await settings.isVisible())await settings.click();
+   else await p.getByRole('button',{name:n,exact:true}).click();
+  } else if(n==='Filters'){
+   const filters=p.getByRole('button',{name:/^Filters/});
+   if(await filters.getAttribute('aria-expanded')!=='true')await filters.click();
+  } else if(n==='All'||n==='Income'||n==='Spent'){
+   const type=p.getByRole('group',{name:'Entry type'});
+   if(await type.isVisible())await type.getByRole('button',{name:n,exact:true}).click();
    else await p.getByRole('button',{name:n,exact:true}).click();
   } else await p.getByRole('button',{name:n,exact:true}).click();
  };
@@ -154,6 +161,10 @@ for(const engine of engines){
     await p.getByRole('button',{name:/^Switch book or project:/}).click();await click('Manage books');
    }
    await books.waitFor();
+  }
+  else if(n==='Activity'){
+   await click('Open your profile');
+   await p.locator('#main').getByRole('button',{name:'Activity',exact:true}).click();
   }
   else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
   // Match the screenshot driver's navigation contract: go() hands focus to
@@ -267,7 +278,7 @@ for(const engine of engines){
    if(mobileNav&&visible(mobileNav)){
     const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button:not(.quick-add-launch)')].map(rr);
     const controls=[...mobileNav.querySelectorAll('button')].map(rr);
-    if(tabs.length!==4||tabs.some(tab=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1))spacingIssues.push('Phone tabs need four aligned targets');
+    if(tabs.length!==3||tabs.some(tab=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1))spacingIssues.push('Phone tabs need three aligned targets');
     if(controls.some((control,i)=>i>0&&control.x-controls[i-1].right<7.5))spacingIssues.push('Phone nav controls need 8px gaps');
     const addButton=mobileNav.querySelector('.quick-add-launch');
     if(addButton){
@@ -467,7 +478,7 @@ for(const engine of engines){
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:w===430?932:w===768?1024:900});
    const shots=w===390||w===1440;
-   await nav('Board');
+   await nav('Today');
    if(await p.getByRole('button',{name:'Back to project',exact:true}).count())await click('Back to project');
    await p.evaluate(()=>scrollTo(0,0));
    await snap('board',md,w,{shot:shots});
@@ -531,7 +542,7 @@ for(const engine of engines){
    if(await previousPage.isEnabled())await previousPage.click();
    await p.locator('.folio-record').first().click();await snap('entry-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
    await click('Next 4');await snap('trail-last-page',md,w,{shot:shots});await click('Back to project');
-   await nav('Entries');await p.locator('.entry-filters').getByRole('button',{name:'All',exact:true}).click();await click('Add entry');await snap('entries-add',md,w,{shot:shots});
+   await nav('Insights');await click('Filters');await p.locator('.entry-filters').getByRole('button',{name:'All',exact:true}).click();await click('Add entry');await snap('entries-add',md,w,{shot:shots});
    if(w<=640){await click('Add photo');await snap('receipt-source-choice',md,w,{shot:shots});await p.locator('.receipt-dialog').getByRole('button',{name:'Back',exact:true}).click();}
    await p.getByLabel('Choose receipt photo',{exact:true}).setInputFiles('tests/fixtures/receipt-local.jpg');
    await p.getByRole('heading',{name:'Check your photo',exact:true}).waitFor();await snap('receipt-preview',md,w,{shot:shots});
@@ -549,7 +560,7 @@ for(const engine of engines){
     await offerContext.addInitScript(value=>localStorage.setItem('ellies-book:library:v1.md',value),savedFixture);
     p=await offerContext.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>runtimeErrors.push(String(e)));baseline=null;
     try{
-     await p.goto(base);await nav('Entries');await click('Add entry');
+     await p.goto(base);await nav('Insights');await click('Add entry');
      const before=lm.activeBudget(await getLibrary());assert.equal(before.profile,md);
      await p.getByLabel('Payee (optional)',{exact:true}).fill(payee);await p.getByLabel('What’s it for?',{exact:true}).fill('Spacing learning offer');
      await p.getByLabel('Spending amount',{exact:true}).fill('15.49');await p.locator('.spending-form select').first().selectOption(template.categories[1].id);await p.locator('.spending-form select').first().selectOption(template.categories[0].id);
@@ -593,7 +604,7 @@ for(const engine of engines){
    await click('Import statement');await p.getByLabel('Account label',{exact:true}).fill('Statement spacing account');await p.getByLabel('Choose Screenshots',{exact:true}).setInputFiles('tests/fixtures/statement-import/screenshot.png');await snap('statement-image-order',md,w,{shot:shots});
    await p.getByText('Crop edges',{exact:true}).click();await snap('statement-image-crop',md,w,{shot:shots});await click('Read these images');await p.getByRole('heading',{name:'How does your bank write payments?',exact:true}).waitFor({timeout:45000});await click('Check extracted rows');await snap('statement-ocr-reading',md,w,{shot:shots});await click('Cancel import');
    await p.getByRole('dialog',{name:'Capture',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
-   await nav('Entries');await click('Add entry');
+   await nav('Insights');await click('Add entry');
    await p.getByLabel('Repeat',{exact:true}).selectOption('monthly');await snap('repeat-monthly-preview',md,w,{shot:shots});
    await p.getByLabel('End repeat',{exact:true}).selectOption('date');await p.getByLabel('Last bill date',{exact:true}).fill('2027-03-01');await snap('repeat-end-date',md,w,{shot:shots});
    await p.getByLabel('Repeat',{exact:true}).selectOption('none');
@@ -610,7 +621,7 @@ for(const engine of engines){
    await p.locator('.remove-entry').evaluate(el=>el.scrollIntoView({block:'center'}));await snap('entries-action-clearance',md,w,{shot:shots});
    await click('Remove entry');await snap('entries-remove-confirm',md,w,{shot:shots});await click('Keep entry');
    await click('Cancel');
-   await nav('Board');
+   await nav('Today');
    assert.equal(await p.getByRole('button',{name:/^Viewing period:/}).count(),0);
    await nav('Plan');
    await p.locator('.page-heading').getByRole('button',{name:/^Viewing period:/}).click();
@@ -620,7 +631,7 @@ for(const engine of engines){
    assert.match(await current.innerText(), /November 2026\s+✓ Current/);
    assert.equal(await current.evaluate(row=>getComputedStyle(row).opacity),'1');
    await snap('period-picker',md,w,{shot:shots});await periodPicker.getByRole('button',{name:'Close',exact:true}).click();
-   await nav('Entries');
+   await nav('Insights');
    await p.locator('.entry-filters').getByRole('button',{name:'Committed',exact:true}).click();await snap('entries-filter',md,w,{shot:shots});
    await nav('Books');await snap('books',md,w,{shot:shots});
    await p.locator('.library-book').getByRole('button',{name:'+ New project',exact:true}).click();await snap('new-project',md,w,{shot:shots});
@@ -719,14 +730,14 @@ for(const engine of engines){
    }
    await snap('profile-project-labels',md,w,{shot:shots});
    await click('Free');
-   await nav('Board');await click('Open budget details');await click('Budget settings');
+   await nav('Today');await click('Open budget details');await click('Budget settings');
    await p.getByRole('heading',{name:'Budget settings',exact:true}).waitFor();await snap('budget-settings',md,w,{shot:shots});
    await p.getByLabel('Start date',{exact:true}).scrollIntoViewIfNeeded();await p.evaluate(()=>scrollBy(0,-200));
    if(w<=430)await p.screenshot({path:root+`/${engine}-${md.replaceAll(' ','-')}-${w}-dates-viewport.png`});
    await click('Edit category allocations');await snap('allocations',md,w,{shot:shots});
    await p.locator('.advanced>summary').first().click();await snap('allocations-advanced',md,w,{shot:shots});
    await p.getByRole('dialog',{name:'Category allocations'}).getByRole('button',{name:'Close',exact:true}).click();
-   if(w===390){await nav('Entries');await click('Income');await snap('income',md,w,{shot:shots});await click('All');}
+   if(w===390){await nav('Insights');await click('Filters');await click('Income');await snap('income',md,w,{shot:shots});await click('All');}
    await openReport();await snap('report',md,w,{shot:shots});
    const incomeTable=p.getByRole('table',{name:'Income and balance',exact:true});
    if(w===390){
@@ -770,17 +781,17 @@ for(const engine of engines){
    await click('Connect');await snap('connect',md,w,{shot:shots});
    await p.getByText('Share a read-only copy manually',{exact:true}).click();
    await p.getByText('See exactly what’s shared',{exact:true}).click();await snap('connect-copy-expanded',md,w,{shot:shots});
-   await click('Back to Board');
+   await click('Back to Today');
   }
   await openProject('Future '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
    await nav('Plan');await snap('future-budget-unset',md,w,{shot:w===390});
    await click('Start from November');await snap('carryover-ahead-large',md,w,{shot:w===390||w===1440});await click('Cancel');
-   await nav('Board');
+   await nav('Today');
    await p.locator('.board-card-category .folio-grid-open').first().click();await snap('future-repeat-card',md,w,{shot:w===390});
    await click('Back to project');
-   await nav('Entries');await snap('future-planned-entries',md,w,{shot:w===390});
+   await nav('Insights');await snap('future-planned-entries',md,w,{shot:w===390});
    await p.locator('.expense-edit').first().click();await snap('future-repeat-edit',md,w,{shot:w===390});await click('Cancel');
    await openReport();await snap('future-report',md,w,{shot:w===390});
   }
@@ -798,7 +809,7 @@ for(const engine of engines){
   await openProject('Carryover adjusted '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
-   await nav('Board');await snap('carryover-source-changed',md,w,{shot:w===390});
+   await nav('Today');await snap('carryover-source-changed',md,w,{shot:w===390});
    await click('Open budget details');await p.getByRole('dialog').getByRole('button',{name:'Review carryover',exact:true}).click();
    await snap('carryover-adjustment',md,w,{shot:w===390||w===1440});await click('Cancel');
    await click('Open budget details');await p.getByRole('dialog').getByText('Budget approval history',{exact:true}).click();await snap('carryover-history',md,w,{shot:w===390});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
@@ -806,7 +817,7 @@ for(const engine of engines){
   await openProject('Carryover empty '+md);
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Plan');await click('Start from October');await snap('carryover-empty',md,w,{shot:w===390});await click('Cancel');}
   await openProject('Long currency '+md);
-  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('negative-long-currency',md,w,{shot:w===430});}
+  for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Today');await snap('negative-long-currency',md,w,{shot:w===430});}
   const overage=m.money(-m.totals(lm.activeBudget(await getLibrary())).left);
   await p.locator('[data-folio-content="budget"] .folio-grid-open').click();
   const leftTile=p.locator('.folio-tile[data-section="left"]');
@@ -819,7 +830,7 @@ for(const engine of engines){
   await click('Return Left to spend to Budget');
   await openProject('Clear Signal QA '+md);
   for(const w of selectedWidths.filter(w=>w<=430)){
-   await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Board');
+   await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});await nav('Today');
    await snap('qa-phone-board',md,w);
    if(md==='Household'&&w===390){
     const title=p.getByRole('heading',{name:'Home & bills',exact:true});
@@ -831,7 +842,7 @@ for(const engine of engines){
   }
   if(md==='Household'){
    for(const w of selectedWidths.filter(w=>[390,768,1440].includes(w))){
-    await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
+    await p.setViewportSize({width:w,height:w===390?844:900});await nav('Today');
     await p.locator('.board-card-budget .folio-grid-open').click();
     const stack=p.getByRole('region',{name:'Budget smart stack'});
     assert.ok(await stack.evaluate(el=>Math.abs(el.getBoundingClientRect().width-el.parentElement.clientWidth)<2),'Budget fills the workspace with no pulled-out cards');
@@ -855,7 +866,7 @@ for(const engine of engines){
     await paid.click();await click('Back to project');
    }
    if(selectedWidths.includes(320)){
-    await p.setViewportSize({width:320,height:700});await nav('Board');
+    await p.setViewportSize({width:320,height:700});await nav('Today');
     const heading=p.getByRole('heading',{name:'Food & groceries',exact:true});
     assert.ok(await heading.evaluate(el=>{
      const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
@@ -879,7 +890,7 @@ for(const engine of engines){
     await snap('qa-categories',md,320);
    }
    for(const w of selectedWidths.filter(w=>w===390||w===1440)){
-    await p.setViewportSize({width:w,height:w===390?844:900});await nav('Board');
+    await p.setViewportSize({width:w,height:w===390?844:900});await nav('Today');
     const budget=p.locator('.board-card-budget');
     assert.equal((await budget.locator('.bg-figure .bg-label').innerText()).trim(),'Over by');
     assert.equal((await budget.locator('.bg-value').innerText()).trim(),'$250.00');
@@ -922,7 +933,7 @@ for(const engine of engines){
   }
   await openProject('Half width currency '+md);
   for(const w of selectedWidths){
-   await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Board');await snap('half-width-currency',md,w,{shot:w<=430});
+   await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Today');await snap('half-width-currency',md,w,{shot:w<=430});
    if(w===320){
     const category=lm.activeBudget(await getLibrary()).categories[0],card=p.locator(`.board-card[data-board-card="${category.id}"]`);
     await click('Edit layout');await card.focus();
@@ -936,7 +947,7 @@ for(const engine of engines){
    }
   }
   if(selectedWidths.includes(430)){
-   await p.setViewportSize({width:430,height:844});await openProject('Compact budget '+md);await nav('Board');
+   await p.setViewportSize({width:430,height:844});await openProject('Compact budget '+md);await nav('Today');
    const compactBudget=p.locator('.board-card-budget');
    assert.equal(await compactBudget.getAttribute('data-folio-columns'),'4','Budget never drops below its Medium frame');
    await snap('compact-phone-budget',md,430,{shot:true});
@@ -944,9 +955,9 @@ for(const engine of engines){
   await openProject('Empty '+md);
   for(const w of selectedWidths){
    await p.setViewportSize({width:w,height:w<=430?844:900});
-   await nav('Board');await snap('empty-board',md,w,{shot:w===390});
-   await nav('Entries');await snap('empty-entries',md,w,{shot:w===390});
-   await p.locator('.auto-sort-toggle').click();await snap('auto-sort-empty',md,w,{shot:w===390});
+   await nav('Today');await snap('empty-board',md,w,{shot:w===390});
+   await nav('Insights');await snap('empty-entries',md,w,{shot:w===390});
+   await click('Filters');await p.locator('.auto-sort-toggle').click();await snap('auto-sort-empty',md,w,{shot:w===390});
   }
  }
  await browser.close();

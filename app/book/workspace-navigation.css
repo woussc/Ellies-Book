@@ -213,7 +213,10 @@
 .app-shell.project-app-shell .mobile-nav .quick-add-launch.quick-add-mobile { min-height: 50px; border-radius: 50%; }
 .app-shell.project-app-shell .mobile-nav .quick-add-launch > svg { padding: 0; }
 .app-shell .quick-add-launch > svg { color: white; flex-shrink: 0; }
-.app-shell .product-topbar .nav-item { font-size: 14px; font-weight: 750; }
+.app-shell .product-topbar .nav-item { font-size: 14px; font-weight: 750; min-width: 44px; min-height: 44px; }
+.app-shell .mobile-nav button { min-width: 44px; min-height: 44px; }
+.app-shell .mobile-nav-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.app-shell .mobile-nav-end { justify-items: stretch; }
 .quick-add-dialog .quick-add-sheet { gap: 8px; }
 .quick-add-dialog .quick-add-amount { min-height: 49px; font-size: clamp(20px, calc(100cqi / (var(--chars, 6) * 0.62)), 48px); }
 .quick-add-dialog .quick-add-keys { gap: 6px; }

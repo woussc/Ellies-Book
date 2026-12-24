@@ -57,17 +57,17 @@ journeys.push(await runJourney(browser,'quick-add-paid-spend',async({page,click}
  await page.waitForSelector('.quick-add-snackbar',{timeout:5000});
 }));
 journeys.push(await runJourney(browser,'detailed-entry-form',async({page,click})=>{
- await click(page.getByRole('button',{name:'Entries',exact:true}).first(),{tab:true});
+ await click(page.getByRole('button',{name:'Insights',exact:true}).first(),{tab:true});
  await click(page.getByRole('button',{name:'Add entry',exact:true}));
  await page.waitForSelector('.spending-form');
 }));
 journeys.push(await runJourney(browser,'advance-planned',async({page,click})=>{
- await click(page.getByRole('button',{name:'Entries',exact:true}).first(),{tab:true});
+ await click(page.getByRole('button',{name:'Plan',exact:true}).first(),{tab:true});
  await click(page.getByRole('button',{name:'Mark as committed',exact:true}).first());
  await page.waitForTimeout(400);
 }));
 journeys.push(await runJourney(browser,'edit-entry-open',async({page,click})=>{
- await click(page.getByRole('button',{name:'Entries',exact:true}).first(),{tab:true});
+ await click(page.getByRole('button',{name:'Insights',exact:true}).first(),{tab:true});
  await click(page.getByRole('button',{name:/Edit Internet bill/i}));
  await page.waitForSelector('.spending-form');
 }));
@@ -79,6 +79,8 @@ journeys.push(await runJourney(browser,'export-audit-markdown',async({page,click
  return {downloaded:download.suggestedFilename()};
 }));
 journeys.push(await runJourney(browser,'add-expected-income',async({page,click})=>{
+ await click(page.getByRole('button',{name:'Insights',exact:true}).first(),{tab:true});
+ await click(page.getByRole('button',{name:/^Filters/}).first());
  await click(page.getByRole('button',{name:'Income',exact:true}).first(),{tab:true});
  await click(page.getByRole('button',{name:'Add income',exact:true}).first());
  await page.getByPlaceholder('e.g. Employer or client').fill('Client');
@@ -90,7 +92,8 @@ journeys.push(await runJourney(browser,'add-expected-income',async({page,click})
  await page.waitForSelector('text=December invoice',{timeout:5000});
 }));
 journeys.push(await runJourney(browser,'balance-profile-from-board',async({page,click})=>{
- await click(page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('button',{name:'Entries',exact:true}),{tab:true});
+ await click(page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('button',{name:'Insights',exact:true}),{tab:true});
+ await click(page.getByRole('button',{name:/^Filters/}).first());
  await click(page.getByRole('button',{name:'Income',exact:true}));
  await click(page.getByRole('button',{name:'Full balance',exact:true}));
  await page.getByRole('dialog',{name:'Full balance',exact:true}).waitFor();
@@ -161,7 +164,7 @@ journeys.push(await runJourney(browser,'capture-agent-to-review',async({page,cli
 journeys.push(await runJourney(browser,'pay-part-committed-bill',async({page,click})=>{
  const saved=async()=>activeBudget(parseLibrary(await page.evaluate(()=>localStorage.getItem('ellies-book:library:v1.md'))));
  const before=await saved(), bill=before.expenses.find(entry=>entry.status==='committed');
- await click(page.getByRole('button',{name:'Entries',exact:true}).first(),{tab:true});
+ await click(page.getByRole('button',{name:'Insights',exact:true}).first(),{tab:true});
  await click(page.getByRole('button',{name:`Pay part of ${bill.description}`,exact:true}));
  const amount=page.getByLabel('Payment amount');
  await amount.fill(String(bill.amount+1));
@@ -187,7 +190,7 @@ journeys.push(await runJourney(browser,'board-entry-provenance',async({page,clic
  const record=page.getByRole('region',{name:'Record history'});
  for(const item of ['Income context','Approved budget','Category','Entry','Evidence','No approval recorded'])
   await record.getByText(item,{exact:true}).waitFor();
- assert.equal(await page.getByRole('button',{name:'Board',exact:true}).first().getAttribute('aria-current'),'page');
+ assert.equal(await page.getByRole('button',{name:'Today',exact:true}).first().getAttribute('aria-current'),'page');
  return {target:2};
 }));
 journeys.push(await runJourney(browser,'connect-provider-setup',async({page,click})=>{

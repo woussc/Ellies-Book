@@ -80,6 +80,13 @@
 .check-in-board-layout > .ask-your-ai { grid-column: 1 / -1; }
 .connect-page > .ask-your-ai { margin: 0 0 16px; }
 .board-hero-ask,
+.board-hero-preview,
+.insights-share-snapshot {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+}
+.board-hero-ask,
 .board-hero-preview {
   min-height: 44px;
   min-width: 44px;

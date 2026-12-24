@@ -19,13 +19,14 @@ function Glyph({kind}:{kind:'out'|'back'|'arrange'|'size'|'download'|'close'|'ad
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={{out:'M6 18 18 6M6 6h12v12',back:'M19 12H5m6-6-6 6 6 6',arrange:'m4 17 12-12 4 4L8 21H4ZM14 7l4 4',size:'M4 9V4h5M20 15v5h-5M4 4l6 6m10 10-6-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',close:'m6 6 12 12M6 18 18 6',add:'M5 12h14M12 5v14'}[kind]}/></svg>;
 }
 type Props={heading:ReactNode;boardActions?:ReactNode;editingLayout:boolean;onEditingLayout:(editing:boolean)=>void;checkIns?:ReactNode;askYourAi?:ReactNode;backupNudge?:ReactNode;income:BoardIncome;recordFor:(entry:Expense)=>EntryProvenance|null;onPayPart:(entry:Expense)=>void;budget:Budget;plan:Plan;book:{id:string;name:string};setBudget:(next:SetStateAction<Budget>)=>boolean;onDetail:(id:string)=>void;onPlan:()=>void;onSpend:(id?:string)=>void;onPlanEntry:(status:'planned'|'committed', categoryId?:string)=>void;onEntries:()=>void;onExpense:(entry:Expense)=>void};
-export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onPlanEntry,onEntries,heading,boardActions,editingLayout,onEditingLayout,checkIns,askYourAi,backupNudge,income,recordFor,onPayPart}:Props){
+export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,onSpend,onPlanEntry,onEntries,onExpense,heading,boardActions,editingLayout,onEditingLayout,checkIns,askYourAi,backupNudge,income,recordFor,onPayPart}:Props){
   const [owner,setOwner]=useState<string|null>(null),[active,setActive]=useState<Record<string,string|null>>({}),[arranging,setArranging]=useState(false),[notice,setNotice]=useState('');
   const [page,setPage]=useState<Record<string,number>>({});
   const [ghost,setGhost]=useState<{x:number;y:number;text:string}|null>(null);
   const gesture=useRef<{x:number;y:number;owner:string;section:string;cancelled?:boolean;moved?:boolean}|null>(null),ignoreClick=useRef(false);
   const root=useRef<HTMLDivElement>(null),focusTarget=useRef<string|null>(null),returnToPlanned=useRef(false);
   const view=folioView(budget),categories=folioCategories(budget),t=totals(budget);
+  const recentPaid=budget.expenses.filter(entry=>entry.status==="paid").slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)).slice(0,5);
   const custom = plan === 'Pro' ? budget.customization : undefined;
   const tint = (id:string) => cardTint(custom?.[id]?.color);
   useEffect(()=>{function cancel(e:KeyboardEvent){if(e.key==='Escape'&&gesture.current){gesture.current.cancelled=true;ignoreClick.current=true;setGhost(null);}}document.addEventListener('keydown',cancel);return()=>document.removeEventListener('keydown',cancel);},[]);
@@ -154,6 +155,16 @@ export default function FolioBoard({budget,plan,book,setBudget,onDetail,onPlan,o
         </BoardToolsMenu>
       </div>}
       <div className="check-in-canvas"><BoardGrid editing={editingLayout} budget={budget} customization={custom} setBudget={setBudget} income={income} onOpen={open} onPlanned={openPlanned} onEntries={onEntries} onQuickAdd={onSpend} onEntry={id=>onDetail("entry:"+id)}/></div>
+      {!editingLayout && <section className="today-recent-spends" aria-labelledby="today-recent-spends-title">
+        <div className="today-recent-spends-head">
+          <h2 id="today-recent-spends-title">Recent spends</h2>
+          <button type="button" className="text-button" onClick={onEntries}>See all in Insights</button>
+        </div>
+        {recentPaid.length ? recentPaid.map(entry=><button type="button" className="today-recent-spend" key={entry.id} onClick={()=>onExpense(entry)}>
+          <span><strong>{entry.description}</strong><small>{categories.find(category=>category.id===entry.categoryId)?.name??"Uncategorised"} · {displayDate(entry.date)}</small></span>
+          <strong className="money">{money(entry.amount)}</strong>
+        </button>) : <p className="today-recent-empty">Paid spends you log will show up here.</p>}
+      </section>}
       {!categories.length&&<button className="outline-button" onClick={onPlan}>Add category allocations</button>}
       {!!view.windows.length&&<nav className="folio-open-cards" aria-label="Open cards"><h3>Open cards</h3>{view.windows.filter(w=>w.owner==='budget'||categories.some(c=>c.id===w.owner)).map(w=><button className="outline-button" key={w.sourceNodeId} onClick={()=>{focusTarget.current=w.sourceNodeId;open(w.owner);}}>{parentName(w.owner)} · {sectionLabel(w.section)}</button>)}</nav>}
     </>}

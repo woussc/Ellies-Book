@@ -186,7 +186,7 @@ export function ToCheck({ budget, bookName, actor, review, monthCloseTarget, loa
   return <section className={hasMonthClose ? "capture-queue has-month-close" : "capture-queue"} aria-labelledby="capture-queue-title">
     {hasMonthClose && <button type="button" className="check-ins-link" onClick={onClose}><CaptureGlyph name="back"/>Back to Check-ins</button>}
     <header className="capture-head"><div><p className="capture-brow">{hasNative ? `${bookName} · ${budget.name}` : budget.name}</p><h1 id="capture-queue-title">To check</h1><p>{visible.length ? `${visible.length} draft${visible.length === 1 ? "" : "s"} · Nothing here is in your ledger.` : "No drafts to check for this period."}</p></div>
-      {!hasMonthClose && <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Board</button>}</header>
+      {!hasMonthClose && <button type="button" className="outline-button" onClick={onClose}><CaptureGlyph name="back"/>Today</button>}</header>
     {feedback && <p role="status" className="capture-confirmation"><CaptureGlyph name="check"/>{feedback}</p>}
     {(loadingError || error) && <p role="alert" className="error">{loadingError || error}</p>}
     {monthCloses.map(({ draft, error }) => {

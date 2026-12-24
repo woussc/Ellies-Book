@@ -21,8 +21,8 @@ test('Add entry refreshes its date after viewing-period dates change', {skip: !p
         await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
       };
       await page.goto(process.env.BASE_URL, { waitUntil: 'networkidle' });
-      await nav('Entries');
-      assert.equal(await page.locator('.spending-form').count(),0,'Entries opens on the list');
+      await nav('Insights');
+      assert.equal(await page.locator('.spending-form').count(),0,'Insights opens on the list');
       const form = page.locator('.spending-form');
       const openEntry = async () => {
         await click('Add entry');
@@ -42,7 +42,7 @@ test('Add entry refreshes its date after viewing-period dates change', {skip: !p
       await editor.getByLabel('Start date',{exact:true}).fill('2026-01-12');
       await editor.getByRole('button',{name:'Save budget details',exact:true}).click();
       await editor.waitFor({ state: 'hidden' });
-      await nav('Entries');
+      await nav('Insights');
       await openEntry();
       assert.equal(await date.inputValue(),'2026-01-12',mode);
       await form.getByLabel('What’s it for?',{exact:true}).fill('In-period entry');

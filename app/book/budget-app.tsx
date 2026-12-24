@@ -60,6 +60,8 @@ import { useCheckIns } from "./use-check-ins";
 import type { LocalReceipt } from "./receipt-files.mjs";
 import { registerNativeShare } from "./ai-share";
 import AskYourAi from "./ask-your-ai";
+import InsightsSummary from "./insights-summary";
+import "./insights-summary.css";
 import ProjectGarden, {Stage} from "./project-garden";
 import BoardHeading from "./board-heading";
 import PeriodSwitcher from './period-switcher';
@@ -97,10 +99,9 @@ import type { Budget, Category, Expense } from "./model.mjs";
 type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "connect";
 type ToastKind = "success" | "error" | "info";
 const pages: { id: Page; label: string; short: string; icon: string }[] = [
-  { id: "home", label: "Your board", short: "Board", icon: "flow" },
-  { id: "spend", label: "Entries", short: "Entries", icon: "plan" },
-  { id: "plan", label: "Plan", short: "Plan", icon: "income" },
-  { id: "activity", label: "Activity", short: "Activity", icon: "activity" },
+  { id: "home", label: "Today", short: "Today", icon: "home" },
+  { id: "plan", label: "Plan", short: "Plan", icon: "calendar" },
+  { id: "spend", label: "Insights", short: "Insights", icon: "insights" },
 ];
 function BrandMark({ size = 28 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V9a5 5 0 0 1 10 0v1M5 13h12M11 21V8a4 4 0 0 1 8 0"/></svg>;
@@ -115,6 +116,8 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
         <path d="m3 11 9-8 9 8M5 10v11h14V10M10 21v-7h4v7" />
       </>
     ),
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></>,
+    insights: <><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></>,
     plan: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6" />,
     plus: (
       <>
@@ -333,6 +336,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const [membersBookId, setMembersBookId] = useState<string | null>(null);
   const [addingEntry, setAddingEntry] = useState(false);
   const [entriesSegment, setEntriesSegment] = useState<"All" | "Spent" | "Income">("All");
+  const [insightsFiltersOpen, setInsightsFiltersOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [editingLayout, setEditingLayout] = useState(false);
   const [planEditor, setPlanEditor] = useState<"budget" | "allocations" | null>(null);
@@ -877,7 +881,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     const saved = setBudget(editBudgetDetails(budget, details));
     notify(
       saved
-        ? "Budget details saved. Your board is ready."
+        ? "Budget details saved. Today is ready."
         : "Budget details are not saved. Download a book backup before leaving.",
       saved ? "success" : "error",
     );
@@ -1153,12 +1157,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }
   const launchSpend = (mobile = false) => budget.created ? <button type="button" className={`quick-add-launch${mobile ? " quick-add-mobile" : ""}`} onClick={() => openQuickAdd()}><Icon name="add" size={mobile ? 24 : 20} /><span className={mobile ? "sr-only" : undefined}>Add a spend</span></button> : null;
   const desktopNav = (p: (typeof pages)[number]) => (
-    <button key={p.id} className={navigationPage === p.id ? "nav-item active" : "nav-item"} aria-current={navigationPage === p.id ? "page" : undefined} onClick={() => go(p.id)}>
+    <button key={p.id} className={navigationPage === p.id ? "nav-item active" : "nav-item"} aria-label={p.short} aria-current={navigationPage === p.id ? "page" : undefined} onClick={() => go(p.id)}>
       <Icon name={p.icon} /><span>{p.short}</span>
     </button>
   );
   const phoneNav = (p: (typeof pages)[number]) => (
-    <button key={p.id} aria-current={navigationPage === p.id ? "page" : undefined} className={navigationPage === p.id ? "active" : ""} onClick={() => go(p.id)}>
+    <button key={p.id} aria-label={p.short} aria-current={navigationPage === p.id ? "page" : undefined} className={navigationPage === p.id ? "active" : ""} onClick={() => go(p.id)}>
       <Icon name={p.icon} /><span>{p.short}</span>
     </button>
   );
@@ -1180,8 +1184,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           {(budget.created || page !== "books") && <button type="button" className="project-switch-trigger outline-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-haspopup={budget.created ? "dialog" : undefined} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
         </div>
         <nav aria-label="Main navigation">
-          {pages.map(desktopNav)}
+          {desktopNav(pages[0])}
+          {desktopNav(pages[1])}
           {launchSpend()}
+          {desktopNav(pages[2])}
         </nav>
         <div className="account-control">
           <button className="account-avatar" aria-label="Open your profile" aria-current={page === "profile" ? "page" : undefined}
@@ -1296,7 +1302,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 jsonBackupBusy={jsonBackupBusy} jsonBackupStatus={jsonBackupStatus} jsonRestoreUndo={Boolean(jsonRestoreUndo)}
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
-              {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} backLabel={connectReturn === "profile" ? "Settings" : "Board"} onClose={() => go(connectReturn === "connect" ? "profile" : connectReturn)}
+              {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} backLabel={connectReturn === "profile" ? "Settings" : "Today"} onClose={() => go(connectReturn === "connect" ? "profile" : connectReturn)}
                 desktopMcpOn={Boolean(desktopMcpToken)} desktopMcpMessage={desktopMcpToken ? desktopMcpMessage : ""}
                 setDesktopMcpToken={setDesktopMcpToken} onNotify={notify} />}
               {page === "activity" && <ActivityPage library={library} currentBook={currentBook} drafts={activityDrafts} onBoard={()=>go("home")}/>}
@@ -1310,7 +1316,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 onActivity={() => go("activity")} />}
               {backupError && <p role="alert" className="error receipt-save-error">{backupError}</p>}
               {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${periodLabel} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
-                try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Your board is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
+                try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Today is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
                 catch(error){return error instanceof Error?error.message:'Could not approve this budget.';}
               }}/></>}
               {page === "settings" && (
@@ -1380,6 +1386,45 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       <section className="paper">
                         <div className="section-heading"><h2>Categories &amp; allocations</h2><button className="outline-button" onClick={() => setPlanEditor("allocations")}>Edit allocations</button></div>
                         {budget.categories.length ? <dl className="plan-allocations">{budget.categories.map(category => <div key={category.id}><dt>{category.name}</dt><dd className="money">{money(category.amount)}</dd></div>)}</dl> : <p>No categories allocated.</p>}
+                      </section>
+                      <section className="paper">
+                        <div className="section-heading"><h2>Bills still to pay</h2></div>
+                        <div className="plan-commitments">
+                          {budget.expenses.filter(entry => entry.status === "committed").length ? budget.expenses.filter(entry => entry.status === "committed").map(entry => (
+                            <div className="plan-commitment-row" key={entry.id}>
+                              <button type="button" className="plan-commitment-main" onClick={() => { go("spend"); openExpense(entry); }}>
+                                <span><strong>{entry.description}</strong><small>{budget.categories.find(category => category.id === entry.categoryId)?.name ?? "Uncategorised"} · {displayDate(entry.date)} · Committed</small></span>
+                                <strong className="money">{money(entry.amount)}</strong>
+                              </button>
+                              <div className="plan-commitment-actions">
+                                <button type="button" className="outline-button" aria-label={`Pay part of ${entry.description}`} onClick={() => openPayment(entry)}>Pay part</button>
+                                <button type="button" className="outline-button" onClick={() => {
+                                  const saved = change(advanceExpense(budget, entry.id), `${entry.description} marked paid`);
+                                  notify(saved ? "Updated. Your totals now reflect the new status." : "Updated on this page only. Download a book backup before leaving.", saved ? "success" : "error");
+                                }}>Mark as paid</button>
+                              </div>
+                            </div>
+                          )) : <p>No bills still to pay.</p>}
+                        </div>
+                      </section>
+                      <section className="paper">
+                        <div className="section-heading"><h2>Planned spends</h2></div>
+                        <div className="plan-commitments">
+                          {budget.expenses.filter(entry => entry.status === "planned").length ? budget.expenses.filter(entry => entry.status === "planned").map(entry => (
+                            <div className="plan-commitment-row" key={entry.id}>
+                              <button type="button" className="plan-commitment-main" onClick={() => { go("spend"); openExpense(entry); }}>
+                                <span><strong>{entry.description}</strong><small>{budget.categories.find(category => category.id === entry.categoryId)?.name ?? "Uncategorised"} · {displayDate(entry.date)} · Planned</small></span>
+                                <strong className="money">{money(entry.amount)}</strong>
+                              </button>
+                              <div className="plan-commitment-actions">
+                                <button type="button" className="outline-button" onClick={() => {
+                                  const saved = change(advanceExpense(budget, entry.id), `${entry.description} marked committed`);
+                                  notify(saved ? "Updated. Your totals now reflect the new status." : "Updated on this page only. Download a book backup before leaving.", saved ? "success" : "error");
+                                }}>Mark as committed</button>
+                              </div>
+                            </div>
+                          )) : <p>No planned spends.</p>}
+                        </div>
                       </section>
                     </div>
                     <div className="plan-column">
@@ -1651,18 +1696,29 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 <div className="workspace-content workspace-entries">
                   <IncomePage budget={budget} setBudget={setBudget} notify={notify} showBalance={entriesSegment === "Income"} hidden={entriesSegment === "Spent"} renderHeader={addIncome => <>
                   {header(
-                    "Entries",
+                    "Insights",
                     budget.name,
                     addIncome,
                   )}
-                  <div role="group" aria-label="Entry type" className="workspace-segments">
-                    {(["All", "Spent", "Income"] as const).map(segment => <button type="button" key={segment} aria-pressed={entriesSegment === segment} onClick={() => setEntriesSegment(segment)}>{segment}</button>)}
+                  <InsightsSummary budget={budget}/>
+                  <div className="insights-share-row"><AskYourAi compact shareSnapshot budget={budget} onNotify={notify}/></div>
+                  <div className="insights-toolbar">
+                    <button type="button" className="insights-filters-toggle" aria-label="Filters" aria-expanded={insightsFiltersOpen} aria-controls="insights-filters" onClick={() => setInsightsFiltersOpen(open => !open)}>
+                      Filters
+                      {(entriesSegment !== "All" || entryFilter !== "all" || selectedEntryDate) ? <span className="insights-filter-count" aria-hidden="true">{[entriesSegment !== "All", entryFilter !== "all", Boolean(selectedEntryDate)].filter(Boolean).length}</span> : null}
+                    </button>
+                    {entriesSegment !== "Income" && <button type="button" className="primary" onClick={openNewEntry}>Add entry</button>}
                   </div>
+                  {insightsFiltersOpen && <div id="insights-filters" className="insights-filters-panel">
+                    <div role="group" aria-label="Entry type" className="workspace-segments">
+                      {(["All", "Spent", "Income"] as const).map(segment => <button type="button" key={segment} aria-pressed={entriesSegment === segment} onClick={() => setEntriesSegment(segment)}>{segment}</button>)}
+                    </div>
+                  </div>}
                   </>}>
                   {toast&&<div ref={entryNotice} tabIndex={-1} className={`entries-notice entries-notice-${toast.kind}`} role={toast.kind==='error'?'alert':'status'}>{toast.kind==="info"?<Icon name="info" size={18}/>:<SignalIcon kind={toast.kind==="success"?"confirmed":"error"} size={18}/>}<span>{toast.text}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast(null)}><Icon name="close" size={16}/></button></div>}
                   {entriesSegment !== "Income" && <>
                   <StatementImportHistory book={book}/>
-                  <AutoSort budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={<button className="primary" onClick={openNewEntry}>Add entry</button>}>{offerContent=>(
+                  <AutoSort hideToolbar={!insightsFiltersOpen} budget={budget} bookName={bookName} offer={learnPayee} onDismiss={quiet=>{if(quiet&&learnPayee){quietPayees.current.add(normalizePayee(learnPayee.payee));try{dismissPayeeOffer(sessionStorage,budget,learnPayee.payee);}catch{/* Optional session-only preference. */}}setLearnPayee(null);requestAnimationFrame(()=>spendingForm.current?.querySelector('input')?.focus({preventScroll:true}));}} save={book.saveAutoSort} disabled={storageError} actions={null}>{offerContent=>(
                   <div className={`content-grid spend-grid${addingEntry || editingId || offerContent ? "" : " entries-list-only"}`}>
                     {offerContent || (addingEntry || editingId) && <form ref={spendingForm} className="paper spending-form" onSubmit={addExpense}>
                       <fieldset className="entry-edit-fields" disabled={savingReceipt}>
@@ -1839,8 +1895,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       </fieldset>
                     </form>}
                     <section className="recent-spending">
+                      {insightsFiltersOpen && <>
                       <SpendingTimeline budget={budget} selectedDate={selectedEntryDate} onSelectDate={setSelectedEntryDate}/>
                       <div className="entry-filters" role="group" aria-label="Filter entries">{["all","planned","committed","paid"].map(s=><button key={s} className="outline-button" aria-pressed={entryFilter===s} onClick={()=>setEntryFilter(s)}>{s[0].toUpperCase()+s.slice(1)}</button>)}</div>
+                      </>}
                       <div className="section-heading">
                         <h2 ref={entriesHeading} tabIndex={-1}>In your book</h2>
                         <span>
@@ -2175,9 +2233,15 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         </main>
       </div>
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        {pages.slice(0, 2).map(phoneNav)}
+        <div className="mobile-nav-side">
+          {phoneNav(pages[0])}
+          {phoneNav(pages[1])}
+        </div>
         {launchSpend(true) ?? <span/>}
-        {pages.slice(2).map(phoneNav)}
+        <div className="mobile-nav-side mobile-nav-end">
+          {phoneNav(pages[2])}
+          <span aria-hidden="true" />
+        </div>
       </nav>
       {switcherOpen && <ProjectSwitcher library={library} activeId={budget.id} onClose={() => setSwitcherOpen(false)} onSelect={selectProject} onNew={newBook} onManage={() => go("books", currentBook?.id)} onShare={share} onFinance={exportFinance} onExport={markdownBackupAll} />}
       {quickAdd && (
