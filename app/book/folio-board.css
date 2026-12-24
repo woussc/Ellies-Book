@@ -42,6 +42,12 @@
 .folio-parent header p{font-size:12px;color:#59665c;margin-top:4px}
 .folio-approved{font-size:13px;color:#59665c;margin:0 0 16px!important;line-height:1.7}
 .folio-approved .money{color:var(--folio-ink)}
+.folio-category-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.folio-category-summary>div{padding:12px;background:var(--folio-soft);border:1px solid var(--folio-line);border-radius:12px;min-width:0}
+.folio-category-summary dt{font-size:12px;color:#59665c;margin-bottom:6px}
+.folio-category-summary dd{margin:0;font-size:18px;overflow-wrap:anywhere}
+.folio-category-entries{margin-top:8px}
+.folio-category-entries h3{margin:0 0 8px}
 .folio-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
 .folio-tile{display:grid;row-gap:8px;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto 1fr;background:var(--folio-soft);border:1px solid var(--folio-line);border-radius:14px;min-width:0;overflow:hidden}
 .folio-tile.major{background:#e0e5d9}

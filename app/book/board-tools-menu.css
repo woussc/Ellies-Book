@@ -1,0 +1,52 @@
+.board-tools-menu {
+  position: relative;
+  flex: none;
+}
+.board-tools-trigger {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+.board-tools-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+.board-tools-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  min-width: min(240px, calc(100vw - 32px));
+  padding: 8px;
+  border: 1px solid var(--line, #d3d8ce);
+  border-radius: 16px;
+  background: var(--surface, #fffef9);
+  box-shadow: 0 12px 32px #28352e24;
+}
+.board-tools-panel .outline-button,
+.board-tools-panel .board-check-ins-pill,
+.board-tools-panel .board-capture-actions .outline-button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 44px;
+  min-width: 44px;
+  font-weight: 650;
+}
+.board-tools-panel .board-capture-actions {
+  display: grid;
+  gap: 8px;
+}

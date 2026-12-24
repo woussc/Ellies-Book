@@ -31,6 +31,7 @@ try {
     await page.goto(base);
     const button = name => page.getByRole("button", { name, exact: true });
     const stored = () => page.evaluate(key => localStorage.getItem(key), key);
+    await button("Open your profile").click();
     await button("Connect").click();
     await button("Connect Claude Desktop and copy setup").click();
     await button("Disconnect Claude Desktop").waitFor();
@@ -66,7 +67,9 @@ try {
         assert.equal(result.structuredContent.stored, true);
         assert.equal(result.structuredContent.applied, false);
       }
-      await button("Back to Board").click();
+      await page.getByRole("button", { name: /^(Board|Settings)$/ }).click();
+      await page.getByRole("button", { name: "Board", exact: true }).click();
+      await button("More tools").click();
       await button(`To check ${count}`).click();
       const queue = page.getByRole("region", { name: "To check" });
       await queue.getByRole("heading", { name: descriptions[0], exact: true }).waitFor();
@@ -90,9 +93,7 @@ try {
       // Board cards are fixed-size summaries; open the record through its
       // category's Entries tile, which lists every entry at every width.
       await page.locator('[data-folio-content="category-2"] .folio-grid-open').click();
-      const entriesTile = page.locator('.folio-tile[data-section="entries"] .folio-tile-read');
-      if (await entriesTile.getAttribute("aria-expanded") !== "true") await entriesTile.click();
-      await page.locator(".folio-selected .folio-record").filter({ hasText: descriptions[0] }).click();
+      await page.locator(".folio-category-entries .folio-record").filter({ hasText: descriptions[0] }).click();
       const history = page.getByRole("region", { name: "Record history" });
       await history.getByText(/Claude Desktop · Fixed MCP model/).waitFor();
       if (out) await page.screenshot({ path: join(out, `${width}-mcp-approved-record.png`), animations: "disabled" });

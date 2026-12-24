@@ -46,6 +46,24 @@
 .plan-features li > span, .member-role { color: var(--muted); font-size: 13px; margin-left: 8px; }
 .plan-features small { display: block; color: var(--muted); }
 .person-page .plan-foot { font-size: 14px; color: var(--muted); }
+.profile-settings-actions { display: grid; gap: 8px; margin-top: 12px; }
+.profile-settings-actions .secondary { width: 100%; min-height: 44px; justify-content: flex-start; }
+.profile-legend {
+  position: fixed;
+  inset: 16px;
+  z-index: 80;
+  overflow: auto;
+  max-height: calc(100dvh - 32px);
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 16px 40px #28352e33;
+}
+.profile-legend header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.profile-legend h2 { margin: 0; }
+.profile-legend .garden-legend { list-style: none; padding: 0; }
 .profile-members-head, .activity-filters, .member-editor {
   display: flex;
   align-items: flex-end;

@@ -464,7 +464,7 @@ export function BooksPage({
                     <dd>{money(t.spent + t.committed)}</dd>
                   </div>
                   <div>
-                    <dt>Left to commit</dt>
+                    <dt>Left to spend</dt>
                     <dd>{project.budgetSet===false?'Set budget first':money(t.left)}</dd>
                   </div>
                 </dl>

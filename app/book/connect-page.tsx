@@ -20,8 +20,8 @@ function mcpSetupText(status: NativeMcpStatus) {
   }, null, 2);
 }
 
-export default function ConnectPage({ pack, book, onClose, desktopMcpOn, desktopMcpMessage, setDesktopMcpToken, onNotify }: {
-  pack: string; book: Budget; onClose: () => void;
+export default function ConnectPage({ pack, book, onClose, backLabel = "Settings", desktopMcpOn, desktopMcpMessage, setDesktopMcpToken, onNotify }: {
+  pack: string; book: Budget; onClose: () => void; backLabel?: string;
   desktopMcpOn: boolean; desktopMcpMessage: string; setDesktopMcpToken: (token: string) => void;
   onNotify?: (text: string, kind?: "success" | "error" | "info") => void;
 }) {
@@ -122,7 +122,7 @@ export default function ConnectPage({ pack, book, onClose, desktopMcpOn, desktop
 
   return (
     <div className="library-page connect-page">
-      <header className="library-heading"><div><p>{book.name}</p><h1>Connect</h1><p>Use your own provider key or let a local MCP client read and propose.</p></div><button type="button" className="connect-back" aria-label="Back to Board" onClick={onClose}><CaptureGlyph name="back"/>Board</button></header>
+      <header className="library-heading"><div><p>{book.name}</p><h1>Connect</h1><p>Use your own provider key or let a local MCP client read and propose.</p></div><button type="button" className="connect-back" aria-label={`Back to ${backLabel}`} onClick={onClose}><CaptureGlyph name="back"/>{backLabel}</button></header>
       <a className="connect-jump" href="#local-mcp"><CaptureGlyph name="arrow"/>Jump to local MCP</a>
       <AskYourAi budget={book} onNotify={onNotify ?? ((text) => setMessage(text))} />
       <div className="connect-grid">

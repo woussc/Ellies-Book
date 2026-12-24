@@ -79,9 +79,9 @@ export default function QuickAddSheet({
   const amount = keypadAmount(raw);
   const display = keypadDisplay(raw);
   const mark = quickAddCurrencyMark();
-  const category = budget.categories.find((item) => item.id === categoryId) ?? selection.chips[0];
+  const category = budget.categories.find((item) => item.id === categoryId);
   const canSave = quickAddCanSave(amount) && !!category;
-  const saveLabel = quickAddSaveLabel(amount, category?.name ?? "");
+  const saveLabel = category ? quickAddSaveLabel(amount, category.name) : "Choose a category";
 
   useEffect(() => {
     const el = dialog.current;

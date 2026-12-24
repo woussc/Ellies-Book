@@ -53,8 +53,13 @@ export function quickAddCanSave(amount) {
 }
 
 export function quickAddSaveLabel(amount, categoryName) {
-  const name = categoryName?.trim() || "a category";
+  const name = categoryName?.trim();
+  if (!name) return "Choose a category";
   return `Save ${quickAddMoney(amount)} to ${name}`;
+}
+
+export function everydaySpendCategory(categories) {
+  return (categories ?? []).find((category) => /food|dining|grocer|everyday/i.test(category.name ?? ""));
 }
 
 export function quickAddBalance(left, budgetSet = true) {
@@ -102,7 +107,7 @@ export function quickAddSelection(budget, presetId) {
   const last = [...(budget.expenses ?? [])].reverse().find((entry) => entry.status === "paid" && categories.some((category) => category.id === entry.categoryId));
   const preset = categories.find((category) => category.id === presetId);
   const lastCategory = last ? categories.find((category) => category.id === last.categoryId) : undefined;
-  const lead = preset ?? lastCategory ?? categories[0];
+  const lead = preset ?? lastCategory ?? everydaySpendCategory(categories);
   const ranked = [...categories].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   const chips = [];
   if (lead) chips.push(lead);

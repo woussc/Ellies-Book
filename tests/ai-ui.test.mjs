@@ -35,6 +35,8 @@ test("Board and Connect expose one-tap Ask your AI without crowding category car
   assert.match(board, /check-in-canvas/);
   for (const text of ["Ask your AI", "Preview", "Snapshot ready to paste into your AI", "Shared snapshot", "Nothing is sent until you pick an app"]) assert.ok(ui.includes(text), text);
   assert.match(ui, /compact/);
+  assert.match(ui, /setPreviewOpen\(true\)/);
+  assert.doesNotMatch(ui, /board-hero-preview/);
   assert.match(ui, /shareAiSnapshot/);
   assert.match(ui, /buildAiSnapshot/);
   assert.doesNotMatch(ui, /Room left/);
@@ -55,7 +57,6 @@ test("MCP scope radios remain compact and expose accessible names", () => {
 test("agentic input exposes provider setup, exact context, detailed review and explicit apply boundaries", () => {
   const sheet = readFileSync(new URL("../app/book/agent-input-sheet.tsx", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
-  const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
   const setup = readFileSync(new URL("../app/book/library-pages.tsx", import.meta.url), "utf8");
   const providerStore = readFileSync(new URL("../app/book/ai-provider-profiles.ts", import.meta.url), "utf8");
   for (const text of ["Create with AI", "Connected provider", "Connector proposals", "External MCP agents can store proposals here only", "Provider key", "Context scope", "See exactly what will be sent", "Generate proposal", "Proposal review", "Approve proposal", "Apply proposal", "Reject proposal", "AI cannot write, delete, mark paid or mark received directly", "Nothing was saved", "Token use"]) assert.ok(sheet.includes(text), text);
@@ -65,7 +66,7 @@ test("agentic input exposes provider setup, exact context, detailed review and e
   assert.match(providerStore, /sessionStorage\.setItem/);
   assert.match(providerStore, /saveNativeSecret/);
   assert.doesNotMatch(sheet, /applyApprovedAgentProposal\(budget, generated\.proposal\)[\s\S]{0,120}reviewAgentProposal/, "apply must not precede explicit approval");
-  assert.match(board, /onClick=\{onConnect\}>Connect/);
+  assert.match(readFileSync(new URL("../app/book/account-pages.tsx", import.meta.url), "utf8"), />Connect</);
   assert.ok(setup.includes("Generate board with AI"));
   assert.match(app, /className="outline-button plan-income-assist"[^\n]*>AI assist/);
   assert.match(app, /<AgentInputSheet budget=\{budget\}/);

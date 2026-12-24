@@ -18,6 +18,8 @@ test("Board hero keeps Left to spend glanceable without becoming a Board card", 
   assert.doesNotMatch(hero, /role="status"/);
   assert.match(board, /data-testid="board-hero"|<BoardHero /);
   assert.match(board, /Categories/);
+  assert.match(board, /BoardToolsMenu/);
+  assert.match(board, /More tools|board-tools-menu/);
   assert.match(board, /aria-label="Project budget and category map"|check-in-canvas/);
   assert.match(heading, /board-heading-compact/);
   assert.match(heading, /distinctBoardProject/);
@@ -84,12 +86,16 @@ test("folio measurement is bounded and input-driven so resize cannot feedback-lo
   assert.doesNotMatch(canvas, /new ResizeObserver\(measure\)/);
 });
 
-test("Connect is prominent on the board and replaces the separate AI dock", () => {
+test("Connect leaves the Board canvas and stays reachable from Settings", () => {
   const board = read("app/book/folio-board.tsx");
   const garden = read("app/book/project-garden.tsx");
+  const profile = read("app/book/account-pages.tsx");
   assert.doesNotMatch(board, /folio-ai-dock|nativeMcpStatus|copyAiPrompt/);
-  assert.match(board, /onClick=\{onConnect\}>Connect/);
-  assert.match(garden, /onConnect=\{onConnect\}/);
+  assert.doesNotMatch(board, /onClick=\{onConnect\}>Connect/);
+  assert.match(profile, /onConnect/);
+  assert.match(profile, />Connect</);
+  assert.match(profile, />Legend</);
+  assert.match(garden, /StageLegend/);
 });
 
 test("widget actions deep-link to board and AI while refresh stays non-mutating", () => {

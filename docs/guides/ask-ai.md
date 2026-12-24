@@ -1,6 +1,6 @@
 # Ask AI with an on-device book
 
-[Fact] On **Board**, in the hero action row, choose **Ask your AI**. Fenu builds a local Markdown snapshot of the active period: Left to spend, pace, categories, and up to 10 recent paid spends. One tap opens the share sheet when the device supports it, or copies the snapshot so you can paste it into Claude, ChatGPT, or Grok. **Preview** shows the exact text first. Nothing is sent to a Fenu server. The receiving AI app applies its own data policy.
+[Fact] On **Board**, in the hero action row, choose **Ask your AI**. That is the one AI door on the Board. The sheet can share or copy a local Markdown snapshot of the active period: Left to spend, pace, categories, and up to 10 recent paid spends. Share opens the system sheet when the device supports it, or copies the snapshot so you can paste it into Claude, ChatGPT, or Grok. **Preview** inside the same sheet shows the exact text first. Nothing is sent to a Fenu server. The receiving AI app applies its own data policy.
 
 [Fact] In **Share a report**, choose **Ask AI**. Review the copy, including private notes. Share it to an app you trust, copy it, or download `fenu-ai.md` when sharing is unavailable. Nothing is sent to a Fenu server. The receiving AI app applies its own data policy.
 

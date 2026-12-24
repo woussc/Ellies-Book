@@ -200,8 +200,7 @@ async function checkNoteModes(page) {
   // Narrow overview cards are intentionally summary-only. Open the original
   // through the category's Entries tile at every width.
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
-  await page.locator('.folio-tile[data-section="entries"] .folio-tile-read').click();
-  await page.locator(".folio-selected .folio-record").filter({hasText:"November rent"}).click();
+  await page.locator(".folio-category-entries .folio-record").filter({hasText:"November rent"}).click();
   const detail = page.locator(".garden-dialog");
   await detail.getByRole("heading", {name:"Home repairs",exact:true}).waitFor({state:"visible"});
   await detail.getByRole("button", {name:"[[Home & bills]]",exact:true}).click();
@@ -284,7 +283,7 @@ async function checkEntriesTimeline(page, viewport) {
 
 async function checkRemovedCategory(page, viewport) {
   await page.locator('[data-folio-content="category-4"] .folio-grid-open').click();
-  await page.getByRole("heading", { name: "A little extra", exact: true }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "A little extra", exact: true }).waitFor();
   await page.getByRole("button", { name: "Category details", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Edit allocation", exact: true }).click();
   await page.getByRole("heading", { name: "Category allocations", exact: true }).waitFor();
@@ -296,9 +295,7 @@ async function checkRemovedCategory(page, viewport) {
   assert.equal(await page.locator('[data-folio-content="category-4"]').count(),0);
   await page.screenshot({ path: `${OUT_DIR}/${viewport.label}-selected-category-removed.png`, fullPage: true });
   await page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
-  const entriesTile=page.locator('.folio-tile[data-section="entries"] .folio-tile-read');
-  if(await entriesTile.getAttribute('aria-expanded')!=='true')await entriesTile.click();
-  assert.equal(await page.locator(".folio-selected .folio-record").filter({hasText:"November rent"}).count(),1);
+  assert.equal(await page.locator(".folio-category-entries .folio-record").filter({hasText:"November rent"}).count(),1);
   await page.getByRole('button',{name:'Category details',exact:true}).click();
   assert.match(await page.locator(".garden-detail-metrics").innerText(), /\$375\.00/);
   await page.locator(".garden-dialog").getByRole("button", {name:"Close",exact:true}).click();
@@ -327,7 +324,8 @@ async function checkReportAndAudit(page) {
   assert.equal(await page.locator(".connect-page").getByText(`${entryNoteCount} entry ${entryNoteCount===1?"note":"notes"}`).count(),1,"Sharing disclosure must count entry-owned notes, not only project notes");
   await page.getByText("See exactly what’s shared",{exact:true}).click();
   assert.match(await page.getByRole("textbox",{name:"Exact copy",exact:true}).inputValue(),/Home repairs[\s\S]*Keep this edit/);
-  await page.getByRole("button",{name:"Back to Board",exact:true}).click();
+  const connectBack = page.getByRole("button", { name: /^(Board|Settings)$/ });
+  await connectBack.click();
   await navigate(page,"Activity","Activity");
   const mobileNav=page.locator(".mobile-nav");
   if(await mobileNav.isVisible()) {
@@ -343,6 +341,7 @@ async function checkBoardLayout(page) {
   const before = await stored();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await page.locator('.garden-links').count(),0,'Board is line-free');
+  await page.getByRole('button',{name:'More tools',exact:true}).click();
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:/^(Move left|Wider|Earlier|Later)$/}).count(),0);
   assert.equal(await page.locator('.folio-edge').count(),0,'Cards have one corner handle, not edge handles');
@@ -378,6 +377,7 @@ async function checkBoardLayout(page) {
   // Drag the corner handle of a populated category: it snaps to the nearest
   // fixed size, neighbours close the gap, and Undo puts everything back.
   const initial=await stored(),category=initial.categories[0];
+  await page.getByRole('button',{name:'More tools',exact:true}).click();
   await page.getByRole('button',{name:'Edit layout',exact:true}).click();
   const card=page.locator(`.board-card[data-board-card="${category.id}"]`);
   const original=await checkFrames('Edit layout again');
@@ -654,7 +654,13 @@ async function checkStarterSetup(browser, starter) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   try {
     const page = await context.newPage();
-    const click = (name) => page.getByRole("button", { name, exact: true }).click();
+    const click = async (name) => {
+      const target = page.getByRole("button", { name, exact: true });
+      if ((name === "Capture" || name === "Edit layout" || name === "To check") && !(await target.isVisible())) {
+        await page.getByRole("button", { name: "More tools", exact: true }).click();
+      }
+      await page.getByRole("button", { name, exact: true }).click();
+    };
     const next = () => click("Continue →");
     const openCategories = async () => { await next(); await next(); };
     const backToBook = async () => { await click("Back"); await click("Back"); };

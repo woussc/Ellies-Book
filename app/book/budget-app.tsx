@@ -338,6 +338,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const [planEditor, setPlanEditor] = useState<"budget" | "allocations" | null>(null);
   const [streamEdit, setStreamEdit] = useState<{id: string; value: string; error: string} | null>(null);
   const [quickAdd, setQuickAdd] = useState<{ key: number; categoryId: string | null; amountRaw?: string; note?: string } | null>(null);
+  const [connectReturn, setConnectReturn] = useState<Page>("profile");
   const [capture, setCapture] = useState<"choose" | "receipt" | "paste" | "statement" | "agent" | "queue" | null>(null);
   const [captureReceipt, setCaptureReceipt] = useState<File>();
   const periodLabel = budget.startDate ? budgetMonth(budget) : budget.period;
@@ -585,11 +586,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     return () => clearTimeout(id);
   }, [spendPulse]);
   useEffect(() => {
-    if ((spendUndo || removalUndo) && quickAddNotice.current && quickAddNotice.current.getBoundingClientRect().top < 80) {
-      quickAddNotice.current.scrollIntoView({ block: "start" });
-    }
-  }, [spendUndo, removalUndo]);
-  useEffect(() => {
     const id = restoreFocus.current;
     if (!id || removalUndo) return;
     restoreFocus.current = null;
@@ -624,6 +620,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     if (next !== "spend") setAddingEntry(false);
     if (page === "home") boardScroll.current = window.scrollY;
     if (next === "books") setMembersBookId(showMembers);
+    if (next !== page) {
+      setSpendUndo(null);
+      setRemovalUndo(null);
+    }
+    if (next === "connect" && page !== "connect") setConnectReturn(page === "start" ? "home" : page);
     setPage(next);
     window.scrollTo({ top: 0 });
     setTimeout(() => {
@@ -1163,7 +1164,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   );
   return (
     <SpendPulseProvider pulse={spendPulse}>
-    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${hideFirstRunChrome ? " first-run" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose?.length) ? " check-in-page" : ""}`} inert={status === "loading" ? true : undefined}>
+    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${hideFirstRunChrome ? " first-run" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose?.length) ? " check-in-page" : ""}${spendUndo || removalUndo ? " has-undo-snackbar" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -1192,10 +1193,14 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         <main id="main" tabIndex={-1}>
           {page !== "start" && notification}
           <div className="quick-add-announce" ref={quickAddNotice} aria-live="polite" aria-atomic="true">
-            {removalUndo ? (
-              <QuickAddSnackbar key={removalUndo.expense.id} text={removalUndoText(removalUndo.expense)} onUndo={undoRemoval} onExpire={() => expireSnackbar(() => setRemovalUndo(null))} focusUndo />
-            ) : spendUndo ? (
-              <QuickAddSnackbar key={spendUndo.id} left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => expireSnackbar(() => setSpendUndo(null))} />
+            {removalUndo || spendUndo ? (
+              <div className="quick-add-snackbar-dock">
+                {removalUndo ? (
+                  <QuickAddSnackbar key={removalUndo.expense.id} text={removalUndoText(removalUndo.expense)} onUndo={undoRemoval} onExpire={() => expireSnackbar(() => setRemovalUndo(null))} focusUndo />
+                ) : spendUndo ? (
+                  <QuickAddSnackbar key={spendUndo.id} left={spendUndo.left} budgetSet={spendUndo.budgetSet} onUndo={undoSpend} onExpire={() => expireSnackbar(() => setSpendUndo(null))} />
+                ) : null}
+              </div>
             ) : restoredAnnouncement ? (
               <p className="sr-only">{restoredAnnouncement}</p>
             ) : null}
@@ -1291,7 +1296,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 jsonBackupBusy={jsonBackupBusy} jsonBackupStatus={jsonBackupStatus} jsonRestoreUndo={Boolean(jsonRestoreUndo)}
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
-              {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} onClose={() => go("home")}
+              {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} backLabel={connectReturn === "profile" ? "Settings" : "Board"} onClose={() => go(connectReturn === "connect" ? "profile" : connectReturn)}
                 desktopMcpOn={Boolean(desktopMcpToken)} desktopMcpMessage={desktopMcpToken ? desktopMcpMessage : ""}
                 setDesktopMcpToken={setDesktopMcpToken} onNotify={notify} />}
               {page === "activity" && <ActivityPage library={library} currentBook={currentBook} drafts={activityDrafts} onBoard={()=>go("home")}/>}
@@ -1299,7 +1304,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
                 onPlan={plan => showAccountResult(saveAccount({ type: "plan", plan }, `${plan} plan selected.`))}
                 onCustomize={(projectId, values) => saveAccount({ type: "customize", projectId, values }, "Codes and colors saved.")}
-                onMembers={bookId => go("books", bookId)} />}
+                onMembers={bookId => go("books", bookId)}
+                onConnect={() => go("connect")}
+                onBooks={() => go("books")}
+                onActivity={() => go("activity")} />}
               {backupError && <p role="alert" className="error receipt-save-error">{backupError}</p>}
               {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${periodLabel} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
                 try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Your board is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
