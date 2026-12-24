@@ -1,0 +1,143 @@
+name: Fenu iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: New App Store Connect build number (higher than the last upload)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fenu-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    environment: testflight
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Build and sync the Capacitor project
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          pnpm install --frozen-lockfile
+          pnpm run build:ios
+          manifest=ios/App/CapApp-SPM/Package.swift
+          sed -i '' 's/\.iOS("15\.0")/.iOS("15.4")/' "$manifest"
+          grep -F 'platforms: [.iOS("15.4")]' "$manifest"
+
+      - name: Archive, export and upload the signed build
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
+          IOS_DISTRIBUTION_CERT_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERT_BASE64 }}
+          IOS_DISTRIBUTION_CERT_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERT_PASSWORD }}
+          IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_APP_PROFILE_BASE64 }}
+          IOS_WIDGET_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROFILE_BASE64 }}
+          IOS_SHARE_PROFILE_BASE64: ${{ secrets.IOS_SHARE_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY_BASE64 IOS_DISTRIBUTION_CERT_BASE64 IOS_DISTRIBUTION_CERT_PASSWORD IOS_APP_PROFILE_BASE64 IOS_WIDGET_PROFILE_BASE64 IOS_SHARE_PROFILE_BASE64; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required TestFlight secret: $name"
+              exit 1
+            fi
+          done
+          if [[ ! "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,3}(\.[0-9]{1,2}){0,2}$ ]]; then
+            echo "::error::Use a positive Apple build number such as 2 or 2.1."
+            exit 1
+          fi
+
+          umask 077
+          signing="$(mktemp -d "$RUNNER_TEMP/fenu-signing.XXXXXX")"
+          keychain="$signing/fenu.keychain-db"
+          trap 'security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -rf "$signing"' EXIT
+          keychain_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$keychain_password"
+          printf %s "$ASC_PRIVATE_KEY_BASE64" | base64 -D > "$signing/key.p8"
+          printf %s "$IOS_DISTRIBUTION_CERT_BASE64" | base64 -D > "$signing/certificate.p12"
+          printf %s "$IOS_APP_PROFILE_BASE64" | base64 -D > "$signing/app.mobileprovision"
+          printf %s "$IOS_WIDGET_PROFILE_BASE64" | base64 -D > "$signing/widget.mobileprovision"
+          printf %s "$IOS_SHARE_PROFILE_BASE64" | base64 -D > "$signing/share.mobileprovision"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security import "$signing/certificate.p12" -k "$keychain" -P "$IOS_DISTRIBUTION_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain"
+
+          export SIGNING_DIR="$signing"
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          for target in app widget share; do
+            security cms -D -i "$signing/$target.mobileprovision" -o "$signing/$target.plist"
+          done
+          python3 - <<'PY'
+          import os
+          import plistlib
+          import shutil
+          from pathlib import Path
+
+          signing = Path(os.environ["SIGNING_DIR"])
+          team = os.environ["APPLE_TEAM_ID"]
+          install = Path.home() / "Library/Developer/Xcode/UserData/Provisioning Profiles"
+          profiles = {}
+          for target, bundle in (
+              ("app", "com.woussc.elliesbook"),
+              ("widget", "com.woussc.elliesbook.widgets"),
+              ("share", "com.woussc.elliesbook.share"),
+          ):
+              profile = plistlib.loads((signing / f"{target}.plist").read_bytes())
+              entitlements = profile["Entitlements"]
+              if (
+                  team not in profile["TeamIdentifier"]
+                  or entitlements.get("application-identifier") not in {
+                      f"{prefix}.{bundle}" for prefix in profile["ApplicationIdentifierPrefix"]
+                  }
+                  or "group.com.woussc.elliesbook.shared" not in entitlements.get("com.apple.security.application-groups", [])
+                  or profile.get("ProvisionedDevices")
+                  or profile.get("ProvisionsAllDevices")
+                  or entitlements.get("get-task-allow")
+              ):
+                  raise SystemExit(f"{target}: expected an App Store distribution profile for {bundle} with the Fenu App Group.")
+              profile_id = profile["UUID"]
+              profiles[bundle] = profile_id
+              shutil.copyfile(signing / f"{target}.mobileprovision", install / f"{profile_id}.mobileprovision")
+              (signing / f"{target}.uuid").write_text(profile_id)
+          with (signing / "ExportOptions.plist").open("wb") as output:
+              plistlib.dump({
+                  "destination": "upload",
+                  "method": "app-store-connect",
+                  "teamID": team,
+                  "signingStyle": "manual",
+                  "signingCertificate": "Apple Distribution",
+                  "manageAppVersionAndBuildNumber": False,
+                  "provisioningProfiles": profiles,
+              }, output)
+          PY
+
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$signing/Fenu.xcarchive" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            FENU_APP_PROFILE="$(<"$signing/app.uuid")" FENU_WIDGET_PROFILE="$(<"$signing/widget.uuid")" \
+            FENU_SHARE_PROFILE="$(<"$signing/share.uuid")" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          xcodebuild -exportArchive -archivePath "$signing/Fenu.xcarchive" \
+            -exportPath "$signing/export" -exportOptionsPlist "$signing/ExportOptions.plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$signing/key.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"

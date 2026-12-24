@@ -6,6 +6,27 @@ import { usableCardColor } from "../app/book/signal-model.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
+test("TestFlight is a manual signed release with a profile and matching build number for all three targets", () => {
+  const workflow = fs.readFileSync(path.join(ROOT, ".github/workflows/testflight.yml"), "utf8");
+  const project = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
+  assert.match(workflow, /^on:\n {2}workflow_dispatch:/m);
+  assert.doesNotMatch(workflow, /^ {2}(push|pull_request|schedule):/m);
+  assert.match(workflow, /xcodebuild archive[\s\S]+xcodebuild -exportArchive/);
+  assert.match(workflow, /"destination": "upload"/);
+  assert.match(workflow, /CURRENT_PROJECT_VERSION="\$BUILD_NUMBER"/);
+  for (const [target, suffix] of [["APP", ""], ["WIDGET", ".widgets"], ["SHARE", ".share"]]) {
+    const key = target.toLowerCase();
+    assert.ok(workflow.includes(`secrets.IOS_${target}_PROFILE_BASE64`));
+    assert.ok(workflow.includes(`("${key}", "com.woussc.elliesbook${suffix}")`));
+    assert.ok(workflow.includes(`FENU_${target}_PROFILE="$(<"$signing/${key}.uuid")"`));
+    assert.ok(project.includes(`PROVISIONING_PROFILE_SPECIFIER = "$(FENU_${target}_PROFILE)"`));
+  }
+  for (const target of ["App", "FenuWidgets", "FenuShare"]) {
+    const plist = fs.readFileSync(path.join(ROOT, "ios/App", target, "Info.plist"), "utf8");
+    assert.match(plist, /<key>CFBundleVersion<\/key>\s*<string>\$\(CURRENT_PROJECT_VERSION\)<\/string>/);
+  }
+});
+
 function listFiles(dir, predicate) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
