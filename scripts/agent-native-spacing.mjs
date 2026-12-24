@@ -68,7 +68,7 @@ export async function auditAgentNative() {
       await context.addInitScript(values=>{for(const [key,value] of values) if(localStorage.getItem(key)===null) localStorage.setItem(key,value);},fixture(mode,layer));
       await page.goto(base);
       const button = name => page.getByRole("button",{name,exact:true});
-      await button("Capture").waitFor();
+      await button("More tools").waitFor();
       async function snap(state, selector) {
         await page.locator(selector).waitFor();
         await page.evaluate(()=>document.fonts.ready);
@@ -118,6 +118,7 @@ export async function auditAgentNative() {
       }
       if (layer === "capture") {
         await snap("board", ".project-garden");
+        await button("More tools").click();
         await button("Capture").click();
         if(width===1440){
           const panel=page.locator(".capture-panel");
@@ -127,6 +128,7 @@ export async function auditAgentNative() {
         }
         await snap("capture", ".capture-dialog");
         await button("Close").click();
+        await button("More tools").click();
         await page.getByRole("button",{name:/To check 2/}).click();
         await snap("to-check", ".capture-queue");
         if(width===390){
@@ -138,6 +140,7 @@ export async function auditAgentNative() {
       } else if (layer === "stage2") {
         const stored = () => page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md"));
         const before = await stored();
+        await button("More tools").click();
         await button("To check 3").click();
         const queue = page.getByRole("region",{name:"To check"});
         await queue.getByText("Share to Fenu · PDF",{exact:true}).waitFor();
@@ -177,7 +180,8 @@ export async function auditAgentNative() {
           await page.evaluate(value => localStorage.setItem("ellies-book:library:v1.md",value),
             serializeLibrary(changeLibrary(library,{type:"update",project:changed})));
           await page.reload();
-          await button("To check 3").click();
+          await button("More tools").click();
+        await button("To check 3").click();
           await payment.getByRole("button",{name:"Proposed change",exact:true}).click();
           await payment.getByText("The open bill changed after the draft was created.",{exact:true}).waitFor();
           await payment.getByText(`Drafted payment: ${money(25)}. Currently open: ${money(open)}. No money will be sent.`,{exact:true}).waitFor();
@@ -248,6 +252,7 @@ export async function auditAgentNative() {
         await page.getByRole("region", {name:"Record history"}).getByText(/Anthropic · Sonnet 4\.5/).waitFor();
         await snap("quick-look-agent-source", ".quick-look-provenance");
       } else if (layer === "connect") {
+        await button("Open your profile").click();
         await button("Connect").click();
         await page.getByRole("heading",{name:"Local MCP"}).waitFor();
         assert.equal(await page.getByRole("link",{name:"Jump to local MCP"}).isVisible(),width<=850,"MCP jump is shown only on narrow layouts");

@@ -12,7 +12,9 @@ import type { Budget } from "./model.mjs";
 import { RemovedEntryReceipts } from "./receipt-photos";
 import { SignalIcon } from "./signal-display";
 import { nativeCapabilities, nativeStatusEnabled, setNativeStatusEnabled, stopNativeLiveActivity, syncNativeBudgetStatus } from "./native-system";
+import { StageLegend } from "./project-garden";
 import "./account-pages.css";
+import "./project-garden.css";
 
 export function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]?.toUpperCase()).join("") || "Y";
@@ -259,14 +261,24 @@ function NativeStatusPreference({ budget, bookName }: { budget: Budget; bookName
   </section>;
 }
 
-export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCustomize, onMembers }: {
+export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCustomize, onMembers, onConnect, onBooks, onActivity }: {
   library: Library; currentBook?: LocalBook; budget: Budget; onName: (name: string) => void; onPlan: (plan: Plan) => void;
   onCustomize: (projectId: string, values: Record<string, NodeCustomization>) => string; onMembers: (bookId: string) => void;
+  onConnect: () => void; onBooks: () => void; onActivity: () => void;
 }) {
   const [name, setName] = useState(library.profile.name);
   const [bookId, setBookId] = useState(currentBook?.id ?? "");
   const [projectId, setProjectId] = useState(library.activeProjectId === "example" ? library.example?.id : library.activeProjectId);
   const [customizing, setCustomizing] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
+  useEffect(() => {
+    if (!legendOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setLegendOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [legendOpen]);
   const book = library.books.find(b => b.id === bookId) ?? library.books[0];
   const projects = booksWithExample(library).flatMap(projectOptions);
   const project = (projects.find(option => option.project.id === projectId) ?? projects[0])?.project;
@@ -296,8 +308,8 @@ export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCu
       </div>
       <div className="person-column">
         <section className="profile-person profile-plan">
-          <h2>Your plan</h2>
-          <div className="plan-switch" role="group" aria-label="Your plan">
+          <h2>Subscription</h2>
+          <div className="plan-switch" role="group" aria-label="Subscription">
             {(["Free", "Pro"] as const).map(option => <button key={option} className="secondary" aria-pressed={plan === option} onClick={() => {
               if (option !== plan) { setCustomizing(false); onPlan(option); }
             }}>{option}</button>)}
@@ -316,9 +328,23 @@ export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCu
               <CustomizationForm key={project.id} project={project} onSave={values => onCustomize(project.id, values)} />
             </div>}
           </>}
-          <p className="plan-foot">Plan setting only. No billing or payment details.</p>
+          <p className="plan-foot">Subscription setting only. No billing or payment details.</p>
+        </section>
+        <section className="profile-person profile-settings-tools">
+          <h2>Settings</h2>
+          <p>Books, backup, Connect, and the stage legend live here so the Board stays glanceable.</p>
+          <div className="profile-settings-actions">
+            <button type="button" className="secondary" onClick={onBooks}>Books & backup</button>
+            <button type="button" className="secondary" onClick={onActivity}>Activity</button>
+            <button type="button" className="secondary" onClick={onConnect}>Connect</button>
+            <button type="button" className="secondary" onClick={() => setLegendOpen(true)}>Legend</button>
+          </div>
         </section>
       </div>
     </div>
+    {legendOpen && <div className="profile-legend" role="dialog" aria-modal="true" aria-labelledby="profile-legend-title">
+      <header><h2 id="profile-legend-title">Legend</h2><button type="button" className="outline-button" onClick={() => setLegendOpen(false)}>Close</button></header>
+      <StageLegend />
+    </div>}
   </div>;
 }

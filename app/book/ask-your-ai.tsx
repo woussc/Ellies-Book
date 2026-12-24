@@ -81,7 +81,7 @@ export default function AskYourAi({ budget, onNotify, compact = false }: {
         onClose={() => setPreviewOpen(false)}
       >
         <header>
-          <h2 id={previewTitleId}>Snapshot preview</h2>
+          <h2 id={previewTitleId}>Ask your AI</h2>
           <button type="button" className="outline-button" onClick={() => setPreviewOpen(false)}>Close</button>
         </header>
         <p>This is exactly what Ask your AI will share or copy. Fenu does not send it to a server.</p>
@@ -103,11 +103,8 @@ export default function AskYourAi({ budget, onNotify, compact = false }: {
   if (compact) {
     return (
       <>
-        <button type="button" className="outline-button board-hero-ask" disabled={busy} onClick={() => void shareSnapshot()}>
-          {busy ? "Opening share…" : "Ask your AI"}
-        </button>
-        <button type="button" className="board-hero-preview" onClick={() => setPreviewOpen(true)}>
-          Preview
+        <button type="button" className="outline-button board-hero-ask" disabled={busy} onClick={() => setPreviewOpen(true)}>
+          Ask your AI
         </button>
         {preview}
       </>

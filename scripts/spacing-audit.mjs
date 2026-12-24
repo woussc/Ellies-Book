@@ -126,6 +126,18 @@ for(const engine of engines){
     await p.getByRole('button',{name:'Add a spend',exact:true}).click();
     await p.getByRole('button',{name:'Statement',exact:true}).click();
    } else await capture.getByRole('button',{name:/^Statement file/}).click();
+  } else if(n==='Edit layout'||n==='Capture'||n==='To check'||/^To check /.test(n)){
+   const target=p.getByRole('button',{name:n,exact:true});
+   if(!await target.isVisible())await p.getByRole('button',{name:'More tools',exact:true}).click();
+   await p.getByRole('button',{name:n,exact:true}).click();
+  } else if(n==='Connect'){
+   const connect=p.getByRole('button',{name:'Connect',exact:true});
+   if(!await connect.isVisible())await click('Open your profile');
+   await p.getByRole('button',{name:'Connect',exact:true}).click();
+  } else if(n==='Back to Board'){
+   const settings=p.getByRole('button',{name:'Settings',exact:true});
+   if(await settings.isVisible())await settings.click();
+   else await p.getByRole('button',{name:n,exact:true}).click();
   } else await p.getByRole('button',{name:n,exact:true}).click();
  };
  const dismissToast=async()=>{const dismiss=p.getByRole('button',{name:'Dismiss notification',exact:true});if(await dismiss.count())await dismiss.click();else if(await p.locator('.toast').count())await p.locator('.toast').waitFor({state:'detached'});};
@@ -499,13 +511,9 @@ for(const engine of engines){
     const project=lm.activeBudget(await getLibrary());
     const category=project.categories.find(c=>!project.expenses.some(e=>e.categoryId===c.id));
     await p.locator(`[data-folio-content="${category.id}"] .folio-grid-open`).click();
-    const entries=p.locator('.folio-grid-node').filter({has:p.locator('.folio-tile[data-section="entries"]')});
+    const entries=p.locator('.folio-category-entries');
     assert.equal(await entries.locator('.money').count(),0);
-    await click(`Arrange ${category.name} sections`);
-    await entries.press('Shift+ArrowLeft');
-    await entries.press('Shift+ArrowLeft');
-    assert.equal(await entries.getAttribute('data-folio-columns'),'2','An empty Entries tile can shrink to half width despite spending in another category');
-    await click('Undo layout');await click('Undo layout');await click('Finish editing sections');
+    assert.match(await entries.innerText(),/No entries here yet/);
     await click('Back to project');
    }
    await p.locator('[data-folio-content="budget"] .folio-grid-open').click();await snap('budget-stack',md,w,{shot:shots});
@@ -518,8 +526,7 @@ for(const engine of engines){
    await p.locator('.folio-parent.category-parent').waitFor();
    await snap('category-stack',md,w,{shot:shots});
    await click('Category details');await snap('category-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
-   const entriesTile=p.locator('.folio-tile[data-section="entries"] .folio-tile-read');
-   if(await entriesTile.getAttribute('aria-expanded')!=='true')await entriesTile.click();
+   await p.locator('.folio-category-entries').waitFor();
    const previousPage=p.getByRole('button',{name:'Previous 4',exact:true});
    if(await previousPage.isEnabled())await previousPage.click();
    await p.locator('.folio-record').first().click();await snap('entry-detail',md,w,{shot:shots});await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();

@@ -12,7 +12,7 @@ Income is logged elsewhere. On Entries, choose Income and use Add income for Exp
 
 Tapping a Board category card opens that category. The card's outlined + button opens this sheet with that category preselected and logs a Paid spend. See [Board card grid](board-grid.md).
 
-Inside an opened category, Planned and Committed use the detailed entry form instead. **Plan a spend** opens that form as Planned, and **Add a bill** opens it as Committed, with the category already chosen. The Paid breakdown’s **Add a spend** still opens this sheet.
+An opened category shows one summary and one entries list. **Add entry** on that list opens this sheet as a Paid spend in that category. Planned spends and bills still use the detailed entry form from Plan and Entries.
 
 ## Locked 20 Dec 2026
 
@@ -24,10 +24,10 @@ The primary remaining-budget number is labelled **Left to spend**. After save, t
 - The **Capture instead** row opens receipt, statement or pasted text capture. These sources go to **To check** and require explicit approval. It does not choose a stage or an income record.
 - The sheet opens over the current screen. It does not navigate away, and saving does not move the person to another page.
 - The amount uses the in-app keypad and shows exactly the digits entered, with thousands separators. Do not focus a field that opens the system keyboard for the amount. Backspace is an SVG, keeping the keypad glyph consistent across Apple system fonts and web fonts. Enter saves from the note field when there is an amount, and from the Save button. Done at zero only dismisses the keyboard.
-- Category chips show recent and frequent categories. The last Paid spend’s category is preselected. Planned and Committed entries do not move that selection. The outlined + on a Board category card opens this sheet with that category preselected; tapping the card itself opens the category. On a phone the chip row scrolls, with the selected chip in view and the next chip peeking. On tablet and desktop the chips wrap.
+- Category chips show recent and frequent categories. The last Paid spend’s category is preselected. Planned and Committed entries do not move that selection. With no Paid history, Quick Add preselects a Food, Dining, groceries, or Everyday category when one exists. It never silently preselects Home & bills. If no everyday category exists, Save stays on **Choose a category** until one chip is picked. The outlined + on a Board category card opens this sheet with that category preselected; tapping the card itself opens the category. On a phone the chip row scrolls, with the selected chip in view and the next chip peeking. On tablet and desktop the chips wrap.
 - A note is optional and starts collapsed behind **Add note**. An empty note is saved as the category name. If today falls outside the period on screen, the sheet says which date the spend logs to.
 - Save reads `Save $12.40 to Food & groceries` and stays disabled at zero. The saved entry is Paid.
-- After save, the sheet closes. An inline snackbar above the page content shows the new **Left to spend**, or **Over by** when the result is negative, and an Undo that removes that entry. It takes up its own layout space, so it cannot cover a control. Hover or focus pauses its timer. Changing book or period clears it, because the workspace remounts for that change. On the Board, left to spend moves to the new number and shows the delta. A negative balance reads **Over by**, not a negative left-to-spend. `prefers-reduced-motion: reduce` snaps the number and skips the motion.
+- After save, the sheet closes. A bottom snackbar in the thumb zone, above the bottom navigation and safe-area padding, shows the new **Left to spend**, or **Over by** when the result is negative, and an Undo that removes that entry. Hover or focus pauses its timer. Changing tabs dismisses it. Changing book or period also clears it, because the workspace remounts for that change. On the Board, left to spend moves to the new number and shows the delta. A negative balance reads **Over by**, not a negative left-to-spend. `prefers-reduced-motion: reduce` snaps the number and skips the motion.
 - Dismiss with a downward swipe, the scrim, Escape, or Close. Focus is trapped in the sheet and returned to the control that opened it.
 - Keypad keys and category chips are named controls. Every target is at least 44px and has a visible pressed state. Action orange is only for the add control and Save.
 
@@ -46,7 +46,7 @@ Supported query parameters:
 - `quickAdd=1` or `quickAdd=true` — opens the Paid-only Quick Add sheet on load.
 - `amount` — optional positive amount. Currency symbols and thousands commas are stripped. Zero, negative, NaN, Infinity, and oversized values are ignored.
 - `note` — optional plain-text note. Control characters collapse, and the note is capped at 100 characters.
-- `category` — optional category id or name, matched case-insensitively. A unique name prefix such as `Food` selects `Food & groceries`. An unknown value keeps the usual last-used or default category.
+- `category` — optional category id or name, matched case-insensitively. A unique name prefix such as `Food` selects `Food & groceries`. An unknown value keeps the usual last-used category, or the everyday Food/Dining default when there is no Paid history.
 
 Example: `https://woussc.github.io/Ellies-Book/?quickAdd=1&amount=12.50&note=Tiong%20Bahru%20Bakery&category=Food`
 

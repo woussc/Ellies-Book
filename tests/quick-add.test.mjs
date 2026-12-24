@@ -61,6 +61,7 @@ test("keypad builds a decimal amount and refuses a zero save", () => {
   assert.equal(quickAddCanSave(0), false);
   assert.equal(quickAddCanSave(12.4), true);
   assert.equal(quickAddSaveLabel(12.4, "Food & groceries"), "Save $12.40 to Food & groceries");
+  assert.equal(quickAddSaveLabel(6.5, ""), "Choose a category");
 });
 
 test("an empty label falls back to the category name and the entry is paid", () => {
@@ -145,6 +146,12 @@ test("a category card preset wins over the last-used category", () => {
     expenses: [...budget.expenses, { id: "rent", categoryId: "category-0", description: "Rent", amount: 1200, status: "committed", date: "2026-12-20", history: ["committed"] }],
   };
   assert.equal(quickAddSelection(plannedLast, null).selectedId, "category-1");
+  const firstSpend = { ...budget, expenses: [] };
+  assert.equal(quickAddSelection(firstSpend, null).selectedId, "category-1");
+  assert.equal(quickAddSelection(firstSpend, null).chips[0].name, "Food & groceries");
+  const noEveryday = { ...firstSpend, categories: firstSpend.categories.map((category, index) => index === 1 ? { ...category, name: "Household extras" } : category) };
+  assert.equal(quickAddSelection(noEveryday, null).selectedId, "");
+  assert.equal(quickAddSelection({ ...firstSpend, categories: firstSpend.categories.map(category => ({ ...category, name: category.name.replace("Food & groceries", "Dining out") })) }, null).chips[0].name, "Dining out");
   assert.equal(quickAddDate(budget, "2026-11-02"), "2026-12-01");
   assert.equal(quickAddDate(budget, "2027-01-04"), "2026-12-31");
   assert.deepEqual(quickAddDatePlan(budget, "2026-11-02"), { date: "2026-12-01", clamped: true, label: "Dec 1, 2026" });
@@ -179,5 +186,8 @@ test("entry removal reuses the quick-add snackbar, its window, and a polite undo
   assert.match(app, /focusUndo/);
   assert.match(app, /data-entry-id=\{e\.id\}/);
   assert.doesNotMatch(app, /Entry removed\. Your totals are up to date/);
-  assert.doesNotMatch(css, /\.quick-add-snackbar \{[^}]*position:\s*(?:fixed|absolute)/);
+  assert.match(css, /\.quick-add-snackbar-dock \{[^}]*position:\s*fixed/);
+  assert.match(css, /bottom:\s*calc\(80px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(app, /quick-add-snackbar-dock/);
+  assert.match(app, /setSpendUndo\(null\);\s*setRemovalUndo\(null\);/);
 });

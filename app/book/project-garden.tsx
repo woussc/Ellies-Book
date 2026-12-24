@@ -61,22 +61,22 @@ type Props = {
   onPlan:()=>void; onSettings:()=>void; onSpend:(id?:string)=>void; onPlanEntry:(status:'planned'|'committed', categoryId?:string)=>void; onCarryover:()=>void;
   onExpense:(entry:Expense)=>void; onPayPart:(entry:Expense)=>void; onConnect:()=>void; plan:import('./library-model.mjs').Plan;
 };
-export default function ProjectGarden({budget,library,book,onEntries,onIncome,setBudget,onPlan,onSettings,onSpend,onPlanEntry,onExpense,onPayPart,onConnect,plan,storageError,onCarryover,heading,boardActions,editingLayout,onEditingLayout,checkIns,askYourAi,backupNudge,drafts,onCheck}:Props) {
-  const [detail,setDetail]=useState<string|null>(null), [legend,setLegend]=useState(false), [message,setMessage]=useState('');
+export function StageLegend() {
+  return <>
+    <h2>Record types</h2><ul className="garden-legend">{[['project','Project'],['budget','Budget status'],['category','Category allocation'],['entry','Spending entry'],['note','Entry-owned note']].map(([kind,label])=><li key={kind}><NodeGlyph kind={kind}/>{label}</li>)}</ul>
+    <h2>Entry stages</h2><ul className="garden-legend"><li><Stage value="planned"/>Uncommitted estimate; included in forecast.</li><li><Stage value="committed"/>Agreed or billed; still to pay.</li><li><Stage value="paid"/>Money already paid.</li></ul>
+    <h2>Balances & relationships</h2><p>Left to spend = Approved Budget − Paid − Committed. Planned estimates do not reduce left to spend. Allocation is not planned spending.</p><p><span className="negative"><NodeGlyph kind="alert"/>Over by</span> is a warning, not an entry stage. Orange marks actions and selections; green marks confirmed outcomes only. Stage colors always have a label and a glyph.</p><p>Book and parent labels show ownership and entry membership. Notes and Markdown links belong to their entry, not a separate Board node.</p>
+  </>;
+}
+export default function ProjectGarden({budget,library,book,onEntries,onIncome,setBudget,onPlan,onSettings,onSpend,onPlanEntry,onExpense,onPayPart,plan,storageError,onCarryover,heading,boardActions,editingLayout,onEditingLayout,checkIns,askYourAi,backupNudge,drafts,onCheck}:Props) {
+  const [detail,setDetail]=useState<string|null>(null), [message,setMessage]=useState('');
   const view=gardenView(budget);
   const recordFor=(entry:Expense)=>entryProvenance(library,budget.id,entry.id);
   return <div className="project-garden">
     <BoardDrafts.Provider value={{drafts,open:onCheck}}>
-    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onPlanEntry={onPlanEntry} onExpense={onExpense} onDetail={setDetail} onConnect={onConnect} heading={heading} boardActions={boardActions} editingLayout={editingLayout} onEditingLayout={onEditingLayout} checkIns={checkIns} askYourAi={askYourAi} backupNudge={backupNudge} recordFor={recordFor} onPayPart={onPayPart} income={{people:[{id:"owner",name:book.owner||library.profile.name||"You",role:"Owner"},...(book.members??[])],onIncome}} tools={<>
-      <button className="outline-button" onClick={()=>setLegend(true)}>Legend</button>
-    </>}/>
+    <FolioBoard budget={budget} plan={plan} book={book} setBudget={setBudget} onEntries={onEntries} onPlan={onPlan} onSpend={onSpend} onPlanEntry={onPlanEntry} onExpense={onExpense} onDetail={setDetail} heading={heading} boardActions={boardActions} editingLayout={editingLayout} onEditingLayout={onEditingLayout} checkIns={checkIns} askYourAi={askYourAi} backupNudge={backupNudge} recordFor={recordFor} onPayPart={onPayPart} income={{people:[{id:"owner",name:book.owner||library.profile.name||"You",role:"Owner"},...(book.members??[])],onIncome}}/>
     </BoardDrafts.Provider>
     {storageError && <p className="error" role="alert">Changes are not saved. Download a backup before leaving.</p>}
-    {legend && <GardenDialog title="Node & color legend" onClose={()=>setLegend(false)}>
-      <h2>Record types</h2><ul className="garden-legend">{[['project','Project'],['budget','Budget status'],['category','Category allocation'],['entry','Spending entry'],['note','Entry-owned note']].map(([kind,label])=><li key={kind}><NodeGlyph kind={kind}/>{label}</li>)}</ul>
-      <h2>Entry stages</h2><ul className="garden-legend"><li><Stage value="planned"/>Uncommitted estimate; included in forecast.</li><li><Stage value="committed"/>Agreed or billed; still to pay.</li><li><Stage value="paid"/>Money already paid.</li></ul>
-      <h2>Balances & relationships</h2><p>Left to spend = Approved Budget − Paid − Committed. Planned estimates do not reduce left to spend. Allocation is not planned spending.</p><p><span className="negative"><NodeGlyph kind="alert"/>Over by</span> is a warning, not an entry stage. Orange marks actions and selections; green marks confirmed outcomes only. Stage colors always have a label and a glyph.</p><p>Book and parent labels show ownership and entry membership. Notes and Markdown links belong to their entry, not a separate Board node.</p>
-    </GardenDialog>}
     {detail && <GardenDialog key={detail} className={detail.startsWith('entry:')?'receipt-entry-dialog quick-look-provenance':''} actions={detail.startsWith('entry:')?<button className="outline-button receipt-desktop-edit" onClick={()=>{const entry=budget.expenses.find(e=>e.id===detail.slice(6));if(entry){setDetail(null);onExpense(entry);}}}>Edit entry</button>:undefined} title={detail==='project'?budget.name:detail==='budget'?'Budget details':detail.startsWith('entry:')?budget.expenses.find(e=>e.id===detail.slice(6))?.description??'Entry':budget.categories.find(c=>c.id===detail.slice(9))?.name??'Category'} onClose={()=>setDetail(null)}>
       {detail.startsWith('entry:')?(()=>{
         const e=budget.expenses.find(x=>x.id===detail.slice(6));if(!e)return <p>This entry is no longer available.</p>;
