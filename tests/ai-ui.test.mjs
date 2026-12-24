@@ -23,7 +23,7 @@ test("Connect combines provider keys and local MCP and keeps the exact copy coll
   assert.doesNotMatch(sheet, /aiProviderPresets|askProvider|saveProviderConnection|Connection key|Your question/);
 });
 
-test("Board and Connect expose one-tap Ask your AI without crowding category cards", () => {
+test("Today and Connect expose one-tap Ask your AI without crowding category cards", () => {
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
   const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
   const garden = readFileSync(new URL("../app/book/project-garden.tsx", import.meta.url), "utf8");
@@ -33,7 +33,7 @@ test("Board and Connect expose one-tap Ask your AI without crowding category car
   assert.match(garden, /askYourAi=\{askYourAi\}/);
   assert.match(board, /<BoardHero budget=\{budget\} askYourAi=\{askYourAi\}\/>/);
   assert.match(board, /check-in-canvas/);
-  for (const text of ["Ask your AI", "Preview", "Snapshot ready to paste into your AI", "Shared snapshot", "Nothing is sent until you pick an app"]) assert.ok(ui.includes(text), text);
+  for (const text of ["Ask your AI", "Share snapshot", "Preview", "Snapshot ready to paste into your AI", "Shared snapshot", "Nothing is sent until you pick an app"]) assert.ok(ui.includes(text), text);
   assert.match(ui, /compact/);
   assert.match(ui, /setPreviewOpen\(true\)/);
   assert.doesNotMatch(ui, /board-hero-preview/);

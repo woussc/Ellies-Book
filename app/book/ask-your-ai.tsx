@@ -8,10 +8,11 @@ import "./ask-your-ai.css";
 
 type NoticeKind = "success" | "error" | "info";
 
-export default function AskYourAi({ budget, onNotify, compact = false }: {
+export default function AskYourAi({ budget, onNotify, compact = false, shareSnapshot = false }: {
   budget: Budget;
   onNotify: (text: string, kind?: NoticeKind) => void;
   compact?: boolean;
+  shareSnapshot?: boolean;
 }) {
   const titleId = useId();
   const previewTitleId = useId();
@@ -28,7 +29,7 @@ export default function AskYourAi({ budget, onNotify, compact = false }: {
     if (!previewOpen && node.open) node.close();
   }, [previewOpen]);
 
-  async function shareSnapshot() {
+  async function shareCurrentSnapshot() {
     setBusy(true);
     try {
       const result = await shareAiSnapshot(snapshot());
@@ -90,7 +91,7 @@ export default function AskYourAi({ budget, onNotify, compact = false }: {
           <textarea readOnly value={previewOpen ? snapshot() : ""} />
         </label>
         <div className="ask-your-ai-actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => void shareSnapshot()}>
+          <button type="button" className="primary" disabled={busy} onClick={() => void shareCurrentSnapshot()}>
             {busy ? "Opening share…" : "Ask your AI"}
           </button>
           <button type="button" className="outline-button" onClick={() => void copySnapshot()}>
@@ -103,8 +104,8 @@ export default function AskYourAi({ budget, onNotify, compact = false }: {
   if (compact) {
     return (
       <>
-        <button type="button" className="outline-button board-hero-ask" disabled={busy} onClick={() => setPreviewOpen(true)}>
-          Ask your AI
+        <button type="button" className={shareSnapshot ? "outline-button insights-share-snapshot" : "outline-button board-hero-ask"} disabled={busy} onClick={() => setPreviewOpen(true)}>
+          {shareSnapshot ? "Share snapshot" : "Ask your AI"}
         </button>
         {preview}
       </>
@@ -119,7 +120,7 @@ export default function AskYourAi({ budget, onNotify, compact = false }: {
         {status && <p className="ask-your-ai-status" role="status">{status}</p>}
       </div>
       <div className="ask-your-ai-actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => void shareSnapshot()}>
+        <button type="button" className="primary" disabled={busy} onClick={() => void shareCurrentSnapshot()}>
           {busy ? "Opening share…" : "Ask your AI"}
         </button>
         <button type="button" className="outline-button" onClick={() => setPreviewOpen(true)}>

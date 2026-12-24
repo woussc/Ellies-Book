@@ -95,7 +95,7 @@ export function ActivityPage({ library, currentBook, drafts, onBoard }: { librar
     scopes.find(option => !option.project && option.book.id === (currentBook?.id ?? (library.activeProjectId === "example" ? "example-book" : ""))) ??
     scopes[0];
   return <div className="library-page activity-page">
-    <header className="library-heading"><div>{selected && <p>{selected.book.name}</p>}<h1>Activity</h1><p>Who made the draft, who approved it, and which record changed.</p></div><button type="button" className="outline-button" onClick={onBoard}>Back to Board</button></header>
+    <header className="library-heading"><div>{selected && <p>{selected.book.name}</p>}<h1>Activity</h1><p>Who made the draft, who approved it, and which record changed.</p></div><button type="button" className="outline-button" onClick={onBoard}>Back to Today</button></header>
     {selected ? <ActivityTimeline book={selected.book} project={selected.project} profileName={library.profile.name} drafts={drafts} selector={reset =>
       <WrappingSelectLabel selected={selected.label}>
         <select aria-label="Activity book and project" value={selected.value} onChange={e => { setScope(e.target.value); reset(); }}>
@@ -315,7 +315,7 @@ export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCu
             }}>{option}</button>)}
           </div>
           <ul className="plan-features">
-            <li>Books, entries and the full Board</li>
+            <li>Books, entries and Today</li>
             <li>Custom category and node codes <span>{plan === "Pro" ? "Included" : "Pro only"}</span><small>Your own IDs in exports.</small></li>
             <li>Custom node and category colors <span>{plan === "Pro" ? "Included" : "Pro only"}</span></li>
           </ul>
@@ -332,7 +332,7 @@ export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCu
         </section>
         <section className="profile-person profile-settings-tools">
           <h2>Settings</h2>
-          <p>Books, backup, Connect, and the stage legend live here so the Board stays glanceable.</p>
+          <p>Books, backup, Connect, and the stage legend live here so Today stays glanceable.</p>
           <div className="profile-settings-actions">
             <button type="button" className="secondary" onClick={onBooks}>Books & backup</button>
             <button type="button" className="secondary" onClick={onActivity}>Activity</button>

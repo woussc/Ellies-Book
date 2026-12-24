@@ -684,7 +684,7 @@ export default function StatementImport({
           <p className="hint">
             Destination dates: {budget.startDate ?? budget.period} –{" "}
             {budget.endDate ?? budget.period}. To change the destination, cancel
-            and choose another project from the project name on the Board.
+            and choose another project from the project name on Today.
             Read on this device only. No bank login,
             cloud reading, or saved passwords. Source pages are discarded when
             you leave. Only reviewed transactions and their duplicate-check history
@@ -1408,7 +1408,7 @@ export default function StatementImport({
               {counts.left} left out · {counts.already} already imported.
               Approved Budget, carryover settings and future repeating bills
               stay as they are. The whole batch saves together; you can undo it
-              in Entries.
+              in Insights.
             </p>
             {counts.needs > 0 && (
               <p role="status">

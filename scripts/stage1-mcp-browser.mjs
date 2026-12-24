@@ -67,8 +67,8 @@ try {
         assert.equal(result.structuredContent.stored, true);
         assert.equal(result.structuredContent.applied, false);
       }
-      await page.getByRole("button", { name: /^(Board|Settings)$/ }).click();
-      await page.getByRole("button", { name: "Board", exact: true }).click();
+      await page.getByRole("button", { name: /^(Today|Settings)$/ }).click();
+      await page.getByRole("button", { name: "Today", exact: true }).click();
       await button("More tools").click();
       await button(`To check ${count}`).click();
       const queue = page.getByRole("region", { name: "To check" });
@@ -89,7 +89,7 @@ try {
         assert.deepEqual([event?.provider, event?.model], ["Claude Desktop", "Fixed MCP model"]);
       }
       assert.equal(await readFile(backup, "utf8"), markdown, "The desktop process must never write to the backup");
-      await queue.getByRole("button", { name: "Board", exact: true }).click();
+      await queue.getByRole("button", { name: "Today", exact: true }).click();
       // Board cards are fixed-size summaries; open the record through its
       // category's Entries tile, which lists every entry at every width.
       await page.locator('[data-folio-content="category-2"] .folio-grid-open').click();

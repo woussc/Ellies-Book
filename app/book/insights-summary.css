@@ -1,0 +1,144 @@
+.insights-summary {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.workspace-entries .page-heading { margin-bottom: 10px; }
+.workspace-entries .page-heading h1 { font-size: 28px; }
+.insights-summary-label {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 750;
+}
+.insights-summary-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 8px;
+}
+.insights-summary-figures strong { font-size: 22px; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.insights-summary-figures span { color: var(--muted); font-size: 13px; min-width: 0; }
+.insights-summary-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--signal-track, #e8e8ee);
+  overflow: hidden;
+}
+.insights-summary-bar span {
+  display: block;
+  height: 100%;
+  background: var(--signal-paid, #3d6b4f);
+}
+.insights-summary-top ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.insights-summary-top li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  font-size: 14px;
+}
+.insights-summary-top li span,
+.insights-summary-top li strong { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.insights-summary-empty { margin: 0; color: var(--muted); font-size: 14px; }
+.insights-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.insights-filters-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--control-boundary);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+.insights-filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 12px;
+}
+.insights-filters-panel {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.insights-share-row {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0 0 12px;
+}
+.insights-share-row .outline-button,
+.insights-share-row .primary {
+  min-height: 44px;
+  min-width: 44px;
+}
+.plan-commitments {
+  display: grid;
+  gap: 8px;
+}
+.plan-commitment-row {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.plan-commitment-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+.plan-commitment-main small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.plan-commitment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plan-commitment-actions button {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (min-width: 720px) {
+  .insights-summary { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+}

@@ -101,7 +101,7 @@ export function CheckInRecord({ alert, budget, onBack }: {
   if (alert.kind === "bill") {
     const entry = period?.expenses.find(item => item.id === alert.target.recordId);
     const category = period?.categories.find(item => item.id === entry?.categoryId)?.name;
-    if (entry) return <Destination eyebrow={category ? `Entries / ${category}` : "Entries"} title={entry.description}
+    if (entry) return <Destination eyebrow={category ? `Insights / ${category}` : "Insights"} title={entry.description}
       subtitle={<p className="check-in-record-warning"><Glyph name="calendar"/>{billTiming(alert.daysUntilDue)}</p>} onBack={onBack}>
       <section className="check-in-paper"><h2>Bill details</h2><p className="check-in-record-amount money">{money(entry.amount)}</p>
         <dl className="check-in-values"><div><dt>Due date</dt><dd>{displayDate(entry.date)}</dd></div><div><dt>Category</dt><dd>{category ?? "Not set"}</dd></div><div><dt>Stage</dt><dd><SignalStage stage={entry.status}/></dd></div></dl>
@@ -113,7 +113,7 @@ export function CheckInRecord({ alert, budget, onBack }: {
     if (period && category) {
       const amounts = totals({ ...budget, ...period }, category.id);
       const ratio = category.amount > 0 ? amounts.forecast / category.amount : 0;
-      return <Destination eyebrow={`Board / ${budget.name}`} title={category.name}
+      return <Destination eyebrow={`Today / ${budget.name}`} title={category.name}
         subtitle={<p className="check-in-record-warning"><Glyph name="warning"/>{category.amount > 0 ? `${percent(amounts.forecast, category.amount)} of allocation` : "Allocation not set"}</p>} onBack={onBack}>
         <section className="check-in-paper"><h2>Category details</h2><p className="check-in-record-amount money">{money(Math.abs(amounts.left))} <span>{amounts.left < 0 ? "over" : "left"}</span></p>
           <div className="check-in-meter" role="img" aria-label={`Forecast: ${money(amounts.forecast)} of ${money(category.amount)}`}><span style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }}/></div>
@@ -148,7 +148,7 @@ export function QuietHoursPage({ settings, lastDelivery, onSave, onBack }: {
       <button className="primary check-in-primary" type="submit"><Glyph name="check"/>Save quiet hours</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
-    <aside className="check-in-paper check-in-side"><h2>After quiet hours</h2><p>Fenu holds alerts during quiet hours. When they end, alerts that still apply appear in Board → Check-ins.</p>
+    <aside className="check-in-paper check-in-side"><h2>After quiet hours</h2><p>Fenu holds alerts during quiet hours. When they end, alerts that still apply appear in Today → Check-ins.</p>
       {lastDelivery && <div className="check-in-delivery"><Glyph name="clock"/><span><strong>Last delivery</strong><small>{displayDate(localDate(new Date(lastDelivery.at)))}, {clock(lastDelivery.at)} · {lastDelivery.count} held</small></span></div>}
     </aside>
   </Destination>;

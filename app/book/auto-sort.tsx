@@ -5,7 +5,7 @@ import {displayDate,money} from './model.mjs';
 import {rememberPayee, payeeRule, changePayeeRule, removePayeeRule, undoPayeeRule, type PayeeRule} from './auto-sort-model.mjs';
 import './auto-sort.css';
 export type LearnPayee = {payee:string;categoryId:string;description:string;amount:number;date:string;status:string};
-export default function AutoSort({budget,bookName,offer,onDismiss,save,disabled,children,actions}:{budget:Budget;bookName:string;offer:LearnPayee|null;onDismiss:(quiet?:boolean)=>void;save:(change:(b:Budget)=>Budget)=>Promise<void>;disabled:boolean;children:(offer:ReactNode)=>ReactNode;actions:ReactNode}) {
+export default function AutoSort({budget,bookName,offer,onDismiss,save,disabled,children,actions,hideToolbar=false}:{budget:Budget;bookName:string;offer:LearnPayee|null;onDismiss:(quiet?:boolean)=>void;save:(change:(b:Budget)=>Budget)=>Promise<void>;disabled:boolean;children:(offer:ReactNode)=>ReactNode;actions:ReactNode;hideToolbar?:boolean}) {
   const [error,setError]=useState(''),[undo,setUndo]=useState<{before:PayeeRule|null;after:PayeeRule|null;message:string}|null>(null);
   const [busy,setBusy]=useState(false);
   const [open,setOpen]=useState(false);
@@ -34,7 +34,7 @@ export default function AutoSort({budget,bookName,offer,onDismiss,save,disabled,
       <div className="auto-sort-actions"><button className="primary" disabled={disabled||busy} onClick={async()=>{if(await run(b=>rememberPayee(b,offer.payee,offer.categoryId),`Rule saved for ${offer.payee}.`))onDismiss();}}>{busy?'Saving rule…':error?'Retry saving rule':existing?'Update rule':'Yes, remember this'}</button><button className="secondary" disabled={busy} onClick={()=>{onDismiss(true);setError('');}}>Not now</button></div>
     </div>:null;
   return <section className="auto-sort" aria-label="Entries and auto-sort">
-    <div className="auto-sort-toolbar">{actions}<button id={toggleId} className="secondary auto-sort-toggle" aria-expanded={open} aria-controls={managerId} onClick={()=>setOpen(!open)}>Auto-sort · {rules.length}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+    {!hideToolbar && <div className="auto-sort-toolbar">{actions}<button id={toggleId} className="secondary auto-sort-toggle" aria-expanded={open} aria-controls={managerId} onClick={()=>setOpen(!open)}>Auto-sort · {rules.length}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>}
     {undo&&<div className="auto-sort-feedback" role="status"><p>{undo.message} Saved entries are unchanged.</p><button className="secondary" disabled={disabled||busy} onClick={async()=>{setBusy(true);try{await save(b=>undoPayeeRule(b,undo.before,undo.after));setUndo(null);setError('');}catch(e){setError(e instanceof Error?e.message:'Could not undo this change.');}finally{setBusy(false);}}}>Undo</button></div>}
     {error&&<p ref={errorNotice} tabIndex={-1} className="error" role="alert">{error}</p>}
     {open&&<section id={managerId} className="paper auto-sort-manager" aria-labelledby={toggleId}>

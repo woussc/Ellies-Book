@@ -95,7 +95,7 @@ try {
       `${width}: save confirmation should be in the Plan viewport after closing the allocations sheet: ${JSON.stringify(toastViewport)}`);
     await noOverlap(toast, `${width}: save toast on Plan`);
     await shot("save-allocations-toast");
-    await button("Board").filter({ visible: true }).first().click();
+    await button("Today").filter({ visible: true }).first().click();
     if (!await details.isVisible()) await openCategory();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await scrollDetails();
@@ -137,9 +137,9 @@ try {
     await snackbar.getByRole("button", { name: "Undo", exact: true }).click();
     assert.ok(!(await stored()).expenses.some(entry => entry.id === saved.id));
     if (evidenceWidth) {
-      await button("Entries").filter({ visible: true }).first().click();
+      await button("Insights").filter({ visible: true }).first().click();
       await shot("quick-add-paid-undone");
-      await button("Board").filter({ visible: true }).first().click();
+      await button("Today").filter({ visible: true }).first().click();
     }
     if (await details.isVisible()) await button("Back to project").click();
     await page.evaluate(() => window.scrollTo(0, 0));

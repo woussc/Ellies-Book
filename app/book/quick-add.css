@@ -37,7 +37,7 @@
     left: 0;
     right: 0;
     z-index: 60;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 8px;
     background: var(--surface);
     border-top: 1px solid var(--control-boundary);

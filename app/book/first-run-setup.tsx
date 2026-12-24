@@ -81,7 +81,7 @@ export default function FirstRunSetup({
       <form className="first-run-card" noValidate onSubmit={submit}>
         <p className="first-run-kicker">fenu</p>
         <h1>{firstRunQuestion()}</h1>
-        <p className="first-run-lead">One number opens your Board. Home, food, getting around, family, and a little extra already share it.</p>
+        <p className="first-run-lead">One number opens Today. Home, food, getting around, family, and a little extra already share it.</p>
         {pendingCue ? <p className="first-run-pending">{pendingCue}</p> : null}
         <label className="first-run-amount" htmlFor="first-run-amount">
           Monthly budget

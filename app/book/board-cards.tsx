@@ -147,7 +147,7 @@ export default function BoardGrid({budget,customization,setBudget,editing,income
   }
   const category=categories.find(c=>c.id===id)!,sum=totals(budget,id),overage=categoryOverage(budget,id),entries=budget.expenses.filter(e=>e.categoryId===id);
   const stage={planned:'Planned',committed:'Committed',paid:'Paid'} as Record<string,string>;
-  return {name:category.name,icon:categoryKind(category.name),label:overage>0?'Over by':'Left to spend',value:money(overage>0?overage:sum.left),over:overage>0,ratio:category.amount>0?[sum.spent/category.amount,sum.committed/category.amount]:undefined,foot:`of ${money(category.amount)}`,count:entries.length,...listed(entries.map((e:Expense)=>({key:e.id,label:e.description,note:stage[e.status],amount:money(e.amount),onClick:()=>onEntry(e.id)})),limit,onEntries,'in Entries'),empty:'No entries yet'};
+  return {name:category.name,icon:categoryKind(category.name),label:overage>0?'Over by':'Left to spend',value:money(overage>0?overage:sum.left),over:overage>0,ratio:category.amount>0?[sum.spent/category.amount,sum.committed/category.amount]:undefined,foot:`of ${money(category.amount)}`,count:entries.length,...listed(entries.map((e:Expense)=>({key:e.id,label:e.description,note:stage[e.status],amount:money(e.amount),onClick:()=>onEntry(e.id)})),limit,onEntries,'in Insights'),empty:'No entries yet'};
  }
  function listed(rows:Row[],limit:number,onClick:()=>void,where:string){
   if(rows.length<=limit)return {rows};

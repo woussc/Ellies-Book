@@ -72,9 +72,9 @@ export async function auditAgentNative() {
       async function snap(state, selector) {
         await page.locator(selector).waitFor();
         await page.evaluate(()=>document.fonts.ready);
-        const active=["pay","pay-review"].includes(state)?"Entries":state==="activity"?"Activity":"Board";
+        const active=["pay","pay-review"].includes(state)?"Insights":state==="activity"?null:"Today";
         const nav=page.locator('.product-topbar nav:visible, .mobile-nav:visible');
-        assert.deepEqual(await nav.locator('[aria-current="page"]').allTextContents(),[active],`${state}: selected workspace tab`);
+        assert.deepEqual(await nav.locator('[aria-current="page"]').allTextContents(),active?[active]:[],`${state}: selected workspace tab`);
         const navPaint=await page.locator('.product-topbar .brand, .product-topbar nav:visible .nav-item, .mobile-nav:visible button:not(.quick-add-launch)').evaluateAll(nodes=>nodes.map(node=>{
           const style=getComputedStyle(node);
           return [style.borderTopColor,style.boxShadow,style.backgroundColor,node.getAttribute("aria-current")];
@@ -188,7 +188,7 @@ export async function auditAgentNative() {
           assert.equal(await payment.getByRole("button",{name:"Approve item",exact:true}).count(),0);
         }
       } else if (layer === "pay-part") {
-        await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Entries",exact:true}).first().click();
+        await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Insights",exact:true}).first().click();
         await button(`Pay part of ${mode.bill}`).click();
         const panel=page.locator(".pay-part-sheet");
         if(width===1440) assert.equal((await panel.boundingBox()).width,1232,"Pay part matches the approved desktop panel width");
@@ -244,7 +244,7 @@ export async function auditAgentNative() {
           const dialog=await page.locator(".quick-look-provenance").boundingBox();
           const nav=await page.locator(".mobile-nav").boundingBox();
           assert.ok(dialog.y+dialog.height<=nav.y,"Quick Look leaves the mobile navigation visible");
-          assert.equal(await page.locator(".mobile-nav [aria-current=page]").innerText(),"Board");
+          assert.equal(await page.locator(".mobile-nav [aria-current=page]").innerText(),"Today");
         }
         await snap("quick-look", ".quick-look-provenance");
         await page.locator(".quick-look-provenance").getByRole("button", {name:"Close",exact:true}).click();
@@ -259,7 +259,8 @@ export async function auditAgentNative() {
         await snap("connect", ".connect-page");
         await page.locator(".connect-page .ai-connect").evaluate(node=>node.scrollIntoView({block:"center"}));
         await snap("connect-local-mcp", ".connect-page .ai-connect");
-        await page.locator(".product-topbar:visible, .mobile-nav:visible").getByRole("button",{name:"Activity",exact:true}).first().click();
+        await button("Open your profile").click();
+        await page.locator("#main").getByRole("button",{name:"Activity",exact:true}).click();
         const trail=page.getByRole("region",{name:"Audit trail"});
         await trail.getByText("Not approved",{exact:true}).waitFor();
         await trail.getByText(/Anthropic · Sonnet 4\.5 · AP0031/).waitFor();

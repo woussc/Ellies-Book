@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
 
-test('Entries contains Income and Quick Add sits between Entries and Plan on mobile',()=>{
+test('Insights contains Income and Quick Add sits between Plan and Insights on mobile',()=>{
  const app=read('app/book/budget-app.tsx'),css=read('app/book/quick-add.css'),globalCss=read('app/globals.css');
  assert.doesNotMatch(app,/\{ id: "(income|books)", label:/);
  assert.match(app,/\{ id: "plan", label: "Plan"/);
- assert.match(app,/\{ id: "activity", label: "Activity"/);
- assert.match(app,/<nav className="mobile-nav"[^>]*>\s*\{pages\.slice\(0, 2\)\.map\(phoneNav\)\}\s*\{launchSpend\(true\)[^}]*\}\s*\{pages\.slice\(2\)\.map\(phoneNav\)\}/);
+ assert.doesNotMatch(app,/\{ id: "activity", label: "Activity"/);
+ assert.match(app,/<nav className="mobile-nav"[^>]*>[\s\S]*\{phoneNav\(pages\[0\]\)\}[\s\S]*\{phoneNav\(pages\[1\]\)\}[\s\S]*\{launchSpend\(true\)[^}]*\}[\s\S]*\{phoneNav\(pages\[2\]\)\}/);
  assert.match(app,/\["All", "Spent", "Income"\]/);
  assert.match(app,/<IncomePage[^\n]*hidden=\{entriesSegment === "Spent"\}/);
  assert.doesNotMatch(app,/go\(['"]statement['"]\)/);
@@ -17,11 +17,11 @@ test('Entries contains Income and Quick Add sits between Entries and Plan on mob
  assert.match(app,/Income and balance/);
  assert.match(app,/balanceProfile\(budget\)/);
  assert.match(css,/\.mobile-nav \.quick-add-mobile\s*\{[^}]*translateY\(-9px\)/);
- assert.match(css,/grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+ assert.match(css,/grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
  assert.match(globalCss,/@media print[\s\S]*\.product-topbar,[^{]*\{\s*display: none/);
 });
 
-test('Quick Add has no stage or income control, and income is still logged from Entries',()=>{
+test('Quick Add has no stage or income control, and income is still logged from Insights',()=>{
  const app=read('app/book/budget-app.tsx'),sheet=read('app/book/quick-add-sheet.tsx'),page=read('app/book/income-page.tsx');
  assert.doesNotMatch(sheet,/useState<"Spend" \| "Income">/);
  assert.doesNotMatch(sheet,/aria-label="(?:Stage|Income stage|Record type)"/);
@@ -36,7 +36,7 @@ test('Quick Add has no stage or income control, and income is still logged from 
  assert.match(app,/<StatementImport[^\n]*onStage=\{request => stageCapture/);
 });
 
-test('Board and Plan use the approved navigation controls',()=>{
+test('Today and Plan use the approved navigation controls',()=>{
  const app=read('app/book/budget-app.tsx'),heading=read('app/book/board-heading.tsx'),css=read('app/book/workspace-navigation.css');
  assert.match(app,/const launchSpend[^\n]*<Icon name="add"/);
  assert.match(app,/add: <path d="M12 5v14M5 12h14"/);
@@ -77,14 +77,14 @@ test('Entry segment controls filter views without resetting the spend or unmount
  assert.match(read('app/book/income-page.tsx'),/<div hidden=\{hidden\}>/);
 });
 
-test('Statement destination guidance points to the Board project switcher',()=>{
+test('Statement destination guidance points to the Today project switcher',()=>{
  assert.doesNotMatch(read('app/book/auto-sort.tsx'),/CSV, PDF or screenshots/);
  const statement=read('app/book/statement-import.tsx');
- assert.match(statement,/choose another project from the project name on the Board/);
+ assert.match(statement,/choose another project from the project name on Today/);
  assert.doesNotMatch(statement,/open it in Books first/);
 });
 
-test('Entries summarizes income, while the report retains cash position and projection',()=>{
+test('Insights summarizes income, while the report retains cash position and projection',()=>{
  const page=read('app/book/income-page.tsx');
  for(const text of ['editNotesBaseline.current === draft.notes ? editing.notes','Add income','Mark received','Remove','addIncome','editIncome','advanceIncome','removeIncome'])assert.ok(page.includes(text),text);
  assert.match(page,/className="income-summary"[\s\S]*money\(balance\.receivedIncome\)[\s\S]*money\(balance\.expectedIncome\)/);
