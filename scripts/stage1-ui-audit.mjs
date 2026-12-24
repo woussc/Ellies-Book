@@ -35,6 +35,32 @@ async function noOverlap(notice, context) {
   assert.deepEqual(overlaps, [], context);
 }
 
+async function snackbarAtBottom(snackbar, context) {
+  await snackbar.waitFor();
+  const info = await snackbar.evaluate(element => {
+    const dock = element.closest(".quick-add-snackbar-dock") ?? element;
+    const bounds = dock.getBoundingClientRect();
+    const nav = document.querySelector(".mobile-nav");
+    const navVisible = nav && getComputedStyle(nav).display !== "none";
+    const undo = element.querySelector(".quick-add-undo");
+    const undoBox = undo?.getBoundingClientRect();
+    const undoTop = undoBox ? document.elementFromPoint(undoBox.left + undoBox.width / 2, undoBox.top + undoBox.height / 2) : null;
+    return {
+      position: getComputedStyle(dock).position,
+      top: bounds.top,
+      bottom: bounds.bottom,
+      height: innerHeight,
+      navTop: navVisible ? nav.getBoundingClientRect().top : null,
+      undoClickable: Boolean(undo && undoTop && undo.contains(undoTop)),
+    };
+  });
+  assert.equal(info.position, "fixed", `${context}: snackbar dock is fixed`);
+  assert.ok(info.top > info.height / 2, `${context}: snackbar sits in the lower half (${JSON.stringify(info)})`);
+  assert.ok(info.bottom <= info.height + 1, `${context}: snackbar stays in the viewport`);
+  if (info.navTop != null) assert.ok(info.bottom <= info.navTop + 1, `${context}: snackbar sits above the bottom nav`);
+  assert.equal(info.undoClickable, true, `${context}: Undo stays tappable`);
+}
+
 const browser = await chromium.launch();
 try {
   for (const [width, height] of widths) {
@@ -96,7 +122,7 @@ try {
     if (evidenceWidth) await shot("quick-add-paid");
     await sheet.locator(".quick-add-save").click();
     const snackbar = page.locator(".quick-add-snackbar");
-    await noOverlap(snackbar, `${width}: Undo snackbar at top`);
+    await snackbarAtBottom(snackbar, `${width}: Undo snackbar at bottom`);
     const stored = async () => activeBudget(parseLibrary(await page.evaluate(key => localStorage.getItem(key), libraryKey)));
     const saved = (await stored()).expenses.at(-1);
     assert.equal(saved.amount, 9);
@@ -106,21 +132,18 @@ try {
     assert.deepEqual(saved.history, ["paid"]);
     await openCategory();
     await scrollDetails();
-    await noOverlap(snackbar, `${width}: Undo snackbar while scrolling past Category details`);
+    await snackbarAtBottom(snackbar, `${width}: Undo snackbar while scrolling past Category details`);
     await page.evaluate(() => window.scrollTo(0, 0));
-    if (evidenceWidth) {
-      await button("Entries").filter({ visible: true }).first().click();
-      const row = page.getByRole("button", { name: `Edit ${saved.description}, $9.00, paid`, exact: true });
-      await row.scrollIntoViewIfNeeded();
-      await row.getByText("Paid", { exact: true }).waitFor();
-      await shot("quick-add-paid-saved");
-    }
     await snackbar.getByRole("button", { name: "Undo", exact: true }).click();
     assert.ok(!(await stored()).expenses.some(entry => entry.id === saved.id));
-    if (evidenceWidth) await button("Board").filter({ visible: true }).first().click();
+    if (evidenceWidth) {
+      await button("Entries").filter({ visible: true }).first().click();
+      await shot("quick-add-paid-undone");
+      await button("Board").filter({ visible: true }).first().click();
+    }
     if (await details.isVisible()) await button("Back to project").click();
     await page.evaluate(() => window.scrollTo(0, 0));
-    console.log(`PASS ${width}px: paid Quick Add, Undo, and no notification overlap before or during scroll`);
+    console.log(`PASS ${width}px: paid Quick Add, bottom Undo, and no toast overlap before or during scroll`);
     await context.close();
   }
 } finally {

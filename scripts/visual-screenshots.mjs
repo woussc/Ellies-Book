@@ -283,7 +283,7 @@ async function checkEntriesTimeline(page, viewport) {
 
 async function checkRemovedCategory(page, viewport) {
   await page.locator('[data-folio-content="category-4"] .folio-grid-open').click();
-  await page.getByRole("heading", { name: "A little extra", exact: true }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "A little extra", exact: true }).waitFor();
   await page.getByRole("button", { name: "Category details", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Edit allocation", exact: true }).click();
   await page.getByRole("heading", { name: "Category allocations", exact: true }).waitFor();
