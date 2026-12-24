@@ -8,7 +8,7 @@ export default function BoardHeading({ project, period, shortPeriod, book }: {
 }) {
   const namedProject = distinctBoardProject(project, period, shortPeriod);
   return <header className="folio-project-heading workspace-board-heading board-heading-compact">
-    <h1>
+    <h1 tabIndex={-1}>
       {namedProject && <>
         <span className="board-project-name">{namedProject}</span>
         {" · "}

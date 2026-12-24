@@ -20,30 +20,40 @@ test('Add entry refreshes its date after viewing-period dates change', {skip: !p
         await page.locator('.mobile-nav').getByRole('button',{name,exact:true}).click();
         await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
       };
-      await page.goto(process.env.BASE_URL);
+      await page.goto(process.env.BASE_URL, { waitUntil: 'networkidle' });
       await nav('Entries');
       assert.equal(await page.locator('.spending-form').count(),0,'Entries opens on the list');
-      await click('Add entry');
-      const date = page.getByLabel('Date',{exact:true});
+      const form = page.locator('.spending-form');
+      const openEntry = async () => {
+        await click('Add entry');
+        await form.waitFor();
+        await page.waitForFunction(() => {
+          const sheet = document.querySelector('.spending-form');
+          return Boolean(sheet && sheet.contains(document.activeElement));
+        });
+      };
+      await openEntry();
+      const date = form.getByLabel('Date',{exact:true});
       assert.equal(await date.inputValue(),'2026-01-01');
-      await nav('Board');
-      await click('More');
-      await click('Open budget details');
-      await click('Budget settings');
-      await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
-      await page.getByLabel('Start date',{exact:true}).fill('2026-01-12');
-      await click('Save budget details');
+      await nav('Plan');
+      await click('Edit budget');
+      const editor = page.getByRole('dialog', { name: 'Edit budget' });
+      await editor.waitFor();
+      await editor.getByLabel('Start date',{exact:true}).fill('2026-01-12');
+      await editor.getByRole('button',{name:'Save budget details',exact:true}).click();
+      await editor.waitFor({ state: 'hidden' });
       await nav('Entries');
-      await click('Add entry');
+      await openEntry();
       assert.equal(await date.inputValue(),'2026-01-12',mode);
-      await page.getByLabel('What’s it for?',{exact:true}).fill('In-period entry');
-      await page.getByLabel('Spending amount',{exact:true}).fill('12');
+      await form.getByLabel('What’s it for?',{exact:true}).fill('In-period entry');
+      await form.getByLabel('Spending amount',{exact:true}).fill('12');
+      assert.equal(await form.getByLabel('What’s it for?',{exact:true}).inputValue(), 'In-period entry');
       if (mode === 'Household' && process.env.ENTRY_DATE_SCREENSHOT) {
         await date.scrollIntoViewIfNeeded();
         await page.screenshot({path:process.env.ENTRY_DATE_SCREENSHOT});
       }
-      await click('Save entry');
-      await page.getByText('In-period entry saved as paid.',{exact:true}).waitFor();
+      await form.getByRole('button',{name:'Save entry',exact:true}).click();
+      await page.locator('.entries-notice').getByText('In-period entry saved as paid.',{exact:true}).waitFor();
       console.log(`${mode}: default 2026-01-01 → 2026-01-12; Save entry succeeded`);
       await context.close();
     }

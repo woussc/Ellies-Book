@@ -10,17 +10,22 @@ import {
   parseFirstRunAmount,
 } from "./first-run-model.mjs";
 import type { Budget } from "./model.mjs";
+import { firstRunQuickAddCue } from "./quick-add-url.mjs";
 import "./first-run-setup.css";
+
+type PendingLaunch = { amountRaw: string; note: string; categoryQuery: string; categoryId: string | null };
 
 export default function FirstRunSetup({
   actor,
   ready = true,
+  pendingLaunch = null,
   onCreate,
   onExample,
   onRestore,
 }: {
   actor: string;
   ready?: boolean;
+  pendingLaunch?: PendingLaunch | null;
   onCreate: (bookName: string, project: Budget) => void;
   onExample: () => void;
   onRestore: (file?: File) => void;
@@ -30,6 +35,7 @@ export default function FirstRunSetup({
   const [currencyTouched, setCurrencyTouched] = useState(false);
   const [error, setError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
+  const pendingCue = firstRunQuickAddCue(pendingLaunch, currency);
 
   useEffect(() => {
     if (!ready) return;
@@ -76,6 +82,7 @@ export default function FirstRunSetup({
         <p className="first-run-kicker">fenu</p>
         <h1>{firstRunQuestion()}</h1>
         <p className="first-run-lead">One number opens your Board. Home, food, getting around, family, and a little extra already share it.</p>
+        {pendingCue ? <p className="first-run-pending">{pendingCue}</p> : null}
         <label className="first-run-amount" htmlFor="first-run-amount">
           Monthly budget
           <input

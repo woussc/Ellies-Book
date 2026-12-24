@@ -156,7 +156,14 @@ export default function QuickAddSheet({
       header?.removeEventListener("pointerup", up);
       header?.removeEventListener("pointercancel", up);
       if (el?.open) el.close();
-      previous?.focus({ preventScroll: true });
+      if (previous?.isConnected && previous !== document.body && previous !== document.documentElement) {
+        previous.focus({ preventScroll: true });
+      } else {
+        const add = [...document.querySelectorAll<HTMLElement>(".quick-add-launch")].find((node) => node.getClientRects().length > 0);
+        const heading = document.querySelector<HTMLElement>("#main h1");
+        if (heading) heading.tabIndex = -1;
+        (add ?? heading)?.focus({ preventScroll: true });
+      }
     };
   }, []);
 
