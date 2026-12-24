@@ -98,7 +98,7 @@ test("first-run Quick Add URL waits for budget setup, then opens prefilled and s
     const page = await context.newPage();
     await page.goto(resolveAppUrl("/?quickAdd=1&amount=12.50&note=Coffee"), { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: /What's your budget for/ }).waitFor();
-    await page.getByText("We'll open Quick Add with Coffee · $12.50 once your board is ready.").waitFor();
+    await page.getByText("We'll add Coffee · $12.50 once your board is ready.").waitFor();
     assert.equal(await page.getByRole("dialog", { name: "Add a spend" }).count(), 0, "Quick Add stays closed during first-run");
     const cleaned = new URL(page.url());
     assert.equal(cleaned.searchParams.get("quickAdd"), null);
@@ -142,12 +142,12 @@ test("reload during first-run preserves the held Quick Add spend", { skip: !proc
     const page = await context.newPage();
     await page.goto(resolveAppUrl("/?quickAdd=1&amount=12.50&note=Coffee"), { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: /What's your budget for/ }).waitFor();
-    await page.getByText("We'll open Quick Add with Coffee · $12.50 once your board is ready.").waitFor();
+    await page.getByText("We'll add Coffee · $12.50 once your board is ready.").waitFor();
     const held = await page.evaluate((key) => sessionStorage.getItem(key), QUICK_ADD_URL_HOLD_KEY);
     assert.equal(Boolean(held && held.includes("Coffee")), true, "first-run stores the held spend in sessionStorage");
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("heading", { name: /What's your budget for/ }).waitFor();
-    await page.getByText("We'll open Quick Add with Coffee · $12.50 once your board is ready.").waitFor();
+    await page.getByText("We'll add Coffee · $12.50 once your board is ready.").waitFor();
     assert.equal(await page.getByRole("dialog", { name: "Add a spend" }).count(), 0, "reload keeps Quick Add closed until the board exists");
     await page.getByLabel("Monthly budget").fill("2400");
     await page.getByRole("button", { name: "Open my board" }).click();
@@ -200,7 +200,7 @@ test("a failed restore keeps the held spend while a valid restore discards it", 
     await page.locator(".first-run-restore input").setInputFiles(broken);
     await page.getByText(/Could not|could not|Choose a Fenu|library could not/i).waitFor();
     await page.getByRole("heading", { name: /What's your budget for/ }).waitFor();
-    await page.getByText("We'll open Quick Add with Coffee · $12.50 once your board is ready.").waitFor();
+    await page.getByText("We'll add Coffee · $12.50 once your board is ready.").waitFor();
     await page.getByLabel("Monthly budget").fill("2400");
     await page.getByRole("button", { name: "Open my board" }).click();
     const dialog = page.getByRole("dialog", { name: "Add a spend" });

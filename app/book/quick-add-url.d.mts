@@ -47,7 +47,7 @@ export type QuickAddUrlHoldStorage = {
 
 export function readQuickAddUrlHold(storage?: QuickAddUrlHoldStorage | null): QuickAddUrlLaunch | null;
 export function writeQuickAddUrlHold(storage: QuickAddUrlHoldStorage | null | undefined, launch: QuickAddUrlLaunch | null): void;
-export function firstRunQuickAddCue(launch: Partial<QuickAddUrlLaunch> | null | undefined): string;
+export function firstRunQuickAddCue(launch: Partial<QuickAddUrlLaunch> | null | undefined, currency?: string): string;
 export function createQuickAddUrlHold(storage?: QuickAddUrlHoldStorage | null): {
   boot(search: string, categories?: QuickAddUrlCategory[]): QuickAddUrlHandoff;
   reload(categories?: QuickAddUrlCategory[]): QuickAddUrlHandoff;

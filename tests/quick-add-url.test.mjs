@@ -248,19 +248,23 @@ test("normal first-run stays closed and blocked storage still holds in memory", 
 test("first-run waiting cue names the held note and amount when present", () => {
   assert.equal(
     firstRunQuickAddCue({ amountRaw: "12.50", note: "Coffee", categoryQuery: "", categoryId: null }),
-    "We'll open Quick Add with Coffee · $12.50 once your board is ready.",
+    "We'll add Coffee · $12.50 once your board is ready.",
+  );
+  assert.equal(
+    firstRunQuickAddCue({ amountRaw: "12.50", note: "Coffee", categoryQuery: "", categoryId: null }, "SGD"),
+    "We'll add Coffee · S$12.50 once your board is ready.",
   );
   assert.equal(
     firstRunQuickAddCue({ amountRaw: "", note: "Coffee", categoryQuery: "", categoryId: null }),
-    "We'll open Quick Add with Coffee once your board is ready.",
+    "We'll add Coffee once your board is ready.",
   );
   assert.equal(
     firstRunQuickAddCue({ amountRaw: "12.50", note: "", categoryQuery: "", categoryId: null }),
-    "We'll open Quick Add with $12.50 once your board is ready.",
+    "We'll add $12.50 once your board is ready.",
   );
   assert.equal(
     firstRunQuickAddCue({ amountRaw: "", note: "", categoryQuery: "", categoryId: null }),
-    "We'll open Quick Add once your board is ready.",
+    "We'll open Add a spend once your board is ready.",
   );
   assert.equal(firstRunQuickAddCue(null), "");
 });
@@ -280,7 +284,7 @@ test("Quick Add URL boot never auto-saves and stays on the Paid sheet", () => {
   assert.doesNotMatch(app, /if \(!budget\.created\) \{\s*dismissQuickAddUrlLaunch\(\);/);
   assert.doesNotMatch(app, /onRestore=\{file => \{ discardQuickAddUrlLaunch/);
   assert.match(app, /discardQuickAddUrlLaunchAfterRestore\(\);\s*go\("books"\)/);
-  assert.match(app, /pendingCue=\{heldQuickAddCue\}/);
+  assert.match(app, /pendingLaunch=\{heldQuickAddLaunch\}/);
   assert.match(app, /saved && holdQuickAdd/);
   assert.match(app, /presetAmountRaw=\{quickAdd\.amountRaw\}/);
   assert.match(app, /presetNote=\{quickAdd\.note\}/);
@@ -292,7 +296,8 @@ test("Quick Add URL boot never auto-saves and stays on the Paid sheet", () => {
   assert.doesNotMatch(parser, /\b(?:window|document|localStorage|applyQuickAdd)\b/);
   const setup = readFileSync(new URL("../app/book/first-run-setup.tsx", import.meta.url), "utf8");
   assert.match(setup, /first-run-pending/);
-  assert.match(setup, /pendingCue/);
+  assert.match(setup, /pendingLaunch/);
+  assert.match(setup, /firstRunQuickAddCue\(pendingLaunch, currency\)/);
   const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.match(workflow, /BASE_URL is empty; browser tests cannot run/);
   const browserTest = readFileSync(new URL("./quick-add-url-browser.test.mjs", import.meta.url), "utf8");

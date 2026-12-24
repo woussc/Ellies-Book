@@ -34,7 +34,7 @@ import {
 import QuickAddSheet, { QuickAddSnackbar, type QuickAddInput } from "./quick-add-sheet";
 import { SpendPulseProvider, type SpendPulse } from "./quick-add-feedback";
 import { applyQuickAdd, leftToSpendDelta, quickAddDate, undoQuickAdd } from "./quick-add-model.mjs";
-import { firstRunQuickAddCue, parseQuickAddUrl, planQuickAddUrlHandoff, readQuickAddUrlHold, rematchQuickAddUrlLaunch, stripQuickAddUrl, writeQuickAddUrlHold } from "./quick-add-url.mjs";
+import { parseQuickAddUrl, planQuickAddUrlHandoff, readQuickAddUrlHold, rematchQuickAddUrlLaunch, stripQuickAddUrl, writeQuickAddUrlHold } from "./quick-add-url.mjs";
 import { nextLedgerId, observedLedgerIds } from "./finance-id-model.mjs";
 import "./quick-add.css";
 import { useBook } from "./use-book";
@@ -458,7 +458,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }, [desktopMcpToken, projectId, projectPeriod]);
   const [spendPulse, setSpendPulse] = useState<SpendPulse>(null);
   const [spendUndo, setSpendUndo] = useState<{ id: string; left: number; budgetSet: boolean } | null>(null);
-  const [heldQuickAddCue, setHeldQuickAddCue] = useState("");
+  const [heldQuickAddLaunch, setHeldQuickAddLaunch] = useState<QuickAddUrlLaunch | null>(null);
   const [removalUndo, setRemovalUndo] = useState<{ expense: Expense; index: number } | null>(null);
   const [restoredAnnouncement, setRestoredAnnouncement] = useState("");
   const restoreFocus = useRef<string | null>(null);
@@ -648,10 +648,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     });
     if (handoff.action === "hold" && handoff.launch) {
       persistQuickAddUrlHold(handoff.launch);
-      setHeldQuickAddCue(firstRunQuickAddCue(handoff.launch));
+      setHeldQuickAddLaunch(handoff.launch);
       return;
     }
-    setHeldQuickAddCue("");
+    setHeldQuickAddLaunch(null);
     if (handoff.action === "discard") {
       discardQuickAddUrlLaunchAfterRestore();
       return;
@@ -1270,7 +1270,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           ) : (
             <>
               {page === "start" && (firstRun
-                ? <FirstRunSetup actor={library.profile.name} ready={status === "saved"} pendingCue={heldQuickAddCue} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => { void restore(file); }} onCreate={(name, project) => {
+                ? <FirstRunSetup actor={library.profile.name} ready={status === "saved"} pendingLaunch={heldQuickAddLaunch} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => { void restore(file); }} onCreate={(name, project) => {
                   const saved = libraryAction({type:"book",name,project});
                   const holdQuickAdd = pendingQuickAddUrlLaunch();
                   setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});

@@ -52,7 +52,7 @@ Example: `https://woussc.github.io/Ellies-Book/?quickAdd=1&amount=12.50&note=Tio
 
 After the sheet opens, Fenu strips `quickAdd`, `amount`, `note`, and `category` from the address with `history.replaceState`, and keeps the hash and any unrelated query parameters. Refreshing does not reopen the sheet. Dismissing never saves.
 
-If a Shortcut URL arrives before the first book exists, Fenu still strips those query parameters, holds the parsed spend in memory and `sessionStorage`, and opens Quick Add once after the person creates a monthly budget or tries the sample book. First-run shows a quiet cue that Quick Add will open once the board is ready. A successful Restore backup discards the held spend so a restored library does not surprise-open the sheet. A failed restore keeps the held spend. Refreshing during first-run restores the hold from `sessionStorage`. The hold is cleared as soon as Quick Add opens or a restore succeeds.
+If a Shortcut URL arrives before the first book exists, Fenu still strips those query parameters, holds the parsed spend in memory and `sessionStorage`, and opens Quick Add once after the person creates a monthly budget or tries the sample book. First-run shows a quiet cue that the spend will be added once the board is ready, using the currency selected on that screen. A successful Restore backup discards the held spend so a restored library does not surprise-open the sheet. A failed restore keeps the held spend. Refreshing during first-run restores the hold from `sessionStorage`. The hold is cleared as soon as Quick Add opens or a restore succeeds.
 
 ## Where it lives
 

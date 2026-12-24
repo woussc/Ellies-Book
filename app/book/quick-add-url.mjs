@@ -178,26 +178,28 @@ export function writeQuickAddUrlHold(storage, launch) {
   }
 }
 
-function formatHeldAmount(amountRaw) {
+function formatHeldAmount(amountRaw, currency = "USD") {
   if (typeof amountRaw !== "string" || !amountRaw.trim()) return "";
   const amount = Number(amountRaw);
   if (!Number.isFinite(amount) || amount <= 0) return "";
-  return new Intl.NumberFormat("en-US", {
+  const code = currency === "SGD" ? "SGD" : "USD";
+  const formatted = new Intl.NumberFormat(code === "SGD" ? "en-SG" : "en-US", {
     style: "currency",
-    currency: "USD",
+    currency: code,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
+  return code === "SGD" && formatted.startsWith("$") ? `S${formatted}` : formatted;
 }
 
-export function firstRunQuickAddCue(launch) {
+export function firstRunQuickAddCue(launch, currency = "USD") {
   if (!launch || typeof launch !== "object") return "";
   const note = typeof launch.note === "string" ? launch.note.trim() : "";
-  const amount = formatHeldAmount(launch.amountRaw);
-  if (note && amount) return `We'll open Quick Add with ${note} · ${amount} once your board is ready.`;
-  if (note) return `We'll open Quick Add with ${note} once your board is ready.`;
-  if (amount) return `We'll open Quick Add with ${amount} once your board is ready.`;
-  return "We'll open Quick Add once your board is ready.";
+  const amount = formatHeldAmount(launch.amountRaw, currency);
+  if (note && amount) return `We'll add ${note} · ${amount} once your board is ready.`;
+  if (note) return `We'll add ${note} once your board is ready.`;
+  if (amount) return `We'll add ${amount} once your board is ready.`;
+  return "We'll open Add a spend once your board is ready.";
 }
 
 export function createQuickAddUrlHold(storage) {

@@ -10,19 +10,22 @@ import {
   parseFirstRunAmount,
 } from "./first-run-model.mjs";
 import type { Budget } from "./model.mjs";
+import { firstRunQuickAddCue } from "./quick-add-url.mjs";
 import "./first-run-setup.css";
+
+type PendingLaunch = { amountRaw: string; note: string; categoryQuery: string; categoryId: string | null };
 
 export default function FirstRunSetup({
   actor,
   ready = true,
-  pendingCue = "",
+  pendingLaunch = null,
   onCreate,
   onExample,
   onRestore,
 }: {
   actor: string;
   ready?: boolean;
-  pendingCue?: string;
+  pendingLaunch?: PendingLaunch | null;
   onCreate: (bookName: string, project: Budget) => void;
   onExample: () => void;
   onRestore: (file?: File) => void;
@@ -32,6 +35,7 @@ export default function FirstRunSetup({
   const [currencyTouched, setCurrencyTouched] = useState(false);
   const [error, setError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
+  const pendingCue = firstRunQuickAddCue(pendingLaunch, currency);
 
   useEffect(() => {
     if (!ready) return;
