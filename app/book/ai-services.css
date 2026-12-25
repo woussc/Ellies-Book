@@ -1,0 +1,93 @@
+.ai-services-page .ai-service-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.ai-services-page .ai-service-list li { border-bottom: 1px solid var(--line); }
+.ai-services-page .ai-service-list button {
+  width: 100%;
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+.ai-services-page .ai-service-list small { display: block; color: var(--muted); }
+.ai-service-status {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.ai-service-status.connected { color: var(--signal-confirmed); }
+.ai-service-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.ai-service-form h3 { margin: 0; font-size: 18px; }
+.ai-service-connected-label {
+  margin: 0;
+  font-weight: 800;
+  color: var(--signal-confirmed);
+}
+.ai-service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ai-service-actions .primary,
+.ai-service-actions .secondary,
+.ai-service-actions .outline-button,
+.ai-service-form .secondary,
+.ai-services-page button,
+.ai-services-page input {
+  min-height: 44px;
+}
+.profile-labs {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.profile-labs > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 800;
+  cursor: pointer;
+}
+.profile-labs .labs-mcp { margin-top: 8px; }
+.profile-labs .labs-mcp h3 { margin: 0; font-size: 17px; }
+.profile-labs summary,
+.labs-mcp summary,
+.labs-mcp button,
+.labs-mcp select,
+.labs-mcp input:not([type=checkbox]):not([type=radio]) {
+  min-height: 44px;
+}
+.labs-mcp summary { display: flex; align-items: center; cursor: pointer; }
+.labs-mcp .connect-cli { margin-top: 8px; }
+.labs-mcp .connect-cli summary { padding: 12px 0; }
+.ask-your-ai-direct {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ask-your-ai-direct textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.ask-your-ai-direct .primary,
+.ask-your-ai-direct .outline-button { min-height: 44px; }

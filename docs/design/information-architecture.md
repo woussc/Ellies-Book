@@ -15,7 +15,7 @@ Today is the glanceable home:
 - Recent spends
 - One clean **•••** overflow menu for secondary tools (Check-ins, Capture, To check, Edit layout)
 
-Today stays calm. Connect, Legend, provider keys, and Local MCP do not sit on this canvas.
+Today stays calm. AI services, Legend, provider keys, and Labs MCP do not sit on this canvas.
 
 The Today tab is the glanceable home. The overflow menu, copy, and Settings moves from Phase 1 stay on Today.
 
@@ -61,7 +61,8 @@ Settings holds secondary and account tools:
 - Check-ins
 - Capture sources
 - Activity / audit log
-- **Connect** (provider keys and Local MCP)
+- **AI services** (Add AI service: Gemini, Grok, Muse)
+- **Labs** (collapsed Desktop LAN MCP)
 - **Legend** (stage definitions)
 
 Nothing that leaves Today is deleted; it moves behind the avatar or into the ••• menu.

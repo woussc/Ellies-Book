@@ -253,12 +253,14 @@ export async function auditAgentNative() {
         await snap("quick-look-agent-source", ".quick-look-provenance");
       } else if (layer === "connect") {
         await button("Open your profile").click();
-        await button("Connect").click();
-        await page.getByRole("heading",{name:"Local MCP"}).waitFor();
-        assert.equal(await page.getByRole("link",{name:"Jump to local MCP"}).isVisible(),width<=850,"MCP jump is shown only on narrow layouts");
-        await snap("connect", ".connect-page");
-        await page.locator(".connect-page .ai-connect").evaluate(node=>node.scrollIntoView({block:"center"}));
-        await snap("connect-local-mcp", ".connect-page .ai-connect");
+        await button("AI services").click();
+        await page.getByRole("heading",{name:"AI services"}).waitFor();
+        await snap("connect", ".ai-services-page");
+        await page.getByRole("button", { name: "Back to Settings", exact: true }).click();
+        await page.locator(".profile-labs > summary").click();
+        await page.getByRole("heading",{name:"Desktop LAN MCP"}).waitFor();
+        await page.locator(".labs-mcp").evaluate(node=>node.scrollIntoView({block:"center"}));
+        await snap("connect-local-mcp", ".labs-mcp");
         await button("Open your profile").click();
         await page.locator("#main").getByRole("button",{name:"Activity",exact:true}).click();
         const trail=page.getByRole("region",{name:"Audit trail"});

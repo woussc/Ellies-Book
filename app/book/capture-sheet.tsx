@@ -247,7 +247,8 @@ export function ToCheck({ budget, bookName, actor, review, monthCloseTarget, loa
         {error && (!native || open) && <p className="error">{error}</p>}
         {(!native || open) && <div className="capture-actions">{!native && <button type="button" className="outline-button" aria-expanded={open} onClick={toggle}>View evidence</button>}
           {error ? <button type="button" className="secondary" disabled={saving} onClick={() => void discard(draft)}>Discard draft</button> :
-            <button type="button" className="secondary" disabled={saving} onClick={() => void approve([draft.id])}><CaptureGlyph name="check"/>Approve item</button>}</div>}
+            <><button type="button" className="secondary" disabled={saving} onClick={() => void approve([draft.id])}><CaptureGlyph name="check"/>Approve item</button>
+            {draft.kind === "agent" && <button type="button" className="outline-button" disabled={saving} onClick={() => void discard(draft)}>Discard draft</button>}</>}</div>}
         {open && <div className="capture-evidence">
           {native?.kind === "share" && <><p className="capture-note-change">{native.text ?? (native.attached ? `Shared ${native.format === "pdf" ? "PDF" : native.format} · Original attached` : native.name)}</p>
             {native.attached && <button type="button" className="outline-button" disabled={saving}

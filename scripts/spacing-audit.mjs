@@ -130,10 +130,10 @@ for(const engine of engines){
    const target=p.getByRole('button',{name:n,exact:true});
    if(!await target.isVisible())await p.getByRole('button',{name:'More tools',exact:true}).click();
    await p.getByRole('button',{name:n,exact:true}).click();
-  } else if(n==='Connect'){
-   const connect=p.getByRole('button',{name:'Connect',exact:true});
+  } else if(n==='Connect'||n==='AI services'){
+   const connect=p.getByRole('button',{name:'AI services',exact:true});
    if(!await connect.isVisible())await click('Open your profile');
-   await p.getByRole('button',{name:'Connect',exact:true}).click();
+   await p.getByRole('button',{name:'AI services',exact:true}).click();
   } else if(n==='Back to Today'){
    const settings=p.getByRole('button',{name:'Settings',exact:true});
    if(await settings.isVisible())await settings.click();

@@ -18,6 +18,8 @@ export function isDurableBookKey(key) {
   return typeof key === "string"
     && key.startsWith("ellies-book:")
     && !key.startsWith(SECRET_KEY_PREFIX)
+    && !key.startsWith("ellies-book:ai-service-secret:")
+    && !key.startsWith("ellies-book:ai-oauth:")
     && !key.includes(":recovery:")
     && key !== BACKUP_NUDGE_KEY;
 }
