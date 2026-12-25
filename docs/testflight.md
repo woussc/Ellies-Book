@@ -1,6 +1,6 @@
-# Fenu on TestFlight
+# TabCheck on TestFlight
 
-The [Fenu iOS TestFlight workflow](https://github.com/woussc/Ellies-Book/actions/workflows/testflight.yml) runs only when manually dispatched. It builds the Capacitor app on a macOS runner, archives the app with its widget and Share extension, and exports and uploads the signed build to App Store Connect. It does not submit the app for App Review or release it.
+The [TabCheck iOS TestFlight workflow](https://github.com/woussc/Ellies-Book/actions/workflows/testflight.yml) runs only when manually dispatched. It builds the Capacitor app on a macOS runner, archives the app with its widget and Share extension, and exports and uploads the signed build to App Store Connect. It does not submit the app for App Review or release it.
 
 ## One-time setup
 
@@ -25,7 +25,7 @@ The [Fenu iOS TestFlight workflow](https://github.com/woussc/Ellies-Book/actions
 
 Once the workflow is on the default branch, choose **Run workflow**, select the approved ref, and enter a build number higher than the last one uploaded for the current app version. The same number is assigned to the app, widget, and Share extension. The runner installs the signing files only for this job and corrects the Swift package deployment minimum to iOS 15.4 after Capacitor sync.
 
-When Apple finishes processing, open **App Store Connect → Fenu → TestFlight**, complete any required export-compliance prompt, and add the build to Shuai’s internal testing group. Accept the invitation and install through the TestFlight app on his physical iPhone.
+When Apple finishes processing, open **App Store Connect → TabCheck → TestFlight**, complete any required export-compliance prompt, and add the build to Shuai’s internal testing group. Accept the invitation and install through the TestFlight app on his physical iPhone.
 
 ## Physical iPhone acceptance
 

@@ -204,7 +204,7 @@ export function ToCheck({ budget, bookName, actor, review, monthCloseTarget, loa
       const open = expanded.includes(draft.id);
       const native = draft.kind === "native" ? draft.intake : null;
       const source = draft.kind === "native"
-        ? { label: draft.intake.kind === "share" ? `Share to Fenu · ${{ photo: "Photo", pdf: "PDF", email: "Email" }[draft.intake.format]}` :
+        ? { label: draft.intake.kind === "share" ? `Share to TabCheck · ${{ photo: "Photo", pdf: "PDF", email: "Email" }[draft.intake.format]}` :
           draft.intake.kind === "part-payment" ? "Siri · Record part payment" : "Siri · Log spend", glyph: "file" }
         : sources[draft.kind];
       const title = native ? native.kind === "share" ? native.name : native.description :

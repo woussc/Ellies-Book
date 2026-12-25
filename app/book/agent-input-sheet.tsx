@@ -210,7 +210,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
       setGenerated(result);
       setMessage(result.proposal.validation?.valid
         ? `Proposal ready. About ${result.responseMetrics.approxInputTokens} input tokens were sent.`
-        : "The provider returned a proposal, but Fenu policy rejected parts of it. Nothing was saved.");
+        : "The provider returned a proposal, but TabCheck policy rejected parts of it. Nothing was saved.");
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not generate a proposal."); }
     finally { setBusy(false); }
   }
@@ -304,7 +304,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
       <h2 id="agent-input-title">{onStage ? "Agent message" : "Create with AI"}</h2>
       <button className="text-button" onClick={() => dialog.current?.close()}>Close</button>
     </div>
-    <p>Fenu uses your provider to create a reviewed proposal. AI cannot write, delete, mark paid or mark received directly.</p>
+    <p>TabCheck uses your provider to create a reviewed proposal. AI cannot write, delete, mark paid or mark received directly.</p>
 
     {connectorProposals.length > 0 && <section className="agent-connector-proposals" aria-labelledby="connector-proposals-title">
       <div className="agent-section-head"><h3 id="connector-proposals-title">Connector proposals</h3><span>{connectorProposals.length} stored</span></div>
@@ -352,7 +352,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
       </ol>
       {generated.proposal.validation?.warnings?.length ? <div className="agent-warnings"><h4>Warnings</h4><ul>{generated.proposal.validation.warnings.map((warning, index) => <li key={index}>{typeof warning === "object" && warning && "message" in warning ? String(warning.message) : String(warning)}</li>)}</ul></div> : null}
       {generated.proposal.validation?.errors?.length ? <div className="error" role="alert"><h4>Policy errors</h4><ul>{generated.proposal.validation.errors.map((validationError, index) => <li key={index}>{typeof validationError === "object" && validationError && "message" in validationError ? String(validationError.message) : String(validationError)}</li>)}</ul><p>Nothing can be applied while these errors remain.</p></div> : null}
-      {generated.proposal.reviewState === "approved" && approvedPlan && <div className="agent-apply-plan"><h4>Final application check</h4>{approvedPlan.error ? <p role="alert">{approvedPlan.error}</p> : <><p>Fenu will apply only the operations listed below. Draft-only operations remain visible but unsaved.</p><ol>{approvedPlan.items.map((item) => {
+      {generated.proposal.reviewState === "approved" && approvedPlan && <div className="agent-apply-plan"><h4>Final application check</h4>{approvedPlan.error ? <p role="alert">{approvedPlan.error}</p> : <><p>TabCheck will apply only the operations listed below. Draft-only operations remain visible but unsaved.</p><ol>{approvedPlan.items.map((item) => {
             const planItem = item as Record<string, unknown>;
             const operation = generated.proposal.operations.find((candidate) => String((candidate as Record<string, unknown>).id) === String(planItem.operationId)) as Record<string, unknown> | undefined;
             const operationIndex = operation ? generated.proposal.operations.indexOf(operation) : -1;

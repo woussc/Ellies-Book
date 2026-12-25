@@ -48,6 +48,27 @@
 .person-page .plan-foot { font-size: 14px; color: var(--muted); }
 .profile-settings-actions { display: grid; gap: 8px; margin-top: 12px; }
 .profile-settings-actions .secondary { width: 100%; min-height: 44px; justify-content: flex-start; }
+.profile-early-testers {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.profile-early-testers > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 800;
+  cursor: pointer;
+}
+.profile-early-testers p { margin: 8px 0 0; color: var(--muted); }
+.profile-early-testers ul { list-style: none; padding: 0; margin: 12px 0 0; }
+.profile-early-testers li {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
 .profile-legend {
   position: fixed;
   inset: 16px;

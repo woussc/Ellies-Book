@@ -9,7 +9,7 @@ export async function copyAiPack(pack: string) {
   await navigator.clipboard.writeText(pack);
 }
 
-export const AI_SNAPSHOT_SHARE_TITLE = "Fenu · Ask your AI";
+export const AI_SNAPSHOT_SHARE_TITLE = "TabCheck · Ask your AI";
 
 function shareCancelled(error: unknown) {
   return error instanceof Error && error.name === "AbortError";
@@ -53,7 +53,7 @@ export async function shareAiPack(pack: string) {
     return { method: "native", offerDownload: false };
   }
   if (navigator.share) {
-    const data: ShareData = { title: "Fenu · Ask AI", text: pack };
+    const data: ShareData = { title: "TabCheck · Ask AI", text: pack };
     const file = new File([pack], "fenu-ai.md", { type: "text/markdown" });
     if (navigator.canShare?.({ files: [file] })) data.files = [file];
     try {

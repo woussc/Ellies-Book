@@ -222,7 +222,7 @@ function prepare(library, draft, actor) {
       project = result.budget;
     } else if (draft.kind === "native") {
       const intake = parseNativeIntake(draft.intake);
-      if (intake.kind === "share") throw new Error("Saved as a source. You can add an entry separately in Fenu.");
+      if (intake.kind === "share") throw new Error("Saved as a source. You can add an entry separately in TabCheck.");
       if (intake.kind === "part-payment") {
         const review = reviewPartPayment(before, intake.entryId, intake.cents / 100, intake.date);
         if (review.before.description !== intake.description || Math.round(review.before.amount * 100) !== intake.openCents)

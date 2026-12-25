@@ -73,7 +73,7 @@ export function parseBook(markdown) {
     );
   if (!match)
     throw new Error(
-      "Could not read this book format. Keep a backup and restore a Fenu .md file.",
+      "Could not read this book format. Keep a backup and restore a TabCheck .md file.",
     );
   const budget = { ...JSON.parse(match[1]), notes: match[2] };
   validateBudget(budget);

@@ -115,7 +115,7 @@ export default function AskYourAi({ budget, onNotify, compact = false, shareSnap
         prompt,
         fetcher: nativeSystemAvailable() ? nativeAiFetch as typeof fetch : fetch,
       });
-      if (!onStage) throw new Error("Fenu could not open To check for this proposal.");
+      if (!onStage) throw new Error("TabCheck could not open To check for this proposal.");
       await onStage(result.proposal);
       const message = `${service.name} sent ${result.cards.length} review ${result.cards.length === 1 ? "card" : "cards"} to To check.`;
       setStatus(message);
@@ -162,7 +162,7 @@ export default function AskYourAi({ budget, onNotify, compact = false, shareSnap
         </header>
         <p>{serviceName
           ? `This is exactly what Ask your AI will share or copy. Send to ${serviceName} goes from this device to that provider.`
-          : "This is exactly what Ask your AI will share or copy. Fenu does not send it to a server."}</p>
+          : "This is exactly what Ask your AI will share or copy. TabCheck does not send it to a server."}</p>
         <label className="ask-your-ai-preview-label">
           Snapshot
           <textarea readOnly value={previewOpen ? snapshot() : ""} />

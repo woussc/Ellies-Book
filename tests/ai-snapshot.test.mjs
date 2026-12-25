@@ -136,7 +136,7 @@ test("snapshot share uses Web Share text, ignores cancel, and falls back to the 
     let shared;
     setNavigator({ share: async (data) => { shared = data; } });
     assert.deepEqual(await shareAiSnapshot(pack), { method: "share" });
-    assert.equal(shared.title, "Fenu · Ask your AI");
+    assert.equal(shared.title, "TabCheck · Ask your AI");
     assert.equal(shared.text, pack);
     assert.equal(shared.files, undefined);
 

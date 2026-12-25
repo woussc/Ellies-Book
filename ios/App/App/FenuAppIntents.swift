@@ -38,7 +38,7 @@ struct FenuRoomLeftIntent: AppIntent {
 
 @available(iOS 17.0, *)
 struct FenuShortcutCategory: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Fenu category"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "TabCheck category"
     static let defaultQuery = FenuShortcutCategoryQuery()
 
     let id: String

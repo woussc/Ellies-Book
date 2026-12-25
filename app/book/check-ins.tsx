@@ -106,7 +106,7 @@ export function CheckInRecord({ alert, budget, onBack }: {
       <section className="check-in-paper"><h2>Bill details</h2><p className="check-in-record-amount money">{money(entry.amount)}</p>
         <dl className="check-in-values"><div><dt>Due date</dt><dd>{displayDate(entry.date)}</dd></div><div><dt>Category</dt><dd>{category ?? "Not set"}</dd></div><div><dt>Stage</dt><dd><SignalStage stage={entry.status}/></dd></div></dl>
       </section>
-      <aside className="check-in-paper check-in-side"><h2>Check-in</h2><p>Fenu flags unpaid bills due within 3 days.</p><p className="check-in-aside-note"><Glyph name="lock"/>Nothing was paid or recorded.</p></aside>
+      <aside className="check-in-paper check-in-side"><h2>Check-in</h2><p>TabCheck flags unpaid bills due within 3 days.</p><p className="check-in-aside-note"><Glyph name="lock"/>Nothing was paid or recorded.</p></aside>
     </Destination>;
   } else {
     const category = period?.categories.find(item => item.id === alert.target.recordId);
@@ -119,7 +119,7 @@ export function CheckInRecord({ alert, budget, onBack }: {
           <div className="check-in-meter" role="img" aria-label={`Forecast: ${money(amounts.forecast)} of ${money(category.amount)}`}><span style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }}/></div>
           <dl className="check-in-values"><div><dt>Allocation</dt><dd className="money">{money(category.amount)}</dd></div><div><dt>Paid</dt><dd className="money">{money(amounts.spent)}</dd></div><div><dt>Committed</dt><dd className="money">{money(amounts.committed)}</dd></div></dl>
         </section>
-        <aside className="check-in-paper check-in-side"><h2>Check-in</h2><p>Forecast spending is <span className="money">{money(amounts.forecast)}</span> (paid, committed and planned). Fenu flags categories at 80% of allocation or more.</p><p className="check-in-aside-note"><Glyph name="lock"/>Nothing was changed.</p></aside>
+        <aside className="check-in-paper check-in-side"><h2>Check-in</h2><p>Forecast spending is <span className="money">{money(amounts.forecast)}</span> (paid, committed and planned). TabCheck flags categories at 80% of allocation or more.</p><p className="check-in-aside-note"><Glyph name="lock"/>Nothing was changed.</p></aside>
       </Destination>;
     }
   }
@@ -148,7 +148,7 @@ export function QuietHoursPage({ settings, lastDelivery, onSave, onBack }: {
       <button className="primary check-in-primary" type="submit"><Glyph name="check"/>Save quiet hours</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
-    <aside className="check-in-paper check-in-side"><h2>After quiet hours</h2><p>Fenu holds alerts during quiet hours. When they end, alerts that still apply appear in Today → Check-ins.</p>
+    <aside className="check-in-paper check-in-side"><h2>After quiet hours</h2><p>TabCheck holds alerts during quiet hours. When they end, alerts that still apply appear in Today → Check-ins.</p>
       {lastDelivery && <div className="check-in-delivery"><Glyph name="clock"/><span><strong>Last delivery</strong><small>{displayDate(localDate(new Date(lastDelivery.at)))}, {clock(lastDelivery.at)} · {lastDelivery.count} held</small></span></div>}
     </aside>
   </Destination>;

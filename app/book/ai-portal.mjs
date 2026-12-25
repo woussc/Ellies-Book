@@ -248,7 +248,7 @@ function proposalTools(book, storage, notesAccess = true) {
         proposalTools: ["list_proposals", "get_proposal", "create_board_proposal", "create_receipt_draft"],
         limits: { operationsPerProposal: 50, proposalBytes: 48000, entriesPerPage: 100, defaultEntriesPerPage: 20, connectorRequestBytes: 256000, compactContextTargetBytes: 12000, receiptUploadTargetBytes: 500000 },
       },
-      text: "Fenu MCP access is read plus proposal creation only. Proposals require explicit in-app user review and application; no write, delete, paid, received, import-approval or apply tools are exposed.",
+      text: "TabCheck MCP access is read plus proposal creation only. Proposals require explicit in-app user review and application; no write, delete, paid, received, import-approval or apply tools are exposed.",
     })),
     tool("get_compact_book_context", "Read compact board context", "Read a token-efficient structured board context. Notes appear only in notes scope.", {
       type: "object",

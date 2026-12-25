@@ -79,7 +79,7 @@ export default function FirstRunSetup({
   return (
     <div className="first-run-setup">
       <form className="first-run-card" noValidate onSubmit={submit}>
-        <p className="first-run-kicker">fenu</p>
+        <p className="first-run-kicker">TabCheck</p>
         <h1>{firstRunQuestion()}</h1>
         <p className="first-run-lead">One number opens Today. Home, food, getting around, family, and a little extra already share it.</p>
         {pendingCue ? <p className="first-run-pending">{pendingCue}</p> : null}

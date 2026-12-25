@@ -112,7 +112,7 @@ export function nativeBudgetSnapshot(budget, now = Date.now(), toCheckCount = nu
   const periodDates = invalidMonthLabel && !(budget.startDate && budget.endDate) ? undefined : periodDateBounds(budget) ?? {};
   return {
     bookId: budget.id || "",
-    bookName: budget.name || "Fenu budget",
+    bookName: budget.name || "TabCheck budget",
     widgetBookName,
     period: budget.period || "Current period",
     periodId: periodId(budget),

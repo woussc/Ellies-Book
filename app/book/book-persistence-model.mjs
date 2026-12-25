@@ -84,7 +84,7 @@ export function parseDeviceStore(text) {
   try { data = JSON.parse(text); }
   catch { throw new Error("The saved book file could not be read."); }
   if (data?.schema !== DEVICE_STORE_SCHEMA || !data.keys || typeof data.keys !== "object" || Array.isArray(data.keys))
-    throw new Error("The saved book file is not a supported Fenu store.");
+    throw new Error("The saved book file is not a supported TabCheck store.");
   const keys = {};
   for (const [key, value] of Object.entries(data.keys)) {
     if (!isDurableBookKey(key) || typeof value !== "string")
@@ -110,12 +110,12 @@ export function createJsonBackup(storage, library, savedAt = new Date().toISOStr
 
 export function parseJsonBackup(text) {
   if (typeof text !== "string" || !text.trim())
-    throw new Error("Choose a Fenu JSON backup that is not empty.");
+    throw new Error("Choose a TabCheck JSON backup that is not empty.");
   let data;
   try { data = JSON.parse(text); }
   catch { throw new Error("Could not read this JSON backup. Your books have not been replaced."); }
   if (data?.schema !== JSON_BACKUP_SCHEMA || typeof data.library !== "string" || typeof data.savedAt !== "string")
-    throw new Error("Choose a Fenu JSON backup (.fenu.json). Your books have not been replaced.");
+    throw new Error("Choose a TabCheck JSON backup (.fenu.json). Your books have not been replaced.");
   let library;
   try { library = parseLibrary(data.library); }
   catch {
