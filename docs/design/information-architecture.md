@@ -1,6 +1,6 @@
 # Information architecture
 
-Fenu’s approved direction is **Bold**. This document locks the destination IA and the Human-Shoe QC checklist. Phase 1 cleaned labels, Board clutter, Settings placement, and the live-audit bugs. Phase 2 ships the `Today · Plan · + · Insights` navigation rebuild.
+TabCheck’s approved direction is **Bold**. This document locks the destination IA and the Human-Shoe QC checklist. Phase 1 cleaned labels, Board clutter, Settings placement, and the live-audit bugs. Phase 2 ships the `Today · Plan · + · Insights` navigation rebuild.
 
 ## Approved Bold IA
 
@@ -64,6 +64,7 @@ Settings holds secondary and account tools:
 - **AI services** (Add AI service: Gemini, Grok, Muse)
 - **Labs** (collapsed Desktop LAN MCP)
 - **Legend** (stage definitions)
+- **Thanks to early testers** (buy-once, local-first credit for TestFlight co-builders)
 
 Nothing that leaves Today is deleted; it moves behind the avatar or into the ••• menu.
 

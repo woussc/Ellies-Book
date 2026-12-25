@@ -53,7 +53,7 @@ export default function LabsMcp({ desktopMcpOn, desktopMcpMessage, setDesktopMcp
       } else {
         const status = await startNativeMcpConnector(scope === "network", access === "propose", includeNotes);
         setMcpStatus(status);
-        setMcpMessage(`${scope === "network" ? "MCP connector is on for devices on this network" : "MCP connector is on for this iPhone"} while Fenu stays open. Access: ${access === "propose" ? "read plus proposal drafts" : "read only"}${includeNotes ? " including notes" : " without notes"}.`);
+        setMcpMessage(`${scope === "network" ? "MCP connector is on for devices on this network" : "MCP connector is on for this iPhone"} while TabCheck stays open. Access: ${access === "propose" ? "read plus proposal drafts" : "read only"}${includeNotes ? " including notes" : " without notes"}.`);
       }
     } catch (error) {
       setMcpMessage(error instanceof Error ? error.message : "Could not update the MCP connector.");
@@ -128,7 +128,7 @@ export default function LabsMcp({ desktopMcpOn, desktopMcpMessage, setDesktopMcp
           <div><dt>Token</dt><dd>Stored in Keychain · copied with connection details</dd></div>
           <div><dt>Access</dt><dd>{mcpStatus.allowProposals ? "Read + proposal drafts" : "Read only"}{mcpStatus.allowNotes ? " · notes included" : " · notes excluded"}</dd></div>
           <div><dt>Expires</dt><dd>{mcpStatus.tokenExpiresAt ? new Date(mcpStatus.tokenExpiresAt).toLocaleString() : "When stopped"}</dd></div>
-          <div><dt>Availability</dt><dd>While Fenu is open, plus a short iOS-granted app-switching window</dd></div>
+          <div><dt>Availability</dt><dd>While TabCheck is open, plus a short iOS-granted app-switching window</dd></div>
         </dl>}
       </> : <>
         <div className="form-pair">
@@ -136,7 +136,7 @@ export default function LabsMcp({ desktopMcpOn, desktopMcpMessage, setDesktopMcp
           <label className="field">Access<select disabled><option>Read backup + propose</option></select></label>
         </div>
         <button type="button" className="secondary" onClick={() => void toggleDesktopMcp()}>{desktopMcpOn ? "Disconnect Claude Desktop" : "Connect Claude Desktop and copy setup"}</button>
-        <p className="hint">Use an exported Markdown backup on this computer. Keep Fenu open to receive drafts.</p>
+        <p className="hint">Use an exported Markdown backup on this computer. Keep TabCheck open to receive drafts.</p>
         <details className="connect-cli"><summary>Connect to a saved backup on this computer</summary><pre className="ai-mcp-command">node scripts/ellies-book-mcp.mjs /absolute/path/to/ellies-book.md</pre></details>
       </>}
       <p role="status" className="ai-provider-status">{mcpMessage} {desktopMcpMessage}</p>

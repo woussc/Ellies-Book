@@ -191,7 +191,7 @@ func fenuBlockOptions() -> [FenuBlockOption] {
 @available(iOS 17.0, *)
 struct SelectFenuBlockIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Choose budget block"
-    static var description = IntentDescription("Show one card pulled out in Fenu.")
+    static var description = IntentDescription("Show one card pulled out in TabCheck.")
 
     @Parameter(title: "Block", optionsProvider: FenuBlockOptionsProvider())
     var block: String

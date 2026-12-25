@@ -153,7 +153,7 @@ private struct FenuShareSheet: View {
                     switch state {
                     case .ready(let count):
                         ZStack {
-                            Text("Fenu").font(.headline.bold()).accessibilityHidden(true)
+                            Text("TabCheck").font(.headline.bold()).accessibilityHidden(true)
                             HStack {
                                 Button("Cancel", action: cancel).frame(minHeight: 44)
                                 Spacer()

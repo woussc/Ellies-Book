@@ -411,7 +411,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           if (added.length) refreshDrafts(value => value + 1);
         }
       } catch {
-        if (active) setMonthCloseError("Fenu couldn’t add the month-close summary to To check.");
+        if (active) setMonthCloseError("TabCheck couldn’t add the month-close summary to To check.");
       } finally { running = false; }
     }
     const timer = setInterval(stage, 60_000);
@@ -1155,12 +1155,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   async function exportProject(project: Budget, scope: Pick<LocalBook, "id" | "name">, format: "md" | "zip" | "xlsx") {
     const snapshot = folioSnapshot(project, scope, plan);
     if (format === "md") {
-      if (await download(folioMarkdown(snapshot), `Fenu-${project.id}.md`)) notify("Export ready.");
+      if (await download(folioMarkdown(snapshot), `TabCheck-${project.id}.md`)) notify("Export ready.");
       return;
     }
     try {
       await saveFile(format === "zip" ? folioTables(snapshot) : folioWorkbook(snapshot),
-        `Fenu-${project.id}.${format}`, format === "zip" ? "application/zip" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        `TabCheck-${project.id}.${format}`, format === "zip" ? "application/zip" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       notify("Export ready.");
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
@@ -1190,7 +1190,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
             onClick={() => go(budget.created ? "home" : "start")}
           >
             <BrandMark size={28} />
-            <span>fenu</span>
+            <span>TabCheck</span>
           </button>
           {(budget.created || page !== "books") && <button type="button" className="project-switch-trigger outline-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-haspopup={budget.created ? "dialog" : undefined} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
         </div>
@@ -2069,7 +2069,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     <article className="paper report-paper">
                       <div className="report-brand">
                         <BrandMark size={24} />
-                        fenu<span>Budget check-in</span>
+                        TabCheck<span>Budget check-in</span>
                       </div>
                       <h2>{budget.name}</h2>
                       <p className="report-period">
@@ -2170,7 +2170,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       <footer>
                         Left = budget − paid − still to pay.
                         <br />
-                        Prepared with Fenu · Saved locally, shared by
+                        Prepared with TabCheck · Saved locally, shared by
                         you.
                       </footer>
                     </article>

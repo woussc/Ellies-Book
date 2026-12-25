@@ -371,7 +371,7 @@ private func fenuWidgetLink(_ block: FenuWidgetBlock) -> URL {
 @available(iOSApplicationExtension 17.0, *)
 struct RefreshFenuWidgetsIntent: AppIntent {
     static var title: LocalizedStringResource = "Refresh budget blocks"
-    static var description = IntentDescription("Reloads the visible Fenu widgets from the latest shared book snapshot.")
+    static var description = IntentDescription("Reloads the visible TabCheck widgets from the latest shared book snapshot.")
 
     func perform() async throws -> some IntentResult {
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuHomeWidget")
@@ -557,9 +557,9 @@ struct FenuHomeWidgetEntryView: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Fenu", systemImage: "book.closed")
+            Label("TabCheck", systemImage: "book.closed")
                 .font(.headline)
-            Text("Open Fenu once, or pull this card out again.")
+            Text("Open TabCheck once, or pull this card out again.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -601,7 +601,7 @@ struct FenuBlockWidget: Widget {
             FenuHomeWidgetEntryView(snapshot: entry.snapshot, selectedBlockId: entry.selectedBlockId, singleBlock: true)
         }
         .configurationDisplayName("Budget block")
-        .description("Place one budget card from Fenu on your Home Screen.")
+        .description("Place one budget card from TabCheck on your Home Screen.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -614,7 +614,7 @@ struct FenuHomeWidget: Widget {
             FenuHomeWidgetEntryView(snapshot: entry.snapshot)
         }
         .configurationDisplayName("Budget blocks")
-        .description("See the budget cards you pulled out in Fenu.")
+        .description("See the budget cards you pulled out in TabCheck.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -648,7 +648,7 @@ private enum FenuStageTwoStyle {
     }
 
     static func header(for snapshot: FenuWidgetSnapshot?, medium: Bool) -> String {
-        guard let snapshot else { return "Fenu" }
+        guard let snapshot else { return "TabCheck" }
         let book = snapshot.widgetBookName ?? snapshot.bookName
         guard medium else { return book }
         let period = snapshot.period
@@ -777,7 +777,7 @@ struct FenuCaptureAccessory: Widget {
         StaticConfiguration(kind: "FenuCaptureAccessory", provider: FenuWidgetProvider()) { entry in
             FenuLockCaptureView(snapshot: entry.snapshot)
         }
-        .configurationDisplayName("Fenu Lock Screen")
+        .configurationDisplayName("TabCheck Lock Screen")
         .description("See left to spend or open Capture from the Lock Screen.")
         .supportedFamilies([.accessoryRectangular, .accessoryCircular])
     }

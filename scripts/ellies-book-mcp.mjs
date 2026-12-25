@@ -18,12 +18,12 @@ if (!file) {
 const proposalAccess = process.env.ELLIES_BOOK_MCP_PROPOSE === "1";
 const token = process.env.FENU_DESKTOP_MCP_TOKEN;
 const origin = process.env.FENU_DESKTOP_MCP_ORIGIN;
-const backupHint = "In Fenu Books, choose Markdown only — photos not included. Do not use a budget report.";
+const backupHint = "In TabCheck Books, choose Markdown only — photos not included. Do not use a budget report.";
 const loadBook = () => {
   const markdown = readFileSync(file, "utf8");
   if (!/^---\r?\nschema: ellies-book\/library-v1\r?\n/.test(markdown)) return parseBook(markdown);
   const book = activeBudget(parseLibrary(markdown));
-  if (!book) throw new Error("Open a project in Fenu before downloading a Markdown backup.");
+  if (!book) throw new Error("Open a project in TabCheck before downloading a Markdown backup.");
   return book;
 };
 let inbox;
@@ -31,7 +31,7 @@ let snapshot;
 if (token || origin) {
   if (!proposalAccess || !/^[a-f0-9]{64}$/.test(token ?? "") ||
       !/^https?:\/\//.test(origin ?? "") || URL.parse(origin)?.origin !== origin) {
-    console.error("Use the desktop MCP settings copied from Fenu Connect.");
+    console.error("Use the desktop MCP settings copied from TabCheck Connect.");
     process.exit(1);
   }
   try {

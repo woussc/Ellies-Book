@@ -198,7 +198,7 @@ test("a failed restore keeps the held spend while a valid restore discards it", 
     await page.goto(resolveAppUrl("/?quickAdd=1&amount=12.50&note=Coffee"), { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: /What's your budget for/ }).waitFor();
     await page.locator(".first-run-restore input").setInputFiles(broken);
-    await page.getByText(/Could not|could not|Choose a Fenu|library could not/i).waitFor();
+    await page.getByText(/Could not|could not|Choose a TabCheck|library could not/i).waitFor();
     await page.getByRole("heading", { name: /What's your budget for/ }).waitFor();
     await page.getByText("We'll add Coffee · $12.50 once your board is ready.").waitFor();
     await page.getByLabel("Monthly budget").fill("2400");

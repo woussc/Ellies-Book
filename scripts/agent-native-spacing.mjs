@@ -143,7 +143,7 @@ export async function auditAgentNative() {
         await button("More tools").click();
         await button("To check 3").click();
         const queue = page.getByRole("region",{name:"To check"});
-        await queue.getByText("Share to Fenu · PDF",{exact:true}).waitFor();
+        await queue.getByText("Share to TabCheck · PDF",{exact:true}).waitFor();
         await queue.getByText("Siri · Log spend",{exact:true}).waitFor();
         await queue.getByText("Siri · Record part payment",{exact:true}).waitFor();
         await snap("stage2-to-check", ".capture-queue");
@@ -174,7 +174,7 @@ export async function auditAgentNative() {
         assert.equal(await stored(),before,"Reviewing a native intake must not change the ledger");
         if (width === 390) {
           await queue.getByRole("button",{name:"Source details",exact:true}).click();
-          await queue.getByText("Saved as a source. You can add an entry separately in Fenu.",{exact:true}).waitFor();
+          await queue.getByText("Saved as a source. You can add an entry separately in TabCheck.",{exact:true}).waitFor();
           const library = parseLibrary(before), open = mode.amount - 10;
           const changed = editExpense(activeBudget(library),"EX0042",{amount:open});
           await page.evaluate(value => localStorage.setItem("ellies-book:library:v1.md",value),

@@ -313,7 +313,7 @@ final class FenuMcpServer {
 
     private func handleRequest(_ request: FenuHttpRequest, connection: NWConnection) {
         guard request.path == "/mcp" else {
-            respond(connection, status: 404, body: errorBody("Unknown Fenu endpoint."), contentType: "application/json")
+            respond(connection, status: 404, body: errorBody("Unknown TabCheck endpoint."), contentType: "application/json")
             return
         }
         if request.method == "GET" {
@@ -347,7 +347,7 @@ final class FenuMcpServer {
             return
         }
         guard let evaluator else {
-            respond(connection, status: 503, body: errorBody("Fenu is still starting its MCP connector."), contentType: "application/json")
+            respond(connection, status: 503, body: errorBody("TabCheck is still starting its MCP connector."), contentType: "application/json")
             return
         }
         evaluator(request.body) { [weak self] outcome in
@@ -359,11 +359,11 @@ final class FenuMcpServer {
                   let outcomeData = outcome.data(using: .utf8),
                   let object = try? JSONSerialization.jsonObject(with: outcomeData) as? [String: Any],
                   object["ok"] as? Bool == true else {
-                self.respond(connection, status: 503, body: self.errorBody("The current Fenu book is not ready for MCP."), contentType: "application/json")
+                self.respond(connection, status: 503, body: self.errorBody("The current TabCheck book is not ready for MCP."), contentType: "application/json")
                 return
             }
             if object["missing"] as? Bool == true {
-                self.respond(connection, status: 503, body: self.errorBody("The current Fenu book is not ready for MCP."), contentType: "application/json")
+                self.respond(connection, status: 503, body: self.errorBody("The current TabCheck book is not ready for MCP."), contentType: "application/json")
                 return
             }
             guard let response = object["response"] as? String else {

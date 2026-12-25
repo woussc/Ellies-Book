@@ -160,7 +160,7 @@ export default function AiServicesPage({ pack, book, onClose, backLabel = "Setti
           <h2 id="ai-service-picker-title">Add AI service</h2>
           <span>{active ? `${active.name} default` : "None connected"}</span>
         </div>
-        <p>Gemini, Grok, and Muse stay on this device. Fenu does not run a relay server.</p>
+        <p>Gemini, Grok, and Muse stay on this device. TabCheck does not run a relay server.</p>
         <ul className="ai-service-list">
           {catalog.map((item) => {
             const service = connected.get(item.id as AiServiceRecord["id"]);

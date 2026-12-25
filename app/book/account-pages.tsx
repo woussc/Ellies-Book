@@ -343,6 +343,13 @@ export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCu
             <button type="button" className="secondary" onClick={onConnect}>AI services</button>
             <button type="button" className="secondary" onClick={() => setLegendOpen(true)}>Legend</button>
           </div>
+          <details className="profile-early-testers">
+            <summary>Thanks to early testers</summary>
+            <p>Built as a buy-once, local-first indie app. Early testers who spot rough edges earn a permanent spot here.</p>
+            <ul>
+              <li>SHUAI (Build 1)</li>
+            </ul>
+          </details>
           <details className="profile-labs">
             <summary>Labs</summary>
             <LabsMcp desktopMcpOn={desktopMcpOn} desktopMcpMessage={desktopMcpMessage} setDesktopMcpToken={setDesktopMcpToken ?? (() => {})} />

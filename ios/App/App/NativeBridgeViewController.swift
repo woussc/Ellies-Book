@@ -27,7 +27,7 @@ public class NativePrintPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             let controller = UIPrintInteractionController.shared
             let info = UIPrintInfo(dictionary: nil)
-            info.jobName = "Fenu report"
+            info.jobName = "TabCheck report"
             info.outputType = .general
             controller.printInfo = info
             controller.printFormatter = webView.viewPrintFormatter()

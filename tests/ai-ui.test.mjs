@@ -55,7 +55,7 @@ test("Labs holds Desktop LAN MCP and keeps scope radios compact", () => {
   const labs = readFileSync(new URL("../app/book/labs-mcp.tsx", import.meta.url), "utf8");
   const settings = readFileSync(new URL("../app/book/account-pages.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  for (const text of ["Desktop LAN MCP", "For desktop/LAN agents on the same Wi-Fi; pauses when the phone sleeps.", "It cannot approve drafts or settle bills", "Read and propose", "Include private notes", "Off by default", "This iPhone only", "Devices on this network", "Start MCP connector", "Copy connection details", "While Fenu is open, plus a short iOS-granted app-switching window", "No hosted MCP endpoint"]) assert.ok(labs.includes(text), text);
+  for (const text of ["Desktop LAN MCP", "For desktop/LAN agents on the same Wi-Fi; pauses when the phone sleeps.", "It cannot approve drafts or settle bills", "Read and propose", "Include private notes", "Off by default", "This iPhone only", "Devices on this network", "Start MCP connector", "Copy connection details", "While TabCheck is open, plus a short iOS-granted app-switching window", "No hosted MCP endpoint"]) assert.ok(labs.includes(text), text);
   assert.match(labs, /startNativeMcpConnector\(scope === "network", access === "propose", includeNotes\)/);
   assert.match(labs, /stopNativeMcpConnector\(\)/);
   assert.match(labs, /Authorization: `Bearer \$\{status\.token\}`/);

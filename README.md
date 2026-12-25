@@ -1,6 +1,6 @@
-# Fenu
+# TabCheck
 
-Fenu (formerly Fennuma, and before that Ellie's Book). The repository is still named `Ellies-Book`, and saved-data keys such as `ellies-book:library:v1.md` keep their original names so existing books keep loading.
+TabCheck (formerly Fenu, Fennuma, and before that Ellie's Book). The repository is still named `Ellies-Book`, and saved-data keys such as `ellies-book:library:v1.md` keep their original names so existing books keep loading.
 
 A warm, touch-first budget book for your household, yourself or your team.
 
@@ -8,7 +8,7 @@ A warm, touch-first budget book for your household, yourself or your team.
 
 1. **Start my budget** — a brand-new visit shows a one-step card asking "What's your budget for <Month>?" with a single monthly number and currency. The amount field is auto-focused, and the bottom nav and avatar chrome stay hidden. Quiet **Try sample book** and **Restore backup** hatches sit on the same card. Opening the Board uses that amount as **Left to spend**. Adding a later book still uses the Book / Project / Categories setup. The sample book stays a separate, removable example.
 2. **Plan by category** — one amount per category; owner/vendor and finance code stay under Advanced.
-3. **Log spending** — Fenu’s till-first quick-add sheet saves a paid spend. Planned and committed spends stay on the detailed entry form. See [Quick add](docs/design/quick-add.md).
+3. **Log spending** — TabCheck’s till-first quick-add sheet saves a paid spend. Planned and committed spends stay on the detailed entry form. See [Quick add](docs/design/quick-add.md).
 4. **See where I stand** — category totals, a phone-readable money-flow graph, Markdown notes and activity.
 5. **Share a report** — plain-language sharing, print/PDF and Markdown; CSV stays under **Export for finance**.
 

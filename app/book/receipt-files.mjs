@@ -37,7 +37,7 @@ export async function parseReceiptBackup(text) {
  let data;
  try { data = JSON.parse(text); } catch { throw new Error('Could not read this full backup. Choose the original .fenu or .fennuma file.'); }
  if (data?.schema !== 'fennuma/receipts-v1' || typeof data.markdown !== 'string' || !Array.isArray(data.assets))
-   throw new Error('Could not read this full backup. Choose a Fenu (.fenu or .fennuma) or Markdown backup.');
+   throw new Error('Could not read this full backup. Choose a TabCheck (.fenu or .fennuma) or Markdown backup.');
  const library = parseLibrary(data.markdown), manifest = receiptManifest(library);
  if (!library.books.length) throw new Error('This backup has no books to add. Export a full project backup instead.');
  if (data.assets.length !== manifest.length || new Set(data.assets.map(a => a?.id)).size !== manifest.length)

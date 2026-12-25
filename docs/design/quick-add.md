@@ -1,6 +1,6 @@
 # Quick add
 
-Fenu is a till-first budget book. Logging a spend is the fastest thing in the app.
+TabCheck is a till-first budget book. Logging a spend is the fastest thing in the app.
 
 The approved direction is **Bold**: a keypad sheet over whatever screen you are on, with the category-card shortcut from the Odd exploration folded into the same sheet. Safe (a reordered form page) is not the main path.
 
@@ -50,9 +50,9 @@ Supported query parameters:
 
 Example: `https://woussc.github.io/Ellies-Book/?quickAdd=1&amount=12.50&note=Tiong%20Bahru%20Bakery&category=Food`
 
-After the sheet opens, Fenu strips `quickAdd`, `amount`, `note`, and `category` from the address with `history.replaceState`, and keeps the hash and any unrelated query parameters. Refreshing does not reopen the sheet. Dismissing never saves.
+After the sheet opens, TabCheck strips `quickAdd`, `amount`, `note`, and `category` from the address with `history.replaceState`, and keeps the hash and any unrelated query parameters. Refreshing does not reopen the sheet. Dismissing never saves.
 
-If a Shortcut URL arrives before the first book exists, Fenu still strips those query parameters, holds the parsed spend in memory and `sessionStorage`, and opens Quick Add once after the person creates a monthly budget or tries the sample book. First-run shows a quiet cue that the spend will be added once the board is ready, using the currency selected on that screen. A successful Restore backup discards the held spend so a restored library does not surprise-open the sheet. A failed restore keeps the held spend. Refreshing during first-run restores the hold from `sessionStorage`. The hold is cleared as soon as Quick Add opens or a restore succeeds.
+If a Shortcut URL arrives before the first book exists, TabCheck still strips those query parameters, holds the parsed spend in memory and `sessionStorage`, and opens Quick Add once after the person creates a monthly budget or tries the sample book. First-run shows a quiet cue that the spend will be added once the board is ready, using the currency selected on that screen. A successful Restore backup discards the held spend so a restored library does not surprise-open the sheet. A failed restore keeps the held spend. Refreshing during first-run restores the hold from `sessionStorage`. The hold is cleared as soon as Quick Add opens or a restore succeeds.
 
 ## Where it lives
 

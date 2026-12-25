@@ -6,13 +6,13 @@ enum FenuIntakeError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noProject: return "Open a project in Fenu before using this action."
+        case .noProject: return "Open a project in TabCheck before using this action."
         case .unavailable: return "This source could not be saved to To check."
         case .tooLarge: return "This source is too large for To check."
         case .invalidAmount: return "Enter a valid amount in cents."
         case .ambiguous: return "That name did not match one item in the open project."
         case .bill: return "Enter an amount up to the open balance."
-        case .outsidePeriod(let period): return "Today is outside \(period) — open Fenu to add this."
+        case .outsidePeriod(let period): return "Today is outside \(period) — open TabCheck to add this."
         }
     }
 }
