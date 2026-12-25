@@ -463,7 +463,7 @@ final class FenuMcpServer {
         }
         switch FenuMcpAccessGate.hostCheck(
             request.headers["host"],
-            port: UInt16(port == 0 ? preferredPort : port),
+            port: port == 0 ? preferredPort : (UInt16(exactly: port) ?? preferredPort),
             allowLan: allowLan,
             lanAddress: fenuLocalIpAddress(),
             deviceName: ProcessInfo.processInfo.hostName
