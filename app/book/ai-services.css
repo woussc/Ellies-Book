@@ -47,9 +47,39 @@
 .ai-service-actions .outline-button,
 .ai-service-form .secondary,
 .ai-services-page button,
-.ai-services-page input {
+.ai-services-page input,
+.ai-services-page select {
   min-height: 44px;
 }
+.ai-remember-choice {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.ai-remember-choice input { width: 44px; height: 44px; }
+.ai-remember-choice small { display: block; color: var(--muted); margin-top: 4px; }
+.ai-legacy-banner,
+.ai-service-alert {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper, #f6f4ed);
+}
+.ai-service-alert {
+  border-color: #b84509;
+  color: var(--text);
+  font-weight: 700;
+}
+.labs-mcp-confirm {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper, #f6f4ed);
+}
+.labs-mcp-confirm button { min-height: 44px; }
 .profile-labs {
   margin-top: 16px;
   border-top: 1px solid var(--line);

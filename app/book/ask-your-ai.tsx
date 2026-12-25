@@ -18,7 +18,7 @@ export default function AskYourAi({ budget, onNotify, compact = false, shareSnap
   onNotify: (text: string, kind?: NoticeKind) => void;
   compact?: boolean;
   shareSnapshot?: boolean;
-  onStage?: (proposal: AgentProposal) => Promise<void>;
+  onStage?: (result: { proposal: AgentProposal | null; incomplete?: unknown[]; skipped?: number; cards?: unknown[]; provider?: string; model?: string; inputHash?: string }) => Promise<unknown>;
 }) {
   const titleId = useId();
   const previewTitleId = useId();
@@ -107,6 +107,7 @@ export default function AskYourAi({ budget, onNotify, compact = false, shareSnap
     setBusy(true);
     try {
       const secret = await readAiServiceSecret(service);
+      if (!secret && service.id !== "muse") throw new Error(`Your ${service.name} key was forgotten when the tab closed. Paste it again to keep using it.`);
       const result = await sendAiServiceProposal({
         service,
         secret,
@@ -116,8 +117,10 @@ export default function AskYourAi({ budget, onNotify, compact = false, shareSnap
         fetcher: nativeSystemAvailable() ? nativeAiFetch as typeof fetch : fetch,
       });
       if (!onStage) throw new Error("TabCheck could not open To check for this proposal.");
-      await onStage(result.proposal);
-      const message = `${service.name} sent ${result.cards.length} review ${result.cards.length === 1 ? "card" : "cards"} to To check.`;
+      await onStage({ ...result, provider: service.name, model: service.model, inputHash: result.request.inputHash });
+      const count = (result.proposal ? 1 : 0) + (result.incomplete?.length ?? 0);
+      const skipped = result.skipped ? ` Skipped ${result.skipped} suggestion${result.skipped === 1 ? "" : "s"} that ${result.skipped === 1 ? "was" : "were"} missing an amount or a description.` : "";
+      const message = `${service.name} sent ${count} review ${count === 1 ? "card" : "cards"} to To check.${skipped}`;
       setStatus(message);
       setStatusKind("success");
       onNotify(message, "success");
@@ -141,7 +144,7 @@ export default function AskYourAi({ budget, onNotify, compact = false, shareSnap
       <button type="button" className="primary" disabled={busy} onClick={() => void sendToConnectedService()}>
         {busy ? `Sending to ${serviceName}…` : `Send to ${serviceName}`}
       </button>
-      <p>Cards land in To check. Nothing is saved to the ledger until you approve.</p>
+      <p>Cards land in To check. Nothing is saved to the book until you approve.</p>
     </div>
   ) : null;
 

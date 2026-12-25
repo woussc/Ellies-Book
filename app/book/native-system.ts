@@ -4,6 +4,7 @@ import { nativeBudgetSnapshot } from "./native-status-model.mjs";
 import { listProjectDrafts } from "./draft-queue-model.mjs";
 import { periodId } from "./repeat-model.mjs";
 import { parseNativeIntake, type NativeIntake } from "./native-intake-model.mjs";
+import { validateAiEndpoint } from "./ai-provider-model.mjs";
 import type { Budget } from "./model.mjs";
 
 export function nativeSystemAvailable() {
@@ -86,13 +87,27 @@ export async function stopNativeLiveActivity() {
 
 export async function nativeAiFetch(url: string, init: RequestInit): Promise<Response> {
   if (!nativeSystemAvailable()) return fetch(url, init);
-  const result = await FenuNative.aiRequest({
-    url,
-    method: init.method || "POST",
-    headers: (init.headers || {}) as Record<string, string>,
-    body: typeof init.body === "string" ? init.body : "",
-  });
-  return new Response(result.body || "", { status: result.status || 0 });
+  const check = validateAiEndpoint(url);
+  if (!check.valid) throw new Error(check.error);
+  const signal = init.signal ?? undefined;
+  if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
+  const headers = Object.fromEntries(new Headers(init.headers ?? {}).entries());
+  const pending = FenuNative.aiRequest({ url, method: init.method || "POST", headers, body: typeof init.body === "string" ? init.body : "" });
+  pending.catch(() => {});
+  const aborted = new Promise<never>((_, reject) =>
+    signal?.addEventListener("abort", () => reject(new DOMException("The request was cancelled.", "AbortError")), { once: true }));
+  try {
+    const result = await Promise.race([pending, aborted]);
+    const status = Number(result.status);
+    if (!Number.isInteger(status) || status < 200 || status > 599) throw new Error("The AI provider sent back a reply this app couldn't read.");
+    return new Response([204, 205, 304].includes(status) ? null : (result.body ?? ""), { status });
+  } catch (error) {
+    if (error instanceof DOMException) throw error;
+    const rec = error as { message?: string; code?: string };
+    const wrapped = new Error(typeof rec?.message === "string" && rec.message ? rec.message : "The AI provider request failed.");
+    if (typeof rec?.code === "string") (wrapped as Error & { code?: string }).code = rec.code;
+    throw wrapped;
+  }
 }
 
 export async function saveNativeSecret(account: string, secret: string) {
@@ -117,7 +132,6 @@ export type NativeMcpStatus = {
   port: number;
   host: string;
   url: string;
-  token: string;
   tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
   allowProposals: boolean;
   allowNotes: boolean;
@@ -137,4 +151,14 @@ export async function startNativeMcpConnector(allowLan: boolean, allowProposals 
 export async function stopNativeMcpConnector() {
   if (!nativeSystemAvailable()) return null;
   return FenuNative.stopMcp();
+}
+
+export async function rotateNativeMcpConnector() {
+  if (!nativeSystemAvailable()) throw new Error("The MCP connector is only available in the native iPhone app.");
+  return FenuNative.rotateMcp();
+}
+
+export async function copyNativeMcpSetup() {
+  if (!nativeSystemAvailable()) throw new Error("The MCP connector is only available in the native iPhone app.");
+  return FenuNative.copyMcpSetup();
 }

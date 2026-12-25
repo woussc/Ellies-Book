@@ -13,7 +13,6 @@ export declare const FenuNative: {
     port: number;
     host: string;
     url: string;
-    token: string;
     tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
     allowProposals: boolean;
     allowNotes: boolean;
@@ -25,7 +24,6 @@ export declare const FenuNative: {
     port: number;
     host: string;
     url: string;
-    token: string;
     tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
     allowProposals: boolean;
     allowNotes: boolean;
@@ -37,12 +35,23 @@ export declare const FenuNative: {
     port: number;
     host: string;
     url: string;
-    token: string;
     tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
     allowProposals: boolean;
     allowNotes: boolean;
     tokenExpiresAt: string;
   }>;
+  rotateMcp(): Promise<{
+    running: boolean;
+    allowLan: boolean;
+    port: number;
+    host: string;
+    url: string;
+    tokenScope: "read" | "read+notes" | "propose" | "propose+notes";
+    allowProposals: boolean;
+    allowNotes: boolean;
+    tokenExpiresAt: string;
+  }>;
+  copyMcpSetup(): Promise<void>;
   aiRequest(options: { url: string; method: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: string }>;
   saveSecret(options: { account: string; secret: string }): Promise<void>;
   readSecret(options: { account: string }): Promise<{ secret: string }>;

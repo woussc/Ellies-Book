@@ -55,6 +55,7 @@ import { budgetPeriodKey } from "./agent-proposal-model.mjs";
 import { CaptureSheet, ToCheck } from "./capture-sheet";
 import PayPartSheet from "./pay-part-sheet";
 import { listDrafts, listProjectDrafts, reviewDrafts, type DraftInput } from "./draft-queue-model.mjs";
+import { AI_OAUTH_ERROR_KEY } from "./ai-oauth-pkce.mjs";
 import { CheckInRecord, CheckInsBoard, QuietHoursPage } from "./check-ins";
 import type { CheckInAlert } from "./check-in-model.mjs";
 import { useCheckIns } from "./use-check-ins";
@@ -433,6 +434,37 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       setCapture("queue");
     }
   }
+  async function stageAiSuggestions(result: { proposal: unknown; incomplete?: unknown[]; skipped?: number; cards?: unknown[]; provider?: string; model?: string; inputHash?: string }) {
+    const items: DraftInput[] = [];
+    if (result.proposal) items.push({ kind: "agent", proposal: result.proposal as never });
+    for (const raw of result.incomplete ?? []) {
+      const card = raw as { kind: string; description?: string; amount: number; notes?: string; categoryName?: string; date?: string; needs?: unknown };
+      items.push({
+        kind: "agent-card",
+        intake: {
+          card: { kind: card.kind as "spend" | "bill" | "allocation", description: card.description || "Category allocation", amount: card.amount, notes: card.notes, categoryName: card.categoryName, date: card.date },
+          needs: (card.needs ?? {}) as never,
+          provider: result.provider || "AI",
+          model: result.model || "unknown-model",
+          inputHash: result.inputHash || "missing-hash",
+        },
+      });
+    }
+    let landed = 0;
+    try {
+      for (const item of items) {
+        await stageCapture(item, [], false);
+        landed += 1;
+      }
+    } catch {
+      throw new Error(`Added ${landed} of ${items.length} suggestions to To check. Try again for the rest.`);
+    }
+    if (landed) {
+      setCaptureReceipt(undefined);
+      setCapture("queue");
+    }
+    return { landed, skipped: result.skipped ?? 0, total: items.length };
+  }
   const [desktopMcpToken, setDesktopMcpToken] = useState("");
   const [desktopMcpMessage, setDesktopMcpMessage] = useState("");
   const stageDesktopMcp = useEffectEvent((input: DraftInput) => stageCapture(input, [], false));
@@ -572,13 +604,19 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     setToast({ text, kind });
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!new URLSearchParams(location.search).has("code") && !new URLSearchParams(location.search).has("error")) return;
+    const oauthParams = new URLSearchParams(location.search);
+    if (!oauthParams.has("code") && !oauthParams.has("error") && !oauthParams.has("fenu_state")) return;
     void completeAiOAuthCallback().then((name) => {
       if (name) {
         setToast({ text: `${name} connected`, kind: "success" });
         goRef.current("connect");
       }
-    }).catch((problem) => setToast({ text: problem instanceof Error ? problem.message : "Could not finish AI sign-in.", kind: "error" }));
+    }).catch((problem) => {
+      const text = problem instanceof Error ? problem.message : "Could not finish AI sign-in.";
+      try { sessionStorage.setItem(AI_OAUTH_ERROR_KEY, text); } catch { /* Best effort. */ }
+      setToast({ text, kind: "error" });
+      goRef.current("connect");
+    });
   }, [setToast]);
   useEffect(() => {
     setSelectedEntryDate(null);
@@ -1314,7 +1352,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
               {page === "connect" && <AiServicesPage pack={buildAiReadyPack(budget)} book={budget} backLabel={connectReturn === "profile" ? "Settings" : "Today"} onClose={() => go(connectReturn === "connect" ? "profile" : connectReturn)}
-                onNotify={notify} onStage={proposal => stageCapture({ kind: "agent", proposal })} />}
+                onNotify={notify} onStage={stageAiSuggestions} />}
               {page === "activity" && <ActivityPage library={library} currentBook={currentBook} drafts={activityDrafts} onBoard={()=>go("home")}/>}
               {page === "profile" && <ProfilePage library={library} currentBook={currentBook} budget={budget}
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
@@ -1713,7 +1751,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     addIncome,
                   )}
                   <InsightsSummary budget={budget}/>
-                  <div className="insights-share-row"><AskYourAi compact shareSnapshot budget={budget} onNotify={notify} onStage={proposal => stageCapture({ kind: "agent", proposal })}/></div>
+                  <div className="insights-share-row"><AskYourAi compact shareSnapshot budget={budget} onNotify={notify} onStage={stageAiSuggestions}/></div>
                   <div className="insights-toolbar">
                     <button type="button" className="insights-filters-toggle" aria-label="Filters" aria-expanded={insightsFiltersOpen} aria-controls="insights-filters" onClick={() => setInsightsFiltersOpen(open => !open)}>
                       Filters
@@ -2010,6 +2048,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 if (!queue.review) throw new Error("Review the drafts before approving.");
                 await book.approveCapture(queue.review, ids);
               }} onClassify={async (draft, categoryId) => { await book.classifyCapture(draft, categoryId); refreshDrafts(value => value + 1); }}
+                onReviewCard={async (draft, review) => { await book.reviewCaptureCard(draft, review); refreshDrafts(value => value + 1); }}
                 onOpenSource={openNativeSource}
                 onDiscard={async draft => {
                   await book.discardCapture(draft);
@@ -2033,7 +2072,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     editingLayout={editingLayout}
                     onEditingLayout={setEditingLayout}
                     checkIns={<CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
-                    askYourAi={<AskYourAi compact budget={budget} onNotify={notify} onStage={proposal => stageCapture({ kind: "agent", proposal })}/>}
+                    askYourAi={<AskYourAi compact budget={budget} onNotify={notify} onStage={stageAiSuggestions}/>}
                     backupNudge={<BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge}/>}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}

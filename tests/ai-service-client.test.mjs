@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { exampleBudget } from "../app/book/model.mjs";
-import { aiServiceProfile, callAiService, redactAiSecret, sendAiServiceProposal, testAiServiceConnection } from "../app/book/ai-service-client.mjs";
+import { aiServiceExpired, aiServiceProfile, callAiService, redactAiSecret, sendAiServiceProposal, testAiServiceConnection } from "../app/book/ai-service-client.mjs";
 import { museEndpointHint } from "../app/book/ai-service-catalog.mjs";
 
 const budget = { ...exampleBudget(), sample: false };
@@ -68,6 +68,28 @@ test("sendAiServiceProposal parses cards and redacts secrets from provider error
     snapshot: "# Our November",
     fetcher: async () => jsonResponse({ error: { message: "Bearer secret-key rejected" } }, 401),
   }), /\[redacted\]|rejected|failed/);
+});
+
+test("aiServiceProfile sends x-ai/grok-4 for legacy openrouter record saved as grok-4", () => {
+  assert.equal(aiServiceProfile({ id: "grok", model: "grok-4", authMethod: "openrouter-oauth" }).model, "x-ai/grok-4");
+});
+
+test("callAiService rejects expired google-oauth without calling fetcher", async () => {
+  let called = 0;
+  await assert.rejects(() => callAiService(
+    { id: "gemini", model: "gemini-2.5-flash", authMethod: "google-oauth", expiresAt: "2020-01-01T00:00:00.000Z" },
+    "oauth-token",
+    [{ role: "user", content: "ping" }],
+    {},
+    async () => { called += 1; return jsonResponse({}); },
+  ), /sign-in has ended/);
+  assert.equal(called, 0);
+});
+
+test("legacy google-oauth record without expiresAt is expired after 55 minutes", () => {
+  const connectedAt = new Date(Date.now() - 56 * 60000).toISOString();
+  assert.equal(aiServiceExpired({ authMethod: "google-oauth", connectedAt }), true);
+  assert.equal(aiServiceExpired({ authMethod: "google-oauth", connectedAt: new Date().toISOString() }), false);
 });
 
 test("Muse endpoint hint tells iPhone users to use HTTPS instead of localhost", () => {

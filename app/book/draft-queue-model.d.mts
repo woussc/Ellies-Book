@@ -14,6 +14,11 @@ export type DraftInput = { evidence?: EvidenceRef[] } & (
   | { kind: "receipt"; entry: EntryInput; assets?: DraftAsset[] }
   | { kind: "statement"; request: StatementRequest }
   | { kind: "agent"; proposal: AgentProposal }
+  | { kind: "agent-card"; intake: {
+      card: { kind: "spend" | "bill" | "allocation"; description: string; amount: number; notes?: string; categoryName?: string; date?: string };
+      needs: { category?: { reason: string; original: string }; date?: { reason: string; original: string } };
+      provider: string; model: string; inputHash: string;
+    }; reviewedCategoryId?: string; reviewedDate?: string }
   | { kind: "native"; intake: NativeIntake; reviewedCategoryId?: string }
 );
 export type Draft = DraftInput & { id: string; projectId: string; period: string; createdAt: string; evidence: EvidenceRef[] };
@@ -36,6 +41,8 @@ export function stageDraft(storage: DraftStorage, library: Library, input: Draft
 export function stageMonthCloseDrafts(storage: DraftStorage, library: Library, now: Date): MonthCloseDraft[];
 export function stageNativeDraft(storage: DraftStorage, library: Library, input: unknown): Draft | null;
 export function classifyNativeSpend(storage: DraftStorage, library: Library, draft: Draft, categoryId: string): void;
+export function reviewAgentCard(storage: DraftStorage, library: Library, draft: Draft, review: { categoryId?: string; date?: string }): void;
+export function agentCardBlockers(draft: Draft, project: import("./model.mjs").Budget): { field: "category" | "date"; message: string }[];
 export function listDrafts(storage: DraftStorage, library: Library): Draft[];
 export function listDrafts(storage: DraftStorage, library: Library, options: MonthCloseOption): QueueDraft[];
 export function discardDraft(storage: DraftStorage, library: Library, draft: QueueDraft): void;

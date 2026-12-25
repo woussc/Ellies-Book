@@ -1,14 +1,25 @@
 // First-class on-device AI services. Requests go from this device to the
-// provider the user picks. No Fenu server sits in the path.
+// provider the user picks. No TabCheck server sits in the path.
 
 export const AI_SERVICE_IDS = ["gemini", "grok", "muse"];
+
+export const GOOGLE_SIGNIN_ENABLED = false; // See ai-services-page.tsx. Needs a client secret or a Google Identity Services token flow.
+
+export const AI_SERVICE_COPY = {
+  nativeGemini: "Sign-in buttons aren't in the iPhone app yet. Paste a Gemini API key instead. It stays in this iPhone's secure storage and is only sent to Google when you ask for help.",
+  nativeGrok: "Sign-in buttons aren't in the iPhone app yet. Paste a Grok API key instead. It stays in this iPhone's secure storage and is only sent to xAI when you ask for help.",
+  geminiKey: "Paste a key from Google AI Studio. It's the quickest way to connect.",
+  grokKey: "Paste your xAI key, or sign in with OpenRouter to get one automatically.",
+  launchFailed: "We couldn't open the sign-in page, and nothing was saved. You can paste an API key instead.",
+  signInEnded: "Your Google sign-in has ended. These only last about an hour. Paste a Gemini API key to keep going.",
+};
 
 export const AI_SERVICE_CATALOG = {
   gemini: {
     id: "gemini",
     name: "Gemini",
     vendor: "Google",
-    summary: "Google Gemini with an API key, or optional Google sign-in.",
+    summary: "Google Gemini with an API key.",
     endpoint: "https://generativelanguage.googleapis.com/v1beta/openai",
     nativeEndpoint: "https://generativelanguage.googleapis.com/v1beta",
     model: "gemini-2.5-flash",
@@ -45,6 +56,17 @@ export function aiServicePreset(id) {
   return preset;
 }
 
+export function normalizeAiServiceModel(id, authMethod, model) {
+  const preset = aiServicePreset(id);
+  const value = String(model ?? "").trim();
+  if (id !== "grok") return value || preset.model;
+  if (authMethod === "openrouter-oauth") {
+    if (!value || value === preset.model) return preset.openRouterModel;
+    return /^grok/i.test(value) ? `x-ai/${value}` : value;
+  }
+  return value.replace(/^x-ai\//i, "") || preset.model;
+}
+
 export function defaultAiServiceDraft(id) {
   const preset = aiServicePreset(id);
   return {
@@ -54,7 +76,7 @@ export function defaultAiServiceDraft(id) {
     model: preset.model,
     authMethod: preset.auth[0],
     oauthClientId: "",
-    persistKey: true,
+    persistKey: false,
   };
 }
 

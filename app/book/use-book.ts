@@ -20,7 +20,7 @@ import {
 import type { Library, LibraryAction } from "./library-model.mjs";
 import {periodId} from './repeat-model.mjs';
 import {clearAgentProposals} from './agent-proposal-store.mjs';
-import {approveDrafts, classifyNativeSpend, discardDraft, stageDraft, stageNativeDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
+import {approveDrafts, classifyNativeSpend, discardDraft, reviewAgentCard, stageDraft, stageNativeDraft, stageMonthCloseDrafts, type Draft, type DraftInput, type DraftReview} from './draft-queue-model.mjs';
 import type {MonthCloseDraft} from './check-in-model.mjs';
 import type { NativeIntake } from './native-intake-model.mjs';
 import {undoStatement} from './statement-model.mjs';
@@ -324,6 +324,10 @@ export function useBook() {
     classifyCapture: async (draft: Draft, categoryId: string) => {
       if (!navigator.locks) throw new Error('Safe editing is unavailable in this browser.');
       return navigator.locks.request('ellies-book:statement-import', () => classifyNativeSpend(bookStorage, readLibrary(bookStorage), draft, categoryId));
+    },
+    reviewCaptureCard: async (draft: Draft, review: { categoryId?: string; date?: string }) => {
+      if (!navigator.locks) throw new Error('Safe editing is unavailable in this browser.');
+      return navigator.locks.request('ellies-book:statement-import', () => reviewAgentCard(bookStorage, readLibrary(bookStorage), draft, review));
     },
     discardCapture: async (draft: Draft | MonthCloseDraft) => {
       if (!navigator.locks) throw new Error('Safe discard is unavailable in this browser.');

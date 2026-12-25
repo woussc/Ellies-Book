@@ -1,9 +1,11 @@
 import ActivityKit
 import Capacitor
+import Darwin
 import Foundation
 import Network
 import Security
 import UIKit
+import UniformTypeIdentifiers
 import UserNotifications
 import WidgetKit
 
@@ -46,32 +48,8 @@ private enum FenuKeychain {
     }
 
     static func connectorToken(scope: String) throws -> FenuMcpToken {
-        if let existing = try read(account: "mcp-connector"),
-           let data = existing.data(using: .utf8),
-           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let value = object["value"] as? String,
-           let storedScope = object["scope"] as? String,
-           let expiresAt = object["expiresAt"] as? TimeInterval,
-           storedScope == scope,
-           Date(timeIntervalSince1970: expiresAt).timeIntervalSinceNow > 60 {
-            return FenuMcpToken(value: value, scope: storedScope, expiresAt: Date(timeIntervalSince1970: expiresAt))
-        }
-        var bytes = [UInt8](repeating: 0, count: 32)
-        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
-        let value = Data(bytes).base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-        let expiresAt = Date().addingTimeInterval(12 * 60 * 60)
-        let issued = FenuMcpToken(value: value, scope: scope, expiresAt: expiresAt)
-        let payload: [String: Any] = ["value": value, "scope": scope, "expiresAt": expiresAt.timeIntervalSince1970]
-        guard let payloadData = try? JSONSerialization.data(withJSONObject: payload),
-              let payloadText = String(data: payloadData, encoding: .utf8) else {
-            throw NSError(domain: "FenuMcpServer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not store the MCP token."])
-        }
-        try save(payloadText, account: "mcp-connector")
-        return issued
+        let issued = try FenuMcpTokenIssuer.issue(scope: scope)
+        return FenuMcpToken(value: issued.value, scope: issued.scope, expiresAt: issued.expiresAt)
     }
 
     private static func baseQuery(account: String) -> [String: Any] {
@@ -89,6 +67,29 @@ private struct FenuHttpRequest {
     var path: String
     var headers: [String: String]
     var body: String
+    var hostCount: Int
+}
+
+func fenuLocalIpAddress() -> String? {
+    var address: String?
+    var interfaces: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&interfaces) == 0 else { return nil }
+    var cursor = interfaces
+    while let interface = cursor {
+        let flags = Int32(interface.pointee.ifa_flags)
+        let family = interface.pointee.ifa_addr.pointee.sa_family
+        let name = String(cString: interface.pointee.ifa_name)
+        if family == UInt8(AF_INET), (flags & IFF_UP) == IFF_UP, (flags & IFF_LOOPBACK) == 0, name.hasPrefix("en") {
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(interface.pointee.ifa_addr, socklen_t(interface.pointee.ifa_addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                address = String(cString: host)
+                break
+            }
+        }
+        cursor = interface.pointee.ifa_next
+    }
+    freeifaddrs(interfaces)
+    return address
 }
 
 final class FenuMcpServer {
@@ -103,71 +104,123 @@ final class FenuMcpServer {
     private var tokenScope = "read"
     private var tokenExpiresAt = Date.distantPast
     private var requestTimes: [Date] = []
+    private var failedAuthTimes: [Date] = []
+    private var connectionHosts: [ObjectIdentifier: String] = [:]
+    private var connectionDeadlines: [ObjectIdentifier: DispatchWorkItem] = [:]
+    private var expiryTimer: DispatchSourceTimer?
+    private var allowProposals = false
+    private var allowNotes = false
     private(set) var running = false
     private(set) var allowLan = false
     private(set) var port = 0
-    private var shouldRun = false
-    private var starting = false
+    private(set) var shouldRun = false
+    private(set) var starting = false
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     var evaluator: ((String, @escaping (String?) -> Void) -> Void)?
 
+    private init() {
+        FenuKeychain.delete(account: "mcp-connector")
+    }
+
     func start(allowLan: Bool, allowProposals: Bool, allowNotes: Bool, completion: @escaping (Result<Int, Error>) -> Void) {
         pause()
-        shouldRun = true
+        starting = true
         self.allowLan = allowLan
+        self.allowProposals = allowProposals
+        self.allowNotes = allowNotes
         do {
-            let requestedScope = (allowProposals ? "propose" : "read") + (allowNotes ? "+notes" : "")
-            let issuedToken = try FenuKeychain.connectorToken(scope: requestedScope)
-            token = issuedToken.value
-            tokenScope = issuedToken.scope
-            tokenExpiresAt = issuedToken.expiresAt
-            let parameters = NWParameters.tcp
-            if !allowLan {
-                parameters.requiredInterfaceType = .loopback
-            }
-            guard let endpointPort = NWEndpoint.Port(rawValue: preferredPort) else {
-                throw NSError(domain: "FenuMcpServer", code: 1, userInfo: [NSLocalizedDescriptionKey: "The MCP port is invalid."])
-            }
-            let listener = try NWListener(using: parameters, on: endpointPort)
-            self.listener = listener
-            var finished = false
-            starting = true
-            listener.stateUpdateHandler = { [weak self] state in
-                guard let self, !finished else { return }
-                switch state {
-                case .ready:
-                    finished = true
-                    self.starting = false
-                    self.running = true
-                    self.port = Int(listener.port?.rawValue ?? self.preferredPort)
-                    completion(.success(self.port))
-                case .failed(let error):
-                    finished = true
-                    self.starting = false
-                    self.running = false
-                    completion(.failure(error))
-                case .cancelled:
-                    self.running = false
-                default:
-                    break
-                }
-            }
-            listener.newConnectionHandler = { [weak self] connection in
-                self?.handle(connection)
-            }
-            listener.start(queue: queue)
+            try issueToken()
+            try bind(completion: completion)
         } catch {
+            abortStart()
             completion(.failure(error))
         }
     }
 
+    private func issueToken() throws {
+        let requestedScope = (allowProposals ? "propose" : "read") + (allowNotes ? "+notes" : "")
+        let issuedToken = try FenuKeychain.connectorToken(scope: requestedScope)
+        token = issuedToken.value
+        tokenScope = issuedToken.scope
+        tokenExpiresAt = issuedToken.expiresAt
+        armExpiryTimer()
+    }
+
+    private func bind(completion: ((Result<Int, Error>) -> Void)?) throws {
+        if allowLan, fenuLocalIpAddress() == nil {
+            throw NSError(domain: "FenuMcpServer", code: 5, userInfo: [NSLocalizedDescriptionKey: "Connect to Wi-Fi first to share with other devices."])
+        }
+        let parameters = NWParameters.tcp
+        if allowLan {
+            parameters.requiredInterfaceType = .wifi
+        } else {
+            parameters.requiredInterfaceType = .loopback
+        }
+        guard let endpointPort = NWEndpoint.Port(rawValue: preferredPort) else {
+            throw NSError(domain: "FenuMcpServer", code: 1, userInfo: [NSLocalizedDescriptionKey: "The MCP port is invalid."])
+        }
+        let listener = try NWListener(using: parameters, on: endpointPort)
+        self.listener = listener
+        var finished = false
+        starting = true
+        listener.stateUpdateHandler = { [weak self] state in
+            guard let self else { return }
+            switch state {
+            case .ready:
+                guard !finished else { return }
+                finished = true
+                self.starting = false
+                self.shouldRun = true
+                self.running = true
+                self.port = Int(listener.port?.rawValue ?? self.preferredPort)
+                completion?(.success(self.port))
+            case .failed(let error):
+                if finished {
+                    self.stop()
+                    return
+                }
+                finished = true
+                self.abortStart()
+                completion?(.failure(error))
+            case .cancelled:
+                if self.shouldRun && finished {
+                    self.stop()
+                } else {
+                    self.running = false
+                }
+            default:
+                break
+            }
+        }
+        listener.newConnectionHandler = { [weak self] connection in
+            self?.handle(connection)
+        }
+        listener.start(queue: queue)
+    }
+
+    private func abortStart() {
+        shouldRun = false
+        starting = false
+        running = false
+        port = 0
+        token = ""
+        tokenExpiresAt = Date.distantPast
+        cancelExpiryTimer()
+        pause()
+    }
+
     private func pause() {
+        cancelExpiryTimer()
         listener?.cancel()
         listener = nil
         connectionsLock.lock()
         let activeConnections = Array(connections.values)
         connections.removeAll()
+        connectionHosts.removeAll()
+        let deadlines = Array(connectionDeadlines.values)
+        connectionDeadlines.removeAll()
         connectionsLock.unlock()
+        for item in deadlines { item.cancel() }
         for connection in activeConnections {
             connection.cancel()
         }
@@ -177,9 +230,50 @@ final class FenuMcpServer {
 
     func stop() {
         shouldRun = false
+        starting = false
         endBackgroundTask()
         pause()
+        token = ""
+        tokenExpiresAt = Date.distantPast
         FenuKeychain.delete(account: "mcp-connector")
+    }
+
+    func rotate() throws {
+        guard running, shouldRun else {
+            throw NSError(domain: "FenuMcpServer", code: 6, userInfo: [NSLocalizedDescriptionKey: "Start the connector before making new connection details."])
+        }
+        try issueToken()
+    }
+
+    func setupText() -> String {
+        let host = allowLan ? (fenuLocalIpAddress() ?? "127.0.0.1") : "127.0.0.1"
+        let payload: [String: Any] = [
+            "url": running ? "http://\(host):\(port)/mcp" : "",
+            "transport": "streamable-http",
+            "headers": ["Authorization": "Bearer \(token)"],
+            "access": tokenScope,
+            "expiresAt": ISO8601DateFormatter().string(from: tokenExpiresAt),
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]),
+              let text = String(data: data, encoding: .utf8) else { return "" }
+        return text
+    }
+
+    private func armExpiryTimer() {
+        cancelExpiryTimer()
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        let delay = max(0, tokenExpiresAt.timeIntervalSinceNow)
+        timer.schedule(deadline: .now() + delay)
+        timer.setEventHandler { [weak self] in
+            self?.stop()
+        }
+        expiryTimer = timer
+        timer.resume()
+    }
+
+    private func cancelExpiryTimer() {
+        expiryTimer?.cancel()
+        expiryTimer = nil
     }
 
     func pauseForBackground() {
@@ -198,7 +292,16 @@ final class FenuMcpServer {
     func resumeIfNeeded() {
         endBackgroundTask()
         guard shouldRun, !running, !starting else { return }
-        start(allowLan: allowLan, allowProposals: tokenScope.contains("propose"), allowNotes: tokenScope.contains("notes")) { _ in }
+        guard Date() < tokenExpiresAt, !token.isEmpty else {
+            stop()
+            return
+        }
+        do {
+            try bind(completion: nil)
+            armExpiryTimer()
+        } catch {
+            stop()
+        }
     }
 
     private func endBackgroundTask() {
@@ -227,6 +330,14 @@ final class FenuMcpServer {
         return true
     }
 
+    private func consumeFailedAuthAllowance() -> Bool {
+        let cutoff = Date().addingTimeInterval(-60)
+        failedAuthTimes = failedAuthTimes.filter { $0 > cutoff }
+        guard failedAuthTimes.count < 10 else { return false }
+        failedAuthTimes.append(Date())
+        return true
+    }
+
     private func bodyRequestsProposalCapability(_ body: String) -> Bool {
         let proposalNames: Set<String> = ["list_proposals", "get_proposal", "create_board_proposal", "create_receipt_draft"]
         func inspect(_ value: Any) -> Bool {
@@ -242,11 +353,36 @@ final class FenuMcpServer {
         return inspect(payload)
     }
 
+    private func remoteHost(for connection: NWConnection) -> String {
+        if case .hostPort(let host, _) = connection.endpoint {
+            return "\(host)"
+        }
+        return "unknown"
+    }
+
     private func handle(_ connection: NWConnection) {
         let id = ObjectIdentifier(connection)
+        let host = remoteHost(for: connection)
         connectionsLock.lock()
-        connections[id] = connection
+        let forHost = connectionHosts.values.filter { $0 == host }.count
+        let admitted = FenuMcpConnectionPolicy.admit(total: connections.count, forHost: forHost)
+        if admitted {
+            connections[id] = connection
+            connectionHosts[id] = host
+        }
         connectionsLock.unlock()
+        guard admitted else {
+            connection.cancel()
+            return
+        }
+        let deadline = DispatchWorkItem { [weak self] in
+            connection.cancel()
+            self?.removeConnection(id)
+        }
+        connectionsLock.lock()
+        connectionDeadlines[id] = deadline
+        connectionsLock.unlock()
+        queue.asyncAfter(deadline: .now() + 10, execute: deadline)
         connection.stateUpdateHandler = { [weak self] state in
             if case .cancelled = state {
                 self?.removeConnection(id)
@@ -261,7 +397,10 @@ final class FenuMcpServer {
     private func removeConnection(_ id: ObjectIdentifier) {
         connectionsLock.lock()
         connections.removeValue(forKey: id)
+        connectionHosts.removeValue(forKey: id)
+        let deadline = connectionDeadlines.removeValue(forKey: id)
         connectionsLock.unlock()
+        deadline?.cancel()
     }
 
     private func receive(_ connection: NWConnection, buffer: Data) {
@@ -273,6 +412,9 @@ final class FenuMcpServer {
             var next = buffer
             if let data { next.append(data) }
             if let request = self.parseRequest(next) {
+                self.connectionsLock.lock()
+                self.connectionDeadlines[ObjectIdentifier(connection)]?.cancel()
+                self.connectionsLock.unlock()
                 self.handleRequest(request, connection: connection)
             } else if error != nil || isComplete || next.count > 256 * 1024 {
                 self.respond(connection, status: 400, body: self.errorBody("Incomplete MCP HTTP request."), contentType: "application/json")
@@ -293,10 +435,12 @@ final class FenuMcpServer {
         guard parts.count >= 2 else { return nil }
         lines.removeFirst()
         var headers: [String: String] = [:]
+        var hostCount = 0
         for line in lines {
             guard let colon = line.firstIndex(of: ":") else { continue }
             let name = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
             let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            if name == "host" { hostCount += 1 }
             headers[name] = value
         }
         let length = Int(headers["content-length"] ?? "0") ?? 0
@@ -307,11 +451,32 @@ final class FenuMcpServer {
             method: String(parts[0]).uppercased(),
             path: String(parts[1]),
             headers: headers,
-            body: String(data: bodyData, encoding: .utf8) ?? ""
+            body: String(data: bodyData, encoding: .utf8) ?? "",
+            hostCount: hostCount
         )
     }
 
     private func handleRequest(_ request: FenuHttpRequest, connection: NWConnection) {
+        if request.hostCount > 1 {
+            respond(connection, status: 400, body: errorBody("Duplicate Host headers are not allowed."), contentType: "application/json")
+            return
+        }
+        switch FenuMcpAccessGate.hostCheck(
+            request.headers["host"],
+            port: port == 0 ? preferredPort : (UInt16(exactly: port) ?? preferredPort),
+            allowLan: allowLan,
+            lanAddress: fenuLocalIpAddress(),
+            deviceName: ProcessInfo.processInfo.hostName
+        ) {
+        case .missing:
+            respond(connection, status: 400, body: errorBody("A Host header is required."), contentType: "application/json")
+            return
+        case .forbidden:
+            respond(connection, status: 403, body: errorBody("This address isn't allowed for the TabCheck connector."), contentType: "application/json")
+            return
+        case .ok:
+            break
+        }
         guard request.path == "/mcp" else {
             respond(connection, status: 404, body: errorBody("Unknown TabCheck endpoint."), contentType: "application/json")
             return
@@ -330,6 +495,10 @@ final class FenuMcpServer {
         }
         switch FenuMcpAccessGate.admission(authorization: request.headers["authorization"], expectedBearer: "Bearer \(token)", tokenExpiresAt: tokenExpiresAt, consumeRateAllowance: { self.consumeRateAllowance() }) {
         case .unauthorized:
+            if !consumeFailedAuthAllowance() {
+                respond(connection, status: 429, body: errorBody("MCP rate limit exceeded. Wait before sending more requests."), contentType: "application/json")
+                return
+            }
             respond(connection, status: 401, body: errorBody("Unauthorized or expired MCP connection."), contentType: "application/json")
             return
         case .rateLimited:
@@ -412,6 +581,8 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "startMcp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopMcp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getMcpStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "rotateMcp", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copyMcpSetup", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getCapabilities", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readSecret", returnType: CAPPluginReturnPromise),
@@ -573,39 +744,16 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private func localIpAddress() -> String? {
-        var address: String?
-        var interfaces: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&interfaces) == 0 else { return nil }
-        var cursor = interfaces
-        while let interface = cursor {
-            let flags = Int32(interface.pointee.ifa_flags)
-            let family = interface.pointee.ifa_addr.pointee.sa_family
-            let name = String(cString: interface.pointee.ifa_name)
-            if family == UInt8(AF_INET), (flags & IFF_UP) == IFF_UP, (flags & IFF_LOOPBACK) == 0, name.hasPrefix("en") {
-                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                if getnameinfo(interface.pointee.ifa_addr, socklen_t(interface.pointee.ifa_addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
-                    address = String(cString: host)
-                    break
-                }
-            }
-            cursor = interface.pointee.ifa_next
-        }
-        freeifaddrs(interfaces)
-        return address
-    }
-
     private func mcpStatus() -> [String: Any] {
         let server = FenuMcpServer.shared
         let running = server.running
-        let host = server.allowLan ? (localIpAddress() ?? "127.0.0.1") : "127.0.0.1"
+        let host = server.allowLan ? (fenuLocalIpAddress() ?? "127.0.0.1") : "127.0.0.1"
         return [
             "running": running,
             "allowLan": server.allowLan,
             "port": server.port,
             "host": host,
             "url": running ? "http://\(host):\(server.port)/mcp" : "",
-            "token": running ? server.statusToken : "",
             "tokenScope": running ? server.statusScope : "read",
             "allowProposals": running && server.statusScope.contains("propose"),
             "allowNotes": running && server.statusScope.contains("notes"),
@@ -621,7 +769,12 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
             case .success:
                 call.resolve(self.mcpStatus())
             case .failure(let error):
-                call.reject("Could not start the MCP connector. Another local service may already use port 8765.", nil, error)
+                let nsError = error as NSError
+                if nsError.domain == "FenuMcpServer", nsError.code == 5 {
+                    call.reject("Connect to Wi-Fi first to share with other devices.")
+                } else {
+                    call.reject("Couldn't start the connector. Another app may be using port 8765. Nothing is being shared.")
+                }
             }
         }
     }
@@ -635,17 +788,41 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(mcpStatus())
     }
 
-    @objc func aiRequest(_ call: CAPPluginCall) {
-        guard let urlString = call.getString("url"), let url = URL(string: urlString),
-              let method = call.getString("method"), !method.isEmpty else {
-            call.reject("A valid AI request URL and method are required.")
+    @objc func rotateMcp(_ call: CAPPluginCall) {
+        do {
+            try FenuMcpServer.shared.rotate()
+            call.resolve(mcpStatus())
+        } catch {
+            call.reject("Could not make new connection details.")
+        }
+    }
+
+    @objc func copyMcpSetup(_ call: CAPPluginCall) {
+        let text = FenuMcpServer.shared.setupText()
+        guard FenuMcpServer.shared.running, !text.isEmpty else {
+            call.reject("Couldn't copy the connection details.")
             return
         }
-        var request = URLRequest(url: url, timeoutInterval: 45)
-        request.httpMethod = method
-        if let body = call.getString("body") { request.httpBody = Data(body.utf8) }
-        if let headers = call.getObject("headers") as? [String: String] {
-            for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        UIPasteboard.general.setItems(
+            [[UTType.plainText.identifier: text]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)]
+        )
+        call.resolve()
+    }
+
+    @objc func aiRequest(_ call: CAPPluginCall) {
+        let request: URLRequest
+        do {
+            request = try FenuAIRequestPolicy.validate(
+                url: call.getString("url"),
+                method: call.getString("method"),
+                headers: call.options["headers"],
+                body: call.getString("body")
+            )
+        } catch {
+            let described = FenuAIRequestPolicy.describe(error)
+            call.reject(described.message, described.code)
+            return
         }
         Task {
             do {
@@ -655,24 +832,28 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
                 let session = FenuDirectSession.makeSession(configuration: configuration)
                 defer { session.finishTasksAndInvalidate() }
                 let (bytes, response) = try await session.bytes(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if FenuDirectSession.isRedirectStatus(status) {
+                    throw NSError(domain: "FenuNativePlugin", code: 4)
+                }
+                if response.expectedContentLength > 256 * 1024 {
+                    throw NSError(domain: "FenuNativePlugin", code: 3)
+                }
                 var data = Data()
                 let maxResponseBytes = 256 * 1024
                 for try await byte in bytes {
                     data.append(byte)
                     if data.count > maxResponseBytes {
-                        throw NSError(domain: "FenuNativePlugin", code: 3, userInfo: [NSLocalizedDescriptionKey: "The AI provider response exceeded the bounded local response size."])
+                        throw NSError(domain: "FenuNativePlugin", code: 3)
                     }
-                }
-                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                if FenuDirectSession.isRedirectStatus(status) {
-                    throw NSError(domain: "FenuNativePlugin", code: 4, userInfo: [NSLocalizedDescriptionKey: "The AI provider tried to redirect the request."])
                 }
                 call.resolve([
                     "status": status,
                     "body": String(data: data, encoding: .utf8) ?? "",
                 ])
             } catch {
-                call.reject("The AI provider response could not be read within its bounded size.", nil, error)
+                let described = FenuAIRequestPolicy.describe(error)
+                call.reject(described.message, described.code)
             }
         }
     }

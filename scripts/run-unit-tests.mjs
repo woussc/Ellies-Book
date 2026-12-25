@@ -80,7 +80,7 @@ function main() {
     process.exit(0);
   }
 
-  const child = spawn(process.execPath, ["--test", ...files], {
+  const child = spawn(process.execPath, ["--experimental-strip-types", "--import", "./tests/register-ts.mjs", "--test", ...files], {
     cwd: ROOT,
     stdio: "inherit",
   });
