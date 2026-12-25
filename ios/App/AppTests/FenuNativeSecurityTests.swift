@@ -102,6 +102,162 @@ final class FenuNativeSecurityTests: XCTestCase {
         XCTAssertFalse(server.requestedPaths.contains("/dest"))
     }
 
+    func testConstantTimeEqualsAcceptsEqualRejectsDifferentLengthAndByte() {
+        XCTAssertTrue(FenuMcpAccessGate.constantTimeEquals("Bearer same-token", "Bearer same-token"))
+        XCTAssertFalse(FenuMcpAccessGate.constantTimeEquals("Bearer same-token", "Bearer other-token"))
+        XCTAssertFalse(FenuMcpAccessGate.constantTimeEquals("short", "much-longer-value"))
+    }
+
+    func testAdmissionRejectsExpiredEvenWithCorrectToken() {
+        let window = RecordingRateWindow(limit: 60)
+        let token = "valid-connector-token"
+        let expired = FenuMcpAccessGate.admission(
+            authorization: "Bearer \(token)",
+            expectedBearer: "Bearer \(token)",
+            tokenExpiresAt: Date().addingTimeInterval(-1),
+            consumeRateAllowance: window.consumeRateAllowance
+        )
+        XCTAssertEqual(expired, .unauthorized)
+        XCTAssertEqual(window.consumedCount, 0)
+        let empty = FenuMcpAccessGate.admission(
+            authorization: "Bearer ",
+            expectedBearer: "Bearer ",
+            tokenExpiresAt: Date().addingTimeInterval(60),
+            consumeRateAllowance: window.consumeRateAllowance
+        )
+        XCTAssertEqual(empty, .unauthorized)
+    }
+
+    func testHostCheckAllowsLoopbackAlways() {
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("127.0.0.1:8765", port: 8765, allowLan: false, lanAddress: "192.168.1.8", deviceName: nil), .ok)
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("localhost:8765", port: 8765, allowLan: false, lanAddress: nil, deviceName: nil), .ok)
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("[::1]:8765", port: 8765, allowLan: false, lanAddress: nil, deviceName: nil), .ok)
+    }
+
+    func testHostCheckRejectsLanIPInDeviceOnlyMode() {
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("192.168.1.8:8765", port: 8765, allowLan: false, lanAddress: "192.168.1.8", deviceName: nil), .forbidden)
+    }
+
+    func testHostCheckAllowsLanIPInLanMode() {
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("192.168.1.8:8765", port: 8765, allowLan: true, lanAddress: "192.168.1.8", deviceName: nil), .ok)
+    }
+
+    func testHostCheckRejectsMissingWith400Semantics() {
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck(nil, port: 8765, allowLan: true, lanAddress: "192.168.1.8", deviceName: nil), .missing)
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("", port: 8765, allowLan: false, lanAddress: nil, deviceName: nil), .missing)
+    }
+
+    func testHostCheckRejectsEvilHostAndWrongPort() {
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("evil.example:8765", port: 8765, allowLan: true, lanAddress: "192.168.1.8", deviceName: nil), .forbidden)
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("127.0.0.1:9999", port: 8765, allowLan: false, lanAddress: nil, deviceName: nil), .forbidden)
+        XCTAssertEqual(FenuMcpAccessGate.hostCheck("127.0.0.1:8765,evil", port: 8765, allowLan: false, lanAddress: nil, deviceName: nil), .forbidden)
+    }
+
+    func testConnectionPolicyCapsAtEightAndFourPerHost() {
+        XCTAssertTrue(FenuMcpConnectionPolicy.admit(total: 7, forHost: 3))
+        XCTAssertFalse(FenuMcpConnectionPolicy.admit(total: 8, forHost: 1))
+        XCTAssertFalse(FenuMcpConnectionPolicy.admit(total: 3, forHost: 4))
+    }
+
+    func testTokenIs32BytesAndEachIssueDiffers() throws {
+        let first = try FenuMcpTokenIssuer.issue(scope: "read")
+        let second = try FenuMcpTokenIssuer.issue(scope: "read")
+        XCTAssertNotEqual(first.value, second.value)
+        let decoded = Data(base64Encoded: first.value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/") + "==")
+        XCTAssertEqual(decoded?.count, 32)
+    }
+
+    func testTokenLifetimeIsOneHour() throws {
+        let now = Date()
+        let issued = try FenuMcpTokenIssuer.issue(scope: "propose", now: now)
+        XCTAssertEqual(issued.expiresAt.timeIntervalSince(now), 3600, accuracy: 0.5)
+        XCTAssertEqual(FenuMcpTokenIssuer.lifetime, 3600)
+    }
+
+    func testFailedStartClearsShouldRunAndToken() {
+        var life = FenuMcpLifecycle()
+        life.markStarting()
+        life.token = "secret"
+        life.tokenExpiresAt = Date().addingTimeInterval(3600)
+        life.failStart()
+        XCTAssertFalse(life.shouldRun)
+        XCTAssertFalse(life.starting)
+        XCTAssertFalse(life.running)
+        XCTAssertEqual(life.token, "")
+        XCTAssertEqual(life.port, 0)
+    }
+
+    func testResumeDoesNothingAfterFailedStart() {
+        var life = FenuMcpLifecycle()
+        life.failStart()
+        XCTAssertEqual(life.resumeAction(), .none)
+    }
+
+    func testResumeAfterExpiryStops() {
+        var life = FenuMcpLifecycle()
+        life.markReady(port: 8765)
+        life.running = false
+        life.token = "abc"
+        life.tokenExpiresAt = Date().addingTimeInterval(-5)
+        XCTAssertEqual(life.resumeAction(), .stop)
+    }
+
+    func testRotateInvalidatesOldToken() {
+        var life = FenuMcpLifecycle()
+        life.markReady(port: 8765)
+        life.token = "old-token"
+        life.rotate(token: "new-token", expiresAt: Date().addingTimeInterval(3600))
+        XCTAssertEqual(life.token, "new-token")
+        XCTAssertNotEqual(life.token, "old-token")
+        XCTAssertFalse(FenuMcpAccessGate.constantTimeEquals("Bearer old-token", "Bearer \(life.token)"))
+    }
+
+    func testValidateRejectsUnsafeAiRequests() {
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "http://api.x.ai", method: "POST", headers: [:], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "https://u:p@h", method: "POST", headers: [:], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "file:///tmp/x", method: "POST", headers: [:], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "https://api.x.ai/v1", method: "DELETE", headers: [:], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "https://api.x.ai/v1", method: "POST", headers: ["Host": "evil"], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "https://api.x.ai/v1", method: "POST", headers: ["Cookie": "a=b"], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "https://api.x.ai/v1", method: "POST", headers: ["content-type": 12], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "https://api.x.ai/v1", method: "POST", headers: ["authorization": "Bearer a\r\nb"], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "https://api.x.ai/v1", method: "POST", headers: [:], body: String(repeating: "a", count: 1_048_577)))
+    }
+
+    func testValidateAcceptsLocalHttpAndAnthropicHeaders() throws {
+        XCTAssertNoThrow(try FenuAIRequestPolicy.validate(url: "http://192.168.1.5:11434", method: "POST", headers: ["content-type": "application/json"], body: "{}"))
+        XCTAssertNoThrow(try FenuAIRequestPolicy.validate(url: "http://localhost", method: "POST", headers: [:], body: "{}"))
+        XCTAssertNoThrow(try FenuAIRequestPolicy.validate(url: "http://[::1]", method: "POST", headers: [:], body: "{}"))
+        XCTAssertNoThrow(try FenuAIRequestPolicy.validate(url: "https://x.local", method: "POST", headers: [:], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "http://10.0.0.999", method: "POST", headers: [:], body: "{}"))
+        XCTAssertThrowsError(try FenuAIRequestPolicy.validate(url: "http://172.32.0.1", method: "POST", headers: [:], body: "{}"))
+        XCTAssertNoThrow(try FenuAIRequestPolicy.validate(
+            url: "https://api.anthropic.com/v1/messages",
+            method: "POST",
+            headers: ["content-type": "application/json", "x-api-key": "k", "anthropic-version": "2023-06-01"],
+            body: "{}"
+        ))
+    }
+
+    func testDescribeMapsProviderFailuresWithoutLeakingUrls() {
+        let cases: [(Error, String)] = [
+            (URLError(.timedOut), "AI_TIMEOUT"),
+            (URLError(.notConnectedToInternet), "AI_OFFLINE"),
+            (URLError(.cannotFindHost), "AI_HOST_NOT_FOUND"),
+            (URLError(.cannotConnectToHost), "AI_CANNOT_CONNECT"),
+            (URLError(.serverCertificateUntrusted), "AI_TLS"),
+            (URLError(.cancelled), "AI_CANCELLED"),
+            (NSError(domain: "FenuNativePlugin", code: 3), "AI_RESPONSE_TOO_LARGE"),
+            (NSError(domain: "FenuNativePlugin", code: 4), "AI_REDIRECT"),
+            (NSError(domain: "Other", code: 1), "AI_FAILED"),
+        ]
+        for (error, code) in cases {
+            let described = FenuAIRequestPolicy.describe(error)
+            XCTAssertEqual(described.code, code)
+            XCTAssertFalse(described.message.lowercased().contains("http"))
+        }
+    }
+
     func testSuccessfulProviderResponseStillResolves() async throws {
         let server = try RedirectProbeServer()
         defer { server.stop() }

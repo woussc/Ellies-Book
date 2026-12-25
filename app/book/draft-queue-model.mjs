@@ -83,6 +83,47 @@ export function stageNativeDraft(storage, library, input) {
   return stageDraft(storage, library, { kind: "native", intake });
 }
 
+const AGENT_CARD_KINDS = new Set(["spend", "bill", "allocation"]);
+const exactCents = amount => Number.isFinite(amount) && amount > 0 && Math.abs(amount * 100 - Math.round(amount * 100)) <= 0.0001;
+const realIsoDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+
+export function agentCardBlockers(draft, project) {
+  if (draft?.kind !== "agent-card") return [];
+  const blockers = [];
+  const needs = draft.intake?.needs ?? {};
+  if (needs.category) {
+    const categoryId = draft.reviewedCategoryId;
+    if (!categoryId || !project.categories.some(category => category.id === categoryId))
+      blockers.push({ field: "category", message: "Choose a category before approving this item." });
+  }
+  if (needs.date) {
+    const date = draft.reviewedDate;
+    if (!realIsoDate(date) || !includesPeriodDate(project, date))
+      blockers.push({ field: "date", message: "Choose a date inside this book's dates." });
+  }
+  return blockers;
+}
+
+export function reviewAgentCard(storage, library, draft, { categoryId, date } = {}) {
+  const project = projectOf(library);
+  const current = listDrafts(storage, library).find(item => item.id === draft.id);
+  if (!same(current, draft) || current?.kind !== "agent-card")
+    throw new Error("This draft changed. Reopen To check before editing it.");
+  const next = { ...current };
+  if (categoryId !== undefined) {
+    if (!project.categories.some(category => category.id === categoryId))
+      throw new Error("Choose a category in the open project.");
+    next.reviewedCategoryId = categoryId;
+  }
+  if (date !== undefined) {
+    if (!realIsoDate(date) || !includesPeriodDate(project, date))
+      throw new Error("Choose a date inside this book's dates.");
+    next.reviewedDate = date;
+  }
+  storage.setItem(key(project.id), JSON.stringify(read(storage, project.id).map(item =>
+    item.id === draft.id ? next : item)));
+}
+
 export function classifyNativeSpend(storage, library, draft, categoryId) {
   const project = projectOf(library);
   const current = listDrafts(storage, library).find(item => item.id === draft.id);
@@ -127,6 +168,21 @@ export function stageDraft(storage, library, input) {
     if (!proposal.validation.valid)
       throw new InvalidAgentDraftError("Only valid, unreviewed proposals can be added to the queue.");
     draft = { ...base, kind: input.kind, proposal, evidence: [...evidence, { kind: "proposal", id: proposal.id }] };
+  } else if (input.kind === "agent-card") {
+    const intake = input.intake;
+    const card = intake?.card;
+    if (!card || !AGENT_CARD_KINDS.has(card.kind) || !exactCents(card.amount) ||
+        typeof card.description !== "string" || !card.description.trim() || card.description.trim().length > 100)
+      throw new InvalidAgentDraftError("This AI card could not be added to To check.");
+    const needs = intake.needs && typeof intake.needs === "object" ? intake.needs : {};
+    if (!needs.category && !needs.date)
+      throw new InvalidAgentDraftError("This AI card could not be added to To check.");
+    if (input.reviewedCategoryId || input.reviewedDate)
+      throw new InvalidAgentDraftError("This AI card could not be added to To check.");
+    draft = { ...base, kind: "agent-card", intake: {
+      card: { kind: card.kind, description: card.description.trim(), amount: card.amount, notes: card.notes, categoryName: card.categoryName, date: card.date },
+      needs, provider: intake.provider, model: intake.model, inputHash: intake.inputHash,
+    }, evidence };
   } else if (input.kind === "receipt" || input.kind === "paste") {
     const { description, categoryId, amount, status, date, payee, notes } = input.entry;
     const entry = { description, categoryId, amount, status, date, payee, notes };
@@ -203,7 +259,7 @@ function prepare(library, draft, actor) {
         : "This period is no longer available. Dismiss this draft to remove it from To check.");
     return { before, project: before, affected: [], evidenceFor: () => [] };
   }
-  let project, affected, evidenceFor;
+  let project, affected, evidenceFor, proposalId;
   if (draft.kind === "statement") {
     const reviews = reviewStatement(library, draft.request);
     if (reviews.some((row, index) => draft.request.rows[index].checked && row.state === "needs"))
@@ -214,12 +270,36 @@ function prepare(library, draft, actor) {
     const items = project.statementImports.batches.at(-1).items;
     affected = items.filter(item => item.kind !== "income");
     evidenceFor = item => [...draft.evidence, { kind: "statement", id: draft.request.id, sourceId: item.sourceId }];
-  } else if (["agent", "receipt", "paste", "native"].includes(draft.kind)) {
+  } else if (["agent", "agent-card", "receipt", "paste", "native"].includes(draft.kind)) {
     if (draft.kind === "agent") {
       const proposal = reviewAgentProposal(draft.proposal, "approved", actor);
       const result = applyApprovedAgentProposal(before, proposal);
-      if (!result.applied.length) throw new Error("This proposal contains only suggestions that cannot be saved to the ledger.");
+      if (!result.applied.length) throw new Error("This proposal contains only suggestions that cannot be saved to the book.");
       project = result.budget;
+    } else if (draft.kind === "agent-card") {
+      const blockers = agentCardBlockers(draft, before);
+      if (blockers.length) throw new Error(blockers[0].message);
+      const card = draft.intake.card;
+      const named = before.categories.filter(category => category.name.trim().toLowerCase() === String(card.categoryName || "").trim().toLowerCase());
+      const categoryId = draft.reviewedCategoryId || (named.length === 1 ? named[0].id : "");
+      const date = draft.reviewedDate ?? card.date;
+      const operation = card.kind === "allocation"
+        ? { type: "assignAllocation", categoryId, amount: card.amount }
+        : { type: "createPlannedExpense", description: card.description, amount: card.amount, date, categoryId, notes: card.notes, status: "planned" };
+      const now = new Date().toISOString();
+      const proposal = validateAndNormalizeAgentProposal(before, {
+        provider: draft.intake.provider, model: draft.intake.model, inputHash: draft.intake.inputHash,
+        createdAt: now, reviewState: "proposed", operations: [operation],
+      }, now);
+      if (!proposal.validation.valid) {
+        const first = proposal.validation.errors[0];
+        throw new Error(typeof first === "object" && first?.message ? first.message : "This AI card could not be approved.");
+      }
+      const approved = reviewAgentProposal(proposal, "approved", actor, now);
+      const result = applyApprovedAgentProposal(before, approved);
+      if (!result.applied.length) throw new Error("This proposal contains only suggestions that cannot be saved to the book.");
+      project = result.budget;
+      proposalId = approved.id;
     } else if (draft.kind === "native") {
       const intake = parseNativeIntake(draft.intake);
       if (intake.kind === "share") throw new Error("Saved as a source. You can add an entry separately in TabCheck.");
@@ -243,7 +323,7 @@ function prepare(library, draft, actor) {
       .map(entry => ({ entryId: entry.id, projectId: project.id, period: periodId(project), after: entry }));
     evidenceFor = () => draft.evidence;
   } else throw new Error("This capture source is not supported.");
-  return { before, project, affected, evidenceFor };
+  return { before, project, affected, evidenceFor, proposalId };
 }
 
 function changes(before, after) {
@@ -286,6 +366,12 @@ export function reviewDrafts(library, storage, visibleIds, options) {
     const draft = drafts.find(item => item.id === id);
     if (!draft) throw new Error("A visible draft changed or was already approved.");
     try {
+      if (draft.kind === "agent-card" && agentCardBlockers(draft, projectOf(library)).length) {
+        const before = projectOf(library);
+        if (before.id !== draft.projectId || appliedIds(before).has(draft.id) || draft.period !== periodId(before))
+          throw new Error("The draft destination changed or the draft was already approved.");
+        return { draft, changes: null, error: null };
+      }
       const { before, project } = prepare(library, draft, library.profile.name || "Local owner");
       return { draft, changes: changes(before, project), error: null };
     } catch (error) {
@@ -320,12 +406,12 @@ export function approveDrafts(library, storage, review, selectedIds, actor, now 
       const ready = snapshot => reviewStatement(snapshot, draft.request).filter(row => row.state === "ready").map(row => row.id);
       if (!same(ready(library), ready(next))) throw new Error("The statement matches changed. Review the statement again.");
     }
-    const { before, project, affected, evidenceFor } = prepare(next, draft, actor);
+    const { before, project, affected, evidenceFor, proposalId } = prepare(next, draft, actor);
     for (const key of recordsChanged(before, project)) {
       if (touched.has(key)) throw new Error("Two drafts change the same record. Review and approve them separately.");
       touched.add(key);
     }
-    const title = draft.kind === "agent" ? draft.proposal.id : draft.kind === "native" ? "Siri / Shortcuts draft" : `${draft.kind} draft`;
+    const title = draft.kind === "agent" ? draft.proposal.id : draft.kind === "agent-card" ? draft.intake.card.description : draft.kind === "native" ? "Siri / Shortcuts draft" : `${draft.kind} draft`;
     let recorded = project;
     const targets = affected.length ? affected : [null];
     for (const item of targets) {
@@ -334,9 +420,12 @@ export function approveDrafts(library, storage, review, selectedIds, actor, now 
       const fields = { category: draft.kind === "native" ? "Siri / Shortcuts" : "Draft", subject: item?.after.description ?? title,
         ...(item ? { entryId: item.entryId } : {}), period: item?.period ?? draft.period, evidence: item ? evidenceFor(item) : draft.evidence,
         ...(draft.kind === "agent" ? { proposalId: draft.proposal.id } : {}),
+        ...(draft.kind === "agent-card" && proposalId ? { proposalId } : {}),
       };
       const attributed = draft.kind === "agent" ? appendActivity(target, draft.proposal.provider, {
         ...fields, actorType: "agent", provider: draft.proposal.provider, model: draft.proposal.model, verb: "drafted",
+      }) : draft.kind === "agent-card" ? appendActivity(target, draft.intake.provider, {
+        ...fields, actorType: "agent", provider: draft.intake.provider, model: draft.intake.model, verb: "drafted",
       }) : target;
       const updated = appendActivity(attributed, actor, { ...fields, verb: "approved" });
       if (target !== recorded) next = updateLibraryProject(next, updated);

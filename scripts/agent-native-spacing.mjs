@@ -152,7 +152,7 @@ export async function auditAgentNative() {
         if (width === 390) {
           const second = await cards.nth(1).boundingBox();
           assert.equal(second.y - first.y - first.height, 16, `${mode.name}: mockup card gap`);
-          const subtitle = queue.getByText("3 drafts · Nothing here is in your ledger.",{exact:true});
+          const subtitle = queue.getByText("3 drafts · Nothing here is in your book.",{exact:true});
           const lines = await subtitle.evaluate(node => {
             const range = document.createRange();
             range.selectNodeContents(node);

@@ -16,7 +16,8 @@ test('provider profiles validate endpoints and never store secrets in profile da
  assert.equal(validateAiEndpoint('https://user:pass@example.com','openai-compatible').valid,false);
  assert.equal(validateAiProviderProfile({...profileInput,customHeaders:{'bad\nname':'x'}}).valid,false);
  assert.equal(validateAiProviderProfile({...profileInput,customHeaders:{authorization:'Bearer hidden'}}).valid,false);
- assert.equal(validateAiProviderProfile({...profileInput,customHeaders:{'OpenAI-Organization':'org-example'}}).valid,true);
+ assert.equal(validateAiProviderProfile({...profileInput,customHeaders:{Accept:'application/json'}}).valid,true);
+ assert.equal(validateAiProviderProfile({...profileInput,customHeaders:{'OpenAI-Organization':'org-example'}}).valid,false);
 });
 
 test('provider requests normalize OpenAI-compatible v1 endpoints and parse responses',()=>{

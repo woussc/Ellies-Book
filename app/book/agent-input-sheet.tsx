@@ -5,7 +5,7 @@ import { CaptureGlyph } from "./capture-sheet";
 import type { Budget } from "./model.mjs";
 import type { AgentProposal } from "./agent-proposal-model.mjs";
 import type { AiProviderProfile } from "./ai-provider-model.mjs";
-import { aiProviderRequest, normalizeAiProviderProfile, validateAiProviderProfile } from "./ai-provider-model.mjs";
+import { AI_ALLOWED_REQUEST_HEADERS, aiProviderRequest, normalizeAiProviderProfile, validateAiProviderProfile } from "./ai-provider-model.mjs";
 import { buildAgentInputRequest, generateAgentProposal } from "./agent-input-model.mjs";
 import { agentProposalApplicationPlan, agentProposalExpired, applyApprovedAgentProposal, budgetPeriodKey, connectorProposalCanReview, reviewAgentProposal, validateAgentProposal } from "./agent-proposal-model.mjs";
 import { getAgentProposal, listAgentProposals, saveAgentProposal } from "./agent-proposal-store.mjs";
@@ -159,6 +159,11 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
     let customHeaders: Record<string, string> = {};
     try { customHeaders = parseHeaders(providerDraft.headersText); }
     catch (problem) { setError(problem instanceof Error ? problem.message : "Custom headers are invalid."); return; }
+    const allowed = new Set(AI_ALLOWED_REQUEST_HEADERS);
+    if (Object.keys(customHeaders).some((name) => !allowed.has(name.toLowerCase()))) {
+      setError("One of the request headers isn't allowed, so nothing was sent.");
+      return;
+    }
     const validation = validateAiProviderProfile({ ...providerDraft, customHeaders });
     if (!validation.valid) { setError(validation.errors[0]); return; }
     try {
@@ -287,7 +292,7 @@ export default function AgentInputSheet({ budget, onClose, onApply, onStage, onC
           <label className="field">Model<input maxLength={120} value={providerDraft.model} onChange={(event) => setProviderDraft({ ...providerDraft, model: event.target.value })} placeholder="e.g. gpt-4.1-mini"/></label>
           <label className="field">Provider key<input type="password" autoComplete="off" value={providerDraft.key} onChange={(event) => setProviderDraft({ ...providerDraft, key: event.target.value })} placeholder="Optional for local models"/></label>
         </div>
-        <label className="field">Custom headers (optional)<textarea rows={2} maxLength={1000} value={providerDraft.headersText} onChange={(event) => setProviderDraft({ ...providerDraft, headersText: event.target.value })} placeholder={"OpenAI-Organization: org-example\nX-Provider-Region: local"}/></label>
+        <label className="field">Custom headers (optional)<textarea rows={2} maxLength={1000} value={providerDraft.headersText} onChange={(event) => setProviderDraft({ ...providerDraft, headersText: event.target.value })} placeholder={"Accept: application/json"}/></label>
         <p className="hint">Do not put Authorization, API keys or tokens here; use the provider key field.</p>
         <div className="agent-checks">
           <label><input type="checkbox" checked={providerDraft.visionEnabled} onChange={(event) => setProviderDraft({ ...providerDraft, visionEnabled: event.target.checked })}/> Vision-capable receipts</label>

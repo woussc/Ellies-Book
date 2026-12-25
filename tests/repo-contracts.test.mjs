@@ -127,7 +127,7 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(pbx, /FenuWidgets\/PrivacyInfo\.xcprivacy|PrivacyInfo\.xcprivacy in Resources/, "widget privacy manifest must be included in the extension bundle");
 
   const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
-  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "saveSecret", "readSecret", "deleteSecret", "readBookFile", "writeBookFile", "aiRequest"]) {
+  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "rotateMcp", "copyMcpSetup", "saveSecret", "readSecret", "deleteSecret", "readBookFile", "writeBookFile", "aiRequest"]) {
     assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
   }
   const fileStore = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuBookFileStore.swift"), "utf8");
@@ -346,7 +346,8 @@ test("pruned agent scratch and vendored skill directories do not creep back into
 test('native MCP connector enforces scoped expiring tokens revocation and rate limits',()=>{
  const swift=fs.readFileSync(path.join(ROOT,'ios/App/App/FenuNativePlugin.swift'),'utf8');
  assert.match(swift,/connectorToken\(scope: String\)/);
- assert.match(swift,/expiresAt = Date\(\)\.addingTimeInterval\(12 \* 60 \* 60\)/);
+ assert.match(swift,/FenuMcpTokenIssuer/);
+ assert.match(fs.readFileSync(path.join(ROOT,'ios/App/App/FenuMcpAccessGate.swift'),'utf8'),/lifetime: TimeInterval = 3600/);
  assert.match(swift,/FenuKeychain\.delete\(account: "mcp-connector"\)/);
  assert.match(swift,/consumeRateAllowance\(\)/);
  assert.match(swift,/requestTimes\.count < 60/);

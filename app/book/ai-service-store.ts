@@ -1,10 +1,10 @@
 "use client";
 
-import { defaultAiServiceDraft, AI_SERVICE_IDS } from "./ai-service-catalog.mjs";
-import { loadAiProviderProfiles, saveAiProviderProfiles, readAiProviderKey, storeAiProviderKey, removeAiProviderKey, aiProviderKeyAccount } from "./ai-provider-profiles";
+import { AI_SERVICE_IDS } from "./ai-service-catalog.mjs";
+import { loadAiProviderProfiles, saveAiProviderProfiles, readAiProviderKey, storeAiProviderKey, removeAiProviderKey } from "./ai-provider-profiles";
+import { aiServiceProfile, prepareAiServiceConnection } from "./ai-service-client.mjs";
 import { normalizeAiProviderProfile } from "./ai-provider-model.mjs";
-import { aiServiceProfile } from "./ai-service-client.mjs";
-import { deleteNativeSecret, nativeSystemAvailable, readNativeSecret, saveNativeSecret } from "./native-system";
+import { nativeSystemAvailable, readNativeSecret, deleteNativeSecret } from "./native-system";
 
 export const aiServicesKey = "ellies-book:ai-services:v1";
 export const aiServiceDefaultKey = "ellies-book:ai-service-default:v1";
@@ -17,7 +17,10 @@ export type AiServiceRecord = {
   authMethod: "api-key" | "google-oauth" | "openrouter-oauth" | "bearer";
   oauthClientId: string;
   persistKey: boolean;
+  persistConfirmed?: boolean;
   connectedAt: string;
+  expiresAt?: string;
+  keyStorageVersion?: 2;
 };
 
 function validService(value: unknown): value is AiServiceRecord {
@@ -69,27 +72,45 @@ function secretAccount(id: string) {
   return `ai-service:${id}`;
 }
 
+function providerProfile(service: AiServiceRecord) {
+  return normalizeAiProviderProfile(aiServiceProfile(service) as Record<string, unknown>);
+}
+
+async function migrateLegacySecret(service: AiServiceRecord) {
+  const profile = providerProfile(service);
+  const current = await readAiProviderKey(profile);
+  if (current) return current;
+  try {
+    if (nativeSystemAvailable()) {
+      const legacy = await readNativeSecret(secretAccount(service.id));
+      if (legacy) {
+        await storeAiProviderKey({ ...profile, persistKey: true }, legacy);
+        await deleteNativeSecret(secretAccount(service.id));
+        return legacy;
+      }
+      return "";
+    }
+    const legacy = sessionStorage.getItem(`ellies-book:ai-service-secret:${service.id}`) || "";
+    if (legacy) {
+      await storeAiProviderKey(profile, legacy);
+      sessionStorage.removeItem(`ellies-book:ai-service-secret:${service.id}`);
+      return legacy;
+    }
+  } catch { /* Best effort migration. */ }
+  return "";
+}
+
 export async function readAiServiceSecret(service: AiServiceRecord) {
   try {
-    if (nativeSystemAvailable()) return await readNativeSecret(secretAccount(service.id)) || await readNativeSecret(aiProviderKeyAccount(`service-${service.id}`));
-    return sessionStorage.getItem(`ellies-book:ai-service-secret:${service.id}`)
-      || localStorage.getItem(`ellies-book:ai-provider-key:service-${service.id}`)
-      || await readAiProviderKey({ id: `service-${service.id}`, persistKey: service.persistKey } as never)
-      || "";
+    const current = await readAiProviderKey(providerProfile(service));
+    if (current) return current;
+    return await migrateLegacySecret(service);
   } catch { return ""; }
 }
 
 export async function storeAiServiceSecret(service: AiServiceRecord, secret: string) {
   if (!secret) return;
-  if (nativeSystemAvailable()) {
-    await saveNativeSecret(secretAccount(service.id), secret);
-    return;
-  }
-  try {
-    sessionStorage.setItem(`ellies-book:ai-service-secret:${service.id}`, secret);
-    if (service.persistKey) localStorage.setItem(`ellies-book:ai-provider-key:service-${service.id}`, secret);
-    else localStorage.removeItem(`ellies-book:ai-provider-key:service-${service.id}`);
-  } catch { throw new Error("Could not store the AI service credential on this device."); }
+  await storeAiProviderKey(providerProfile(service), secret);
 }
 
 export async function removeAiServiceSecret(service: AiServiceRecord) {
@@ -97,40 +118,68 @@ export async function removeAiServiceSecret(service: AiServiceRecord) {
     if (nativeSystemAvailable()) await deleteNativeSecret(secretAccount(service.id));
     sessionStorage.removeItem(`ellies-book:ai-service-secret:${service.id}`);
     localStorage.removeItem(`ellies-book:ai-provider-key:service-${service.id}`);
-    await removeAiProviderKey({ id: `service-${service.id}`, persistKey: true } as never);
+    await removeAiProviderKey(providerProfile({ ...service, persistKey: true }));
   } catch { /* Cleanup is best effort. */ }
 }
 
-export async function connectAiService(draft: Partial<AiServiceRecord> & { id: AiServiceRecord["id"] }, secret: string) {
-  const base = defaultAiServiceDraft(draft.id);
-  const service: AiServiceRecord = {
-    id: draft.id,
-    name: draft.name || base.name,
-    endpoint: (draft.endpoint ?? base.endpoint).trim(),
-    model: (draft.model ?? base.model).trim(),
-    authMethod: draft.authMethod || base.authMethod,
-    oauthClientId: draft.oauthClientId || "",
-    persistKey: draft.persistKey !== false,
-    connectedAt: new Date().toISOString(),
-  };
-  if (!service.model) throw new Error("Enter the model name.");
-  if (!service.endpoint && service.id !== "gemini") throw new Error("Enter the provider endpoint.");
-  if (service.id === "gemini" && service.authMethod === "api-key") service.endpoint = base.endpoint;
-  if (service.id === "grok" && service.authMethod === "api-key") service.endpoint = base.endpoint;
-  if (service.id === "grok" && service.authMethod === "openrouter-oauth") {
-    service.endpoint = "https://openrouter.ai/api/v1";
-    if (!draft.model) service.model = "x-ai/grok-4";
+export function legacyWebKeys(services = loadAiServices()) {
+  if (typeof window === "undefined" || nativeSystemAvailable()) return [];
+  return services.filter((service) => {
+    if (service.persistConfirmed) return false;
+    try { return Boolean(localStorage.getItem(`ellies-book:ai-provider-key:service-${service.id}`)); }
+    catch { return false; }
+  });
+}
+
+export async function confirmLegacyWebKey(service: AiServiceRecord, remember: boolean) {
+  const secret = localStorage.getItem(`ellies-book:ai-provider-key:service-${service.id}`)
+    || await readAiServiceSecret(service);
+  const next = { ...service, persistKey: remember, persistConfirmed: true, keyStorageVersion: 2 as const };
+  if (secret) {
+    if (remember) {
+      sessionStorage.setItem(`ellies-book:ai-provider-key:service-${service.id}`, secret);
+      localStorage.setItem(`ellies-book:ai-provider-key:service-${service.id}`, secret);
+    } else {
+      sessionStorage.setItem(`ellies-book:ai-provider-key:service-${service.id}`, secret);
+      localStorage.removeItem(`ellies-book:ai-provider-key:service-${service.id}`);
+    }
   }
-  if (!secret && service.id !== "muse") throw new Error("Enter a key or finish sign-in before connecting.");
-  const next = [...loadAiServices().filter((item) => item.id !== service.id), service];
-  saveAiServices(next);
-  if (!loadDefaultAiServiceId()) saveDefaultAiServiceId(service.id);
-  if (secret) await storeAiServiceSecret(service, secret);
-  const profile = normalizeAiProviderProfile({ ...aiServiceProfile(service), persistKey: service.persistKey });
-  const profiles = [...loadAiProviderProfiles().filter((item) => item.id !== profile.id), profile];
+  saveAiServices(loadAiServices().map((item) => item.id === service.id ? next : item));
+  const profiles = loadAiProviderProfiles().map((profile) => profile.id === `service-${service.id}` ? { ...profile, persistKey: remember } : profile);
   saveAiProviderProfiles(profiles);
-  if (secret) await storeAiProviderKey(profile, secret);
-  return service;
+  return next;
+}
+
+export async function connectAiService(draft: Partial<AiServiceRecord> & { id: AiServiceRecord["id"] }, secret: string) {
+  const native = nativeSystemAvailable();
+  const prepared = prepareAiServiceConnection(draft, secret, { native });
+  const service = prepared.service as AiServiceRecord;
+  const snapshot = {
+    services: loadAiServices(),
+    profiles: loadAiProviderProfiles(),
+    defaultId: loadDefaultAiServiceId(),
+    secret: await readAiServiceSecret({ ...service, persistKey: true }).catch(() => ""),
+  };
+  try {
+    const profile = normalizeAiProviderProfile(prepared.profileInput as Record<string, unknown>);
+    if (prepared.secret) await storeAiProviderKey(profile, prepared.secret);
+    const profiles = [...snapshot.profiles.filter((item) => item.id !== profile.id), profile];
+    saveAiProviderProfiles(profiles);
+    const next = [...snapshot.services.filter((item) => item.id !== service.id), service];
+    saveAiServices(next);
+    if (!snapshot.defaultId) saveDefaultAiServiceId(service.id);
+    return service;
+  } catch {
+    try {
+      saveAiServices(snapshot.services);
+      saveAiProviderProfiles(snapshot.profiles);
+      saveDefaultAiServiceId(snapshot.defaultId);
+      const profile = normalizeAiProviderProfile(prepared.profileInput as Record<string, unknown>);
+      if (snapshot.secret) await storeAiProviderKey(profile, snapshot.secret);
+      else await removeAiProviderKey(profile);
+    } catch { /* Restore is best effort. */ }
+    throw new Error(`Couldn't save ${service.name}. Nothing was changed.`);
+  }
 }
 
 export async function disconnectAiService(id: AiServiceRecord["id"]) {
