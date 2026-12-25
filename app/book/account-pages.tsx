@@ -13,8 +13,11 @@ import { RemovedEntryReceipts } from "./receipt-photos";
 import { SignalIcon } from "./signal-display";
 import { nativeCapabilities, nativeStatusEnabled, setNativeStatusEnabled, stopNativeLiveActivity, syncNativeBudgetStatus } from "./native-system";
 import { StageLegend } from "./project-garden";
+import LabsMcp from "./labs-mcp";
 import "./account-pages.css";
 import "./project-garden.css";
+import "./connect-page.css";
+import "./ai-services.css";
 
 export function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]?.toUpperCase()).join("") || "Y";
@@ -261,10 +264,11 @@ function NativeStatusPreference({ budget, bookName }: { budget: Budget; bookName
   </section>;
 }
 
-export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCustomize, onMembers, onConnect, onBooks, onActivity }: {
+export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCustomize, onMembers, onConnect, onBooks, onActivity, desktopMcpOn = false, desktopMcpMessage = "", setDesktopMcpToken }: {
   library: Library; currentBook?: LocalBook; budget: Budget; onName: (name: string) => void; onPlan: (plan: Plan) => void;
   onCustomize: (projectId: string, values: Record<string, NodeCustomization>) => string; onMembers: (bookId: string) => void;
   onConnect: () => void; onBooks: () => void; onActivity: () => void;
+  desktopMcpOn?: boolean; desktopMcpMessage?: string; setDesktopMcpToken?: (token: string) => void;
 }) {
   const [name, setName] = useState(library.profile.name);
   const [bookId, setBookId] = useState(currentBook?.id ?? "");
@@ -332,13 +336,17 @@ export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCu
         </section>
         <section className="profile-person profile-settings-tools">
           <h2>Settings</h2>
-          <p>Books, backup, Connect, and the stage legend live here so Today stays glanceable.</p>
+          <p>Books, backup, AI services, and the stage legend live here so Today stays glanceable.</p>
           <div className="profile-settings-actions">
             <button type="button" className="secondary" onClick={onBooks}>Books & backup</button>
             <button type="button" className="secondary" onClick={onActivity}>Activity</button>
-            <button type="button" className="secondary" onClick={onConnect}>Connect</button>
+            <button type="button" className="secondary" onClick={onConnect}>AI services</button>
             <button type="button" className="secondary" onClick={() => setLegendOpen(true)}>Legend</button>
           </div>
+          <details className="profile-labs">
+            <summary>Labs</summary>
+            <LabsMcp desktopMcpOn={desktopMcpOn} desktopMcpMessage={desktopMcpMessage} setDesktopMcpToken={setDesktopMcpToken ?? (() => {})} />
+          </details>
         </section>
       </div>
     </div>

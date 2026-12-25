@@ -2,25 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-test("Connect combines provider keys and local MCP and keeps the exact copy collapsed", () => {
-  const sheet = readFileSync(new URL("../app/book/connect-page.tsx", import.meta.url), "utf8");
+test("AI services offers Gemini, Grok and Muse and keeps the exact copy collapsed", () => {
+  const sheet = readFileSync(new URL("../app/book/ai-services-page.tsx", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
-  for (const text of ["Connect", "Local MCP", "It cannot approve drafts or settle bills", "Read and propose", "Include private notes", "Off by default", "This iPhone only", "Devices on this network", "Start MCP connector", "Copy connection details", "While Fenu is open, plus a short iOS-granted app-switching window", "What leaves this device", "No hosted MCP endpoint", "Share to AI app", "Copy for AI", "Download AI copy", "Only share with an app you trust.", "See exactly what’s shared"]) assert.ok(sheet.includes(text), text);
-  assert.match(sheet, /startNativeMcpConnector\(scope === "network", access === "propose", includeNotes\)/);
-  assert.match(sheet, /stopNativeMcpConnector\(\)/);
-  assert.match(sheet, /Authorization: `Bearer \$\{status\.token\}`/);
+  for (const text of ["AI services", "Add AI service", "Gemini", "Grok", "Muse", "Connected", "Test connection", "Remove", "Use as default", "What leaves this device", "Share to AI app", "Copy for AI", "Download AI copy", "Only share with an app you trust.", "See exactly what’s shared", "Sign in with Google", "Sign in with OpenRouter", "https://api.x.ai/v1"]) assert.ok(sheet.includes(text), text);
   assert.match(sheet, /book\.expenses\.filter\(entry => entry\.notes\)\.length/);
   assert.match(sheet, /\{entryNotes\} entry/);
-  assert.match(sheet, /<details className="ai-exact-copy">/);
-  assert.ok(sheet.indexOf("What leaves this device") < sheet.indexOf("Local MCP"));
-  assert.ok(sheet.indexOf("Local MCP") < sheet.indexOf('<div className="ai-sheet-actions">'));
-  assert.ok(sheet.indexOf('<div className="ai-sheet-actions">') < sheet.indexOf('<details className="ai-exact-copy">'));
-  assert.match(sheet, /<AgentInputSheet budget=\{book\} configureOnly/);
+  assert.match(sheet, /<details className="connect-card ai-exact-copy">/);
+  assert.ok(sheet.indexOf("What leaves this device") < sheet.indexOf('<div className="ai-sheet-actions">'));
+  assert.ok(sheet.indexOf('<div className="ai-sheet-actions">') < sheet.indexOf("See exactly what’s shared"));
   assert.match(sheet, /<textarea[^>]+readOnly value=\{pack\}/);
   assert.match(sheet, /role="status"/);
-  assert.match(app, /<ConnectPage pack=\{buildAiReadyPack\(budget\)\}/);
+  assert.match(app, /<AiServicesPage pack=\{buildAiReadyPack\(budget\)\}/);
   assert.match(sheet, /<AskYourAi budget=\{book\}/);
-  assert.doesNotMatch(sheet, /aiProviderPresets|askProvider|saveProviderConnection|Connection key|Your question/);
+  assert.doesNotMatch(sheet, /Local MCP|Jump to local MCP/);
 });
 
 test("Today and Connect expose one-tap Ask your AI without crowding category cards", () => {
@@ -29,7 +24,7 @@ test("Today and Connect expose one-tap Ask your AI without crowding category car
   const garden = readFileSync(new URL("../app/book/project-garden.tsx", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../app/book/ask-your-ai.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/book/ask-your-ai.css", import.meta.url), "utf8");
-  assert.match(app, /askYourAi=\{<AskYourAi compact budget=\{budget\} onNotify=\{notify\}\/>\}/);
+  assert.match(app, /askYourAi=\{<AskYourAi compact budget=\{budget\} onNotify=\{notify\} onStage=\{proposal => stageCapture\(\{ kind: "agent", proposal \}\)\}/);
   assert.match(garden, /askYourAi=\{askYourAi\}/);
   assert.match(board, /<BoardHero budget=\{budget\} askYourAi=\{askYourAi\}\/>/);
   assert.match(board, /check-in-canvas/);
@@ -39,14 +34,35 @@ test("Today and Connect expose one-tap Ask your AI without crowding category car
   assert.doesNotMatch(ui, /board-hero-preview/);
   assert.match(ui, /shareAiSnapshot/);
   assert.match(ui, /buildAiSnapshot/);
+  assert.match(ui, /Send to \$\{serviceName\} goes from this device to that provider/);
+  const queue = readFileSync(new URL("../app/book/capture-sheet.tsx", import.meta.url), "utf8");
+  assert.match(queue, /draft\.kind === "agent"/);
+  assert.match(queue, /Discard draft/);
   assert.doesNotMatch(ui, /Room left/);
   assert.match(css, /min-height:\s*44px/);
   assert.match(css, /grid-column:\s*1 \/ -1/);
 });
 
-test("MCP scope radios remain compact and expose accessible names", () => {
-  const sheet = readFileSync(new URL("../app/book/connect-page.tsx", import.meta.url), "utf8");
+test("connecting an AI service notifies Ask your AI without a reload", () => {
+  const store = readFileSync(new URL("../app/book/ai-service-store.ts", import.meta.url), "utf8");
+  const ask = readFileSync(new URL("../app/book/ask-your-ai.tsx", import.meta.url), "utf8");
+  assert.match(store, /dispatchEvent\(new Event\("fenu:ai-services"\)\)/);
+  assert.match(store, /saveAiServices\(next\);/);
+  assert.match(ask, /fenu:ai-services/);
+});
+
+test("Labs holds Desktop LAN MCP and keeps scope radios compact", () => {
+  const labs = readFileSync(new URL("../app/book/labs-mcp.tsx", import.meta.url), "utf8");
+  const settings = readFileSync(new URL("../app/book/account-pages.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  for (const text of ["Desktop LAN MCP", "For desktop/LAN agents on the same Wi-Fi; pauses when the phone sleeps.", "It cannot approve drafts or settle bills", "Read and propose", "Include private notes", "Off by default", "This iPhone only", "Devices on this network", "Start MCP connector", "Copy connection details", "While Fenu is open, plus a short iOS-granted app-switching window", "No hosted MCP endpoint"]) assert.ok(labs.includes(text), text);
+  assert.match(labs, /startNativeMcpConnector\(scope === "network", access === "propose", includeNotes\)/);
+  assert.match(labs, /stopNativeMcpConnector\(\)/);
+  assert.match(labs, /Authorization: `Bearer \$\{status\.token\}`/);
+  assert.match(settings, /<summary>Labs<\/summary>/);
+  assert.match(settings, /<LabsMcp /);
+  assert.doesNotMatch(settings, />Connect</);
+  const sheet = labs;
   assert.match(sheet, /htmlFor="mcp-scope-device"/);
   assert.match(sheet, /htmlFor="mcp-scope-network"/);
   assert.match(sheet, /htmlFor="mcp-access-propose"/);
@@ -66,7 +82,7 @@ test("agentic input exposes provider setup, exact context, detailed review and e
   assert.match(providerStore, /sessionStorage\.setItem/);
   assert.match(providerStore, /saveNativeSecret/);
   assert.doesNotMatch(sheet, /applyApprovedAgentProposal\(budget, generated\.proposal\)[\s\S]{0,120}reviewAgentProposal/, "apply must not precede explicit approval");
-  assert.match(readFileSync(new URL("../app/book/account-pages.tsx", import.meta.url), "utf8"), />Connect</);
+  assert.match(readFileSync(new URL("../app/book/account-pages.tsx", import.meta.url), "utf8"), />AI services</);
   assert.ok(setup.includes("Generate board with AI"));
   assert.match(app, /className="outline-button plan-income-assist"[^\n]*>AI assist/);
   assert.match(app, /<AgentInputSheet budget=\{budget\}/);

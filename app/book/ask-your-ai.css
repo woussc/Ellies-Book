@@ -27,6 +27,7 @@
   color: var(--text) !important;
   font-weight: 700;
 }
+.ask-your-ai-status.error { color: var(--danger, #b62d38) !important; }
 .ask-your-ai-actions {
   display: flex;
   flex-wrap: wrap;

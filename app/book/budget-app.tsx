@@ -47,7 +47,8 @@ import { nativeIntakeRoute } from "./native-intake-model.mjs";
 import { registerNativeMcpBook } from "./native-mcp";
 import { buildAiReadyPack } from "./ai-portal.mjs";
 import { reportCustomization } from "./customization-model.mjs";
-import ConnectPage from "./connect-page";
+import AiServicesPage from "./ai-services-page";
+import { completeAiOAuthCallback } from "./ai-oauth-complete";
 import { receiveDesktopMcpDrafts } from "./desktop-mcp-bridge.mjs";
 import AgentInputSheet from "./agent-input-sheet";
 import { budgetPeriodKey } from "./agent-proposal-model.mjs";
@@ -570,6 +571,16 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   const notify = (text: string, kind: ToastKind = "success") =>
     setToast({ text, kind });
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!new URLSearchParams(location.search).has("code") && !new URLSearchParams(location.search).has("error")) return;
+    void completeAiOAuthCallback().then((name) => {
+      if (name) {
+        setToast({ text: `${name} connected`, kind: "success" });
+        goRef.current("connect");
+      }
+    }).catch((problem) => setToast({ text: problem instanceof Error ? problem.message : "Could not finish AI sign-in.", kind: "error" }));
+  }, [setToast]);
+  useEffect(() => {
     setSelectedEntryDate(null);
   }, [budget.id, budget.period, budget.startDate, budget.endDate]);
   useEffect(() => {
@@ -699,7 +710,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }, [page, editingId, checkInView]);
   useEffect(() => {
     function openAiConnector() {
-      if (editingId && !window.confirm("Open Connect and discard these unsaved edits?")) return;
+      if (editingId && !window.confirm("Open AI services and discard these unsaved edits?")) return;
       goRef.current("connect");
     }
     window.addEventListener("fenu:open-ai", openAiConnector);
@@ -1302,9 +1313,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 jsonBackupBusy={jsonBackupBusy} jsonBackupStatus={jsonBackupStatus} jsonRestoreUndo={Boolean(jsonRestoreUndo)}
                 onAddMember={(bookId, name, role) => saveAccount({ type: "member", bookId, name, role }, "Member added.")}
                 onExport={exportProject} onReport={id => selectProject(id, "report")} onProjectBackup={(project, scope) => void fullBackup(false, project, scope)} />}
-              {page === "connect" && <ConnectPage pack={buildAiReadyPack(budget)} book={budget} backLabel={connectReturn === "profile" ? "Settings" : "Today"} onClose={() => go(connectReturn === "connect" ? "profile" : connectReturn)}
-                desktopMcpOn={Boolean(desktopMcpToken)} desktopMcpMessage={desktopMcpToken ? desktopMcpMessage : ""}
-                setDesktopMcpToken={setDesktopMcpToken} onNotify={notify} />}
+              {page === "connect" && <AiServicesPage pack={buildAiReadyPack(budget)} book={budget} backLabel={connectReturn === "profile" ? "Settings" : "Today"} onClose={() => go(connectReturn === "connect" ? "profile" : connectReturn)}
+                onNotify={notify} onStage={proposal => stageCapture({ kind: "agent", proposal })} />}
               {page === "activity" && <ActivityPage library={library} currentBook={currentBook} drafts={activityDrafts} onBoard={()=>go("home")}/>}
               {page === "profile" && <ProfilePage library={library} currentBook={currentBook} budget={budget}
                 onName={name => showAccountResult(saveAccount({ type: "profile", name }, "Local profile saved."))}
@@ -1313,7 +1323,9 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                 onMembers={bookId => go("books", bookId)}
                 onConnect={() => go("connect")}
                 onBooks={() => go("books")}
-                onActivity={() => go("activity")} />}
+                onActivity={() => go("activity")}
+                desktopMcpOn={Boolean(desktopMcpToken)} desktopMcpMessage={desktopMcpToken ? desktopMcpMessage : ""}
+                setDesktopMcpToken={setDesktopMcpToken} />}
               {backupError && <p role="alert" className="error receipt-save-error">{backupError}</p>}
               {page === 'carryover' && <>{header(budget.budgetSet===false?`Start from ${sourcePeriod?budgetMonth(sourcePeriod).replace(/ \d{4}$/,''):'previous month'}`:'Review carryover',`${budget.name} · ${periodLabel} · USD`,<button className="outline-button" onClick={()=>go('home')}>Back to board</button>)}<BudgetStartReview budget={budget} onCancel={()=>go('home')} onConfirm={proposal=>{
                 try {const saved=setBudget(b=>confirmBudgetStart(b,proposal));go('home');notify(saved?'Budget approved. Today is ready.':'Approved on this page only. Download all books before leaving.',saved?'success':'error');return null;}
@@ -1701,7 +1713,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     addIncome,
                   )}
                   <InsightsSummary budget={budget}/>
-                  <div className="insights-share-row"><AskYourAi compact shareSnapshot budget={budget} onNotify={notify}/></div>
+                  <div className="insights-share-row"><AskYourAi compact shareSnapshot budget={budget} onNotify={notify} onStage={proposal => stageCapture({ kind: "agent", proposal })}/></div>
                   <div className="insights-toolbar">
                     <button type="button" className="insights-filters-toggle" aria-label="Filters" aria-expanded={insightsFiltersOpen} aria-controls="insights-filters" onClick={() => setInsightsFiltersOpen(open => !open)}>
                       Filters
@@ -2021,7 +2033,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     editingLayout={editingLayout}
                     onEditingLayout={setEditingLayout}
                     checkIns={<CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")}/>}
-                    askYourAi={<AskYourAi compact budget={budget} onNotify={notify}/>}
+                    askYourAi={<AskYourAi compact budget={budget} onNotify={notify} onStage={proposal => stageCapture({ kind: "agent", proposal })}/>}
                     backupNudge={<BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge}/>}
                     book={currentBook??{id:'example-book',name:'Example book'}}
                     plan={plan}
@@ -2169,7 +2181,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                         future self.
                       </p>
                       <button className="secondary full" onClick={() => go("connect")}>
-                        Connect <Icon name="share" size={18} />
+                        AI services <Icon name="share" size={18} />
                       </button>
                       <button
                         className="secondary full"

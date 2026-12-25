@@ -336,7 +336,7 @@ async function checkReportAndAudit(page) {
     assert.equal(await page.locator(selector).isVisible(), false, `${selector} must not consume space on the first printed page`);
   }
   await page.emulateMedia({media:"screen"});
-  await page.getByRole("button",{name:"Connect",exact:true}).click();
+  await page.getByRole("button",{name:"AI services",exact:true}).click();
   await page.getByText("Share a read-only copy manually",{exact:true}).click();
   const entryNoteCount=budget.expenses.filter(entry=>entry.notes).length;
   assert.equal(await page.locator(".connect-page").getByText(`${entryNoteCount} entry ${entryNoteCount===1?"note":"notes"}`).count(),1,"Sharing disclosure must count entry-owned notes, not only project notes");

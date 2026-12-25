@@ -93,7 +93,7 @@ test("Connect leaves the Board canvas and stays reachable from Settings", () => 
   assert.doesNotMatch(board, /folio-ai-dock|nativeMcpStatus|copyAiPrompt/);
   assert.doesNotMatch(board, /onClick=\{onConnect\}>Connect/);
   assert.match(profile, /onConnect/);
-  assert.match(profile, />Connect</);
+  assert.match(profile, />AI services</);
   assert.match(profile, />Legend</);
   assert.match(garden, /StageLegend/);
 });

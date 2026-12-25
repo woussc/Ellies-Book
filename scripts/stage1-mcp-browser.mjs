@@ -32,7 +32,8 @@ try {
     const button = name => page.getByRole("button", { name, exact: true });
     const stored = () => page.evaluate(key => localStorage.getItem(key), key);
     await button("Open your profile").click();
-    await button("Connect").click();
+    await page.locator(".profile-labs > summary").click();
+    await page.getByRole("heading", { name: "Desktop LAN MCP" }).waitFor();
     await button("Connect Claude Desktop and copy setup").click();
     await button("Disconnect Claude Desktop").waitFor();
     const config = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())).mcpServers.fenu;

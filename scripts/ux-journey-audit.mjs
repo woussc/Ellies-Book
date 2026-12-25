@@ -196,15 +196,14 @@ journeys.push(await runJourney(browser,'board-entry-provenance',async({page,clic
 journeys.push(await runJourney(browser,'connect-provider-setup',async({page,click})=>{
  const before=await ledgerCount(page);
  await click(page.getByRole('button',{name:'Open your profile',exact:true}));
- await click(page.getByRole('button',{name:'Connect',exact:true}));
+ await click(page.getByRole('button',{name:'AI services',exact:true}));
  await page.getByText('What leaves this device',{exact:true}).waitFor();
- await page.getByText('No hosted MCP endpoint',{exact:true}).waitFor();
- await click(page.getByRole('button',{name:/^Grok xAI/}));
- assert.equal(await page.getByLabel('Endpoint',{exact:true}).inputValue(),'https://api.x.ai');
+ await click(page.getByRole('button',{name:/^Grok/}));
+ assert.equal(await page.getByLabel('Endpoint',{exact:true}).inputValue(),'https://api.x.ai/v1');
  await page.getByLabel('Model',{exact:true}).fill('grok-4');
- await page.getByLabel('Provider key',{exact:true}).fill('fixture-not-a-secret');
- await click(page.getByRole('button',{name:'Save provider',exact:true}));
- await page.getByRole('button',{name:/Grok xAI Configured/}).waitFor();
+ await page.getByLabel('Grok API key',{exact:true}).fill('fixture-not-a-secret');
+ await click(page.getByRole('button',{name:'Connect',exact:true}));
+ await page.getByText('Connected',{exact:true}).first().waitFor();
  assert.equal(await ledgerCount(page),before);
  return {target:3};
 }));
