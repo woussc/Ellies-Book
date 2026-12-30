@@ -77,8 +77,6 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-    <key>NSSupportsLiveActivities</key>
-    <true/>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Let AI apps you choose connect to the read-only MCP connector on this device or your local network.</string>
     <key>NSAppTransportSecurity</key>

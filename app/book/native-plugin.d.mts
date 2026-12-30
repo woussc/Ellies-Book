@@ -5,8 +5,6 @@ export declare const FenuNative: {
   readIncomingSource(options: { id: string }): Promise<{ base64: string }>;
   discardIncomingSource(options: { id: string }): Promise<void>;
   setBadge(options: { count: number }): Promise<{ granted: boolean }>;
-  startLiveActivity(options: { json: string }): Promise<{ id: string; updated: boolean }>;
-  stopLiveActivity(): Promise<{ stopped: boolean }>;
   startMcp(options: { allowLan: boolean; allowProposals?: boolean; allowNotes?: boolean }): Promise<{
     running: boolean;
     allowLan: boolean;

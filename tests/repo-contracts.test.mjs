@@ -101,9 +101,9 @@ test("iOS deployment target stays at 15.4 in SPM manifest and Xcode project", ()
 
 test("native iOS capabilities are declared consistently", () => {
   const plist = fs.readFileSync(path.join(ROOT, "ios/App/App/Info.plist"), "utf8");
-  assert.match(plist, /<key>NSSupportsLiveActivities<\/key>\s*<true\/>/);
+  assert.doesNotMatch(plist, /NSSupportsLiveActivities/, "Live Activities are retired, so the support flag must leave Info.plist");
   assert.match(plist, /NSAllowsLocalNetworking/);
-  assert.match(plist, /<string>fenu<\/string>/, "widgets must be able to deep-link into their board card");
+  assert.match(plist, /<string>fenu<\/string>/, "widgets must be able to deep-link into the app");
   assert.match(plist, /read-only MCP connector/, "local-network permission copy must describe the MCP connector honestly");
 
   const pbx = fs.readFileSync(path.join(ROOT, "ios/App/App.xcodeproj/project.pbxproj"), "utf8");
@@ -127,17 +127,26 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(pbx, /FenuWidgets\/PrivacyInfo\.xcprivacy|PrivacyInfo\.xcprivacy in Resources/, "widget privacy manifest must be included in the extension bundle");
 
   const plugin = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuNativePlugin.swift"), "utf8");
-  for (const method of ["setBadge", "syncSnapshot", "startLiveActivity", "stopLiveActivity", "startMcp", "stopMcp", "getMcpStatus", "rotateMcp", "copyMcpSetup", "saveSecret", "readSecret", "deleteSecret", "readBookFile", "writeBookFile", "aiRequest"]) {
+  for (const method of ["setBadge", "syncSnapshot", "startMcp", "stopMcp", "getMcpStatus", "rotateMcp", "copyMcpSetup", "saveSecret", "readSecret", "deleteSecret", "readBookFile", "writeBookFile", "aiRequest"]) {
     assert.ok(plugin.includes(`CAPPluginMethod(name: "${method}"`), `FenuNativePlugin must expose ${method}`);
   }
+  assert.doesNotMatch(plugin, /CAPPluginMethod\(name: "startLiveActivity"/, "no plugin method may start a Live Activity");
+  assert.doesNotMatch(plugin, /CAPPluginMethod\(name: "stopLiveActivity"/, "stopping leftover Live Activities is launch cleanup, not a JS API");
+  assert.doesNotMatch(plugin, /Activity<FenuActivityAttributes>\.request/, "no code path may start a Live Activity");
+  assert.doesNotMatch(plugin, /activity\.update/, "no code path may update a Live Activity");
   const fileStore = fs.readFileSync(path.join(ROOT, "ios/App/App/FenuBookFileStore.swift"), "utf8");
   assert.match(fileStore, /applicationSupportDirectory/, "native books must live in Application Support, not WebKit localStorage");
   assert.match(fileStore, /appendingPathComponent\("Fenu"/, "native books must use the Application Support/Fenu directory");
   assert.match(fileStore, /options: \.atomic/, "native book writes must be atomic");
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "ios/App/App/App.entitlements"), "utf8"), /ubiquity|icloud/i, "iCloud Drive entitlements stay deferred");
-  assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
-  assert.match(plugin, /await activity\.end\(dismissalPolicy: \.immediate\)/, "stale Live Activities must end before starting the current project");
-  assert.match(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "configurable board-block widgets must refresh when the book syncs");
+  const appDelegate = fs.readFileSync(path.join(ROOT, "ios/App/App/AppDelegate.swift"), "utf8");
+  assert.match(appDelegate, /endRetiredLiveActivitiesOnceOnLaunch/, "launch must end Live Activities left by an earlier TestFlight build");
+  assert.match(appDelegate, /Activity<FenuActivityAttributes>\.activities/, "cleanup must find leftover activities through the original attributes type");
+  assert.match(appDelegate, /await activity\.end\(dismissalPolicy: \.immediate\)/, "leftover Live Activities must end immediately on launch");
+  assert.doesNotMatch(plugin, /reloadTimelines\(ofKind: "FenuHomeWidget"\)/, "retired Budget blocks widgets must not be reloaded");
+  assert.doesNotMatch(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "retired Budget block widgets must not be reloaded");
+  assert.match(plugin, /reloadTimelines\(ofKind: "FenuStageTwoWidget"\)/, "Left to spend & Capture widgets must refresh when the book syncs");
+  assert.match(plugin, /reloadTimelines\(ofKind: "FenuCaptureAccessory"\)/, "Lock Screen widgets must refresh when the book syncs");
   assert.match(plugin, /reloadTimelines\(ofKind: "FenuLeftToSpendWidget"\)/, "v13 Left to spend widgets must refresh when the book syncs");
   assert.match(plugin, /reloadTimelines\(ofKind: "FenuSpendingDaysWidget"\)/, "v13 Spending days widgets must refresh when the book syncs");
   assert.match(plugin, /reloadTimelines\(ofKind: "FenuComingUpWidget"\)/, "v13 Coming up widgets must refresh when the book syncs");
@@ -154,9 +163,13 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(scene, /sceneDidBecomeActive[\s\S]*resumeIfNeeded/, "scene lifecycle must resume the MCP listener in foreground");
 
   const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
-  for (const required of ["FenuBlockWidget", "AppIntentConfiguration", "SelectFenuBlockIntent", "systemLarge", "FenuComparisonChart", "FenuHistoryChart", "FenuRingChart", "fenu://board/"]) {
-    assert.ok(widgets.includes(required), `widgets must include ${required}`);
+  const shared = fs.readFileSync(path.join(ROOT, "ios/App/Shared/FenuWidgetShared.swift"), "utf8");
+  for (const removed of ["FenuBlockWidget", "FenuHomeWidget", "FenuLiveActivityWidget", "SelectFenuBlockIntent", "FenuHomeWidgetEntryView", "ActivityConfiguration"]) {
+    assert.equal(widgets.includes(removed), false, `widgets must not include retired ${removed}`);
   }
+  assert.doesNotMatch(shared, /SelectFenuBlockIntent/, "the retired Budget block picker must leave shared widget code");
+  assert.match(shared, /struct FenuActivityAttributes: ActivityAttributes/, "leftover Live Activity cleanup still needs the original attributes type");
+  assert.match(shared, /ActivityKit types stay so launch cleanup can end activities started by an earlier TestFlight build/);
 });
 
 
@@ -242,17 +255,56 @@ test("Stage 2 widgets bundle the Fenu fonts and mark and support all four approv
   assert.match(widgets, /\.supportedFamilies\(\[\.accessoryRectangular, \.accessoryCircular\]\)/);
 });
 
-test("existing Home Screen widget kinds and saved configurations survive the v13 upgrade", () => {
+test("retired Budget block widgets and Live Activities leave every bundle while kept kinds remain", () => {
   const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
   const shared = fs.readFileSync(path.join(ROOT, "ios/App/Shared/FenuWidgetShared.swift"), "utf8");
-  assert.match(widgets, /let kind = "FenuHomeWidget"/);
-  assert.match(widgets, /let kind = "FenuBlockWidget"/);
+  assert.doesNotMatch(widgets, /FenuHomeWidget/);
+  assert.doesNotMatch(widgets, /FenuBlockWidget/);
+  assert.doesNotMatch(widgets, /FenuLiveActivityWidget/);
+  assert.doesNotMatch(widgets, /configurationDisplayName\("Budget block"\)/);
+  assert.doesNotMatch(widgets, /configurationDisplayName\("Budget blocks"\)/);
   assert.match(widgets, /StaticConfiguration\(kind: "FenuStageTwoWidget"/);
   assert.match(widgets, /StaticConfiguration\(kind: "FenuCaptureAccessory"/);
-  assert.match(widgets, /AppIntentConfiguration\(kind: kind, intent: SelectFenuBlockIntent/);
+  assert.match(widgets, /kind: String = "FenuLeftToSpendWidget"/);
+  assert.match(widgets, /kind: String = "FenuSpendingDaysWidget"/);
+  assert.match(widgets, /kind: String = "FenuComingUpWidget"/);
+  assert.match(widgets, /configurationDisplayName\("Left to spend & Capture"\)/);
+  assert.match(widgets, /configurationDisplayName\("TabCheck Lock Screen"\)/);
+  assert.match(widgets, /configurationDisplayName\("Left to spend"\)/);
+  assert.match(widgets, /configurationDisplayName\("Spending days"\)/);
+  assert.match(widgets, /configurationDisplayName\("Coming up"\)/);
+
+  const legacy = widgets.split("private struct FenuLegacyWidgets: WidgetBundle {")[1].split("private struct FenuAccessoryWidgets")[0];
+  const accessory = widgets.split("private struct FenuAccessoryWidgets: WidgetBundle {")[1].split("private struct FenuModernWidgets")[0];
+  const modern = widgets.split("private struct FenuModernWidgets: WidgetBundle {")[1].split("// MARK:")[0];
+  for (const kind of ["FenuLeftToSpendWidget()", "FenuSpendingDaysWidget()", "FenuComingUpWidget()"]) {
+    assert.ok(legacy.includes(kind), `legacy bundle must keep ${kind}`);
+    assert.ok(accessory.includes(kind), `accessory bundle must keep ${kind}`);
+  }
+  assert.ok(accessory.includes("FenuStageTwoWidget()"));
+  assert.ok(accessory.includes("FenuCaptureAccessory()"));
+  assert.match(modern, /FenuAccessoryWidgets\(\)\.body/);
+  assert.doesNotMatch(legacy, /FenuHomeWidget|FenuBlockWidget|FenuLiveActivityWidget|FenuStageTwoWidget|FenuCaptureAccessory/);
+  assert.doesNotMatch(accessory, /FenuHomeWidget|FenuBlockWidget|FenuLiveActivityWidget/);
+  assert.doesNotMatch(modern, /FenuBlockWidget|FenuLiveActivityWidget/);
+
   assert.match(shared, /var tabcheckWidgets: FenuTabCheckWidgets\?/);
   assert.match(shared, /var remaining: Double/);
-  assert.match(shared, /var blocks: \[FenuWidgetBlock\]\?/);
+  assert.match(shared, /var blocks: \[FenuWidgetBlock\]\?/, "older stored snapshots still decode through the blocks field");
+});
+
+test("Profile iPhone status now controls only the app icon badge", () => {
+  const profile = fs.readFileSync(path.join(ROOT, "app/book/account-pages.tsx"), "utf8");
+  const native = fs.readFileSync(path.join(ROOT, "app/book/native-system.ts"), "utf8");
+  const pluginTypes = fs.readFileSync(path.join(ROOT, "app/book/native-plugin.d.mts"), "utf8");
+  assert.match(native, /ellies-book:native-status-enabled/);
+  assert.match(profile, /iPhone status/);
+  assert.match(profile, /Turn on badge/);
+  assert.match(profile, /Turn off badge/);
+  assert.doesNotMatch(profile, /lock-screen|Dynamic Island|Live Activit/i);
+  assert.doesNotMatch(native, /startLiveActivity|stopLiveActivity|liveActivity/);
+  assert.doesNotMatch(pluginTypes, /startLiveActivity|stopLiveActivity/);
+  assert.match(native, /setBadge/);
 });
 
 test("iPhone landscape and dual-screen adaptation hooks stay present", () => {

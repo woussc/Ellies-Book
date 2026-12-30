@@ -1,4 +1,3 @@
-import ActivityKit
 import Capacitor
 import Darwin
 import Foundation
@@ -576,8 +575,6 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "acknowledgeIncomingDraft", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readIncomingSource", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "discardIncomingSource", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "startLiveActivity", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "stopLiveActivity", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startMcp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopMcp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getMcpStatus", returnType: CAPPluginReturnPromise),
@@ -631,21 +628,11 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
            previous?.categories.map({ $0.map { [$0.id, $0.name] } }) != snapshot.categories.map({ $0.map { [$0.id, $0.name] } }) {
             FenuAppShortcuts.updateAppShortcutParameters()
         }
-        WidgetCenter.shared.reloadTimelines(ofKind: "FenuHomeWidget")
-        WidgetCenter.shared.reloadTimelines(ofKind: "FenuBlockWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuStageTwoWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuCaptureAccessory")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuLeftToSpendWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuSpendingDaysWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuComingUpWidget")
-        if #available(iOS 16.1, *) {
-            let state = snapshot.state
-            Task {
-                for activity in Activity<FenuActivityAttributes>.activities {
-                    await activity.update(using: state)
-                }
-            }
-        }
         _ = data
         call.resolve()
     }
@@ -671,58 +658,6 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         guard let id = call.getString("id") else { call.reject("A draft ID is required."); return }
         do { try FenuIntakeStore.discardSource(id); call.resolve() }
         catch { call.reject("Could not discard the shared original.", nil, error) }
-    }
-
-    @objc func startLiveActivity(_ call: CAPPluginCall) {
-        guard #available(iOS 16.1, *) else {
-            call.reject("Live Activities need iOS 16.1 or later.")
-            return
-        }
-        guard let json = call.getString("json"), let snapshot = FenuWidgetSnapshot.decode(json: json) else {
-            call.reject("A valid budget snapshot is required.")
-            return
-        }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            call.reject("Live Activities are turned off for this app in Settings.")
-            return
-        }
-        let attributes = FenuActivityAttributes(bookName: snapshot.bookName, period: snapshot.period, currency: snapshot.currency)
-        let state = snapshot.state
-        Task {
-            do {
-                var updatedId: String?
-                for activity in Activity<FenuActivityAttributes>.activities {
-                    let current = activity.attributes
-                    if current.bookName == attributes.bookName && current.period == attributes.period && current.currency == attributes.currency {
-                        await activity.update(using: state)
-                        updatedId = activity.id
-                    } else {
-                        await activity.end(dismissalPolicy: .immediate)
-                    }
-                }
-                if let updatedId {
-                    call.resolve(["id": updatedId, "updated": true])
-                } else {
-                    let activity = try Activity<FenuActivityAttributes>.request(attributes: attributes, contentState: state, pushType: nil)
-                    call.resolve(["id": activity.id, "updated": false])
-                }
-            } catch {
-                call.reject("Could not start the Live Activity.", nil, error)
-            }
-        }
-    }
-
-    @objc func stopLiveActivity(_ call: CAPPluginCall) {
-        guard #available(iOS 16.1, *) else {
-            call.resolve(["stopped": false])
-            return
-        }
-        Task {
-            for activity in Activity<FenuActivityAttributes>.activities {
-                await activity.end(dismissalPolicy: .immediate)
-            }
-            call.resolve(["stopped": true])
-        }
     }
 
     private static func jsonStringLiteral(_ value: String) -> String? {
@@ -919,15 +854,11 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func getCapabilities(_ call: CAPPluginCall) {
-        var liveActivities = false
-        if #available(iOS 16.1, *) {
-            liveActivities = ActivityAuthorizationInfo().areActivitiesEnabled
-        }
         call.resolve([
             "secureKeychain": true,
             "widgets": true,
             "badge": true,
-            "liveActivities": liveActivities,
+            "liveActivities": false,
             "adaptiveWideLayout": true,
             "mcpConnector": true,
             "bookFileStore": true,

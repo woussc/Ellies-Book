@@ -13,7 +13,7 @@ import type { TodayView } from "./tabcheck-today-model.mjs";
 import { DefaultTodayViewPreference } from "./today-view-switcher";
 import { RemovedEntryReceipts } from "./receipt-photos";
 import { SignalIcon } from "./signal-display";
-import { nativeCapabilities, nativeStatusEnabled, setNativeStatusEnabled, stopNativeLiveActivity, syncNativeBudgetStatus } from "./native-system";
+import { clearNativeBadge, nativeCapabilities, nativeStatusEnabled, setNativeStatusEnabled, syncNativeBudgetStatus } from "./native-system";
 import { StageLegend } from "./project-garden";
 import LabsMcp from "./labs-mcp";
 import "./account-pages.css";
@@ -243,25 +243,22 @@ function NativeStatusPreference({ budget, bookName }: { budget: Budget; bookName
       const next = !enabled;
       setNativeStatusEnabled(next);
       const result = next ? await syncNativeBudgetStatus(budget, true, bookName) : null;
-      if (!next) await stopNativeLiveActivity();
+      if (!next) await clearNativeBadge();
       setEnabled(next);
-      const unavailable = [
-        result && result.badgeGranted === false ? "badge permission is off in Settings" : "",
-        result && !result.liveActivity ? "Live Activities are off or unavailable" : "",
-      ].filter(Boolean).join("; ");
+      const unavailable = result && result.badgeGranted === false ? "badge permission is off in Settings" : "";
       setMessage(next
-        ? unavailable ? `iPhone status is partly on: ${unavailable}.` : "iPhone status is on. The badge shows bills still to pay; lock-screen and Dynamic Island status appear on supported iPhones."
-        : "Lock-screen and Dynamic Island status are off. The home-screen widget still updates from this device.");
+        ? unavailable ? `The badge is partly on: ${unavailable}.` : "The badge is on. It shows bills still to pay."
+        : "The badge is off. Home-screen widgets still update from this device.");
     } catch {
-      setMessage("Could not update iPhone status right now.");
+      setMessage("Could not update the badge right now.");
     } finally {
       setBusy(false);
     }
   }
   return <section className="native-status-card" aria-labelledby="native-status-title">
     <h3 id="native-status-title">iPhone status</h3>
-    <p>Home-screen widgets update automatically on this device. Badge counts plus lock-screen and Dynamic Island status only start after you turn them on here; they can show the book name and amounts while the iPhone is locked.</p>
-    <button className="secondary" disabled={busy} onClick={toggle}>{busy ? "Updating…" : enabled ? "Turn off badge & lock-screen status" : "Turn on badge & lock-screen status"}</button>
+    <p>Home-screen widgets update automatically on this device. The app icon badge, which shows bills still to pay, appears only after you turn it on here.</p>
+    <button className="secondary" disabled={busy} onClick={toggle}>{busy ? "Updating…" : enabled ? "Turn off badge" : "Turn on badge"}</button>
     <p role="status">{message}</p>
   </section>;
 }

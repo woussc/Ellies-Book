@@ -63,10 +63,10 @@ test("iOS visible names say TabCheck while bundle IDs, schemes, and storage stay
   assert.match(sharePlist, /<string>TabCheck<\/string>/);
   assert.match(widgetPlist, /<string>TabCheck<\/string>/);
   assert.match(widgets, /configurationDisplayName\("TabCheck Lock Screen"\)/);
-  assert.match(widgets, /Place one budget card from TabCheck on your Home Screen/);
-  assert.match(widgets, /See the budget cards you pulled out in TabCheck/);
+  assert.doesNotMatch(widgets, /Place one budget card from TabCheck on your Home Screen/);
+  assert.doesNotMatch(widgets, /See the budget cards you pulled out in TabCheck/);
   assert.match(intents, /TypeDisplayRepresentation = "TabCheck category"/);
-  assert.match(shared, /Show one card pulled out in TabCheck/);
+  assert.doesNotMatch(shared, /Show one card pulled out in TabCheck/);
   assert.match(share, /Text\("TabCheck"\)/);
   assert.match(read("ios/App/App/App.entitlements"), /group\.com\.woussc\.elliesbook\.shared/);
 });
