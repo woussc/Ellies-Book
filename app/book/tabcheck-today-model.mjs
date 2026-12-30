@@ -8,7 +8,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const GAP = 7;
 const PAD = GAP + 0.5;
 const MIN_D = 44;
-const LABEL_MIN = 78;
+const LABEL_MIN = 90;
 const HERO_D = 124;
 const DEFAULT_CANVAS = { width: 350, height: 470 };
 
@@ -287,9 +287,16 @@ const canvasMetrics = (width) => {
     minD,
     gap,
     pad: gap + 0.5,
-    heroD: Math.max(minD + 28, Math.round(HERO_D * scale)),
+    heroD: Math.max(minD + 32, Math.round(HERO_D * scale), 118),
     size: (n) => Math.max(minD, Math.round(n * scale)),
   };
+};
+
+const labelFloor = (label, minD) => {
+  const n = String(label || "").trim().length;
+  if (n >= 14) return Math.max(minD, 110);
+  if (n >= 9) return Math.max(minD, 98);
+  return minD;
 };
 
 function clampItem(it, w, h) {
@@ -341,7 +348,8 @@ function relax(items, w, h, minD = MIN_D, gap = GAP, pad = PAD) {
     let shrunk = false;
     for (const it of items) {
       if (it.fixed) continue;
-      const d = Math.max(minD, Math.floor(it.d * 0.96));
+      const floor = Math.max(minD, it.minD || minD);
+      const d = Math.max(floor, Math.floor(it.d * 0.96));
       if (d < it.d) {
         it.d = d;
         it.r = d / 2;
@@ -393,12 +401,14 @@ export function buildBubbleOverviewLayout(budget, toCheckCount = 0, canvasSize =
     .map((x) => x.c);
   const maxAmt = Math.max(1, ...cats.map((c) => num(c.amount)));
   cats.forEach((c, i) => {
-    const d = metrics.size(Math.round(72 + 20 * Math.sqrt(Math.max(0, num(c.amount)) / maxAmt)));
+    const floor = labelFloor(c.name, metrics.minD);
+    const d = Math.max(floor, metrics.size(Math.round(72 + 20 * Math.sqrt(Math.max(0, num(c.amount)) / maxAmt))));
     const ang = i * 2.39996323 - Math.PI / 2 + 0.42;
     const dist = metrics.heroD / 2 + metrics.gap + d / 2 + 28 * metrics.scale * Math.sqrt(i);
     const ct = categoryTotals(budget, c);
     items.push({
       fixed: false,
+      minD: floor,
       x: cx + Math.cos(ang) * dist,
       y: cy + Math.sin(ang) * dist,
       d,
@@ -434,10 +444,12 @@ export function buildBubbleOverviewLayout(budget, toCheckCount = 0, canvasSize =
   ];
   anchors.forEach((a, k) => {
     const ang = -Math.PI / 2 + (k * Math.PI) / 3;
-    const d = metrics.size(86);
+    const floor = labelFloor(a.label, metrics.minD);
+    const d = Math.max(floor, metrics.size(86));
     const inset = d / 2 + 2;
     items.push({
       fixed: false,
+      minD: floor,
       x: cx + Math.cos(ang) * Math.max(0, width / 2 - inset),
       y: cy + Math.sin(ang) * Math.max(0, height / 2 - inset),
       d,
@@ -491,7 +503,7 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
       iconKey: `bucket-${bucket}`,
       x: cx,
       y: cy,
-      diameter: metrics.size(quiet ? 72 : 88),
+      diameter: Math.max(labelFloor(BUCKET_LABELS[bucket], metrics.minD), metrics.size(quiet ? 72 : 96)),
     };
     if (bucket === "left") out.overBudget = overBudget;
     return out;
@@ -513,7 +525,7 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
   const others = categoriesOf(budget).filter((c) => c.id !== categoryId).slice(0, 8);
   others.forEach((c, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(others.length, 1) + Math.PI / 8;
-    const d = Math.max(metrics.minD, Math.round(78 * metrics.scale));
+    const d = Math.max(labelFloor(c.name, metrics.minD), Math.round(78 * metrics.scale));
     const inset = d / 2 + 2;
     items.push({
       fixed: false,

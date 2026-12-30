@@ -101,6 +101,7 @@ import {readReceipt, receiptAssetsForSave} from './receipt-storage';
 import "./workspace.css";
 import "./signal-objects.css";
 import "./apple-system.css";
+import { TabCheckLogo } from "./tabcheck-brand";
 import { renderMarkdownDocument } from "../markdown-render";
 import type { Budget, Category, Expense } from "./model.mjs";
 type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "connect";
@@ -110,8 +111,13 @@ const pages: { id: Page; label: string; short: string; icon: string }[] = [
   { id: "plan", label: "Plan", short: "Plan", icon: "calendar" },
   { id: "spend", label: "Insights", short: "Insights", icon: "insights" },
 ];
-function BrandMark({ size = 28 }: { size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V9a5 5 0 0 1 10 0v1M5 13h12M11 21V8a4 4 0 0 1 8 0"/></svg>;
+function BrandMark() {
+  return (
+    <>
+      <TabCheckLogo className="brand-logo brand-logo-full" />
+      <TabCheckLogo className="brand-logo brand-logo-mark" variant="mark" />
+    </>
+  );
 }
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -1288,10 +1294,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         <div className="topbar-project">
           <button
             className="brand"
+            aria-label="TabCheck"
             onClick={() => go(budget.created ? "home" : "start")}
           >
-            <BrandMark size={28} />
-            <span>TabCheck</span>
+            <BrandMark />
           </button>
           {(budget.created || page !== "books") && <button type="button" className="project-switch-trigger outline-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-haspopup={budget.created ? "dialog" : undefined} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
         </div>
@@ -2174,8 +2180,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                   <div className="report-layout">
                     <article className="paper report-paper">
                       <div className="report-brand">
-                        <BrandMark size={24} />
-                        TabCheck<span>Budget check-in</span>
+                        <TabCheckLogo className="brand-logo brand-logo-full" />
+                        <span>Budget check-in</span>
                       </div>
                       <h2>{budget.name}</h2>
                       <p className="report-period">

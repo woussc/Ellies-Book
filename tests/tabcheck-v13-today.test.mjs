@@ -257,7 +257,7 @@ test("bubble overview layout", () => {
 });
 
 test("bubble overview stays packed at a 320-wide canvas", () => {
-  const layout = buildBubbleOverviewLayout(makeBudget(), TO_CHECK, { width: 320, height: 430 });
+  const layout = buildBubbleOverviewLayout(makeBudget(), TO_CHECK, { width: 320, height: 695 });
   for (const n of layout.nodes) {
     assert.ok(n.diameter >= 44, `${n.id} diameter ${n.diameter}`);
     assert.ok(n.x - n.diameter / 2 >= -1, `${n.id} clipped left`);

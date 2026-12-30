@@ -465,7 +465,7 @@
 }
 .tc-bubble__amount {
   font-weight: 700;
-  font-size: 0.98em;
+  font-size: max(11px, 0.98em);
   letter-spacing: -0.04em;
   width: 100%;
   max-width: 100%;
@@ -474,7 +474,7 @@
   white-space: nowrap;
 }
 .tc-bubble__cap {
-  font-size: 0.78em;
+  font-size: max(11px, 0.78em);
   opacity: 0.75;
   width: 100%;
   max-width: 100%;
@@ -495,7 +495,7 @@
   white-space: normal;
   overflow: visible;
   text-overflow: unset;
-  font-size: 0.7em;
+  font-size: 11px;
   line-height: 1.15;
 }
 .tc-bubble--hero[data-neg] .tc-bubble__amount {

@@ -78,7 +78,8 @@ function useBubbleCanvas(level: number) {
     const update = () => {
       const target = (host.classList.contains("tc-bubbles") ? host : host.querySelector(".tc-bubbles")) ?? host;
       const measuredWidth = Math.max(240, Math.round(target.clientWidth) || DEFAULT_BUBBLE_CANVAS.width);
-      const height = Math.round((measuredWidth * DEFAULT_BUBBLE_CANVAS.height) / DEFAULT_BUBBLE_CANVAS.width);
+      const aspect = measuredWidth <= 340 ? 760 / 350 : measuredWidth <= 400 ? 680 / 350 : DEFAULT_BUBBLE_CANVAS.height / DEFAULT_BUBBLE_CANVAS.width;
+      const height = Math.round(measuredWidth * aspect);
       const width = measuredWidth;
       setCanvas((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
     };

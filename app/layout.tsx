@@ -6,8 +6,8 @@ export const metadata: Metadata = {
   description:
     "Plan your budget, log spending and share a clear check-in. A little more clarity for your household, yourself or your team.",
   icons: {
-    icon: "/fennuma.svg",
-    shortcut: "/fennuma.svg",
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
   },
   appleWebApp: {
     capable: true,

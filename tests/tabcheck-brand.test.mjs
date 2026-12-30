@@ -19,8 +19,9 @@ test("visible TabCheck branding replaces Fenu in the web app, PWA, and Settings 
   assert.match(layout, /appleWebApp:\s*\{[\s\S]*title:\s*"TabCheck"/);
   assert.doesNotMatch(layout, /Fenu/);
   assert.match(pages, /<title>TabCheck<\/title>/);
-  assert.match(app, /<span>TabCheck<\/span>/);
-  assert.match(app, /TabCheck<span>Budget check-in<\/span>/);
+  assert.match(app, /aria-label="TabCheck"/);
+  assert.match(app, /TabCheckLogo/);
+  assert.match(app, /<span>Budget check-in<\/span>/);
   assert.match(app, /Prepared with TabCheck · Saved locally, shared by/);
   assert.doesNotMatch(app, />fenu</);
   assert.match(firstRun, /first-run-kicker">TabCheck</);

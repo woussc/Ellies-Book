@@ -180,8 +180,39 @@ textarea:focus,
   letter-spacing: -0.03em;
 }
 
-.product-topbar .brand svg {
-  color: var(--accent);
+.app-shell .product-topbar .brand {
+  color: #15180F;
+  min-width: 44px;
+  min-height: 44px;
+}
+.app-shell .product-topbar .brand svg,
+.report-brand .brand-logo {
+  color: currentColor;
+  width: auto;
+  height: 27px;
+  flex: none;
+}
+.app-shell .product-topbar .brand .brand-logo-mark {
+  display: none;
+}
+.report-brand {
+  color: #15180F;
+}
+@media (prefers-color-scheme: dark) {
+  .app-shell .product-topbar .brand,
+  .report-brand {
+    color: #fff;
+  }
+}
+@media (max-width: 320px) {
+  .app-shell .product-topbar .brand .brand-logo-full {
+    display: none;
+  }
+  .app-shell .product-topbar .brand .brand-logo-mark {
+    display: block;
+    width: 28px;
+    height: 27px;
+  }
 }
 
 .product-topbar .nav-item {
@@ -389,18 +420,20 @@ textarea:focus,
 .quick-add-chip,
 .quick-add-key {
   border: 1px solid rgb(60 60 67 / 10%);
-  background: #f2f2f7;
-  color: #1c1c1e;
+  background: var(--quick-add-key);
+  color: var(--quick-add-key-ink);
 }
 
 .quick-add-chip {
   border-radius: 999px;
+  background: var(--quick-add-chip);
+  color: var(--quick-add-chip-ink);
 }
 
 .quick-add-chip[aria-pressed="true"] {
-  border-color: #1c1c1e;
-  background: #1c1c1e;
-  color: #ffffff;
+  border-color: var(--quick-add-selected);
+  background: var(--quick-add-selected);
+  color: var(--quick-add-selected-ink);
 }
 
 .quick-add-key {
@@ -410,7 +443,7 @@ textarea:focus,
 
 .quick-add-key:active,
 .quick-add-chip:active {
-  background: #d1d1d6;
+  background: var(--quick-add-key-pressed);
 }
 
 .quick-add-save {
