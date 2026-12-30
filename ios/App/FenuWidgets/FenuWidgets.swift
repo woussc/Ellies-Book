@@ -889,6 +889,7 @@ struct FenuLiveActivityWidget: Widget {
     }
 }
 
+#if !TABCHECK_WIDGET_RENDER
 @main
 struct FenuWidgets {
     @MainActor static func main() {
@@ -901,6 +902,7 @@ struct FenuWidgets {
         }
     }
 }
+#endif
 
 private struct FenuLegacyWidgets: WidgetBundle {
     var body: some Widget {
@@ -1191,7 +1193,11 @@ struct TabCheckLeftToSpendView: View {
         case .empty: return palette.primary
         }
     }
-    private var inkSoft: Color { ink.opacity(0.62) }
+    // White at 62% on crimson #C81E32 is about 2.9:1. 88% white is 4.68:1.
+    private var inkSoft: Color {
+        if mode == .over { return Color.white.opacity(0.88) }
+        return ink.opacity(0.62)
+    }
     private var heroColor: Color { (mode == .normal && scheme == .dark) ? TabCheckTokens.lime : ink }
     private var trackColor: Color { ink.opacity(mode == .over ? 0.28 : 0.14) }
     private var fillColor: Color { mode == .over ? Color.white : TabCheckTokens.vermilion }
@@ -1362,6 +1368,31 @@ struct TabCheckLeftToSpendView: View {
 
 // MARK: Spending days
 
+enum TabCheckSpendingDaysLayout {
+    struct Cell: Identifiable, Hashable {
+        enum Kind: Hashable {
+            case weekday(Int)
+            case blank(Int)
+            case day(Int)
+        }
+
+        let id: String
+        let kind: Kind
+    }
+
+    static func lead(startWeekdayMon0: Int) -> Int {
+        min(max(startWeekdayMon0, 0), 6)
+    }
+
+    static func cells(startWeekdayMon0: Int, dayNumbers: [Int]) -> [Cell] {
+        let blanks = lead(startWeekdayMon0: startWeekdayMon0)
+        var cells: [Cell] = (0..<7).map { Cell(id: "weekday-\($0)", kind: .weekday($0)) }
+        cells.append(contentsOf: (0..<blanks).map { Cell(id: "blank-\($0)", kind: .blank($0)) })
+        cells.append(contentsOf: dayNumbers.map { Cell(id: "day-\($0)", kind: .day($0)) })
+        return cells
+    }
+}
+
 struct TabCheckSpendingDaysView: View {
     let data: FenuTabCheckSpendingDays
     var now: Date = Date()
@@ -1403,7 +1434,7 @@ struct TabCheckSpendingDaysView: View {
     }
 
     @ViewBuilder
-    private func cell(_ d: FenuTabCheckSpendingDay) -> some View {
+    private func dayCell(_ d: FenuTabCheckSpendingDay) -> some View {
         let s = step(d)
         let fill: Color = s == 0
             ? palette.track
@@ -1425,19 +1456,26 @@ struct TabCheckSpendingDaysView: View {
     }
 
     private var grid: some View {
-        let lead: Int = min(max(data.startWeekdayMon0, 0), 6)
+        let cells = TabCheckSpendingDaysLayout.cells(
+            startWeekdayMon0: data.startWeekdayMon0,
+            dayNumbers: data.days.map(\.day)
+        )
+        let daysByNumber = Dictionary(data.days.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
         return LazyVGrid(columns: columns, spacing: 2) {
-            ForEach(0..<7, id: \.self) { i in
-                Text(weekdays[i])
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundColor(palette.secondary)
-                    .frame(height: 12)
-            }
-            ForEach(0..<lead, id: \.self) { _ in
-                Color.clear.frame(height: 14)
-            }
-            ForEach(data.days, id: \.day) { d in
-                cell(d)
+            ForEach(cells) { item in
+                switch item.kind {
+                case .weekday(let i):
+                    Text(weekdays[i])
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundColor(palette.secondary)
+                        .frame(height: 12)
+                case .blank:
+                    Color.clear.frame(height: 14)
+                case .day(let number):
+                    if let day = daysByNumber[number] {
+                        dayCell(day)
+                    }
+                }
             }
         }
     }

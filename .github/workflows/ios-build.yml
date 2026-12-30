@@ -104,6 +104,24 @@ jobs:
             exit 1
           fi
           echo "No AppIcon compile warnings"
+
+      - name: Render TabCheck widget views to PNG
+        run: |
+          set -euo pipefail
+          bash scripts/render-tabcheck-widgets.sh "$RUNNER_TEMP/widget-renders"
+
+      - name: Upload TabCheck widget renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tabcheck-widget-renders
+          path: ${{ runner.temp }}/widget-renders
+          if-no-files-found: warn
+
+      - name: Check AppIcon bundle metadata
+        run: |
+          set -euo pipefail
+          PRODUCTS="$RUNNER_TEMP/fenu-ios-derived/Build/Products/Debug-iphonesimulator"
           echo "CFBundleIcons"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$PRODUCTS/App.app/Info.plist"
           echo "CFBundleIcons~ipad"
