@@ -9,8 +9,8 @@
   --line: rgb(60 60 67 / 12%);
   --accent: #007aff;
   --accent-fg: #ffffff;
-  --primary-action: #ff9500;
-  --primary-action-fg: #1c1c1e;
+  --primary-action: #F5C518;
+  --primary-action-fg: #0E0E10;
   --focus: #007aff;
   --radius: 18px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
@@ -274,8 +274,8 @@ textarea:focus,
 }
 
 .primary:active {
-  background: #e08600;
-  color: #1c1c1e;
+  background: #e0b416;
+  color: #0E0E10;
 }
 
 .secondary,
@@ -1155,6 +1155,10 @@ textarea:focus,
     background: transparent;
   }
 
+  .app-shell.project-app-shell .mobile-nav button {
+    transition: none;
+  }
+
   .app-shell.project-app-shell .mobile-nav button.active:not(.quick-add-launch) {
     color: #ccf545;
     background: transparent;
@@ -1187,12 +1191,20 @@ textarea:focus,
   .summary-aside,
   .page-heading,
   .workspace-content,
-  .person-page,
+  .person-page {
+    background: var(--bg);
+    color: var(--text);
+  }
   .library-page,
   .quick-add-dialog,
   .garden-dialog,
   dialog {
     background: var(--surface);
+    color: var(--text);
+  }
+  .library-page.person-page,
+  .person-page {
+    background: var(--bg);
     color: var(--text);
   }
   .app-shell .product-topbar,

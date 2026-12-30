@@ -7,3 +7,18 @@ export function distinctBoardProject(project, period, shortPeriod) {
   if (name === period || name === shortPeriod) return "";
   return name;
 }
+
+function foldedBoardName(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "");
+}
+
+// Drop the book name when it only repeats the project name.
+export function boardHeadingBook(project, book) {
+  const bookName = typeof book === "string" ? book.trim() : "";
+  if (!bookName) return "";
+  if (foldedBoardName(project) && foldedBoardName(project) === foldedBoardName(bookName)) return "";
+  return bookName;
+}

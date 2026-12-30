@@ -305,8 +305,8 @@ function Cluster({
         const body = (
           <>
             <span className="tc-bubble__label">{b.label}</span>
-            <span className="tc-bubble__amount">{bubbleMoney(b.amount)}</span>
-            <span className="tc-bubble__cap">{b.caption}</span>
+            <span className="tc-bubble__amount">{bubbleMoney(neg ? Math.abs(b.amount) : b.amount)}</span>
+            {b.caption ? <span className="tc-bubble__cap">{b.caption}</span> : null}
           </>
         );
         if (inactive) {
@@ -333,7 +333,7 @@ function Cluster({
             data-quiet={b.quiet || undefined}
             data-neg={neg || undefined}
             style={place(b, w, h)}
-            aria-label={`${b.label} ${signed(b.amount)}, ${b.caption}`}
+            aria-label={neg ? `Over ${money(Math.abs(b.amount))}` : `${b.label} ${signed(b.amount)}${b.caption ? `, ${b.caption}` : ""}`}
             onClick={() => onBucket?.(b.bucket)}
           >
             {body}

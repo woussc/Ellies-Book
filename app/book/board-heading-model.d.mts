@@ -3,3 +3,4 @@ export function distinctBoardProject(
   period: string,
   shortPeriod: string,
 ): string;
+export function boardHeadingBook(project: string | undefined, book: string | undefined): string;

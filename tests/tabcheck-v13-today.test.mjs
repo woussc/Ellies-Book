@@ -336,6 +336,90 @@ test("level 1 cluster: unknown category returns null", () => {
   assert.equal(buildLevel1Cluster(makeBudget(), "nope"), null);
 });
 
+function level1Nodes(cluster) {
+  return [
+    { id: "center", ...cluster.center },
+    ...cluster.bubbles.map((b) => ({ id: b.bucket, ...b })),
+    ...cluster.neighbors.map((n) => ({ id: n.categoryId, ...n })),
+  ];
+}
+
+function assertLevel1Packed(cluster, label) {
+  const nodes = level1Nodes(cluster);
+  for (const n of nodes) {
+    assert.ok(n.diameter >= 44, `${label} ${n.id} diameter ${n.diameter}`);
+    assert.ok(n.x - n.diameter / 2 >= 0, `${label} ${n.id} clipped left ${n.x - n.diameter / 2}`);
+    assert.ok(n.y - n.diameter / 2 >= 0, `${label} ${n.id} clipped top ${n.y - n.diameter / 2}`);
+    assert.ok(n.x + n.diameter / 2 <= cluster.width, `${label} ${n.id} clipped right ${cluster.width - (n.x + n.diameter / 2)}`);
+    assert.ok(n.y + n.diameter / 2 <= cluster.height, `${label} ${n.id} clipped bottom ${cluster.height - (n.y + n.diameter / 2)}`);
+    if (n.id === "paid" || n.id === "planned" || n.id === "committed" || n.id === "left") {
+      assert.ok(n.diameter >= 80, `${label} ${n.id} too small for its label ${n.diameter}`);
+    }
+  }
+  let overlaps = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i];
+      const c = nodes[j];
+      const dist = Math.hypot(a.x - c.x, a.y - c.y);
+      if (dist < a.diameter / 2 + c.diameter / 2 + GAP_TOL) overlaps++;
+    }
+  }
+  assert.equal(overlaps, 0, `${label} overlaps ${overlaps}`);
+}
+
+test("level 1 layout stays packed on a 320-wide canvas", () => {
+  const cluster = buildLevel1Cluster(makeBudget(), "dining", { width: 288, height: 625 });
+  assert.equal(cluster.width, 288);
+  assertLevel1Packed(cluster, "320");
+});
+
+test("level 1 layout stays packed on a 375-wide canvas", () => {
+  const cluster = buildLevel1Cluster(makeBudget(), "dining", { width: 311, height: 604 });
+  assert.equal(cluster.width, 311);
+  assertLevel1Packed(cluster, "375");
+});
+
+test("level 1 layout stays packed with the household categories", () => {
+  const budget = {
+    total: 4200,
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    categories: [
+      { id: "home", name: "Home & bills", amount: 1600 },
+      { id: "food", name: "Food & groceries", amount: 400 },
+      { id: "travel", name: "Getting around", amount: 400 },
+      { id: "family", name: "Family & fun", amount: 500 },
+      { id: "extra", name: "A little extra", amount: 400 },
+    ],
+    expenses: [
+      { id: "g1", categoryId: "food", description: "Market", amount: 478.5, date: "2026-12-06", status: "paid" },
+    ],
+  };
+  for (const [label, size] of [
+    ["320", { width: 288, height: 625 }],
+    ["375", { width: 311, height: 604 }],
+    ["390", { width: 326, height: 632 }],
+  ]) {
+    assertLevel1Packed(buildLevel1Cluster(budget, "food", size), label);
+  }
+});
+
+test("level 1 Left bubble drops the repeated caption and labels a negative remainder Over", () => {
+  const ok = buildLevel1Cluster(makeBudget(), "dining");
+  const left = ok.bubbles.find((b) => b.bucket === "left");
+  assert.equal(left.label, "Left");
+  assert.equal(left.caption, "");
+  assert.equal(left.overBudget, false);
+
+  const over = buildLevel1Cluster(makeBudget(), "treats");
+  const overLeft = over.bubbles.find((b) => b.bucket === "left");
+  assert.equal(overLeft.amount, -20);
+  assert.equal(overLeft.label, "Over");
+  assert.equal(overLeft.caption, "");
+  assert.equal(overLeft.overBudget, true);
+});
+
 // ---------- 6. Capsules and Level 2 ----------
 test("computeCapsuleHeight scales 56..168", () => {
   assert.equal(computeCapsuleHeight(10, 10, 100), 56);

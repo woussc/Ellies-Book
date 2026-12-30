@@ -305,6 +305,33 @@ function clampItem(it, w, h) {
   it.y = Math.min(h - it.r - 2, Math.max(it.r + 2, it.y));
 }
 
+function clampLevel1Node(node, w, h, inset) {
+  const r = node.diameter / 2;
+  node.x = r1(Math.min(w - r - inset, Math.max(r + inset, node.x)));
+  node.y = r1(Math.min(h - r - inset, Math.max(r + inset, node.y)));
+}
+
+// Fit Paid / hero / Planned on one row. Prefer readable bucket labels, then a
+// larger centre, and only then a tighter canvas inset. The canvas itself is
+// already padded in from the screen, so a 0 canvas inset still stays inside.
+function fitLevel1Row(width, heroD, bucketD, gap) {
+  let inset = 8;
+  let sideGap = Math.max(gap, 7);
+  let hero = heroD;
+  let bucket = bucketD;
+  const fits = () => inset * 2 + bucket * 2 + hero + sideGap * 2 <= width + 0.01;
+  while (!fits() && inset > 0) inset -= 1;
+  while (!fits() && sideGap > 7) sideGap = Math.max(7, sideGap - 0.5);
+  while (!fits() && bucket > 90) bucket -= 1;
+  while (!fits() && hero > 100) hero -= 1;
+  while (!fits() && bucket > 80) bucket -= 1;
+  while (!fits() && hero > 88) hero -= 1;
+  while (!fits() && bucket > 44) bucket -= 1;
+  const spare = width - (bucket * 2 + hero + sideGap * 2);
+  inset = Math.max(0, Math.min(8, Math.floor(spare / 2)));
+  return { inset, sideGap, hero, bucket };
+}
+
 function separate(items, w, h, passes, pad = PAD) {
   for (let pass = 0; pass < passes; pass++) {
     let moved = false;
@@ -485,7 +512,7 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
       amount = ct.left;
       count = ct.counts.paid + ct.counts.committed;
       quiet = false;
-      caption = "Left";
+      caption = "";
       overBudget = amount < 0;
     } else {
       amount = ct[bucket];
@@ -495,7 +522,7 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
     }
     const out = {
       bucket,
-      label: BUCKET_LABELS[bucket],
+      label: bucket === "left" && overBudget ? "Over" : BUCKET_LABELS[bucket],
       amount,
       count,
       caption,
@@ -508,35 +535,82 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
     if (bucket === "left") out.overBudget = overBudget;
     return out;
   });
-  const maxBucketR = Math.max(...bubbles.map((b) => b.diameter / 2));
-  const R = metrics.heroD / 2 + maxBucketR + Math.max(metrics.gap, 8);
-  const k = R / Math.SQRT2;
+  const desiredBucketD = Math.max(...bubbles.map((b) => b.diameter));
+  const fitted = fitLevel1Row(width, metrics.heroD, desiredBucketD, metrics.gap);
+  const inset = fitted.inset;
+  const sideGap = fitted.sideGap;
+  const heroD = fitted.hero;
+  for (const bubble of bubbles) {
+    bubble.diameter = fitted.bucket;
+  }
+  const maxBucketR = fitted.bucket / 2;
+  const ring = heroD / 2 + maxBucketR + sideGap;
+  const maxR = Math.max(0, width / 2 - inset - maxBucketR);
+  const R = Math.min(ring, maxR);
   // Paid left, Planned right, Committed upper-right, Left below — v13 Level 1.
-  const spots = [[-R, 10 * metrics.scale], [R, 10 * metrics.scale], [k, -k], [0, R]];
+  // The diagonal ring stays large enough for the label gap even when the side
+  // bubbles sit on the canvas edge.
+  const committedAng = -Math.PI / 3.1;
+  const committedX = Math.min(maxR, ring * Math.cos(committedAng));
+  const committedY = ring * Math.sin(-committedAng);
+  const spots = [
+    [-R, 10 * metrics.scale],
+    [R, 10 * metrics.scale],
+    [committedX, -committedY],
+    [0, ring],
+  ];
   bubbles.forEach((b, i) => {
     b.x = r1(cx + spots[i][0]);
     b.y = r1(cy + spots[i][1]);
+    clampLevel1Node(b, width, height, inset);
   });
 
   const items = [
-    { fixed: true, x: cx, y: cy, d: metrics.heroD, r: metrics.heroD / 2, id: null },
+    { fixed: true, x: cx, y: cy, d: heroD, r: heroD / 2, id: null },
     ...bubbles.map((b) => ({ fixed: true, x: b.x, y: b.y, d: b.diameter, r: b.diameter / 2, id: null })),
   ];
+  const neighborInset = Math.max(inset, 8);
   const others = categoriesOf(budget).filter((c) => c.id !== categoryId).slice(0, 8);
   others.forEach((c, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(others.length, 1) + Math.PI / 8;
     const d = Math.max(labelFloor(c.name, metrics.minD), Math.round(78 * metrics.scale));
-    const inset = d / 2 + 2;
+    const edge = d / 2 + neighborInset;
     items.push({
       fixed: false,
-      x: cx + Math.cos(ang) * Math.max(0, width / 2 - inset),
-      y: cy + Math.sin(ang) * Math.max(0, height / 2 - inset),
+      x: cx + Math.cos(ang) * Math.max(0, width / 2 - edge),
+      y: cy + Math.sin(ang) * Math.max(0, height / 2 - edge),
       d,
       r: d / 2,
       id: c,
     });
   });
   relax(items, width, height, metrics.minD, metrics.gap, metrics.pad);
+  const clampNeighbors = () => {
+    for (const it of items) {
+      if (!it.id) continue;
+      it.x = Math.min(width - it.r - neighborInset, Math.max(it.r + neighborInset, it.x));
+      it.y = Math.min(height - it.r - neighborInset, Math.max(it.r + neighborInset, it.y));
+    }
+  };
+  clampNeighbors();
+  for (let pass = 0; pass < 10; pass++) {
+    separate(items, width, height, 40, Math.max(metrics.pad, 7));
+    clampNeighbors();
+  }
+  for (const neighbor of items.filter((it) => it.id)) {
+    for (let guard = 0; guard < 16; guard++) {
+      const tight = items.some((other) => {
+        if (other === neighbor) return false;
+        const gap = Math.hypot(neighbor.x - other.x, neighbor.y - other.y) - neighbor.r - other.r;
+        return gap < 7;
+      });
+      if (!tight || neighbor.d <= 88) break;
+      neighbor.d -= 2;
+      neighbor.r = neighbor.d / 2;
+      separate(items, width, height, 20, Math.max(metrics.pad, 7));
+      clampNeighbors();
+    }
+  }
 
   return {
     width,
@@ -550,7 +624,7 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
       iconKey: categoryIconKey(category.name),
       x: cx,
       y: cy,
-      diameter: metrics.heroD,
+      diameter: heroD,
     },
     bubbles,
     neighbors: items
@@ -562,7 +636,7 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
         dimmed: true,
         x: r1(it.x),
         y: r1(it.y),
-        diameter: Math.max(metrics.minD, it.d),
+        diameter: Math.max(44, it.d),
       })),
   };
 }
