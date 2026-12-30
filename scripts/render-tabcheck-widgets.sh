@@ -11,9 +11,9 @@ APP="$WORK/TabCheckWidgetRender.app"
 SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 ARCH="$(uname -m)"
 if [ "$ARCH" = "arm64" ]; then
-  TARGET="arm64-apple-ios16.0-simulator"
+  TARGET="arm64-apple-ios17.0-simulator"
 else
-  TARGET="x86_64-apple-ios16.0-simulator"
+  TARGET="x86_64-apple-ios17.0-simulator"
 fi
 
 rm -rf "$WORK" "$OUT"
