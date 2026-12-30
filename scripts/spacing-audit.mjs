@@ -243,7 +243,16 @@ for(const engine of engines){
    for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];if(a.contains(b)||b.contains(a))continue;
     if((a.classList.contains('signal-card-log')&&b.classList.contains('signal-card-details'))||(b.classList.contains('signal-card-log')&&a.classList.contains('signal-card-details')))continue;
-    const x=rr(a),y=rr(b),iw=Math.min(x.right,y.right)-Math.max(x.x,y.x),ih=Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y);
+    const x=rr(a),y=rr(b);
+    // v13 Today bubbles are circles. Axis-aligned boxes of neighbouring circles
+    // can overlap at the corners even when the circles themselves stay separate.
+    if(a.classList.contains('tc-bubble')&&b.classList.contains('tc-bubble')){
+     const ar=Math.min(x.w,x.h)/2,br=Math.min(y.w,y.h)/2;
+     const dist=Math.hypot((x.x+x.w/2)-(y.x+y.w/2),(x.y+x.h/2)-(y.y+y.h/2));
+     if(dist<ar+br-1)overlaps.push({a:text(a),b:text(b),width:ar+br-dist,height:ar+br-dist});
+     continue;
+    }
+    const iw=Math.min(x.right,y.right)-Math.max(x.x,y.x),ih=Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y);
     if(iw>1&&ih>1)overlaps.push({a:text(a),b:text(b),width:iw,height:ih});
    }
    const dates=fields.filter(e=>e.type==='date');
@@ -277,7 +286,7 @@ for(const engine of engines){
    if(mobileNav&&visible(mobileNav)){
     const nav=rr(mobileNav),tabs=[...mobileNav.querySelectorAll('button:not(.quick-add-launch)')].map(rr);
     const controls=[...mobileNav.querySelectorAll('button')].map(rr);
-    if(tabs.length!==3||tabs.some(tab=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1))spacingIssues.push('Phone tabs need three aligned targets');
+    if(tabs.length!==4||tabs.some(tab=>tab.w<43.5||tab.h<43.5||Math.abs(tab.w-tabs[0].w)>1||Math.abs(tab.y-tabs[0].y)>1||Math.abs(tab.bottom-tabs[0].bottom)>1))spacingIssues.push('Phone tabs need four aligned destination targets');
     if(controls.some((control,i)=>i>0&&control.x-controls[i-1].right<7.5))spacingIssues.push('Phone nav controls need 8px gaps');
     const addButton=mobileNav.querySelector('.quick-add-launch');
     if(addButton){

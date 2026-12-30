@@ -1500,7 +1500,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                         <div className="section-heading"><h2>Categories &amp; allocations</h2><button className="outline-button" onClick={() => setPlanEditor("allocations")}>Edit allocations</button></div>
                         {budget.categories.length ? <dl className="plan-allocations">{budget.categories.map(category => <div key={category.id}><dt>{category.name}</dt><dd className="money">{money(category.amount)}</dd></div>)}</dl> : <p>No categories allocated.</p>}
                       </section>
-                      <section className="paper">
+                      <section className="paper" id="plan-committed">
                         <div className="section-heading"><h2>Bills still to pay</h2></div>
                         <div className="plan-commitments">
                           {budget.expenses.filter(entry => entry.status === "committed").length ? budget.expenses.filter(entry => entry.status === "committed").map(entry => (
@@ -1520,7 +1520,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                           )) : <p>No bills still to pay.</p>}
                         </div>
                       </section>
-                      <section className="paper">
+                      <section className="paper" id="plan-planned">
                         <div className="section-heading"><h2>Planned spends</h2></div>
                         <div className="plan-commitments">
                           {budget.expenses.filter(entry => entry.status === "planned").length ? budget.expenses.filter(entry => entry.status === "planned").map(entry => (
@@ -1550,7 +1550,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                           </button>;
                         }) : <p>No income recorded this period.</p>}
                       </section>
-                      <section className="paper">
+                      <section className="paper" id="plan-repeats">
                         <div className="section-heading"><h2>Carry over &amp; repeats</h2></div>
                         {sourcePeriod ? <button type="button" className="plan-stream-row" onClick={() => go("carryover")}><span><strong>Carry over</strong><small>{origin ? "On for this period" : "Off for this period"}</small></span><span>Review carryover <span aria-hidden="true">›</span></span></button> : <div className="plan-info-row"><strong>Carry over</strong><small>{origin ? "On for this period" : "Off for this period"}</small></div>}
                         {!!budget.budgetOrigins?.length&&<details className="carryover-history"><summary>Budget approval history</summary><ol>{budget.budgetOrigins.map(a=><li key={a.id}>{displayDate(a.at.slice(0,10))}: base <span className="money">{money(a.baseTotal)}</span> + carryover <span className="money">{money(a.total-a.baseTotal)}</span> = <span className="money">{money(a.total)}</span>. Source: {budgetMonth(a.source)}. Earlier approval kept unchanged.</li>)}</ol></details>}
@@ -2138,10 +2138,10 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     onOpenCapture={() => setCapture("choose")}
                     onOpenPlan={() => { go("plan"); setPlanEditor("allocations"); }}
                     onOpenIncome={() => { setEntriesSegment("Income"); go("spend"); }}
-                    onOpenPlanned={() => { go("plan"); window.scrollTo(0, 0); }}
-                    onOpenRecurring={() => { go("plan"); window.scrollTo(0, 0); }}
+                    onOpenPlanned={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-planned")?.scrollIntoView({ block: "start" }), 20); }}
+                    onOpenRecurring={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-repeats")?.scrollIntoView({ block: "start" }), 20); }}
                     onOpenPaid={() => { setEntriesSegment("Spent"); setEntryFilter("paid"); go("spend"); }}
-                    onOpenCommitted={() => { go("plan"); window.scrollTo(0, 0); }}
+                    onOpenCommitted={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-committed")?.scrollIntoView({ block: "start" }), 20); }}
                     onStartBudget={() => { go("plan"); setPlanEditor("budget"); }}
                     onEditExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onMoveExpense={moveExpenseCategory}

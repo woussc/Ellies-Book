@@ -242,6 +242,19 @@ test("Stage 2 widgets bundle the Fenu fonts and mark and support all four approv
   assert.match(widgets, /\.supportedFamilies\(\[\.accessoryRectangular, \.accessoryCircular\]\)/);
 });
 
+test("existing Home Screen widget kinds and saved configurations survive the v13 upgrade", () => {
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  const shared = fs.readFileSync(path.join(ROOT, "ios/App/Shared/FenuWidgetShared.swift"), "utf8");
+  assert.match(widgets, /let kind = "FenuHomeWidget"/);
+  assert.match(widgets, /let kind = "FenuBlockWidget"/);
+  assert.match(widgets, /StaticConfiguration\(kind: "FenuStageTwoWidget"/);
+  assert.match(widgets, /StaticConfiguration\(kind: "FenuCaptureAccessory"/);
+  assert.match(widgets, /AppIntentConfiguration\(kind: kind, intent: SelectFenuBlockIntent/);
+  assert.match(shared, /var tabcheckWidgets: FenuTabCheckWidgets\?/);
+  assert.match(shared, /var remaining: Double/);
+  assert.match(shared, /var blocks: \[FenuWidgetBlock\]\?/);
+});
+
 test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
   const css = fs.readFileSync(path.join(ROOT, "app/book/apple-system.css"), "utf8");
   assert.match(css, /horizontal-viewport-segments:\s*2/, "dual-screen devices must receive an explicit two-pane layout hook");
