@@ -146,6 +146,29 @@ for(const engine of engines){
    else await p.getByRole('button',{name:n,exact:true}).click();
   } else await p.getByRole('button',{name:n,exact:true}).click();
  };
+ // Playwright fill can leave this controlled field empty on a slow WebKit run.
+ // The CSV, PDF and screenshot inputs still accept files while Choose stays disabled,
+ // so the audit must see the committed label before it uploads anything.
+ const nameStatementAccount=async()=>{
+  const field=p.getByLabel('Account label',{exact:true});
+  const choose=p.getByRole('button',{name:'Choose CSV',exact:true});
+  await field.waitFor();
+  const committed=async()=>await field.inputValue()==='Statement spacing account'&&await choose.isEnabled();
+  for(let attempt=0;attempt<3&&!await committed();attempt++){
+   await field.fill('Statement spacing account');
+   try{await p.waitForFunction(()=>{
+    const input=document.querySelector('input[aria-label="Account label"]');
+    const button=[...document.querySelectorAll('.statement-flow button')].find(el=>el.textContent.replace(/\s+/g,' ').trim()==='Choose CSV');
+    return input instanceof HTMLInputElement&&input.value==='Statement spacing account'&&button instanceof HTMLButtonElement&&!button.disabled;
+   },null,{timeout:2000});}catch{
+    await field.fill('');
+    await field.click();
+    await field.pressSequentially('Statement spacing account',{delay:20});
+   }
+  }
+  assert.equal(await field.inputValue(),'Statement spacing account','Statement account label did not stick');
+  assert.equal(await choose.isEnabled(),true,'Choose CSV stayed disabled after naming the account');
+ };
  const dismissToast=async()=>{const dismiss=p.getByRole('button',{name:'Dismiss notification',exact:true});if(await dismiss.count())await dismiss.click();else if(await p.locator('.toast').count())await p.locator('.toast').waitFor({state:'detached'});};
  const nav=async n=>{
   if(n==='Profile')await click('Open your profile');
@@ -551,7 +574,7 @@ for(const engine of engines){
    await p.locator('.auto-sort-toggle').click();
    await p.getByLabel('Payee (optional)',{exact:true}).fill('Netflix');await snap('auto-sort-suggested',md,w,{shot:shots});
    await p.getByLabel('Payee (optional)',{exact:true}).fill('');
-   await click('Import statement');await p.getByLabel('Account label',{exact:true}).fill('Statement spacing account');await snap('statement-source-choice',md,w,{shot:shots});
+   await click('Import statement');await nameStatementAccount();await snap('statement-source-choice',md,w,{shot:shots});
    const csvColumns=p.getByRole('heading',{name:'Check your columns',exact:true});
    const csvError=p.locator('.statement-flow .statement-error');
    await p.getByLabel('Choose CSV file',{exact:true}).setInputFiles({
@@ -573,11 +596,11 @@ for(const engine of engines){
    await click('Checked, next row');await click('Leave row out');await click('Leave row out');await snap('statement-review-needs',md,w,{shot:shots});
    await p.getByRole('group',{name:'Payment review groups'}).getByRole('button',{name:/^Ready/}).click();await snap('statement-review-ready',md,w,{shot:shots});
    await p.getByRole('group',{name:'Payment review groups'}).getByRole('button',{name:/^Left out/}).click();await snap('statement-review-left-out',md,w,{shot:shots});await click('Cancel import');
-   await click('Import statement');await p.getByLabel('Account label',{exact:true}).fill('Statement spacing account');await p.getByLabel('Choose PDF statement',{exact:true}).setInputFiles('tests/fixtures/statement-import/protected.pdf');
+   await click('Import statement');await nameStatementAccount();await p.getByLabel('Choose PDF statement',{exact:true}).setInputFiles('tests/fixtures/statement-import/protected.pdf');
    await p.getByRole('heading',{name:'This PDF has a password',exact:true}).waitFor();await snap('statement-password',md,w,{shot:shots});
    await p.getByLabel('PDF password',{exact:true}).fill('wrong');await click('Open PDF');await p.getByText('That password did not open the PDF. Try again, or cancel and use screenshots.',{exact:true}).waitFor();await snap('statement-wrong-password',md,w,{shot:shots});
    await p.getByLabel('PDF password',{exact:true}).fill('fixture-only');await click('Open PDF');await p.getByRole('heading',{name:'How does your bank write payments?',exact:true}).waitFor();await snap('statement-pdf-column',md,w,{shot:shots});await click('Check extracted rows');await snap('statement-pdf-reading',md,w,{shot:shots});await click('Cancel import');
-   await click('Import statement');await p.getByLabel('Account label',{exact:true}).fill('Statement spacing account');await p.getByLabel('Choose Screenshots',{exact:true}).setInputFiles('tests/fixtures/statement-import/screenshot.png');await snap('statement-image-order',md,w,{shot:shots});
+   await click('Import statement');await nameStatementAccount();await p.getByLabel('Choose Screenshots',{exact:true}).setInputFiles('tests/fixtures/statement-import/screenshot.png');await snap('statement-image-order',md,w,{shot:shots});
    await p.getByText('Crop edges',{exact:true}).click();await snap('statement-image-crop',md,w,{shot:shots});await click('Read these images');await p.getByRole('heading',{name:'How does your bank write payments?',exact:true}).waitFor({timeout:45000});await click('Check extracted rows');await snap('statement-ocr-reading',md,w,{shot:shots});await click('Cancel import');
    await p.getByRole('dialog',{name:'Capture',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
    await nav('Insights');await click('Add entry');
