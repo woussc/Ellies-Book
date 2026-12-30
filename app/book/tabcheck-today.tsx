@@ -29,6 +29,11 @@ export type TabCheckTodayProps = {
   onOpenToCheck: () => void;
   onOpenCapture: () => void;
   onOpenPlan: () => void;
+  onOpenIncome?: () => void;
+  onOpenPlanned?: () => void;
+  onOpenRecurring?: () => void;
+  onOpenPaid?: () => void;
+  onOpenCommitted?: () => void;
   onEditExpense: (expense: Expense) => void;
   onMoveExpense: (expense: Expense, targetCategoryId: string) => void;
   onDeleteExpense: (expense: Expense) => void;
@@ -270,20 +275,34 @@ function Cluster({
   const tab = inactive ? -1 : undefined;
   return (
     <div className="tc-canvas" style={{ aspectRatio: `${w} / ${h}`, width: w, maxWidth: "100%" }} aria-hidden={inactive || undefined}>
-      {cluster.neighbors.map((n) => (
-        <button
-          key={n.categoryId}
-          type="button"
-          tabIndex={tab}
-          className="tc-bubble tc-bubble--neighbor"
-          style={place(n, w, h)}
-          aria-label={n.label}
-          onClick={() => onNeighbor?.(n.categoryId)}
-        >
-          {n.diameter >= 70 ? <Icon name={n.iconKey} size={16} /> : null}
-          <span className="tc-bubble__label">{n.label}</span>
-        </button>
-      ))}
+      {cluster.neighbors.map((n) => {
+        const body = (
+          <>
+            {n.diameter >= 70 ? <Icon name={n.iconKey} size={16} /> : null}
+            <span className="tc-bubble__label">{n.label}</span>
+          </>
+        );
+        if (inactive) {
+          return (
+            <div key={n.categoryId} className="tc-bubble tc-bubble--neighbor" style={place(n, w, h)}>
+              {body}
+            </div>
+          );
+        }
+        return (
+          <button
+            key={n.categoryId}
+            type="button"
+            tabIndex={tab}
+            className="tc-bubble tc-bubble--neighbor"
+            style={place(n, w, h)}
+            aria-label={n.label}
+            onClick={() => onNeighbor?.(n.categoryId)}
+          >
+            {body}
+          </button>
+        );
+      })}
       <div className="tc-bubble tc-bubble--center" style={place(center, w, h)}>
         <Icon name={center.iconKey} size={24} />
         <span className="tc-bubble__label">{center.label}</span>
@@ -291,6 +310,27 @@ function Cluster({
       </div>
       {cluster.bubbles.map((b) => {
         const neg = b.bucket === "left" && (b.amount < 0 || !!b.overBudget);
+        const body = (
+          <>
+            <span className="tc-bubble__label">{b.label}</span>
+            <span className="tc-bubble__amount">{bubbleMoney(b.amount)}</span>
+            <span className="tc-bubble__cap">{b.caption}</span>
+          </>
+        );
+        if (inactive) {
+          return (
+            <div
+              key={b.bucket}
+              className="tc-bubble tc-bubble--sum"
+              data-bucket={b.bucket}
+              data-quiet={b.quiet || undefined}
+              data-neg={neg || undefined}
+              style={place(b, w, h)}
+            >
+              {body}
+            </div>
+          );
+        }
         return (
           <button
             key={b.bucket}
@@ -304,9 +344,7 @@ function Cluster({
             aria-label={`${b.label} ${signed(b.amount)}, ${b.caption}`}
             onClick={() => onBucket?.(b.bucket)}
           >
-            <span className="tc-bubble__label">{b.label}</span>
-            <span className="tc-bubble__amount">{bubbleMoney(b.amount)}</span>
-            <span className="tc-bubble__cap">{b.caption}</span>
+            {body}
           </button>
         );
       })}
@@ -322,10 +360,22 @@ function Bubbles(props: TabCheckTodayProps) {
     initialDeepLink,
     heading,
     onOpenToCheck,
+    onOpenIncome,
+    onOpenPlanned,
+    onOpenRecurring,
+    onOpenPaid,
+    onOpenCommitted,
     onEditExpense,
     onMoveExpense,
     onDeleteExpense,
   } = props;
+  const openAnchor = (id: string) => {
+    if (id === "anchor-income") onOpenIncome?.();
+    else if (id === "anchor-planned") onOpenPlanned?.();
+    else if (id === "anchor-recurring") onOpenRecurring?.();
+    else if (id === "anchor-paid") onOpenPaid?.();
+    else if (id === "anchor-committed") onOpenCommitted?.();
+  };
 
   const [nav, setNav] = useState<Nav>(() => fromLink(initialDeepLink));
   const [moving, setMoving] = useState(false);
@@ -452,10 +502,17 @@ function Bubbles(props: TabCheckTodayProps) {
                 );
               default:
                 return (
-                  <div key={n.id} className="tc-bubble tc-bubble--anchor" style={style}>
+                  <button
+                    key={n.id}
+                    type="button"
+                    className="tc-bubble tc-bubble--anchor"
+                    style={style}
+                    aria-label={`${n.label} ${signed(n.amount)}`}
+                    onClick={() => openAnchor(n.id)}
+                  >
                     <span className="tc-bubble__label">{n.label}</span>
                     <span className="tc-bubble__amount">{bubbleMoney(n.amount)}</span>
-                  </div>
+                  </button>
                 );
             }
           })}

@@ -419,7 +419,10 @@ export function buildBubbleOverviewLayout(budget, toCheckCount = 0, canvasSize =
   const income = Array.isArray(budget?.incomeEntries)
     ? incomeTotals(budget).received
     : sumAmounts(Array.isArray(budget?.income) ? budget.income : []);
-  const recurring = sumAmounts(expensesOf(budget).filter((e) => e.repeatId || e.recurring));
+  const recurringExpenses = expensesOf(budget).filter((e) => e.repeatId || e.recurring);
+  const coveredRules = new Set(recurringExpenses.map((e) => e.repeatId).filter(Boolean));
+  const uncoveredRules = (Array.isArray(budget?.repeatRules) ? budget.repeatRules : []).filter((rule) => rule?.id && !coveredRules.has(rule.id));
+  const recurring = round(sumAmounts(recurringExpenses) + sumAmounts(uncoveredRules));
   const anchors = [
     { id: "anchor-income", kind: "anchor", label: "Income", amount: income },
     { id: "anchor-committed", kind: "anchor", label: "Committed", amount: t.committed },

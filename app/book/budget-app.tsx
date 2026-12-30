@@ -2137,6 +2137,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     onOpenToCheck={() => { setCapture("queue"); window.scrollTo(0, 0); }}
                     onOpenCapture={() => setCapture("choose")}
                     onOpenPlan={() => { go("plan"); setPlanEditor("allocations"); }}
+                    onOpenIncome={() => { setEntriesSegment("Income"); go("spend"); }}
+                    onOpenPlanned={() => { go("plan"); window.scrollTo(0, 0); }}
+                    onOpenRecurring={() => { go("plan"); window.scrollTo(0, 0); }}
+                    onOpenPaid={() => { setEntriesSegment("Spent"); setEntryFilter("paid"); go("spend"); }}
+                    onOpenCommitted={() => { go("plan"); window.scrollTo(0, 0); }}
                     onStartBudget={() => { go("plan"); setPlanEditor("budget"); }}
                     onEditExpense={(expense) => { go("spend"); openExpense(expense); }}
                     onMoveExpense={moveExpenseCategory}

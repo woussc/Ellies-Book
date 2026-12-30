@@ -196,6 +196,12 @@ test("bubble overview reads received incomeEntries and repeatId amounts", () => 
   const recurring = layout.nodes.find((n) => n.id === "anchor-recurring");
   assert.equal(income.amount, 4850);
   assert.equal(recurring.amount, 100);
+
+  const rulesOnly = makeBudget();
+  rulesOnly.repeatRules = [{ id: "rent-rule", frequency: "monthly", startDate: "2026-12-01", description: "Rent", amount: 1600, categoryId: "bills", skipped: [] }];
+  const rulesLayout = buildBubbleOverviewLayout(rulesOnly, TO_CHECK, { width: 390, height: 640 });
+  assert.equal(rulesLayout.nodes.find((n) => n.id === "anchor-recurring").amount, 1600);
+  assert.equal(rulesLayout.nodes.find((n) => n.id === "anchor-planned").amount, rulesOnly.expenses.filter((e) => e.status === "planned").reduce((sum, e) => sum + e.amount, 0));
 });
 
 test("categoryIconKey maps names and falls back to money-budget", () => {
