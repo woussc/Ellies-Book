@@ -70,7 +70,6 @@ try {
       }
       await page.getByRole("button", { name: /^(Today|Settings)$/ }).click();
       await page.getByRole("button", { name: "Today", exact: true }).click();
-      await button("More tools").click();
       await button(`To check ${count}`).click();
       const queue = page.getByRole("region", { name: "To check" });
       await queue.getByRole("heading", { name: descriptions[0], exact: true }).waitFor();
@@ -91,10 +90,8 @@ try {
       }
       assert.equal(await readFile(backup, "utf8"), markdown, "The desktop process must never write to the backup");
       await queue.getByRole("button", { name: "Today", exact: true }).click();
-      // Board cards are fixed-size summaries; open the record through its
-      // category's Entries tile, which lists every entry at every width.
-      await page.locator('[data-folio-content="category-2"] .folio-grid-open').click();
-      await page.locator(".folio-category-entries .folio-record").filter({ hasText: descriptions[0] }).click();
+      await page.getByRole("button", { name: "Insights", exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole("button", { name: new RegExp(`^Edit ${descriptions[0]},`) }).click();
       const history = page.getByRole("region", { name: "Record history" });
       await history.getByText(/Claude Desktop · Fixed MCP model/).waitFor();
       if (out) await page.screenshot({ path: join(out, `${width}-mcp-approved-record.png`), animations: "disabled" });

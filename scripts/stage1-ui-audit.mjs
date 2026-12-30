@@ -68,22 +68,12 @@ try {
     const page = await context.newPage();
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: libraryKey, value: fixture });
     await page.goto(base);
-    await page.locator(".board-card-category").first().waitFor();
+    await page.locator(".tc-today").waitFor();
     const button = name => page.getByRole("button", { name, exact: true });
-    const openCategory = () => page.locator('[data-folio-content="category-0"] .folio-grid-open').click();
     const shot = async name => { if (out) await page.screenshot({ path: join(out, `${width}-${name}.png`) }); };
-    const details = button("Category details");
-    const scrollDetails = async () => {
-      await details.evaluate(element => {
-        window.scrollBy(0, element.getBoundingClientRect().top - (innerHeight - 129));
-      });
-      assert.ok(await page.evaluate(() => scrollY) > 0, `${width}: expected scrolled category workspace`);
-    };
 
-    await openCategory();
-    await scrollDetails();
-    await details.click();
-    await button("Edit allocation").click();
+    await page.getByRole("button", { name: "Plan", exact: true }).filter({ visible: true }).first().click();
+    await button("Edit allocations").click();
     await button("Save allocations").click();
     const toast = page.locator(".toast-success").filter({ hasText: "Your category plan is saved." });
     await toast.waitFor();
@@ -96,12 +86,10 @@ try {
     await noOverlap(toast, `${width}: save toast on Plan`);
     await shot("save-allocations-toast");
     await button("Today").filter({ visible: true }).first().click();
-    if (!await details.isVisible()) await openCategory();
+    await page.locator(".tc-today").waitFor();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await scrollDetails();
-    await noOverlap(toast, `${width}: save toast while scrolling past Category details`);
+    await noOverlap(toast, `${width}: save toast on Today`);
     await toast.waitFor({ state: "detached" });
-    await button("Back to project").click();
     await page.evaluate(() => window.scrollTo(0, 0));
 
     const evidenceWidth = width === 390 || width === 1440;
@@ -130,9 +118,7 @@ try {
     assert.equal(saved.description, "Getting around");
     assert.equal(saved.status, "paid");
     assert.deepEqual(saved.history, ["paid"]);
-    await openCategory();
-    await scrollDetails();
-    await snackbarAtBottom(snackbar, `${width}: Undo snackbar while scrolling past Category details`);
+    await snackbarAtBottom(snackbar, `${width}: Undo snackbar on Today`);
     await page.evaluate(() => window.scrollTo(0, 0));
     await snackbar.getByRole("button", { name: "Undo", exact: true }).click();
     assert.ok(!(await stored()).expenses.some(entry => entry.id === saved.id));
@@ -141,7 +127,6 @@ try {
       await shot("quick-add-paid-undone");
       await button("Today").filter({ visible: true }).first().click();
     }
-    if (await details.isVisible()) await button("Back to project").click();
     await page.evaluate(() => window.scrollTo(0, 0));
     console.log(`PASS ${width}px: paid Quick Add, bottom Undo, and no toast overlap before or during scroll`);
     await context.close();

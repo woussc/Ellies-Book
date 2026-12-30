@@ -1,0 +1,177 @@
+/* TabCheck v13 Design Tokens — CSS Custom Properties (1:1 parity with JSON & Swift)
+ * Commercial fonts (Montreux Grotesk, TT Norms) stay local/private; never bundle in shared zips.
+ */
+:root {
+  /* Fonts */
+  --tc-font-hero: 'Montreux Grotesk', 'SF Pro Rounded', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  --tc-font-base: 'TT Norms', 'SF Pro Text', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  --tc-weight-body: 400;
+  --tc-weight-heading: 500;
+  --tc-weight-numeral: 500;
+
+  /* Semantic Accents (Light) */
+  --tc-lime: #CCF545;
+  --tc-on-lime: #0E0E10;
+  --tc-amber: #F5C518;
+  --tc-on-amber: #0E0E10;
+  --tc-vermilion: #E8430F;
+  --tc-on-vermilion: #FFFFFF;
+  --tc-ai-cobalt: #2563EB;
+  --tc-on-ai-cobalt: #FFFFFF;
+  --tc-crimson: #9F1239;
+  --tc-on-crimson: #FFFFFF;
+
+  /* Surfaces (Light) */
+  --tc-canvas: #F2F2F0;
+  --tc-sunken: #E8E8E4;
+  --tc-tile: #FFFFFF;
+  --tc-raised: #FFFFFF;
+  --tc-bubble-primary: #FFFFFF;
+  --tc-bubble-fringe: #FFFFFF;
+  --tc-dock: #141417;
+
+  /* Text (Light) */
+  --tc-text-primary: #0E0E10;
+  --tc-text-secondary: #52525B;
+  --tc-text-muted: #71717A;
+  --tc-text-inverse: #F5F5F7;
+
+  /* Status Tints (Light) */
+  --tc-status-ontrack-bg: #E6F4EA;
+  --tc-status-ontrack-fg: #137333;
+  --tc-status-weak-bg: #FEF3C7;
+  --tc-status-weak-fg: #92400E;
+  --tc-status-over-bg: #FEE2E2;
+  --tc-status-over-fg: #C81E32;
+  --tc-status-under-bg: #E0F2FE;
+  --tc-status-under-fg: #0369A1;
+  --tc-status-ai-bg: #DBEAFE;
+  --tc-status-ai-fg: #1D4ED8;
+  --tc-status-left-bg: #EAF7C6;
+  --tc-status-left-fg: #2E4A06;
+
+  /* Radii & Spacing */
+  --tc-radius-widget: 22px;
+  --tc-radius-card: 22px;
+  --tc-radius-sheet: 26px;
+  --tc-radius-button: 14px;
+  --tc-radius-dock: 32px;
+  --tc-radius-pill: 999px;
+  --tc-space-xs: 8px;
+  --tc-space-sm: 12px;
+  --tc-space-md: 16px;
+  --tc-space-lg: 20px;
+  --tc-space-xl: 24px;
+
+  /* Elevation (No outlines) */
+  --tc-elev-1: 0 2px 8px rgba(14,14,16,0.05), 0 1px 2px rgba(14,14,16,0.04);
+  --tc-elev-2: 0 6px 18px rgba(14,14,16,0.08), 0 2px 4px rgba(14,14,16,0.05);
+  --tc-elev-3: 0 14px 32px rgba(14,14,16,0.16), 0 4px 10px rgba(14,14,16,0.08);
+
+  /* Bubble & Breakdown Metrics */
+  --tc-bubble-min: 44px;
+  --tc-bubble-gap: 7px;
+  --tc-capsule-width: 56px;
+  --tc-spine-width: 1.25px;
+  --tc-capsule-icon: 22px;
+  --tc-capsule-radius: 28px;
+  --tc-spine-color: #C9C9C2;
+  --tc-bubble-dim: #D9D9D2;
+  --tc-status-badge: 24px;
+
+  /* Motion */
+  --tc-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --tc-dur-tap: 140ms;
+  --tc-dur-mode: 280ms;
+}
+
+.dark, [data-theme="dark"] {
+  --tc-amber: #FCD34D;
+  --tc-vermilion: #FF4D1A;
+  --tc-ai-cobalt: #4F8CFF;
+  --tc-crimson: #FF6B7A;
+
+  --tc-canvas: #0E0E10;
+  --tc-sunken: #141417;
+  --tc-tile: #1A1A1E;
+  --tc-raised: #242429;
+  --tc-bubble-primary: #26262C;
+  --tc-bubble-fringe: #26262C;
+  --tc-dock: #1A1A1E;
+
+  --tc-text-primary: #F5F5F7;
+  --tc-text-secondary: #A1A1AA;
+  --tc-text-muted: #71717A;
+  --tc-text-inverse: #0E0E10;
+
+  --tc-status-ontrack-bg: #143523;
+  --tc-status-ontrack-fg: #6EE7B7;
+  --tc-status-weak-bg: #3B2B0A;
+  --tc-status-weak-fg: #FDE68A;
+  --tc-status-over-bg: #45121B;
+  --tc-status-over-fg: #FF6B7A;
+  --tc-status-under-bg: #0D2B3E;
+  --tc-status-under-fg: #7DD3FC;
+  --tc-status-ai-bg: #14264A;
+  --tc-status-ai-fg: #4F8CFF;
+  --tc-status-left-bg: #253311;
+  --tc-status-left-fg: #CCF545;
+
+  --tc-elev-1: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+  --tc-elev-2: 0 8px 22px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+  --tc-elev-3: 0 18px 38px rgba(0,0,0,0.70), inset 0 1px 0 rgba(255,255,255,0.10);
+}
+
+/* v12r5 additions */
+:root {
+  --tc-breakdown-scroll: continuous; /* partial rows fade at top and bottom edges */
+  --tc-bubble-edge-inset: 10px;
+  --tc-bubble-dock-clearance: 20px;
+}
+
+/* v13 quiet bubble & dark-mode overrides */
+:root {
+  --tc-bubble-quiet: #E3E3DD;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E0E10;
+    --surface: #1A1A1E;
+    --text: #F5F5F7;
+    --muted: #A1A1AA;
+    --line: #3A3A42;
+    --border: #3A3A42;
+    --tc-amber: #FCD34D;
+    --tc-vermilion: #FF4D1A;
+    --tc-ai-cobalt: #4F8CFF;
+    --tc-crimson: #FF6B7A;
+    --tc-bubble-quiet: #2A2A32;
+    --tc-spine-color: #464652;
+    --tc-canvas: #0E0E10;
+    --tc-sunken: #141417;
+    --tc-tile: #1A1A1E;
+    --tc-raised: #242429;
+    --tc-bubble-primary: #26262C;
+    --tc-bubble-fringe: #26262C;
+    --tc-dock: #1A1A1E;
+    --tc-text-primary: #F5F5F7;
+    --tc-text-secondary: #A1A1AA;
+    --tc-text-muted: #A1A1AA;
+    --tc-text-inverse: #0E0E10;
+    --tc-status-ontrack-bg: #143523;
+    --tc-status-ontrack-fg: #6EE7B7;
+    --tc-status-weak-bg: #3B2B0A;
+    --tc-status-weak-fg: #FDE68A;
+    --tc-status-over-bg: #45121B;
+    --tc-status-over-fg: #FF6B7A;
+    --tc-status-under-bg: #0D2B3E;
+    --tc-status-under-fg: #7DD3FC;
+    --tc-status-ai-bg: #14264A;
+    --tc-status-ai-fg: #4F8CFF;
+    --tc-status-left-bg: #253311;
+    --tc-status-left-fg: #CCF545;
+    --tc-elev-1: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+    --tc-elev-2: 0 8px 22px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+    --tc-elev-3: 0 18px 38px rgba(0,0,0,0.70), inset 0 1px 0 rgba(255,255,255,0.10);
+  }
+}

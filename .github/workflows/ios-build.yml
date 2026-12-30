@@ -91,7 +91,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO
             CODE_SIGN_IDENTITY=
           )
-          xcodebuild "${COMMON[@]}" -scheme App build
+          xcodebuild "${COMMON[@]}" -scheme App build | tee "$RUNNER_TEMP/app-build.log"
           xcodebuild "${COMMON[@]}" -scheme FenuWidgets build
           xcodebuild "${COMMON[@]}" -scheme FenuShare build
           PRODUCTS="$DERIVED/Build/Products/Debug-iphonesimulator"
@@ -99,3 +99,98 @@ jobs:
           test -d "$PRODUCTS/App.app/PlugIns/FenuWidgets.appex"
           test -d "$PRODUCTS/App.app/PlugIns/FenuShare.appex"
           echo "Built App.app with FenuWidgets.appex and FenuShare.appex"
+          if grep -E -i 'warning:.*AppIcon' "$RUNNER_TEMP/app-build.log"; then
+            echo "AppIcon compile warnings were reported"
+            exit 1
+          fi
+          echo "No AppIcon compile warnings"
+          echo "CFBundleIcons"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$PRODUCTS/App.app/Info.plist"
+          echo "CFBundleIcons~ipad"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons~ipad' "$PRODUCTS/App.app/Info.plist" || true
+          xcrun --sdk iphonesimulator assetutil --info "$PRODUCTS/App.app/Assets.car" > "$RUNNER_TEMP/assets-car.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          raw = Path(os.environ["RUNNER_TEMP"], "assets-car.json").read_text()
+          info = json.loads(raw)
+          rows = info if isinstance(info, list) else []
+          hits = [row for row in rows if isinstance(row, dict) and "AppIcon" in json.dumps(row)]
+          print(f"AppIcon renditions: {len(hits)}")
+          appearances = sorted({
+              str(row.get(key))
+              for row in hits
+              for key in row
+              if "appear" in key.lower() or "tint" in key.lower() or "dark" in str(row.get(key)).lower()
+          })
+          print("AppIcon appearance fields:", appearances or "none listed")
+          blob = json.dumps(hits).lower()
+          print("mentions dark:", "dark" in blob)
+          print("mentions tint:", "tint" in blob)
+          if not hits:
+              raise SystemExit("Assets.car has no AppIcon renditions")
+          if "dark" not in blob or "tint" not in blob:
+              raise SystemExit("Assets.car is missing AppIcon dark or tinted variants")
+          PY
+
+      - name: Capture simulator Home Screen icon
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          PRODUCTS="$RUNNER_TEMP/fenu-ios-derived/Build/Products/Debug-iphonesimulator"
+          OUT="$RUNNER_TEMP/homescreen"
+          mkdir -p "$OUT"
+          DEVICE_ID=$(python3 - <<'PY'
+          import json, subprocess
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True)
+          data = json.loads(raw)
+          chosen = None
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for device in devices:
+                  name = device.get("name", "")
+                  if device.get("isAvailable") and "iPhone" in name:
+                      chosen = device["udid"]
+                      if "iPhone 16" in name or "iPhone 17" in name:
+                          break
+              if chosen and ("iPhone 16" in name or "iPhone 17" in name):
+                  break
+          if not chosen:
+              raise SystemExit("no available iPhone simulator")
+          print(chosen)
+          PY
+          )
+          echo "Using simulator $DEVICE_ID"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          open -a Simulator --args -CurrentDeviceUDID "$DEVICE_ID" || true
+          xcrun simctl install "$DEVICE_ID" "$PRODUCTS/App.app"
+          BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PRODUCTS/App.app/Info.plist")
+          echo "Installed $BUNDLE"
+          xcrun simctl launch "$DEVICE_ID" "$BUNDLE" || true
+          sleep 2
+          xcrun simctl terminate "$DEVICE_ID" "$BUNDLE" || true
+          sleep 1
+          xcrun simctl ui "$DEVICE_ID" appearance light
+          sleep 2
+          xcrun simctl io "$DEVICE_ID" screenshot "$OUT/home-light.png"
+          xcrun simctl ui "$DEVICE_ID" appearance dark
+          sleep 2
+          xcrun simctl io "$DEVICE_ID" screenshot "$OUT/home-dark.png"
+          # Tinted Home Screen icons are an iOS 18 appearance. Capture if the runtime accepts it.
+          if xcrun simctl ui "$DEVICE_ID" appearance light; then
+            xcrun simctl spawn "$DEVICE_ID" defaults write com.apple.springboard HomeScreenIconAppearance -string tinted || true
+          fi
+          sleep 2
+          xcrun simctl io "$DEVICE_ID" screenshot "$OUT/home-tinted-attempt.png" || true
+          ls -la "$OUT"
+
+      - name: Upload Home Screen captures
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-homescreen
+          path: ${{ runner.temp }}/homescreen
+          if-no-files-found: warn

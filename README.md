@@ -50,6 +50,7 @@ The Worker serves at the root; the static build uses `/Ellies-Book/` for project
 | [docs/design/information-architecture.md](docs/design/information-architecture.md) | Approved Bold IA and Human-Shoe QC checklist. |
 | [docs/design/quick-add.md](docs/design/quick-add.md) | Till-first spend capture. |
 | [docs/design/board-grid.md](docs/design/board-grid.md) | Board card sizes and layout. |
+| [docs/design/v13-today.md](docs/design/v13-today.md) | Approved v13 Today Cards, Bubbles, and widgets. |
 | [docs/guides/ask-ai.md](docs/guides/ask-ai.md) | Ask AI sharing and the local connector. |
 | [docs/ios.md](docs/ios.md) | Capacitor iOS packaging. |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Local development. |

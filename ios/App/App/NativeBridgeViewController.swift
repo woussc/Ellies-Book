@@ -5,6 +5,34 @@ class NativeBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NativePrintPlugin())
         bridge?.registerPluginInstance(FenuNativePlugin())
+        applyCanvasChrome()
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        applyCanvasChrome()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        applyCanvasChrome()
+    }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
+    }
+
+    private func applyCanvasChrome() {
+        let dark = traitCollection.userInterfaceStyle == .dark
+        let canvas = dark
+            ? UIColor(red: 14 / 255, green: 14 / 255, blue: 16 / 255, alpha: 1)
+            : UIColor(red: 242 / 255, green: 242 / 255, blue: 247 / 255, alpha: 1)
+        view.backgroundColor = canvas
+        view.window?.backgroundColor = canvas
+        bridge?.webView?.isOpaque = false
+        bridge?.webView?.backgroundColor = canvas
+        bridge?.webView?.scrollView.backgroundColor = canvas
+        setNeedsStatusBarAppearanceUpdate()
     }
 }
 

@@ -6,8 +6,8 @@ export const metadata: Metadata = {
   description:
     "Plan your budget, log spending and share a clear check-in. A little more clarity for your household, yourself or your team.",
   icons: {
-    icon: "/fennuma.svg",
-    shortcut: "/fennuma.svg",
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
   },
   appleWebApp: {
     capable: true,
@@ -21,7 +21,10 @@ export const viewport: Viewport = {
   // tag and use the complete, shared phone viewport below (one tag only).
   width: undefined,
   initialScale: undefined,
-  themeColor: "#f2f2f7",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0E0E10" },
+  ],
 };
 
 export default function RootLayout({

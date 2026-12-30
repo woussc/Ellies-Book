@@ -62,6 +62,7 @@ export interface NativeBudgetSnapshot {
   projectedPosition: number;
   updatedAt: number;
   blocks: NativeWidgetBlock[];
+  tabcheckWidgets?: import('./tabcheck-today-model.mjs').WidgetSnapshotData;
 }
 export function nativeWidgetBlocks(budget: Budget): NativeWidgetBlock[];
 export function nativeBudgetSnapshot(budget: Budget, now?: number, toCheckCount?: number | null, widgetBookName?: string): NativeBudgetSnapshot;

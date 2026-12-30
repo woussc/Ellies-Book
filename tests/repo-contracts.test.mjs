@@ -138,6 +138,9 @@ test("native iOS capabilities are declared consistently", () => {
   assert.match(plugin, /current\.bookName == attributes\.bookName/, "a project switch must not reuse a Live Activity with immutable stale attributes");
   assert.match(plugin, /await activity\.end\(dismissalPolicy: \.immediate\)/, "stale Live Activities must end before starting the current project");
   assert.match(plugin, /reloadTimelines\(ofKind: "FenuBlockWidget"\)/, "configurable board-block widgets must refresh when the book syncs");
+  assert.match(plugin, /reloadTimelines\(ofKind: "FenuLeftToSpendWidget"\)/, "v13 Left to spend widgets must refresh when the book syncs");
+  assert.match(plugin, /reloadTimelines\(ofKind: "FenuSpendingDaysWidget"\)/, "v13 Spending days widgets must refresh when the book syncs");
+  assert.match(plugin, /reloadTimelines\(ofKind: "FenuComingUpWidget"\)/, "v13 Coming up widgets must refresh when the book syncs");
   assert.match(plugin, /NWListener/, "the native MCP connector must use a real network listener");
   assert.match(plugin, /authorization.*Bearer/, "MCP connections must require the Keychain-backed bearer token");
   assert.match(plugin, /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/, "provider secrets must stay in this-device-only Keychain storage");
@@ -233,7 +236,23 @@ test("Stage 2 widgets bundle the Fenu fonts and mark and support all four approv
   }
   assert.match(widgets, /Image\("FenuWidgetMark"\)/);
   assert.match(widgets, /\.supportedFamilies\(\[\.systemSmall, \.systemMedium\]\)/);
+  assert.doesNotMatch(widgets, /FenuHomeWidgetProvider/);
+  assert.match(widgets, /FenuTabCheckWidgetProvider/);
+  assert.match(widgets, /kind: String = "FenuLeftToSpendWidget"/);
   assert.match(widgets, /\.supportedFamilies\(\[\.accessoryRectangular, \.accessoryCircular\]\)/);
+});
+
+test("existing Home Screen widget kinds and saved configurations survive the v13 upgrade", () => {
+  const widgets = fs.readFileSync(path.join(ROOT, "ios/App/FenuWidgets/FenuWidgets.swift"), "utf8");
+  const shared = fs.readFileSync(path.join(ROOT, "ios/App/Shared/FenuWidgetShared.swift"), "utf8");
+  assert.match(widgets, /let kind = "FenuHomeWidget"/);
+  assert.match(widgets, /let kind = "FenuBlockWidget"/);
+  assert.match(widgets, /StaticConfiguration\(kind: "FenuStageTwoWidget"/);
+  assert.match(widgets, /StaticConfiguration\(kind: "FenuCaptureAccessory"/);
+  assert.match(widgets, /AppIntentConfiguration\(kind: kind, intent: SelectFenuBlockIntent/);
+  assert.match(shared, /var tabcheckWidgets: FenuTabCheckWidgets\?/);
+  assert.match(shared, /var remaining: Double/);
+  assert.match(shared, /var blocks: \[FenuWidgetBlock\]\?/);
 });
 
 test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
@@ -247,7 +266,9 @@ test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
 
 test("Fenu Clear Signal tokens and visual guardrails hold across app CSS", () => {
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
-  assert.match(globals, /color-scheme:\s*light;/, "App must stay light-mode only");
+  assert.match(globals, /color-scheme:\s*light;/, "Light appearance keeps color-scheme light");
+  assert.match(globals, /@media \(prefers-color-scheme:\s*dark\)[\s\S]*--bg:\s*#0E0E10;/, "Dark appearance overrides the shared canvas token at the root");
+  assert.match(globals, /@media \(prefers-color-scheme:\s*dark\)[\s\S]*color-scheme:\s*dark;/, "Dark appearance sets color-scheme dark");
   assert.match(globals, /--font:\s*-apple-system/, "Primary font token must lead with the Apple system font stack");
 
   const requiredTokens = [

@@ -14,6 +14,12 @@
   font-family:Manrope,var(--font);color:var(--text)
 }
 .app-shell.check-in-page{background:#f6f4ed}
+@media (prefers-color-scheme: dark){
+  .check-ins-card,.check-in-destination,.month-close-review{
+    --bg:#0E0E10;--surface:#1A1A1E;--text:#F5F5F7;--muted:#A1A1AA;--border:#3A3A42;--soft:#242429;--danger:#FF6B7A
+  }
+  .app-shell.check-in-page{background:#0E0E10}
+}
 .check-in-destination .money,.check-ins-card .money,.month-close-review .money{font-family:PlexMono,monospace;white-space:normal}
 .check-ins-card,.check-in-paper{min-width:0;padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:16px}
 .check-ins-card header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}

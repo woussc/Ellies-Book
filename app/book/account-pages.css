@@ -25,7 +25,7 @@
 .product-topbar .account-avatar[aria-current],
 .plan-switch button[aria-pressed=true],
 .book-subtabs button[aria-pressed=true] {
-  background: #fff4eb;
+  background: var(--soft, #fff4eb);
   border-color: var(--accent);
   color: var(--accent);
 }

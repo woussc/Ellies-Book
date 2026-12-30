@@ -97,6 +97,7 @@ struct FenuWidgetSnapshot: Codable, Hashable {
     var toCheckCount: Int?
     var categories: [FenuIntentCategory]?
     var openBills: [FenuIntentBill]?
+    var tabcheckWidgets: FenuTabCheckWidgets?
 
     func category(named name: String) -> FenuIntentCategory? {
         let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -243,3 +244,70 @@ struct FenuActivityAttributes: ActivityAttributes {
     }
 }
 #endif
+
+// MARK: - TabCheck v13 Widget Snapshot Models
+
+struct FenuTabCheckLeftToSpend: Codable, Hashable {
+    var left: Double
+    var budget: Double
+    var paid: Double
+    var committed: Double
+    var planned: Double
+    var used: Double
+    var usedPct: Double
+    var dailyAllowance: Double
+    var daysLeft: Int
+    var elapsedPct: Double
+    var overBudget: Bool
+    var budgetSet: Bool
+    var periodLabel: String
+    var periodEndLabel: String
+    var periodEnd: String?
+    var updatedAt: TimeInterval
+}
+
+struct FenuTabCheckSpendingDay: Codable, Hashable {
+    var day: Int
+    var iso: String
+    var amount: Double
+    var level: Int
+    var isToday: Bool
+    var isFuture: Bool
+}
+
+struct FenuTabCheckSpendingDays: Codable, Hashable {
+    var monthLabel: String
+    var year: Int
+    var month: Int
+    var daysInMonth: Int
+    var startWeekdayMon0: Int
+    var todayDay: Int?
+    var elapsedDays: Int
+    var daysWithSpending: Int
+    var maxDaySpend: Double
+    var days: [FenuTabCheckSpendingDay]
+}
+
+struct FenuTabCheckComingUpItem: Codable, Hashable {
+    var id: String
+    var date: String
+    var dateLabel: String
+    var description: String
+    var amount: Double
+    var status: String
+    var categoryId: String
+    var categoryName: String
+}
+
+struct FenuTabCheckComingUp: Codable, Hashable {
+    var totalAmount: Double
+    var untilLabel: String
+    var items: [FenuTabCheckComingUpItem]
+}
+
+struct FenuTabCheckWidgets: Codable, Hashable {
+    var leftToSpend: FenuTabCheckLeftToSpend
+    var spendingDays: FenuTabCheckSpendingDays
+    var comingUp: FenuTabCheckComingUp
+    var toCheckCount: Int
+}

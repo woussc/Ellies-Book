@@ -9,6 +9,8 @@ import { customizationTargets, type NodeCustomization } from "./customization-mo
 import { sectionLabel } from "./folio-model.mjs";
 import type { Library, LocalBook, MemberRole, Plan } from "./library-model.mjs";
 import type { Budget } from "./model.mjs";
+import type { TodayView } from "./tabcheck-today-model.mjs";
+import { DefaultTodayViewPreference } from "./today-view-switcher";
 import { RemovedEntryReceipts } from "./receipt-photos";
 import { SignalIcon } from "./signal-display";
 import { nativeCapabilities, nativeStatusEnabled, setNativeStatusEnabled, stopNativeLiveActivity, syncNativeBudgetStatus } from "./native-system";
@@ -264,11 +266,12 @@ function NativeStatusPreference({ budget, bookName }: { budget: Budget; bookName
   </section>;
 }
 
-export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCustomize, onMembers, onConnect, onBooks, onActivity, desktopMcpOn = false, desktopMcpMessage = "", setDesktopMcpToken }: {
+export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCustomize, onMembers, onConnect, onBooks, onActivity, desktopMcpOn = false, desktopMcpMessage = "", setDesktopMcpToken, todayView = "cards", onTodayView }: {
   library: Library; currentBook?: LocalBook; budget: Budget; onName: (name: string) => void; onPlan: (plan: Plan) => void;
   onCustomize: (projectId: string, values: Record<string, NodeCustomization>) => string; onMembers: (bookId: string) => void;
   onConnect: () => void; onBooks: () => void; onActivity: () => void;
   desktopMcpOn?: boolean; desktopMcpMessage?: string; setDesktopMcpToken?: (token: string) => void;
+  todayView?: TodayView; onTodayView?: (view: TodayView) => void;
 }) {
   const [name, setName] = useState(library.profile.name);
   const [bookId, setBookId] = useState(currentBook?.id ?? "");
@@ -308,7 +311,7 @@ export function ProfilePage({ library, currentBook, budget, onName, onPlan, onCu
           {book ? <><MemberRows book={book} name={library.profile.name} /><p>The same names appear in Activity.</p>
             <button className="secondary" onClick={() => onMembers(book.id)}>Manage in Books</button></> : <p>Create a book to see its members.</p>}
         </section>
-        <section className="profile-person profile-preferences"><h2>Preferences</h2><p>Reduce motion follows your device setting.</p><NativeStatusPreference budget={budget} bookName={currentBook?.name ?? "Example book"} /></section>
+        <section className="profile-person profile-preferences"><h2>Preferences</h2>{onTodayView && <DefaultTodayViewPreference value={todayView} onChange={onTodayView} />}<p>Reduce motion follows your device setting.</p><NativeStatusPreference budget={budget} bookName={currentBook?.name ?? "Example book"} /></section>
       </div>
       <div className="person-column">
         <section className="profile-person profile-plan">

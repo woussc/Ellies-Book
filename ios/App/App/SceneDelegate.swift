@@ -8,6 +8,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
+        let dark = windowScene.traitCollection.userInterfaceStyle == .dark
+        window?.backgroundColor = dark
+            ? UIColor(red: 14 / 255, green: 14 / 255, blue: 16 / 255, alpha: 1)
+            : UIColor(red: 242 / 255, green: 242 / 255, blue: 247 / 255, alpha: 1)
         window?.rootViewController = NativeBridgeViewController()
         window?.makeKeyAndVisible()
 

@@ -635,6 +635,9 @@ public class FenuNativePlugin: CAPPlugin, CAPBridgedPlugin {
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuBlockWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuStageTwoWidget")
         WidgetCenter.shared.reloadTimelines(ofKind: "FenuCaptureAccessory")
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuLeftToSpendWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuSpendingDaysWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "FenuComingUpWidget")
         if #available(iOS 16.1, *) {
             let state = snapshot.state
             Task {
