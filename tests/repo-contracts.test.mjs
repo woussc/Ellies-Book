@@ -266,7 +266,9 @@ test("iPhone landscape and dual-screen adaptation hooks stay present", () => {
 
 test("Fenu Clear Signal tokens and visual guardrails hold across app CSS", () => {
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
-  assert.match(globals, /color-scheme:\s*light;/, "App must stay light-mode only");
+  assert.match(globals, /color-scheme:\s*light;/, "Light appearance keeps color-scheme light");
+  assert.match(globals, /@media \(prefers-color-scheme:\s*dark\)[\s\S]*--bg:\s*#0E0E10;/, "Dark appearance overrides the shared canvas token at the root");
+  assert.match(globals, /@media \(prefers-color-scheme:\s*dark\)[\s\S]*color-scheme:\s*dark;/, "Dark appearance sets color-scheme dark");
   assert.match(globals, /--font:\s*-apple-system/, "Primary font token must lead with the Apple system font stack");
 
   const requiredTokens = [

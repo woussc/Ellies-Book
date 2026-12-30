@@ -135,6 +135,16 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
+    --bg: #0E0E10;
+    --surface: #1A1A1E;
+    --text: #F5F5F7;
+    --muted: #A1A1AA;
+    --line: #3A3A42;
+    --border: #3A3A42;
+    --tc-amber: #FCD34D;
+    --tc-vermilion: #FF4D1A;
+    --tc-ai-cobalt: #4F8CFF;
+    --tc-crimson: #FF6B7A;
     --tc-bubble-quiet: #2A2A32;
     --tc-spine-color: #464652;
     --tc-canvas: #0E0E10;
@@ -143,11 +153,25 @@
     --tc-raised: #242429;
     --tc-bubble-primary: #26262C;
     --tc-bubble-fringe: #26262C;
+    --tc-dock: #1A1A1E;
     --tc-text-primary: #F5F5F7;
     --tc-text-secondary: #A1A1AA;
-    --tc-text-muted: #71717A;
+    --tc-text-muted: #A1A1AA;
     --tc-text-inverse: #0E0E10;
+    --tc-status-ontrack-bg: #143523;
+    --tc-status-ontrack-fg: #6EE7B7;
+    --tc-status-weak-bg: #3B2B0A;
+    --tc-status-weak-fg: #FDE68A;
+    --tc-status-over-bg: #45121B;
+    --tc-status-over-fg: #FF6B7A;
+    --tc-status-under-bg: #0D2B3E;
+    --tc-status-under-fg: #7DD3FC;
+    --tc-status-ai-bg: #14264A;
+    --tc-status-ai-fg: #4F8CFF;
     --tc-status-left-bg: #253311;
     --tc-status-left-fg: #CCF545;
+    --tc-elev-1: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+    --tc-elev-2: 0 8px 22px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+    --tc-elev-3: 0 18px 38px rgba(0,0,0,0.70), inset 0 1px 0 rgba(255,255,255,0.10);
   }
 }

@@ -55,6 +55,38 @@
   font-size: 100%;
   line-height: 1.5;
 }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E0E10;
+    --surface: #1A1A1E;
+    --text: #F5F5F7;
+    --muted: #A1A1AA;
+    --border: #3A3A42;
+    --line: #3A3A42;
+    --soft: #242429;
+    --green-soft: #242429;
+    --note: #1A1A1E;
+    --commit: #3A3A42;
+    --danger: #FF6B7A;
+    --accent: #FF9F6B;
+    --accent-fg: #0E0E10;
+    --control-boundary: #8E8E93;
+    --quick-add-scrim: #000000b8;
+    --quick-add-key: #242429;
+    --quick-add-key-pressed: #3A3A42;
+    --quick-add-key-ink: #F5F5F7;
+    --quick-add-chip: #242429;
+    --quick-add-chip-ink: #F5F5F7;
+    --quick-add-selected: #F5F5F7;
+    --quick-add-selected-ink: #0E0E10;
+    --quick-add-delta: #FF9F6B;
+    --quick-add-delta-bg: #242429;
+    --quick-add-handle: #8E8E93;
+    --quick-add-caret: #F5F5F7;
+    --white: #1A1A1E;
+    color-scheme: dark;
+  }
+}
 
 /* Board geometry is a view of the book, never the book's financial structure. */
 .node-workspace { --board-gap: 18px; }

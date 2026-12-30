@@ -1,8 +1,8 @@
 .tc-today {
-  --tc-t-ink: var(--tc-ink, #15171c);
-  --tc-t-sub: var(--tc-ink-2, #5d626d);
-  --tc-t-surface: var(--tc-surface, #fff);
-  --tc-t-cobalt: var(--tc-cobalt, #2f5bea);
+  --tc-t-ink: var(--tc-text-primary, #15171c);
+  --tc-t-sub: var(--tc-text-secondary, #5d626d);
+  --tc-t-surface: var(--tc-tile, #fff);
+  --tc-t-cobalt: var(--tc-ai-cobalt, #2f5bea);
   --tc-t-vermilion: var(--tc-vermilion, #e8502f);
   --tc-t-dark: #16181d;
   --tc-t-on-dark: #fff;
@@ -13,6 +13,7 @@
   margin: 0 auto;
   padding: 0 16px calc(108px + env(safe-area-inset-bottom));
   color: var(--tc-t-ink);
+  font-family: var(--tc-font-base);
   font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
 }
@@ -32,6 +33,20 @@
   padding: 0;
   margin: 0;
   cursor: pointer;
+}
+.tc-today .money,
+.tc-today textarea,
+.tc-today input {
+  font-family: var(--tc-font-base);
+  font-variant-numeric: tabular-nums;
+}
+.tc-today .board-heading-compact h1 {
+  color: var(--text);
+  font-family: var(--tc-font-base);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
 }
 .tc-today button:focus-visible {
   outline: 2px solid var(--tc-t-cobalt);
@@ -111,11 +126,15 @@
   color: #231a00;
   font-weight: 700;
 }
-.tc-left__amount {
+.tc-today .tc-left__amount,
+.tc-today .tc-left__amount.board-hero-value {
+  font-family: var(--tc-font-hero);
   font-size: 40px;
   line-height: 1.05;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
 }
 .tc-left__amount[data-neg] {
   color: var(--tc-crimson);
@@ -318,9 +337,75 @@
 }
 
 .tc-extras {
+  display: grid;
+  gap: 10px;
   max-width: 360px;
   margin: 20px auto 0;
   padding-bottom: env(safe-area-inset-bottom);
+}
+.tc-today .tc-extras .board-hero-ask {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--tc-tile, #fff);
+  color: var(--tc-text-primary, #0e0e10);
+  font-family: var(--tc-font-base);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: var(--tc-elev-1);
+}
+.tc-today .tc-extras .board-hero-ask-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--tc-ai-cobalt, #2563eb);
+  color: var(--tc-on-ai-cobalt, #fff);
+}
+.tc-extras-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.tc-today .tc-extras-actions > button,
+.tc-today .tc-extras-actions .board-check-ins-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--tc-sunken, #e8e8e4);
+  color: var(--tc-text-primary, #0e0e10);
+  font-family: var(--tc-font-base);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.tc-today .tc-extras-actions button span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--tc-ai-cobalt, #2563eb);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 /* ───── Bubbles ───── */
@@ -348,7 +433,7 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 4px 3px;
+  padding: 8px;
   overflow: hidden;
   text-align: center;
   line-height: 1.1;
@@ -357,18 +442,16 @@
   box-shadow: var(--tc-elev-1);
 }
 .tc-today .tc-bubble,
-.tc-today button.tc-bubble {
-  font-size: clamp(8px, calc(var(--tc-d, 16) * 0.18cqw), 14px);
-}
+.tc-today button.tc-bubble,
 .tc-today .tc-bubble.tc-bubble--anchor,
-.tc-today .tc-bubble.tc-bubble--tocheck {
-  font-size: clamp(8px, calc(var(--tc-d, 16) * 0.15cqw), 12px);
-}
+.tc-today .tc-bubble.tc-bubble--tocheck,
 .tc-today button.tc-bubble.tc-bubble--sum {
-  font-size: clamp(8px, calc(var(--tc-d, 16) * 0.16cqw), 12px);
+  font-family: var(--tc-font-base);
+  font-size: 11px;
 }
 .tc-today button.tc-bubble {
   background: var(--tc-tile, var(--tc-t-surface));
+  padding: 8px;
 }
 .tc-bubble__label {
   font-weight: 600;
@@ -403,6 +486,7 @@
   background: var(--tc-lime);
   color: var(--tc-on-lime);
   box-shadow: var(--tc-elev-2);
+  font-size: 13px;
 }
 .tc-bubble--hero .tc-bubble__amount {
   font-size: 1.08em;
@@ -485,17 +569,17 @@
 .tc-bubble.tc-bubble--neighbor {
   opacity: 0.5;
   box-shadow: var(--tc-elev-1);
-  padding: 4px 2px;
-  overflow: visible;
+  padding: 8px;
+  overflow: hidden;
 }
 .tc-bubble--neighbor .tc-bubble__label {
-  display: block;
-  font-size: 8px;
+  display: -webkit-box;
+  font-size: 11px;
   line-height: 1.15;
-  overflow: visible;
-  max-width: none;
-  width: auto;
-  -webkit-line-clamp: unset;
+  overflow: hidden;
+  max-width: 100%;
+  width: 100%;
+  -webkit-line-clamp: 2;
 }
 .tc-today button.tc-bubble.tc-bubble--sum[data-quiet] {
   background: var(--tc-bubble-quiet);
@@ -747,8 +831,36 @@ button.tc-row {
   .tc-bubbles {
     max-width: 640px;
   }
-  .tc-left__amount {
+  .tc-today .tc-left__amount,
+  .tc-today .tc-left__amount.board-hero-value {
     font-size: 44px;
+  }
+}
+@media (max-width: 320px) {
+  .tc-today {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tc-bubble,
+  .tc-today .tc-bubble,
+  .tc-today button.tc-bubble,
+  .tc-bubble.tc-bubble--neighbor {
+    padding: 6px;
+  }
+  .tc-today .tc-extras-actions {
+    gap: 6px;
+  }
+  .tc-today .tc-extras-actions > button,
+  .tc-today .tc-extras-actions .board-check-ins-pill {
+    padding-inline: 3px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .tc-today .tc-extras-actions button span {
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
   }
 }
 
@@ -768,11 +880,15 @@ button.tc-row {
 /* ───── Dark ───── */
 @media (prefers-color-scheme: dark) {
   .tc-today {
-    --tc-t-ink: var(--tc-ink, #f2f3f5);
-    --tc-t-sub: var(--tc-ink-2, #a0a5b1);
-    --tc-t-surface: var(--tc-tile, #1d1f26);
-    --tc-t-dark: #0a0b0e;
+    --tc-t-ink: var(--tc-text-primary, #f5f5f7);
+    --tc-t-sub: var(--tc-text-secondary, #a1a1aa);
+    --tc-t-surface: var(--tc-tile, #1a1a1e);
+    --tc-t-dark: #0e0e10;
     --tc-t-heat0: rgba(200, 205, 215, 0.12);
+  }
+  .tc-today .board-heading-compact h1,
+  .tc-today .folio-project-heading h1 {
+    color: var(--text);
   }
   .tc-left {
     background: #1d1f26;

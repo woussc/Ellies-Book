@@ -8,7 +8,8 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const GAP = 7;
 const PAD = GAP + 0.5;
 const MIN_D = 44;
-const HERO_D = 108;
+const LABEL_MIN = 78;
+const HERO_D = 124;
 const DEFAULT_CANVAS = { width: 350, height: 470 };
 
 const normalizeView = (v) => (v === "bubbles" ? "bubbles" : "cards");
@@ -279,14 +280,14 @@ function overlaps(items, gap) {
 
 const canvasMetrics = (width) => {
   const scale = width / DEFAULT_CANVAS.width;
-  const minD = Math.max(MIN_D, Math.round(MIN_D * scale));
+  const minD = Math.max(LABEL_MIN, MIN_D, Math.round(MIN_D * scale));
   const gap = Math.max(4, GAP * scale);
   return {
     scale,
     minD,
     gap,
     pad: gap + 0.5,
-    heroD: Math.max(minD, Math.round(HERO_D * scale)),
+    heroD: Math.max(minD + 28, Math.round(HERO_D * scale)),
     size: (n) => Math.max(minD, Math.round(n * scale)),
   };
 };
@@ -334,8 +335,8 @@ function separate(items, w, h, passes, pad = PAD) {
 }
 
 function relax(items, w, h, minD = MIN_D, gap = GAP, pad = PAD) {
-  for (let attempt = 0; attempt < 14; attempt++) {
-    separate(items, w, h, 60, pad);
+  for (let attempt = 0; attempt < 28; attempt++) {
+    separate(items, w, h, 120, pad);
     if (!overlaps(items, gap + 0.2)) return;
     let shrunk = false;
     for (const it of items) {
@@ -392,9 +393,9 @@ export function buildBubbleOverviewLayout(budget, toCheckCount = 0, canvasSize =
     .map((x) => x.c);
   const maxAmt = Math.max(1, ...cats.map((c) => num(c.amount)));
   cats.forEach((c, i) => {
-    const d = metrics.size(Math.round(52 + 28 * Math.sqrt(Math.max(0, num(c.amount)) / maxAmt)));
-    const ang = i * 2.39996323 - Math.PI / 2;
-    const dist = metrics.heroD / 2 + metrics.gap + d / 2 + 22 * metrics.scale * Math.sqrt(i);
+    const d = metrics.size(Math.round(72 + 20 * Math.sqrt(Math.max(0, num(c.amount)) / maxAmt)));
+    const ang = i * 2.39996323 - Math.PI / 2 + 0.42;
+    const dist = metrics.heroD / 2 + metrics.gap + d / 2 + 28 * metrics.scale * Math.sqrt(i);
     const ct = categoryTotals(budget, c);
     items.push({
       fixed: false,
@@ -433,12 +434,14 @@ export function buildBubbleOverviewLayout(budget, toCheckCount = 0, canvasSize =
   ];
   anchors.forEach((a, k) => {
     const ang = -Math.PI / 2 + (k * Math.PI) / 3;
+    const d = metrics.size(86);
+    const inset = d / 2 + 2;
     items.push({
       fixed: false,
-      x: cx + Math.cos(ang) * (width / 2 - 36 * metrics.scale),
-      y: cy + Math.sin(ang) * (height / 2 - 36 * metrics.scale),
-      d: metrics.size(72),
-      r: metrics.size(72) / 2,
+      x: cx + Math.cos(ang) * Math.max(0, width / 2 - inset),
+      y: cy + Math.sin(ang) * Math.max(0, height / 2 - inset),
+      d,
+      r: d / 2,
       node: a,
     });
   });
@@ -460,12 +463,7 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
   const cx = width / 2;
   const cy = height / 2;
   const ct = categoryTotals(budget, category);
-  const R = 104 * metrics.scale;
-  const k = R / Math.SQRT2;
-  // Paid left, Planned right, Committed upper-right, Left below — v13 Level 1.
-  const spots = [[-R, 10 * metrics.scale], [R, 10 * metrics.scale], [k, -k], [0, R]];
-
-  const bubbles = BUCKETS.map((bucket, i) => {
+  const bubbles = BUCKETS.map((bucket) => {
     let amount;
     let count;
     let quiet;
@@ -491,12 +489,21 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
       caption,
       quiet,
       iconKey: `bucket-${bucket}`,
-      x: r1(cx + spots[i][0]),
-      y: r1(cy + spots[i][1]),
-      diameter: metrics.size(quiet ? 60 : 80),
+      x: cx,
+      y: cy,
+      diameter: metrics.size(quiet ? 72 : 88),
     };
     if (bucket === "left") out.overBudget = overBudget;
     return out;
+  });
+  const maxBucketR = Math.max(...bubbles.map((b) => b.diameter / 2));
+  const R = metrics.heroD / 2 + maxBucketR + Math.max(metrics.gap, 8);
+  const k = R / Math.SQRT2;
+  // Paid left, Planned right, Committed upper-right, Left below — v13 Level 1.
+  const spots = [[-R, 10 * metrics.scale], [R, 10 * metrics.scale], [k, -k], [0, R]];
+  bubbles.forEach((b, i) => {
+    b.x = r1(cx + spots[i][0]);
+    b.y = r1(cy + spots[i][1]);
   });
 
   const items = [
@@ -506,12 +513,14 @@ export function buildLevel1Cluster(budget, categoryId, canvasSize = DEFAULT_CANV
   const others = categoriesOf(budget).filter((c) => c.id !== categoryId).slice(0, 8);
   others.forEach((c, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(others.length, 1) + Math.PI / 8;
+    const d = Math.max(metrics.minD, Math.round(78 * metrics.scale));
+    const inset = d / 2 + 2;
     items.push({
       fixed: false,
-      x: cx + Math.cos(ang) * (width / 2 - 26 * metrics.scale),
-      y: cy + Math.sin(ang) * (height / 2 - 26 * metrics.scale),
-      d: Math.max(metrics.minD, Math.round(52 * metrics.scale)),
-      r: Math.max(metrics.minD, Math.round(52 * metrics.scale)) / 2,
+      x: cx + Math.cos(ang) * Math.max(0, width / 2 - inset),
+      y: cy + Math.sin(ang) * Math.max(0, height / 2 - inset),
+      d,
+      r: d / 2,
       id: c,
     });
   });

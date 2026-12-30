@@ -5,11 +5,11 @@ const config: CapacitorConfig = {
   appId: 'com.woussc.elliesbook',
   appName: "TabCheck",
   webDir: 'dist-ios',
-  backgroundColor: '#f6f3ec',
-  ios: { backgroundColor: '#f6f3ec', preferredContentMode: 'mobile' },
+  backgroundColor: '#f2f2f7',
+  ios: { backgroundColor: '#f2f2f7', preferredContentMode: 'mobile' },
   plugins: {
     Keyboard: { resize: KeyboardResize.Native },
-    StatusBar: { style: 'LIGHT', backgroundColor: '#f6f3ec' },
+    StatusBar: { style: 'DEFAULT', backgroundColor: '#f2f2f7' },
   },
 };
 

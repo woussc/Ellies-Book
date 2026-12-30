@@ -89,7 +89,7 @@
 .garden-folded>button {border-radius:24px;justify-content:flex-start;text-align:left;padding:20px;gap:12px;white-space:normal}
 .garden-folded>button>span:last-child {margin-left:auto}
 .garden-folded small {display:block;line-height:1.6;font-size:12px;margin-top:8px;color:var(--garden-muted)}
-.garden-dialog {width:min(760px,calc(100% - 48px));max-height:calc(100dvh - 48px);padding:0;border:1px solid #7c8877;border-radius:24px;background:#fffef9;color:#28352e}
+.garden-dialog {width:min(760px,calc(100% - 48px));max-height:calc(100dvh - 48px);padding:0;border:1px solid var(--control-boundary,#7c8877);border-radius:24px;background:var(--surface,#fffef9);color:var(--text,#28352e)}
 .garden-dialog::backdrop {background:#28352e50}
 .garden-dialog>header {display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px;border-bottom:1px solid #c7d5c0}
 .garden-dialog h1 {font-size:22px;font-weight:650;line-height:1.4;margin:0;overflow-wrap:anywhere}
@@ -168,7 +168,7 @@
   .garden-entry strong {font-size:22px}
   .garden-entry h3 {font-size:16px}
   .garden-dialog {width:100%;height:100dvh;max-height:100dvh;max-width:100%;margin:0;border:0;border-radius:0}
-  .garden-dialog>header {padding:20px 16px;position:sticky;top:0;z-index:2;background:#fffef9}
+  .garden-dialog>header {padding:20px 16px;position:sticky;top:0;z-index:2;background:var(--surface,#fffef9)}
   .garden-dialog-body {padding:8px 24px 48px}
   .garden-dialog h1 {font-size:20px}
   .garden-detail-metrics {grid-template-columns:1fr}

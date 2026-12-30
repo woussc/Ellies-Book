@@ -77,18 +77,9 @@ function useBubbleCanvas(level: number) {
     if (!host) return;
     const update = () => {
       const target = (host.classList.contains("tc-bubbles") ? host : host.querySelector(".tc-bubbles")) ?? host;
-      const measuredWidth = Math.max(260, Math.round(target.clientWidth) || DEFAULT_BUBBLE_CANVAS.width);
-      const idealHeight = Math.round((measuredWidth * DEFAULT_BUBBLE_CANVAS.height) / DEFAULT_BUBBLE_CANVAS.width);
-      const canvasEl = host.querySelector(".tc-canvas") ?? target;
-      const top = canvasEl.getBoundingClientRect().top;
-      const dock = document.querySelector(".mobile-nav");
-      const dockVisible = dock instanceof HTMLElement && getComputedStyle(dock).display !== "none";
-      const floor = dockVisible ? dock.getBoundingClientRect().top : window.innerHeight;
-      const available = Math.max(320, Math.round(floor - top - 8));
-      const height = Math.min(idealHeight, available);
-      const width = height < idealHeight
-        ? Math.max(260, Math.round((height * DEFAULT_BUBBLE_CANVAS.width) / DEFAULT_BUBBLE_CANVAS.height))
-        : measuredWidth;
+      const measuredWidth = Math.max(240, Math.round(target.clientWidth) || DEFAULT_BUBBLE_CANVAS.width);
+      const height = Math.round((measuredWidth * DEFAULT_BUBBLE_CANVAS.height) / DEFAULT_BUBBLE_CANVAS.width);
+      const width = measuredWidth;
       setCanvas((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
     };
     update();

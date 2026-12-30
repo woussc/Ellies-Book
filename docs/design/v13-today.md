@@ -39,7 +39,8 @@ Math: Left to spend = budget − paid − committed. Income never changes the bu
 
 - Lime `#CCF545` is only for Left to spend. Butter amber `#F5C518` is only for the main `+` / empty Start action. Vermilion is spending. Cobalt is AI / To check. Crimson is over budget.
 - Cards and bubbles use elevation, not 1px outlines.
-- Headings and numerals use medium weight; money uses tabular figures.
+- Headings and numerals use medium weight; money uses tabular figures. Today hero amounts use `--tc-font-hero` with tabular figures, never a monospace face.
+- Dark mode paints the whole app shell, including the page canvas `#0E0E10`, header, example banner, headings, and the Today extras row. Shared tokens switch at the root.
 - CSS for this work uses the `.tc-` / `--tc-` prefix.
 - Internal IDs stay `com.woussc.elliesbook`, `group.com.woussc.elliesbook.shared`, `ellies-book:*`, `fenu://`, `.fenu.json`, and `Fenu*` Swift names.
 - Quick Add stays Paid spend only. See [Quick add](quick-add.md).

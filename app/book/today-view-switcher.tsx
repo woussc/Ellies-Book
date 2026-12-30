@@ -186,9 +186,7 @@ export function TodayViewPopup({ open, currentView, onSelect, onClose }: TodayVi
             >
               <TabCheckIcon name={icon} size={20} />
               <span style={{ flex: 1 }}>{label}</span>
-              <span aria-hidden="true" className="tc-today-popup-check">
-                {checked ? "✓" : ""}
-              </span>
+              {checked ? <span aria-hidden="true" className="tc-today-popup-check">✓</span> : null}
             </button>
           );
         })}
@@ -211,32 +209,14 @@ export function DefaultTodayViewPreference({ value, onChange }: DefaultTodayView
       style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
     >
       <legend style={{ padding: 0, marginBottom: 8, fontWeight: 600 }}>Default Today view</legend>
-      <div
-        style={{
-          display: "inline-flex",
-          gap: 4,
-          padding: 4,
-          borderRadius: 14,
-          background: "rgba(0,0,0,0.06)",
-        }}
-      >
+      <div className="tc-today-pref-options">
         {VIEW_OPTIONS.map(({ view, label, icon }) => {
           const checked = view === value;
           return (
             <label
               key={view}
-              style={{
-                position: "relative",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "8px 14px",
-                borderRadius: 10,
-                background: checked ? "#fff" : "transparent",
-                boxShadow: checked ? "0 1px 3px rgba(0,0,0,0.15)" : "none",
-                fontWeight: checked ? 600 : 400,
-                cursor: "pointer",
-              }}
+              className="tc-today-pref-btn"
+              aria-checked={checked}
             >
               <input
                 type="radio"

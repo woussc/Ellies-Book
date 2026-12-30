@@ -2150,12 +2150,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                     askYourAi={<AskYourAi compact budget={budget} onNotify={notify} onStage={stageAiSuggestions}/>}
                     extras={
                       <>
-                        <div className="board-capture-actions">
-                          <button type="button" className="outline-button" onClick={() => setCapture("choose")}>Capture</button>
-                          <button type="button" className="outline-button" aria-label={queue.count > 0 ? `To check ${queue.count}` : "To check"} onClick={() => setCapture("queue")}>To check {queue.count > 0 && <span>{queue.count}</span>}</button>
+                        <div className="tc-extras-actions">
+                          <button type="button" onClick={() => setCapture("choose")}>Capture</button>
+                          <button type="button" aria-label={queue.count > 0 ? `To check ${queue.count}` : "To check"} onClick={() => setCapture("queue")}>To check {queue.count > 0 && <span>{queue.count}</span>}</button>
+                          <CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")} />
                         </div>
                         <BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge} />
-                        <CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")} />
                       </>
                     }
                   />

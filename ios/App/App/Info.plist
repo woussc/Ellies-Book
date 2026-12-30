@@ -77,8 +77,6 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-    <key>UIUserInterfaceStyle</key>
-    <string>Light</string>
     <key>NSSupportsLiveActivities</key>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>

@@ -8,6 +8,7 @@ import { copyAiPack, shareAiSnapshot } from "./ai-share";
 import { sendAiServiceProposal } from "./ai-service-client.mjs";
 import { connectedDefaultAiService, loadAiServices, readAiServiceSecret } from "./ai-service-store";
 import { nativeAiFetch, nativeSystemAvailable } from "./native-system";
+import { TabCheckIcon } from "./tabcheck-icons";
 import "./ask-your-ai.css";
 import "./ai-services.css";
 
@@ -187,7 +188,7 @@ export default function AskYourAi({ budget, onNotify, compact = false, shareSnap
     return (
       <>
         <button type="button" className={shareSnapshot ? "outline-button insights-share-snapshot" : "outline-button board-hero-ask"} disabled={busy} onClick={() => setPreviewOpen(true)}>
-          {shareSnapshot ? "Share snapshot" : "Ask your AI"}
+          {shareSnapshot ? "Share snapshot" : <><span className="board-hero-ask-icon" aria-hidden="true"><TabCheckIcon name="ai-agent" size={16} /></span>Ask your AI</>}
         </button>
         {preview}
       </>
