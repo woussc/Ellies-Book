@@ -8,16 +8,13 @@ Primary destinations: **Today · Plan · + · Insights**, with a raised centre *
 
 ### Today (replaces Board)
 
-Today is the glanceable home:
+Today is the glanceable home. v13 Today has two views, **Cards** and **Bubbles**, switched by holding the Today tab. See [v13 Today](v13-today.md).
 
-- **Left to spend** hero and pace ring
-- Category cards
-- Recent spends
-- One clean **•••** overflow menu for secondary tools (Check-ins, Capture, To check, Edit layout)
+- **Cards:** Left to spend, Spending days, and Coming up, matching the Home Screen widgets
+- **Bubbles:** overview, category summary, dated stream, and entry focus
+- Capture, To check, Ask your AI, and the backup nudge stay reachable on Today
 
 Today stays calm. AI services, Legend, provider keys, and Labs MCP do not sit on this canvas.
-
-The Today tab is the glanceable home. The overflow menu, copy, and Settings moves from Phase 1 stay on Today.
 
 ### Plan
 

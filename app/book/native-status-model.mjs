@@ -1,4 +1,5 @@
-import { round, totals, incomeTotals, balanceProfile } from "./model.mjs";
+import { round, totals, incomeTotals, balanceProfile, localDate } from "./model.mjs";
+import { buildWidgetSnapshotData } from "./tabcheck-today-model.mjs";
 import { folioView, sectionAmount, sectionEntries, sectionLabel } from "./folio-model.mjs";
 import { categoryKind, comparisonRows, paidHistory, safeDisplay, signalData, signalDisplay, signalRing, usableCardColor } from "./signal-model.mjs";
 import { periodDateBounds, periodId, validRepeatDate } from "./repeat-model.mjs";
@@ -134,6 +135,7 @@ export function nativeBudgetSnapshot(budget, now = Date.now(), toCheckCount = nu
     projectedPosition: balance.projectedPosition,
     updatedAt: Math.floor(now / 1000),
     blocks: nativeWidgetBlocks(budget),
+    tabcheckWidgets: buildWidgetSnapshotData(budget, localDate(new Date(now ?? Date.now())), toCheckCount ?? 0, typeof now === 'number' ? now : Date.now()),
   };
 }
 
