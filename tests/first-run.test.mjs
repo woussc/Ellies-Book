@@ -98,5 +98,5 @@ test("first-run screen contract keeps one amount, accessible errors, and quiet h
   assert.match(app, /FirstRunSetup/);
   assert.match(app, /hideFirstRunChrome \? " first-run"/);
   assert.match(model, /Enter an amount from 0\.01 to 1,000,000,000\./);
-  assert.doesNotMatch(read("app/book/board-hero.tsx"), /first-run/);
+  assert.doesNotMatch(read("app/book/tabcheck-today.tsx"), /first-run/);
 });

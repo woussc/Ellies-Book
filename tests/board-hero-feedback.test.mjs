@@ -26,39 +26,27 @@ function book() {
   };
 }
 
-test("BoardHero wires AnimatedLeft and SpendDelta beside the remaining figure", () => {
-  const hero = read("app/book/board-hero.tsx");
+test("Today Left to spend keeps the live board-hero-value amount styles", () => {
+  const today = read("app/book/tabcheck-today.tsx");
+  const garden = read("app/book/project-garden.tsx");
   const css = read("app/book/board-hero.css");
-  assert.match(hero, /from "\.\/quick-add-feedback"/);
-  assert.match(hero, /AnimatedLeft/);
-  assert.match(hero, /SpendDelta/);
-  assert.match(hero, /board-hero-value-row/);
-  assert.match(hero, /showPulse \? <AnimatedLeft value=\{left\} \/> : value/);
-  assert.match(hero, /\{showPulse && <SpendDelta \/>\}/);
-  assert.match(hero, /style=\{fit\(showPulse \? heroFitText\(value, left, pulse\) : value\)\}/);
-  assert.match(hero, /data-testid="board-hero"/);
-  assert.match(css, /\.board-hero-value-row \{[\s\S]*display: flex/);
-  assert.match(css, /\.board-hero-value-row \{[\s\S]*flex-wrap: wrap/);
-  assert.match(css, /\.board-hero-value-row \{[\s\S]*align-items: baseline/);
-  assert.match(css, /\.board-hero-value-row \{[\s\S]*column-gap: 8px/);
-  assert.match(css, /\.board-hero-value-row \{[\s\S]*row-gap: 4px/);
-  assert.match(css, /\.board-hero-value-row \{[\s\S]*max-width: 100%/);
+  const todayCss = read("app/book/tabcheck-today.css");
+  assert.match(today, /data-testid="board-hero"/);
+  assert.match(today, /tc-left__amount board-hero-value/);
+  assert.match(garden, /import "\.\/board-hero\.css"/);
+  assert.match(css, /\.board-hero-value,/);
+  assert.match(css, /font-variant-numeric: tabular-nums/);
+  assert.match(todayCss, /\.tc-today \.tc-left__amount\.board-hero-value/);
   assert.doesNotMatch(css, /:has\(\.quick-add-delta\)/);
-  assert.doesNotMatch(css, /100cqw - 128px - 76px/);
-  assert.doesNotMatch(css, /100cqw - 112px - 72px/);
-  assert.doesNotMatch(css, /100cqw - 28px - 68px/);
   assert.match(css, /min-height: 44px/);
 });
 
-test("BoardHero hides the spend delta when the budget is unset or over", () => {
-  const hero = read("app/book/board-hero.tsx");
+test("spend pulse hides the delta when Left to spend is negative", () => {
   const feedback = read("app/book/quick-add-feedback.tsx");
-  assert.match(hero, /const showPulse = !unset && !over/);
-  assert.match(hero, /unset \? "Not set" : over \? money\(Math\.abs\(left\)\) : money\(left\)/);
-  assert.match(hero, /\{showPulse \? <AnimatedLeft value=\{left\} \/> : value\}/);
-  assert.match(hero, /\{showPulse && <SpendDelta \/>\}/);
-  assert.doesNotMatch(hero, /over \?[\s\S]{0,80}<SpendDelta/);
+  const today = read("app/book/tabcheck-today.tsx");
   assert.match(feedback, /if \(!pulse \|\| pulse\.delta === 0 \|\| pulse\.left < 0\) return null/);
+  assert.match(today, /s\.overBudget \|\| s\.left < 0/);
+  assert.match(today, /No budget/);
 });
 
 test("reduced motion snaps the hero figure and keeps one delta motion rule", () => {
@@ -79,7 +67,6 @@ test("reduced motion snaps the hero figure and keeps one delta motion rule", () 
 });
 
 test("hero pulse amounts use the same book currency formatter as money()", () => {
-  const hero = read("app/book/board-hero.tsx");
   const feedback = read("app/book/quick-add-feedback.tsx");
   const model = read("app/book/quick-add-model.mjs");
   const helpers = read("app/book/board-hero-feedback.mjs");
@@ -87,7 +74,6 @@ test("hero pulse amounts use the same book currency formatter as money()", () =>
   assert.match(feedback, /return <>\{quickAddMoney\(amount\)\}<\/>/);
   assert.match(feedback, /spendDeltaLabel\(pulse\.delta\)/);
   assert.match(helpers, /quickAddMoney\(Math\.abs\(amount\)\)/);
-  assert.match(hero, /heroFitText\(value, left, pulse\)/);
   for (const amount of [0, 12.4, 3196.1, 1_000_000_000, -12.4]) {
     assert.equal(quickAddMoney(amount), money(amount));
   }
@@ -137,7 +123,7 @@ test("heroFitText keeps the longer start or settle figure for spend and Undo", (
   assert.equal(totals(book()).left, 5000);
 });
 
-test("Quick Add save and undo still publish the spend pulse BoardHero reads", () => {
+test("Quick Add save and undo still publish the spend pulse Today can read", () => {
   const app = read("app/book/budget-app.tsx");
   assert.match(app, /<SpendPulseProvider pulse=\{spendPulse\}>/);
   assert.match(app, /setSpendPulse\(\{ delta, left: totals\(next\)\.left, token: Date\.now\(\) \}\)/);

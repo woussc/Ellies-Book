@@ -578,10 +578,6 @@ async function checkStarterSetup(browser, starter) {
   try {
     const page = await context.newPage();
     const click = async (name) => {
-      const target = page.getByRole("button", { name, exact: true });
-      if ((name === "Capture" || name === "Edit layout" || name === "To check") && !(await target.isVisible())) {
-        await page.getByRole("button", { name: "More tools", exact: true }).click();
-      }
       await page.getByRole("button", { name, exact: true }).click();
     };
     const next = () => click("Continue →");

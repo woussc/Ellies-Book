@@ -6,26 +6,23 @@ import { quickAddBalance } from "../app/book/quick-add-model.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("Board hero keeps Left to spend glanceable without becoming a Board card", () => {
-  const hero = read("app/book/board-hero.tsx");
-  const board = read("app/book/folio-board.tsx");
+test("Today Left to spend stays glanceable without becoming a Board card", () => {
+  const today = read("app/book/tabcheck-today.tsx");
   const heading = read("app/book/board-heading.tsx");
-  assert.match(hero, /data-testid="board-hero"/);
-  assert.doesNotMatch(hero, /data-board-card|data-folio-content|data-source-id/);
-  assert.match(hero, /Left to spend/);
-  assert.match(hero, /role="img"/);
-  assert.match(hero, /aria-hidden="true"/);
-  assert.doesNotMatch(hero, /role="status"/);
-  assert.match(board, /data-testid="board-hero"|<BoardHero /);
-  assert.match(board, /Categories/);
-  assert.match(board, /BoardToolsMenu/);
-  assert.match(board, /More tools|board-tools-menu/);
-  assert.match(board, /aria-label="Project budget and category map"|check-in-canvas/);
+  const app = read("app/book/budget-app.tsx");
+  assert.match(today, /data-testid="board-hero"/);
+  assert.match(today, /aria-label="Left to spend"/);
+  assert.match(today, /board-hero-value/);
+  assert.doesNotMatch(today, /data-board-card|data-folio-content|data-source-id/);
+  assert.match(today, /Left to spend/);
+  assert.match(today, /role="img"/);
+  assert.match(today, /s\.daysLeft === 1 \? "day" : "days"/);
+  assert.match(app, /<TabCheckToday/);
+  assert.match(app, />Capture</);
+  assert.match(app, /To check/);
   assert.match(heading, /board-heading-compact/);
   assert.match(heading, /distinctBoardProject/);
   assert.doesNotMatch(heading, /board-capture-actions/);
-  assert.match(hero, /board-hero-ring-value/);
-  assert.match(hero, /days left|centerUnit/);
 });
 
 test("Board and Quick Add snackbar show the Left to spend label", () => {
@@ -53,16 +50,12 @@ test("board cards expose accessible quick-look overlays without changing money",
 });
 
 test("resizing cards unlocks density tiers instead of only stretching whitespace", () => {
-  const board = read("app/book/folio-board.tsx");
   const css = read("app/book/folio-board.css");
   const objects = read("app/book/signal-objects.tsx");
-  assert.match(board, /folio-density-extra/);
   const canvas = read("app/book/folio-canvas.tsx");
   assert.match(canvas, /data-density-optional/);
   assert.match(canvas, /signal-quicklook-panel/);
   assert.match(canvas, /renderedHeight/);
-  assert.match(board, /folio-density-meter/);
-  assert.match(board, /stageRatio\*100/);
   assert.match(css, /@container \(width > 240px\)/);
   assert.match(css, /@container \(width > 330px\)/);
   assert.match(css, /@container \(width < 190px\)/);
@@ -87,11 +80,11 @@ test("folio measurement is bounded and input-driven so resize cannot feedback-lo
 });
 
 test("Connect leaves the Board canvas and stays reachable from Settings", () => {
-  const board = read("app/book/folio-board.tsx");
+  const today = read("app/book/tabcheck-today.tsx");
   const garden = read("app/book/project-garden.tsx");
   const profile = read("app/book/account-pages.tsx");
-  assert.doesNotMatch(board, /folio-ai-dock|nativeMcpStatus|copyAiPrompt/);
-  assert.doesNotMatch(board, /onClick=\{onConnect\}>Connect/);
+  assert.doesNotMatch(today, /folio-ai-dock|nativeMcpStatus|copyAiPrompt/);
+  assert.doesNotMatch(today, /onClick=\{onConnect\}>Connect/);
   assert.match(profile, /onConnect/);
   assert.match(profile, />AI services</);
   assert.match(profile, />Legend</);
@@ -102,7 +95,7 @@ test("widget actions deep-link to board and AI while refresh stays non-mutating"
   const widgets = read("ios/App/FenuWidgets/FenuWidgets.swift");
   const plugin = read("ios/App/App/FenuNativePlugin.swift");
   const app = read("app/book/budget-app.tsx");
-  const board = read("app/book/folio-board.tsx");
+  const model = read("app/book/tabcheck-today-model.mjs");
   assert.doesNotMatch(widgets, /RefreshFenuWidgetsIntent|FenuWidgetActions|FenuHomeWidget|FenuBlockWidget/);
   assert.match(plugin, /reloadTimelines/);
   assert.match(widgets, /fenu:\/\/capture/);
@@ -112,10 +105,9 @@ test("widget actions deep-link to board and AI while refresh stays non-mutating"
   assert.match(app, /parsed\.host === "ask-ai"/);
   assert.match(app, /fenu:open-ai/);
   assert.match(app, /fenu:open-board/);
-  assert.ok(board.includes("lastIndexOf(marker)"));
-  assert.ok(board.includes("parent.startsWith('category:')"));
-  assert.ok(board.includes("budget/overview"));
-  assert.match(board, /setActive\(a=>\(\{\.\.\.a,\[ownerId\]:section\}\)\)/);
+  assert.match(app, /parseTodayDeepLink/);
+  assert.match(model, /host === "today"/);
+  assert.match(model, /url\.protocol !== "fenu:" && url\.protocol !== "tabcheck:"/);
   assert.doesNotMatch(widgets, /mark.*paid|update.*expense|mutat/i);
 });
 

@@ -110,7 +110,6 @@ async function ledgerCount(page) {
 }
 journeys.push(await runJourney(browser,'capture-pasted-text-corrections',async({page,click})=>{
  const field=name=>page.getByLabel(name,{exact:true});
- await click(page.getByRole('button',{name:'More tools',exact:true}));
  await click(page.getByRole('button',{name:'Capture',exact:true}));
  await click(page.getByRole('button',{name:/^Pasted text/}));
  const text=page.getByRole('textbox',{name:'Invoice or payment text',exact:true});
@@ -132,7 +131,6 @@ journeys.push(await runJourney(browser,'capture-pasted-text-corrections',async({
 }));
 journeys.push(await runJourney(browser,'capture-receipt-to-review',async({page,click})=>{
  const before=await ledgerCount(page);
- await click(page.getByRole('button',{name:'More tools',exact:true}));
  await click(page.getByRole('button',{name:'Capture',exact:true}));
  const chooser=page.waitForEvent('filechooser');
  await click(page.getByRole('button',{name:/Receipt photo Scan/}));
@@ -152,7 +150,6 @@ journeys.push(await runJourney(browser,'capture-receipt-to-review',async({page,c
 }));
 journeys.push(await runJourney(browser,'capture-agent-to-review',async({page,click})=>{
  const before=await ledgerCount(page);
- await click(page.getByRole('button',{name:'More tools',exact:true}));
  await click(page.getByRole('button',{name:'Capture',exact:true}));
  await click(page.getByRole('button',{name:/Agent message Send/}));
  await page.getByLabel('Request',{exact:true}).fill('Draft a planned purchase');

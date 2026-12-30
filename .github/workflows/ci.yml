@@ -83,6 +83,9 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      - name: App reachability
+        run: pnpm run check:reachability
+
       - name: Unit, contract, statement, and receipt tests
         run: pnpm run test:unit
 

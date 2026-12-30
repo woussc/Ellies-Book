@@ -20,31 +20,27 @@ test("IA docs keep naming contracts and point destination IA at principles", () 
   assert.match(principles, /no browser tests for them unless the owner asks/);
 });
 
-test("Board tools sit in a More tools overflow menu and Connect leaves the canvas", () => {
-  const board = read("app/book/folio-board.tsx");
-  const menu = read("app/book/board-tools-menu.tsx");
-  const css = read("app/book/board-tools-menu.css");
-  assert.match(board, /<BoardToolsMenu>/);
-  assert.match(board, /Categories/);
-  assert.doesNotMatch(board, /board-categories-controls/);
-  assert.doesNotMatch(board, />Connect</);
-  assert.doesNotMatch(board, />Legend</);
-  assert.match(menu, /aria-label="More tools"/);
-  assert.match(menu, /aria-haspopup="menu"/);
-  assert.match(menu, /Escape/);
-  assert.match(menu, /pointerdown/);
-  assert.match(menu, /board-tools-backdrop/);
-  assert.match(css, /min-width:\s*44px/);
-  assert.match(css, /min-height:\s*44px/);
+test("Today keeps Capture, To check, and Check-ins on the canvas and Connect in Settings", () => {
+  const app = read("app/book/budget-app.tsx");
+  const today = read("app/book/tabcheck-today.tsx");
+  const profile = read("app/book/account-pages.tsx");
+  assert.match(app, /<TabCheckToday/);
+  assert.match(app, />Capture</);
+  assert.match(app, /aria-label=\{queue\.count > 0 \? `To check \$\{queue\.count\}` : "To check"\}/);
+  assert.match(app, /<CheckInsBoard /);
+  assert.match(today, /extras/);
+  assert.doesNotMatch(today, />Connect</);
+  assert.doesNotMatch(today, />Legend</);
+  assert.match(profile, />AI services</);
+  assert.match(profile, />Legend</);
 });
 
-test("opened category detail uses the category name and one summary plus entries list", () => {
-  const board = read("app/book/folio-board.tsx");
-  assert.match(board, /<h1>\{parentName\(id\)\}<\/h1>/);
-  assert.match(board, /folio-category-summary/);
-  assert.match(board, /folio-category-entries/);
-  assert.match(board, /id==='budget'\?sections\(budget,id\):\[\]/);
-  assert.doesNotMatch(board, /<h1>\{budget\.name\}<\/h1>/);
+test("opened category detail uses the category name and one entries stream", () => {
+  const today = read("app/book/tabcheck-today.tsx");
+  assert.match(today, /stream\.categoryName/);
+  assert.match(today, /tc-bar__title/);
+  assert.match(today, /stream\.bucketLabel/);
+  assert.doesNotMatch(today, /<h1>\{budget\.name\}<\/h1>/);
 });
 
 test("Settings uses Subscription and leftover budget copy stays Left to spend", () => {
