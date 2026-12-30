@@ -8,7 +8,8 @@ test("Bold IA Phase 2 rebuilds navigation to Today, Plan, centre +, and Insights
   const ia = read("docs/design/information-architecture.md");
   const app = read("app/book/budget-app.tsx");
   const css = read("app/book/quick-add.css");
-  assert.match(ia, /Today · Plan · \+ · Insights/);
+  assert.match(ia, /Today · Plan · \+ · Insights · Profile/);
+  assert.match(ia, /principles\.md/);
   assert.match(app, /\{ id: "home", label: "Today", short: "Today", icon: "home" \}/);
   assert.match(app, /\{ id: "plan", label: "Plan", short: "Plan", icon: "calendar" \}/);
   assert.match(app, /\{ id: "spend", label: "Insights", short: "Insights", icon: "insights" \}/);

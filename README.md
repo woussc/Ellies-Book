@@ -24,7 +24,7 @@ Worker and GitHub Pages mount the same `app/book/budget-app.tsx`. The legacy stu
 - `app/budget-domain.mjs` owns financial lineage, headroom and forecast calculations. A paid invoice cannot remain an open commitment.
 - The canonical graph/table/vault helpers and Worker sync API remain available; v1 does not claim cloud backup or live sync. Native iOS packaging uses Capacitor; see [iOS packaging](docs/ios.md).
 
-See [Information architecture](docs/design/information-architecture.md), [Quick add](docs/design/quick-add.md), the [Board card grid](docs/design/board-grid.md), [Ask AI](docs/guides/ask-ai.md) and [iOS packaging](docs/ios.md).
+See [principles](docs/design/principles.md), [Information architecture](docs/design/information-architecture.md), [Quick add](docs/design/quick-add.md), the [Board card grid](docs/design/board-grid.md), [Ask AI](docs/guides/ask-ai.md) and [iOS packaging](docs/ios.md).
 
 ## Development
 
@@ -47,7 +47,8 @@ The Worker serves at the root; the static build uses `/Ellies-Book/` for project
 | `pages-preview/` | Static client bootstrap of the same app, not a second UI. |
 | `tests/` | Domain, storage and rendered entry-point contracts. |
 | [AGENTS.md](AGENTS.md) | Repository operating contract. |
-| [docs/design/information-architecture.md](docs/design/information-architecture.md) | Approved Bold IA and Human-Shoe QC checklist. |
+| [docs/design/principles.md](docs/design/principles.md) | Approved principles, goals, and how we test an idea. |
+| [docs/design/information-architecture.md](docs/design/information-architecture.md) | Current shipped IA until the rebuild. |
 | [docs/design/quick-add.md](docs/design/quick-add.md) | Till-first spend capture. |
 | [docs/design/board-grid.md](docs/design/board-grid.md) | Board card sizes and layout. |
 | [docs/design/v13-today.md](docs/design/v13-today.md) | Approved v13 Today Cards, Bubbles, and widgets. |
