@@ -35,7 +35,7 @@ Use a disposable book with a category, a bill, and a connected provider. Record 
 | --- | --- |
 | Quick Add | From Board, open Add a spend, enter an amount, and save Paid without touching the stage picker (two action taps plus keypad). Also save Planned and Committed; verify each label in Entries and that Undo works without covering controls. |
 | Receipt | Take a real receipt photo, check the extracted total against the receipt, and confirm category and stage did not change. Verify it remains a draft until approved. |
-| Agent draft | Request a planned spend using a connected provider. Confirm the draft appears in To check and the ledger is unchanged until approval; approve the visible draft and check the correct entry. |
+| Agent draft | Request a planned spend using a connected provider. Confirm the draft appears in To check and the ledger is unchanged until approval; approve the visible draft and check the correct entry. Today AI can only propose. The owner has decided AI may later change paid spends and budgets with human approval, logged. |
 | Pay part | Pay less than the amount on an unpaid bill. Check the Paid amount, remaining commitment, and that the original commitment is not counted twice. |
 | Provenance | Open the approved agent-created record. Check source provider, model, visible approval, and the link to its evidence/history. |
 | Connect | Add a provider on the device, verify it can draft using its configured model, then confirm the provider remains configured on reopen and the key is not displayed in the UI or evidence. |
