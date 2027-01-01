@@ -4,18 +4,20 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("Bold IA Phase 1 locks naming, Settings placement, and the Human-Shoe checklist", () => {
+test("IA docs keep naming contracts and point destination IA at principles", () => {
   const ia = read("docs/design/information-architecture.md");
+  const principles = read("docs/design/principles.md");
   for (const text of [
-    "Today · Plan · + · Insights",
+    "Today · Plan · + · Insights · Profile",
     "Left to spend",
     "Subscription",
     "Ask your AI",
     "Share snapshot",
-    "Human-Shoe QC Checklist",
-    "3-second coffee at the till",
     "44×44px",
+    "principles.md",
   ]) assert.ok(ia.includes(text), text);
+  assert.match(principles, /The current three bottom buttons are one answer to this, not the rule itself/);
+  assert.match(principles, /no browser tests for them unless the owner asks/);
 });
 
 test("Board tools sit in a More tools overflow menu and Connect leaves the canvas", () => {

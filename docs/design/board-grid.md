@@ -1,5 +1,7 @@
 # Board card grid
 
+Current until the rebuild: held Board rearrange editor. Live Today: [v13 Today](v13-today.md). Design rules: [principles](principles.md).
+
 The Board lays cards out on square slots, like iOS Control Center and the Home Screen widget grid. Apple's own implementation is not public; this follows its published sizing rules.
 
 - **Slots:** 4 columns on phone, 8 on tablet, 12 on desktop, 16px gaps. A slot is square; its side comes from the available width.

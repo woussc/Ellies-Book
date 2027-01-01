@@ -1,6 +1,6 @@
 # TabCheck v13 Today
 
-Approved 28 Dec 2026. This file is the in-repo design contract for Today. Where it disagrees with older Board text in `docs/design/`, this file wins. Custom motion is out of scope for this build: use instant or system transitions only.
+Current Today contract, 28 Dec 2026. Design rules: [principles](principles.md). This file wins over older Board text for current Today. Instant or system transitions only.
 
 ## Today views
 
@@ -10,7 +10,7 @@ Approved 28 Dec 2026. This file is the in-repo design contract for Today. Where 
 - A normal tap on Today opens Today, or returns Bubbles to Level 0 if already on Today.
 - Keyboard: focus Today, then Shift+F10 or the Menu key. The same selector is in Profile → Preferences → Default Today view.
 - Deep links: `fenu://today?view=cards` and `fenu://today?view=bubbles`. Retired `fenu://today?view=breakdown` opens Bubbles Level 2 when a category and bucket are given, otherwise Bubbles Level 0.
-- Bottom tabs stay **Today · Plan · + · Insights · Profile**. The centre **+** remains Quick Add.
+- Current until the rebuild: phone/tablet bottom tabs **Today · Plan · + · Insights · Profile**; desktop top bar Today, Plan, + and Insights, Profile top right. **+** is Quick Add. Current plan: three bottom buttons, Today, + and Plan. See [principles](principles.md).
 
 ## Bubbles
 
