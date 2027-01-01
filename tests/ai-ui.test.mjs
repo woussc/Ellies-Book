@@ -23,14 +23,13 @@ test("AI services offers Gemini, Grok and Muse and keeps the exact copy collapse
 
 test("Today and Connect expose one-tap Ask your AI without crowding category cards", () => {
   const app = readFileSync(new URL("../app/book/budget-app.tsx", import.meta.url), "utf8");
-  const board = readFileSync(new URL("../app/book/folio-board.tsx", import.meta.url), "utf8");
-  const garden = readFileSync(new URL("../app/book/project-garden.tsx", import.meta.url), "utf8");
+  const today = readFileSync(new URL("../app/book/tabcheck-today.tsx", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../app/book/ask-your-ai.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/book/ask-your-ai.css", import.meta.url), "utf8");
   assert.match(app, /askYourAi=\{<AskYourAi compact budget=\{budget\} onNotify=\{notify\} onStage=\{stageAiSuggestions\}/);
-  assert.match(garden, /askYourAi=\{askYourAi\}/);
-  assert.match(board, /<BoardHero budget=\{budget\} askYourAi=\{askYourAi\}\/>/);
-  assert.match(board, /check-in-canvas/);
+  assert.match(app, /<TabCheckToday/);
+  assert.match(today, /askYourAi/);
+  assert.match(today, /tc-extras/);
   for (const text of ["Ask your AI", "Share snapshot", "Preview", "Snapshot ready to paste into your AI", "Shared snapshot", "Nothing is sent until you pick an app"]) assert.ok(ui.includes(text), text);
   assert.match(ui, /compact/);
   assert.match(ui, /setPreviewOpen\(true\)/);

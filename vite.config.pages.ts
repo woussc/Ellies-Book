@@ -14,7 +14,6 @@
 // lives here instead.
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/postcss";
 import { defineConfig } from "vite";
 import {statementAssets} from './build/statement-assets';
 
@@ -31,13 +30,6 @@ export default defineConfig({
   base: PAGES_BASE,
   // Serve the existing favicon/svg assets from the repo's public/ folder.
   publicDir: fileURLToPath(new URL("./public", import.meta.url)),
-  css: {
-    // app/globals.css uses `@import "tailwindcss"`, so Tailwind must run via
-    // PostCSS for the preview build. @tailwindcss/postcss is already a devDep.
-    postcss: {
-      plugins: [tailwindcss()],
-    },
-  },
   plugins: [react(),statementAssets()],
   build: {
     // [Unknown -> adjust-after-first-CI-run] Output dir for the Pages artifact.

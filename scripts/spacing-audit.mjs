@@ -126,8 +126,6 @@ for(const engine of engines){
     await p.getByRole('button',{name:'Statement',exact:true}).click();
    } else await capture.getByRole('button',{name:/^Statement file/}).click();
   } else if(n==='Edit layout'||n==='Capture'||n==='To check'||/^To check /.test(n)){
-   const target=p.getByRole('button',{name:n,exact:true});
-   if(!await target.isVisible())await p.getByRole('button',{name:'More tools',exact:true}).click();
    await p.getByRole('button',{name:n,exact:true}).click();
   } else if(n==='Connect'||n==='AI services'){
    const connect=p.getByRole('button',{name:'AI services',exact:true});

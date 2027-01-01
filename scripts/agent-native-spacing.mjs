@@ -68,7 +68,7 @@ export async function auditAgentNative() {
       await context.addInitScript(values=>{for(const [key,value] of values) if(localStorage.getItem(key)===null) localStorage.setItem(key,value);},fixture(mode,layer));
       await page.goto(base);
       const button = name => page.getByRole("button",{name,exact:true});
-      await button("More tools").waitFor();
+      await button("Capture").waitFor();
       async function snap(state, selector) {
         await page.locator(selector).waitFor();
         await page.evaluate(()=>document.fonts.ready);
@@ -117,18 +117,16 @@ export async function auditAgentNative() {
         rows.push({state,mode:mode.name,width,...data,errors:[...errors],screenshot});
       }
       if (layer === "capture") {
-        await snap("board", ".project-garden");
-        await button("More tools").click();
+        await snap("board", ".tc-today");
         await button("Capture").click();
         if(width===1440){
           const panel=page.locator(".capture-panel");
           assert.equal(await panel.evaluate(node=>node.matches(":modal")),false,"Desktop Capture is in the workspace, not a modal");
           assert.equal((await panel.boundingBox()).width,1232,"Capture matches the approved desktop panel width");
-          assert.equal(await page.locator(".project-garden").isVisible(),false,"Capture replaces the Board content");
+          assert.equal(await page.locator(".tc-today").isVisible(),false,"Capture replaces the Today content");
         }
         await snap("capture", ".capture-dialog");
         await button("Close").click();
-        await button("More tools").click();
         await page.getByRole("button",{name:/To check 2/}).click();
         await snap("to-check", ".capture-queue");
         if(width===390){
@@ -140,7 +138,6 @@ export async function auditAgentNative() {
       } else if (layer === "stage2") {
         const stored = () => page.evaluate(() => localStorage.getItem("ellies-book:library:v1.md"));
         const before = await stored();
-        await button("More tools").click();
         await button("To check 3").click();
         const queue = page.getByRole("region",{name:"To check"});
         await queue.getByText("Share to TabCheck · PDF",{exact:true}).waitFor();
@@ -180,8 +177,7 @@ export async function auditAgentNative() {
           await page.evaluate(value => localStorage.setItem("ellies-book:library:v1.md",value),
             serializeLibrary(changeLibrary(library,{type:"update",project:changed})));
           await page.reload();
-          await button("More tools").click();
-        await button("To check 3").click();
+          await button("To check 3").click();
           await payment.getByRole("button",{name:"Proposed change",exact:true}).click();
           await payment.getByText("The open bill changed after the draft was created.",{exact:true}).waitFor();
           await payment.getByText(`Drafted payment: ${money(25)}. Currently open: ${money(open)}. No money will be sent.`,{exact:true}).waitFor();
@@ -203,7 +199,7 @@ export async function auditAgentNative() {
         if(width===1440) assert.equal((await panel.boundingBox()).width,1232,"Payment review keeps the same panel width");
         await snap("pay-review", ".pay-part-sheet");
       } else if (layer === "board") {
-        await snap("board", ".project-garden");
+        await snap("board", ".tc-today");
         const recordedRows=page.locator(".board-category-records > .board-category-row:has(> div.board-category-amount)");
         assert.equal(await recordedRows.count(),3,"Board renders each recorded fixture entry");
         for(const [description,stage] of [[mode.bill,"Committed"],[mode.receipt,"Paid"],[mode.proposal,"Planned"]]){

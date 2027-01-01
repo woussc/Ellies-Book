@@ -35,17 +35,14 @@ test("Activity stays behind Settings and returns to Today", () => {
   assert.match(app, /onActivity=\{\(\) => go\("activity"\)\}/);
 });
 
-test("Today keeps the hero and adds recent paid spends", () => {
-  const board = read("app/book/folio-board.tsx");
-  const css = read("app/book/folio-board.css");
+test("Today keeps Left to spend and the spending-days card", () => {
+  const today = read("app/book/tabcheck-today.tsx");
+  const app = read("app/book/budget-app.tsx");
   const cards = read("app/book/board-grid.css");
-  assert.match(board, /<BoardHero budget=\{budget\} askYourAi=\{askYourAi\}\/>/);
-  assert.match(board, /Recent spends/);
-  assert.match(board, /See all in Insights/);
-  assert.match(board, /status==="paid"/);
-  assert.match(board, /slice\(0,\s*5\)/);
-  assert.match(css, /\.today-recent-spends/);
-  assert.match(css, /min-height:\s*44px/);
+  assert.match(app, /<TabCheckToday/);
+  assert.match(today, /data-testid="board-hero"/);
+  assert.match(today, /aria-label="Spending days"/);
+  assert.match(today, /aria-label="Coming up"/);
   assert.match(cards, /\.board-grid \.bg-small \.bg-title\{[^}]*width:100%/);
   assert.match(cards, /overflow:\s*hidden/);
 });
