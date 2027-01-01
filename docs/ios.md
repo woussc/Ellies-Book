@@ -25,6 +25,13 @@ iOS project. Run `build:ios` again after web changes. Do not commit these copied
 assets or Xcode build outputs. `build:pages` still builds into `dist-pages` with
 the `/Ellies-Book/` base path.
 
+The iPhone Home Screen keeps Left to spend, Spending days, Coming up, and Left
+to spend & Capture. The Lock Screen widget stays. Budget block, Budget blocks,
+and Live Activities are retired. Profile → iPhone status now controls only the
+app icon badge, stored as `ellies-book:native-status-enabled`. If an earlier
+TestFlight build left a Live Activity showing, launch ends it once. That cleanup
+still needs the original ActivityKit attributes type.
+
 On iOS, report sharing opens the system share sheet. File exports first write
 UTF-8 text to the app cache, then offer Save to Files, AirDrop and other share
 destinations. The temporary file is removed after the sheet closes. Printing

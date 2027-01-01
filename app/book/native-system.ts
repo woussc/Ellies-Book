@@ -46,12 +46,10 @@ export async function syncNativeBudgetStatus(budget: Budget, includeStatus = nat
   const json = JSON.stringify(snapshot);
   await FenuNative.syncSnapshot({ json });
   let badgeGranted: boolean | undefined;
-  let liveActivity = false;
   if (includeStatus) {
     badgeGranted = await FenuNative.setBadge({ count: snapshot.committedCount }).then((result) => result.granted).catch(() => undefined);
-    liveActivity = await FenuNative.startLiveActivity({ json }).then(() => true).catch(() => false);
   }
-  return { synced: true, badgeGranted, liveActivity };
+  return { synced: true, badgeGranted };
 }
 
 export async function importNativeDrafts(budget: Budget, stage: (draft: NativeIntake) => Promise<unknown>) {
@@ -76,11 +74,10 @@ export async function discardNativeSource(id: string) {
   await FenuNative.discardIncomingSource({ id });
 }
 
-export async function stopNativeLiveActivity() {
+export async function clearNativeBadge() {
   if (!nativeSystemAvailable()) return false;
   await FenuNative.setBadge({ count: 0 }).catch(() => {});
-  const result = await FenuNative.stopLiveActivity();
-  return result.stopped;
+  return true;
 }
 
 

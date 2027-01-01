@@ -100,9 +100,14 @@ test("Connect leaves the Board canvas and stays reachable from Settings", () => 
 
 test("widget actions deep-link to board and AI while refresh stays non-mutating", () => {
   const widgets = read("ios/App/FenuWidgets/FenuWidgets.swift");
+  const plugin = read("ios/App/App/FenuNativePlugin.swift");
   const app = read("app/book/budget-app.tsx");
   const board = read("app/book/folio-board.tsx");
-  for (const text of ["RefreshFenuWidgetsIntent", "reloadTimelines", "FenuWidgetActions", "fenu://ask-ai", "Open", "Ask AI", "Refresh"]) assert.ok(widgets.includes(text), text);
+  assert.doesNotMatch(widgets, /RefreshFenuWidgetsIntent|FenuWidgetActions|FenuHomeWidget|FenuBlockWidget/);
+  assert.match(plugin, /reloadTimelines/);
+  assert.match(widgets, /fenu:\/\/capture/);
+  assert.match(widgets, /fenu:\/\/to-check/);
+  assert.match(widgets, /fenu:\/\/today\?view=cards/);
   assert.match(app, /parsed\.protocol !== "fenu:"/);
   assert.match(app, /parsed\.host === "ask-ai"/);
   assert.match(app, /fenu:open-ai/);

@@ -1,3 +1,4 @@
+import ActivityKit
 import AppIntents
 import UIKit
 import Capacitor
@@ -11,6 +12,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if #available(iOS 17.0, *) {
             FenuAppShortcuts.updateAppShortcutParameters()
         }
+        FenuRetiredLiveActivityCleanup.endRetiredLiveActivitiesOnceOnLaunch()
         return true
     }
 
@@ -42,5 +44,20 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                                           sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
         return config
+    }
+}
+
+/// Live Activities are retired: nothing starts or updates them.
+/// If an earlier TestFlight build left one showing, launch ends it immediately.
+/// ActivityKit can only find those leftover activities through the original
+/// attributes type, so `FenuActivityAttributes` stays for this cleanup.
+enum FenuRetiredLiveActivityCleanup {
+    static func endRetiredLiveActivitiesOnceOnLaunch() {
+        guard #available(iOS 16.1, *) else { return }
+        Task {
+            for activity in Activity<FenuActivityAttributes>.activities {
+                await activity.end(dismissalPolicy: .immediate)
+            }
+        }
     }
 }

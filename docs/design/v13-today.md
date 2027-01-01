@@ -33,7 +33,7 @@ Cards and the iPhone Home Screen use the same snapshot from `buildWidgetSnapshot
 2. **Spending days** — month heatmap, today outlined, future days muted.
 3. **Coming up** — planned and committed items before period end, with `<sum> by <end>`.
 
-Math: Left to spend = budget − paid − committed. Income never changes the budget. Existing Home Screen widgets keep their kinds and still read the older snapshot fields. New widgets reload when the app saves.
+Math: Left to spend = budget − paid − committed. Income never changes the budget. Home Screen widgets keep the Left to spend, Spending days, Coming up, Left to spend & Capture, and Lock Screen kinds, and still read the older snapshot fields, including `blocks`. The retired Budget block, Budget blocks, and Live Activity surfaces are gone. Remaining widgets reload when the app saves.
 
 ## Tokens and boundaries
 

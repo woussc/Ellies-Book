@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(AppIntents)
-import AppIntents
-#endif
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -107,17 +104,6 @@ struct FenuWidgetSnapshot: Codable, Hashable {
         return matches.count == 1 ? matches.first : nil
     }
 
-    var state: FenuActivityContentState {
-        FenuActivityContentState(
-            remaining: remaining,
-            paid: paid,
-            committed: committed,
-            committedCount: committedCount,
-            budgetSet: budgetSet,
-            updatedAt: updatedAt
-        )
-    }
-
     static func decode(json: String) -> FenuWidgetSnapshot? {
         guard let data = json.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode(FenuWidgetSnapshot.self, from: data)
@@ -138,10 +124,6 @@ struct FenuWidgetSnapshot: Codable, Hashable {
 
     var updatedDate: Date {
         Date(timeIntervalSince1970: updatedAt)
-    }
-
-    var widgetBlocks: [FenuWidgetBlock] {
-        blocks ?? []
     }
 }
 
@@ -167,58 +149,9 @@ struct FenuIntentBill: Codable, Hashable {
     var openCents: Int
 }
 
-func fenuDecodeScopedBlockId(_ value: String) -> (bookId: String, blockId: String)? {
-    guard let separator = value.firstIndex(of: "|") else { return nil }
-    return (
-        bookId: String(value[..<separator]),
-        blockId: String(value[value.index(after: separator)...])
-    )
-}
-
-struct FenuBlockOption: Hashable {
-    var id: String
-    var title: String
-    var subtitle: String
-}
-
-func fenuBlockOptions() -> [FenuBlockOption] {
-    guard let snapshot = FenuWidgetSnapshot.stored() else { return [] }
-    let bookId = snapshot.bookId ?? ""
-    return snapshot.widgetBlocks.filter(\.pulled).map { block in
-        FenuBlockOption(id: "\(bookId)|\(block.id)", title: block.title, subtitle: block.ownerName)
-    }
-}
-
-@available(iOS 17.0, *)
-struct SelectFenuBlockIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Choose budget block"
-    static var description = IntentDescription("Show one card pulled out in TabCheck.")
-
-    @Parameter(title: "Block", optionsProvider: FenuBlockOptionsProvider())
-    var block: String
-
-    struct FenuBlockOptionsProvider: DynamicOptionsProvider {
-        func results() async throws -> IntentItemCollection<String> {
-            let options = fenuBlockOptions()
-            let items = options.map { option in
-                IntentItem(
-                    option.id,
-                    title: LocalizedStringResource(stringLiteral: option.title),
-                    subtitle: LocalizedStringResource(stringLiteral: option.subtitle)
-                )
-            }
-            return IntentItemCollection(sections: [IntentItemSection(items: items)])
-        }
-
-        func defaultResult() async -> String? {
-            let value = fenuBlockOptions().first?.id ?? ""
-            return value
-        }
-    }
-}
-
-// ActivityKit types compile into both the app and widget-extension modules.
-// The system matches them by their shape when the live activity is rendered.
+// ActivityKit types stay so launch cleanup can end activities started by an earlier TestFlight build.
+// ActivityKit finds those leftover activities by this original attributes type and content-state shape.
+// Nothing in the current app starts or updates a Live Activity.
 #if canImport(ActivityKit)
 struct FenuActivityContentState: Codable, Hashable {
     var remaining: Double
