@@ -1,11 +1,11 @@
 # TabCheck: principles and goals
 
-Approved by the owner, v2, 1 Jan 2027. TabCheck is an iOS finance app built for **HAC: human and AI (agent) collaboration**. Newest approved decision wins.
+Approved by the owner, v2, 1 Jan 2027. TabCheck is an iOS finance app built for **HAC: human and AI (agent) collaboration**. Newest approved decision wins. Money chain rules: [money model](money-model.md).
 
 ## Design principles
 
-1. **HAC first.** The human and their own AI (bring your own AI account) both create and edit the same books and amounts on the iPhone. The human has the final say. Data stays on the phone and in the person's iCloud, never on our servers.
-2. **The AI does the input; the human decides.** The person's job is approving and verifying, not typing. Aim for the fewest steps to get the most in: scan, file, a sentence or a drag. After the same small change is approved repeatedly, offer "always allow this"; budget and amount changes always ask.
+1. **HAC first.** The human and their own AI (bring your own AI account) both create and edit the same books and amounts on the iPhone. The human has the final say. Data stays on the phone and in the person's iCloud, never on our servers. Today AI can only propose.
+2. **The AI does the input; the human decides.** The person's job is approving and verifying, not typing. Aim for the fewest steps to get the most in: scan, file, a sentence or a drag. After the same small change is approved repeatedly, offer "always allow this"; budget and amount changes always ask. Today AI can only propose. The owner has decided AI may later change paid spends and budgets with human approval, logged.
 3. **Every change leaves an audit trail.** Each edit by the human or the AI shows who changed what, when, and the before and after, so you can follow the book as it changes and undo it.
 4. **Fewest switches, densest meaning.** Keep variations and jumps between screens to a minimum, and bring related information together in one place. The current three bottom buttons are one answer to this, not the rule itself.
 5. **Cover the everyday moments in few steps.** The twelve moments are the current set; more may be added. Check them by hand on a mockup or a phone; no browser tests for them unless the owner asks. Existing CI and its screenshots stay.
