@@ -1,6 +1,6 @@
 # Board card grid
 
-Current until the rebuild: held Board rearrange editor. Live Today: [v13 Today](v13-today.md). Destination: [principles](principles.md).
+Current until the rebuild: held Board rearrange editor. Live Today: [v13 Today](v13-today.md). Design rules: [principles](principles.md).
 
 The Board lays cards out on square slots, like iOS Control Center and the Home Screen widget grid. Apple's own implementation is not public; this follows its published sizing rules.
 

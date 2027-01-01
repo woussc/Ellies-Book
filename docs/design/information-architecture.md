@@ -1,6 +1,6 @@
 # Information architecture
 
-Destination IA is [principles](principles.md): Today, + and Plan, with TabCheck top left and Profile top right. This page describes **current** shipped IA until that rebuild.
+[Principles](principles.md) ask for the fewest switches and the densest meaning. The current plan is three bottom buttons: Today, + and Plan, with TabCheck top left and Profile top right. That plan is one answer, not the rule itself. This page describes **current** shipped IA until that rebuild.
 
 ## Current until the rebuild
 

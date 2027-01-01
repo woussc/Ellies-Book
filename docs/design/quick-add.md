@@ -18,14 +18,14 @@ The primary remaining-budget number is labelled **Left to spend**. After save, t
 
 ## What to keep
 
-- One obvious add. Current until the rebuild: raised **+** in the phone/tablet bottom bar, and **Add a spend** in the wide top bar. Destination: [principles](principles.md).
+- One obvious add. Current until the rebuild: raised **+** in the phone/tablet bottom bar, and **Add a spend** in the wide top bar. Current plan: three bottom buttons. See [principles](principles.md).
 - The **Capture instead** row opens receipt, statement or pasted text capture. These sources go to **To check** and require explicit approval. It does not choose a stage or an income record.
 - The sheet opens over the current screen. It does not navigate away, and saving does not move the person to another page.
 - The amount uses the in-app keypad and shows exactly the digits entered, with thousands separators. Do not focus a field that opens the system keyboard for the amount. Backspace is an SVG, keeping the keypad glyph consistent across Apple system fonts and web fonts. Enter saves from the note field when there is an amount, and from the Save button. Done at zero only dismisses the keyboard.
 - Category chips show recent and frequent categories. The last Paid spend’s category is preselected. Planned and Committed entries do not move that selection. With no Paid history, Quick Add preselects a Food, Dining, groceries, or Everyday category when one exists. It never silently preselects Home & bills. If no everyday category exists, Save stays on **Choose a category** until one chip is picked. The outlined + on a Board category card opens this sheet with that category preselected; tapping the card itself opens the category. On a phone the chip row scrolls, with the selected chip in view and the next chip peeking. On tablet and desktop the chips wrap.
 - A note is optional and starts collapsed behind **Add note**. An empty note is saved as the category name. If today falls outside the period on screen, the sheet says which date the spend logs to.
 - Save reads `Save $12.40 to Food & groceries` and stays disabled at zero. The saved entry is Paid.
-- After save, the sheet closes. A bottom snackbar in the thumb zone, above the bottom navigation and safe-area padding, shows the new **Left to spend**, or **Over by** when the result is negative, and an Undo that removes that entry. Hover or focus pauses its timer. Changing tabs dismisses it. Changing book or period also clears it, because the workspace remounts for that change. On Today, Left to spend moves to the new number and shows the delta. A negative balance reads **Over by**, not a negative left-to-spend. `prefers-reduced-motion: reduce` snaps the number and skips the motion.
+- After save, the sheet closes. A bottom snackbar in the thumb zone, above the bottom navigation and safe-area padding, shows the new **Left to spend**, or **Over by** when the result is negative, and an Undo that removes that entry. Hover or focus pauses its timer. Changing tabs dismisses it. Changing book or period also clears it, because the workspace remounts for that change. On Today, Left to spend currently jumps to the new number. The count-up and minus-amount delta are missing: the components that drew them are unreachable from live Today. That feedback is planned to return. A negative balance reads **Over by**, not a negative left-to-spend.
 - Dismiss with a downward swipe, the scrim, Escape, or Close. Focus is trapped in the sheet and returned to the control that opened it.
 - Keypad keys and category chips are named controls. Every target is at least 44px and has a visible pressed state. Action orange is only for the add control and Save.
 
@@ -57,5 +57,5 @@ If a Shortcut URL arrives before the first book exists, TabCheck still strips th
 - `app/book/quick-add-model.mjs` — amount keypad, label fallback, paid save, undo, and category preselect.
 - `app/book/quick-add-url.mjs` — URL-parameter parser and query cleanup for iOS Shortcuts.
 - `app/book/quick-add-sheet.tsx` — the sheet and the snackbar.
-- `app/book/quick-add.css` — sheet, nav add, snackbar, and the left-to-spend delta. New colours are tokens in `app/globals.css`.
+- `app/book/quick-add.css` — sheet, nav add, and snackbar. Left-to-spend delta styles remain for the planned return of that feedback. New colours are tokens in `app/globals.css`.
 

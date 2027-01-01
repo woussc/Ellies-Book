@@ -16,8 +16,8 @@ test("IA docs keep naming contracts and point destination IA at principles", () 
     "44×44px",
     "principles.md",
   ]) assert.ok(ia.includes(text), text);
-  assert.match(principles, /Three bottom buttons: Today, \+ and Plan/);
-  assert.match(principles, /Do not run the twelve everyday moments through browser tests unless the owner asks/);
+  assert.match(principles, /The current three bottom buttons are one answer to this, not the rule itself/);
+  assert.match(principles, /no browser tests for them unless the owner asks/);
 });
 
 test("Board tools sit in a More tools overflow menu and Connect leaves the canvas", () => {
