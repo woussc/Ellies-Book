@@ -32,6 +32,17 @@ app icon badge, stored as `ellies-book:native-status-enabled`. If an earlier
 TestFlight build left a Live Activity showing, launch ends it once. That cleanup
 still needs the original ActivityKit attributes type.
 
+Left to spend follows the Board node sizes 1:1 (`FenuNodeSize` in
+`ios/App/FenuWidgets/NodeWidgetEntry.swift`): circle is `accessoryCircular`,
+s2x2 is `systemSmall`, m4x2 is `systemMedium` and l4x4 is `systemLarge`. Pill,
+strip and full nodes make no widget. Tapping the whole circular or small widget
+opens `fenu://add-spend`. In medium and large, the `+` is a Link to the same URL
+with a 44 × 44 pt frame. The app hands every `fenu://` URL to Capacitor, and
+`nativeIntakeRoute` maps `fenu://add-spend` to the quick-add sheet. The widget
+keeps the `FenuLeftToSpendWidget` kind, so placed widgets carry over. iOS 15
+keeps the small and medium pace view. A negative Left to spend uses
+`fenuOverBudget`, which mirrors `--tc-over-budget`.
+
 On iOS, report sharing opens the system share sheet. File exports first write
 UTF-8 text to the app cache, then offer Save to Files, AirDrop and other share
 destinations. The temporary file is removed after the sheet closes. Printing

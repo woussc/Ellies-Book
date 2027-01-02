@@ -5,6 +5,7 @@ class NativeBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NativePrintPlugin())
         bridge?.registerPluginInstance(FenuNativePlugin())
+        bridge?.registerPluginInstance(FenuOnDeviceAI())
         applyCanvasChrome()
     }
 
