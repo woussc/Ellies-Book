@@ -117,14 +117,14 @@ test("a widget opens the Board when a check-in destination is covering it", () =
   assert.match(listener, /if \(page === "home" && !checkInView\)/);
   assert.match(listener, /goRef\.current\("home"\);\s*forward\(\);/);
   assert.match(app, /}, \[page, editingId, checkInView\]\);/);
-  assert.match(app, /function go\([^\n]+\n\s*setCapture\(null\);\s*setCheckInView\(null\);/);
+  assert.match(app, /function go\([^\n]+\n\s*setCapture\(null\);\s*(?:setBreakdown\(null\);\s*)?setCheckInView\(null\);/);
 });
 
 test("check-in bill details select Entries and check-in destinations theme the app shell", () => {
   const app = read("app/book/budget-app.tsx");
   const css = read("app/book/check-ins.css");
   assert.match(app, /checkInDestination = page === "home" && checkInView/);
-  assert.match(app, /checkInDestination\.kind === "bill"\)\?'spend'/);
+  assert.match(app, /const bottomTab: "today" \| "plan" \| null = /);
   assert.match(app, /checkInDestination \|\| \(activeCapture === "queue" && queue\.monthClose\?\.length\) \? " check-in-page"/);
   assert.match(css, /\.app-shell\.check-in-page\{background:#f6f4ed\}/);
 });

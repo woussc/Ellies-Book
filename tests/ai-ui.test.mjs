@@ -26,7 +26,8 @@ test("Today and Connect expose one-tap Ask your AI without crowding category car
   const today = readFileSync(new URL("../app/book/tabcheck-today.tsx", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../app/book/ask-your-ai.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/book/ask-your-ai.css", import.meta.url), "utf8");
-  assert.match(app, /askYourAi=\{<AskYourAi compact budget=\{budget\} onNotify=\{notify\} onStage=\{stageAiSuggestions\}/);
+  assert.match(app, /const todayAskAi = <AskYourAi compact budget=\{budget\} onNotify=\{notify\} onStage=\{stageAiSuggestions\}/);
+  assert.match(app, /askYourAi=\{todayAskAi\}/);
   assert.match(app, /<TabCheckToday/);
   assert.match(today, /askYourAi/);
   assert.match(today, /tc-extras/);

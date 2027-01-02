@@ -1,0 +1,21 @@
+/* Today in Cards view: spacing around the node grid. The grid draws itself (node-grid.css). */
+.tcn-today {
+  display: block;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.tcn-today .tcn-grid {
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+.tcn-today-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tcn-today-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--tc-text-secondary);
+}

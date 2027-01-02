@@ -18,6 +18,9 @@ const VIEW_OPTIONS: ReadonlyArray<{
   { view: "bubbles", label: "Bubbles", icon: "mode-bubbles" },
 ];
 
+// How long a press must last to count as a hold. Today, + and the node grid share it.
+export const HOLD_GESTURE_MS = 500;
+
 export interface HoldTodayButtonOptions {
   onTap: () => void;
   onOpenMenu: () => void;
@@ -37,7 +40,7 @@ export interface HoldTodayButtonHandlers {
 export function useHoldTodayButton({
   onTap,
   onOpenMenu,
-  holdMs = 500,
+  holdMs = HOLD_GESTURE_MS,
 }: HoldTodayButtonOptions): HoldTodayButtonHandlers {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heldRef = useRef(false);

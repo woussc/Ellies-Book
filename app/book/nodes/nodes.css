@@ -1,0 +1,123 @@
+/* Node kind components. Inherit the card frame from node-grid.css. Over budget uses
+   --tc-status-over-fg only, and always comes with words ("Over by") or a glyph. */
+.tcn-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  color: var(--tc-text-primary);
+  font-family: var(--font-base);
+}
+.tcn-card[data-size="circle"] .tcn-node,
+.tcn-card[data-size="pill"] .tcn-node { align-items: center; justify-content: center; gap: 0; }
+.tcn-card[data-size="strip"] .tcn-node:not(.tcn-inbox) { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+
+.tcn-node-label { font-size: 12px; font-weight: 500; color: var(--tc-text-secondary); line-height: 1.2; }
+.tcn-node-sub { font-size: 12px; color: var(--tc-text-secondary); line-height: 1.3; }
+.tcn-node-value { font-family: var(--font-hero); font-weight: var(--tc-weight-numeral); font-size: 20px; font-variant-numeric: tabular-nums; }
+.tcn-card[data-size="circle"] .tcn-node-value,
+.tcn-card[data-size="pill"] .tcn-node-value { font-size: 14px; }
+.tcn-card[data-size="circle"] .tcn-hero-amount,
+.tcn-card[data-size="pill"] .tcn-hero-amount { font-size: 16px; }
+.tcn-card[data-size="circle"] .tcn-over-label,
+.tcn-card[data-size="pill"] .tcn-over-label { display: block; }
+.tcn-card[data-size="l4x4"] .tcn-hero-amount,
+.tcn-card[data-size="m4x2"] .tcn-hero-amount { font-size: 40px; }
+.tcn-node-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tcn-muted { color: var(--tc-text-secondary); }
+.tcn-empty { margin: 0; font-size: 13px; color: var(--tc-text-secondary); }
+.tcn-subhead { margin-top: 6px; }
+.tcn-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Buttons that fill the node body. */
+.tcn-node-main {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.tcn-node-main:disabled { cursor: default; }
+.tcn-card[data-size="circle"] .tcn-node-main,
+.tcn-card[data-size="pill"] .tcn-node-main { align-items: center; justify-content: center; gap: 0; }
+.tcn-node-main:focus-visible, .tcn-add:focus-visible { outline: 3px solid var(--tc-ai-cobalt); outline-offset: 2px; }
+
+/* "+" on Left to spend: an interactive control, so it carries the action colour. */
+.tcn-add {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--primary-action, #f47932);
+  color: var(--tc-on-vermilion, #fff);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tcn-add:disabled { opacity: 0.5; cursor: default; }
+.tcn-card[data-size="circle"] .tcn-add,
+.tcn-card[data-size="pill"] .tcn-add { width: 24px; height: 24px; right: -2px; bottom: -2px; font-size: 16px; }
+.tcn-card[data-size="strip"] .tcn-add { bottom: 50%; transform: translateY(50%); }
+
+/* Lines: Still to pay, planned and breakdown rows. */
+.tcn-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.tcn-lines li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.tcn-lines[data-muted] { color: var(--tc-text-muted, var(--tc-text-secondary)); }
+.tcn-line-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tcn-line-due { color: var(--tc-text-secondary); }
+.tcn-line-amount { font-variant-numeric: tabular-nums; }
+
+/* Progress bars. */
+.tcn-bar { display: block; flex-basis: 100%; height: 6px; border-radius: 3px; background: var(--tc-sunken); overflow: hidden; }
+.tcn-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--tc-text-primary); }
+.tcn-bar[data-over] > span { background: var(--tc-status-over-fg); }
+.tcn-pair { display: flex; gap: 16px; }
+.tcn-pair > span { display: flex; flex-direction: column; gap: 2px; }
+
+/* AI inbox */
+.tcn-inbox-main { flex-direction: row; align-items: center; gap: 12px; }
+.tcn-card[data-size="circle"] .tcn-inbox-main { justify-content: center; }
+.tcn-inbox-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tcn-badge {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--tc-status-ai-bg);
+  color: var(--tc-status-ai-fg);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tcn-inbox[data-pending] .tcn-badge { background: var(--tc-ai-cobalt); color: var(--tc-on-ai-cobalt, #fff); }
+
+/* Spending days */
+.tcn-days-bars { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: flex; align-items: flex-end; gap: 3px; }
+.tcn-days-bars li { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.tcn-days-bar { display: block; width: 100%; border-radius: 2px; background: var(--tc-text-primary); opacity: 0.8; }
+
+/* Charts */
+.tcn-chart { gap: 6px; }
+.tcn-trend { flex: 1; min-height: 0; width: 100%; color: var(--tc-text-primary); overflow: visible; }
+.tcn-breakdown li { align-items: baseline; }
+.tcn-pace-status { font-family: var(--font-hero); font-weight: var(--tc-weight-numeral); font-size: 18px; }
+.tcn-pace[data-over] .tcn-pace-status { color: var(--tc-status-over-fg); }
+.tcn-pace-track { position: relative; height: 8px; border-radius: 4px; background: var(--tc-sunken); overflow: visible; }
+.tcn-pace-spent { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--tc-text-primary); }
+.tcn-pace[data-over] .tcn-pace-spent { background: var(--tc-status-over-fg); }
+.tcn-pace-time { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--tc-text-secondary); }

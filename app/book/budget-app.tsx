@@ -68,7 +68,17 @@ import {Stage} from "./project-garden";
 import { RecordHistory } from "./board-provenance";
 import { entryProvenance as recordProvenance } from "./provenance-model.mjs";
 import TabCheckToday from "./tabcheck-today";
-import { TodayViewPopup, useHoldTodayButton } from "./today-view-switcher";
+import { TopChrome } from "./top-chrome";
+import { BottomBar } from "./bottom-bar";
+import NodeToday from "./node-today";
+import { buildNodeData } from "./node-data-model.mjs";
+import { writeNodeLayout } from "./node-storage.mjs";
+import { bookFromSeed } from "./seed-book.mjs";
+import { AiActionCard } from "./ai-action-card";
+import { useActivityLog } from "./use-activity-log";
+import BreakdownStream from "./breakdown-stream";
+import { emptyFilter, toggleCategory, type BreakdownFilter } from "./breakdown-model.mjs";
+import OnboardingFlow, { type BookSeed } from "./onboarding-flow";
 import { parseTodayDeepLink, readDefaultTodayView, writeDefaultTodayView, type TodayBucket, type TodayView } from "./tabcheck-today-model.mjs";
 import BoardHeading from "./board-heading";
 import PeriodSwitcher from './period-switcher';
@@ -106,19 +116,6 @@ import { renderMarkdownDocument } from "../markdown-render";
 import type { Budget, Category, Expense } from "./model.mjs";
 type Page = "start" | "settings" | "plan" | "spend" | "home" | "report" | "books" | "activity" | "profile" | "carryover" | "connect";
 type ToastKind = "success" | "error" | "info";
-const pages: { id: Page; label: string; short: string; icon: string }[] = [
-  { id: "home", label: "Today", short: "Today", icon: "home" },
-  { id: "plan", label: "Plan", short: "Plan", icon: "calendar" },
-  { id: "spend", label: "Insights", short: "Insights", icon: "insights" },
-];
-function BrandMark() {
-  return (
-    <>
-      <TabCheckLogo className="brand-logo brand-logo-full" />
-      <TabCheckLogo className="brand-logo brand-logo-mark" variant="mark" />
-    </>
-  );
-}
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
     activity: <path d="M3 12h4l3-7 4 14 3-7h4" />,
@@ -361,7 +358,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
 }) {
   const [todayView, setTodayView] = useState<TodayView>(() => (typeof window !== "undefined" ? readDefaultTodayView(window.localStorage) : "cards"));
   const [defaultTodayView, setDefaultTodayView] = useState<TodayView>(() => (typeof window !== "undefined" ? readDefaultTodayView(window.localStorage) : "cards"));
-  const [todayPopupOpen, setTodayPopupOpen] = useState(false);
   const [todayResetSignal, setTodayResetSignal] = useState(0);
   const [appliedTodayDeepLink, setAppliedTodayDeepLink] = useState<{ level: 0 | 2; categoryId?: string; bucket?: TodayBucket } | null>(null);
   const { budget, library, libraryAction, restoreBooks, replaceBooksFromJson, undoJsonRestore, setBudget: saveBudget, removeExample, status, error, legacy, recovery, noteJsonBackup, dismissBackupNudge } = book;
@@ -369,6 +365,11 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   function setBudget(next: SetStateAction<Budget>) {
     return saveBudget(next, budget.id,periodId(budget));
   }
+  // The AI action card and its undo toast. Approving writes through the same save as every other edit.
+  const activity = useActivityLog({ budget, setBudget });
+  // Left to spend and a category node open this: the dated entries, and from there one entry.
+  const [guidedSetup, setGuidedSetup] = useState(false);
+  const [breakdown, setBreakdown] = useState<BreakdownFilter | null>(null);
   const [setupBookId, setSetupBookId] = useState<string | null>(null);
   const [membersBookId, setMembersBookId] = useState<string | null>(null);
   const [addingEntry, setAddingEntry] = useState(false);
@@ -565,7 +566,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     } finally { setUndoingPayment(false); }
   }
   const checkInDestination = page === "home" && checkInView;
-  const navigationPage = page === "carryover" || page === "settings" ? "plan" : page === "connect" ? "home" : (checkInDestination && checkInDestination !== "quiet" && checkInDestination.kind === "bill")?'spend':page;
+  const bottomTab: "today" | "plan" | null = page === "plan" || page === "carryover" || page === "settings" ? "plan"
+    : page === "home" || page === "connect" || page === "spend" ? "today" : null;
   async function download(content: string, name: string, type = "text/markdown") {
     try {
       await saveFile(content, name, type);
@@ -697,6 +699,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
   }
   function go(next: Page, showMembers: string | null = null) {
     setCapture(null);
+    setBreakdown(null);
     setCheckInView(null);
     setCaptureReceipt(undefined);
     setSwitcherOpen(false);
@@ -832,12 +835,21 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       target?.scrollIntoView({ block: "nearest" });
     });
   }
+  function openAi() {
+    if (!budget.created) { go("connect"); return; }
+    if (queue.count > 0) {
+      go("home");
+      setCapture("queue");
+      return;
+    }
+    setAgentInput({ prompt: "" });
+  }
   function restoreQuickAddHandoffFocus() {
     requestAnimationFrame(() => {
       if (document.querySelector("dialog.quick-add-dialog[open]")) return;
       const active = document.activeElement;
       if (active instanceof HTMLElement && active !== document.body && active !== document.documentElement && active.isConnected) return;
-      const add = [...document.querySelectorAll<HTMLElement>(".quick-add-launch")].find((el) => el.getClientRects().length > 0);
+      const add = [...document.querySelectorAll<HTMLElement>(".tcb-add")].find((el) => el.getClientRects().length > 0);
       const heading = titleRef.current ?? document.querySelector<HTMLElement>("#main h1");
       if (heading) heading.tabIndex = -1;
       (add ?? heading)?.focus({ preventScroll: true });
@@ -928,7 +940,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     setDefaultTodayView(saved);
     setTodayView(saved);
     setAppliedTodayDeepLink(null);
-    setTodayPopupOpen(false);
     if (page !== "home") go("home");
   }
   function removeExpenseDirectly(expense: Expense) {
@@ -951,13 +962,6 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
     }));
     notify(saved ? `Moved ${expense.description} to ${targetName}.` : "Moved on this page only. Download a book backup before leaving.", saved ? "success" : "error");
   }
-  const todayHoldProps = useHoldTodayButton({
-    onTap: () => {
-      if (page === "home") setTodayResetSignal((n) => n + 1);
-      go("home");
-    },
-    onOpenMenu: () => setTodayPopupOpen(true),
-  });
   function undoRemoval() {
     if (!removalUndo) return;
     const { expense, index } = removalUndo;
@@ -1211,6 +1215,29 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       {action}
     </header>
   );
+  const todayHeading = <BoardHeading project={budget.name} period={periodLabel} shortPeriod={shortPeriodLabel} book={bookName} />;
+  const todayAskAi = <AskYourAi compact budget={budget} onNotify={notify} onStage={stageAiSuggestions}/>;
+  const todayExtras = <>
+                        <div className="tc-extras-actions">
+                          <button type="button" onClick={() => setCapture("choose")}>Capture</button>
+                          <button type="button" aria-label={queue.count > 0 ? `To check ${queue.count}` : "To check"} onClick={() => setCapture("queue")}>To check {queue.count > 0 && <span>{queue.count}</span>}</button>
+                          <CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")} />
+                        </div>
+                        <BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge} />
+                      </>;
+  const nodeData = useMemo(
+    () => buildNodeData(budget, { pendingInbox: queue.count + activity.queued }),
+    [budget, queue.count, activity.queued],
+  );
+  function finishOnboarding(seed: BookSeed) {
+    const { bookName: firstName, project, nodes } = bookFromSeed(seed);
+    const saved = libraryAction({ type: "book", name: firstName, project });
+    if (saved) writeNodeLayout(bookStorage, project.id, nodes);
+    setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
+    setCategoryManual(false);setLearnPayee(null);
+    go("home");
+    notify(saved ? "Your book is ready. Welcome to your board." : "Book created on this page only. Download all books before leaving.", saved ? "success" : "error");
+  }
   const needsBudget = !budget.created && !["start", "books", "activity", "profile"].includes(page);
   const firstRun = !budget.created && library.books.length === 0 && page === "start";
   const hideFirstRunChrome = firstRun && status === "saved";
@@ -1257,61 +1284,22 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       if (!(error instanceof Error && error.name === "AbortError")) notify("Could not export this project. Please try again.", "error");
     }
   }
-  const launchSpend = (mobile = false) => budget.created ? <button type="button" className={`quick-add-launch${mobile ? " quick-add-mobile" : ""}`} onClick={() => openQuickAdd()}><Icon name="add" size={mobile ? 24 : 20} /><span className={mobile ? "sr-only" : undefined}>Add a spend</span></button> : null;
-  const desktopNav = (p: (typeof pages)[number]) => (
-    <button
-      key={p.id}
-      className={navigationPage === p.id ? "nav-item active" : "nav-item"}
-      aria-label={p.short}
-      aria-current={navigationPage === p.id ? "page" : undefined}
-      aria-haspopup={p.id === "home" ? "menu" : undefined}
-      aria-expanded={p.id === "home" ? todayPopupOpen : undefined}
-      {...(p.id === "home" ? todayHoldProps : { onClick: () => go(p.id) })}
-    >
-      <Icon name={p.icon} /><span>{p.short}</span>
-    </button>
-  );
-  const phoneNav = (p: (typeof pages)[number]) => (
-    <button
-      key={p.id}
-      aria-label={p.short}
-      aria-current={navigationPage === p.id ? "page" : undefined}
-      aria-haspopup={p.id === "home" ? "menu" : undefined}
-      aria-expanded={p.id === "home" ? todayPopupOpen : undefined}
-      className={navigationPage === p.id ? "active" : ""}
-      {...(p.id === "home" ? todayHoldProps : { onClick: () => go(p.id) })}
-    >
-      <Icon name={p.icon} /><span>{p.short}</span>
-    </button>
-  );
   return (
     <SpendPulseProvider pulse={spendPulse}>
-    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${hideFirstRunChrome ? " first-run" : ""}${checkInDestination || (activeCapture === "queue" && queue.monthClose?.length) ? " check-in-page" : ""}${spendUndo || removalUndo ? " has-undo-snackbar" : ""}`} inert={status === "loading" ? true : undefined}>
+    <div className={`app-shell project-app-shell${page === "home" ? " board-page" : ""}${hideFirstRunChrome ? " first-run" : " has-chrome"}${checkInDestination || (activeCapture === "queue" && queue.monthClose?.length) ? " check-in-page" : ""}${spendUndo || removalUndo ? " has-undo-snackbar" : ""}`} inert={status === "loading" ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="product-topbar">
-        <div className="topbar-project">
-          <button
-            className="brand"
-            aria-label="TabCheck"
-            onClick={() => go(budget.created ? "home" : "start")}
-          >
-            <BrandMark />
-          </button>
-          {(budget.created || page !== "books") && <button type="button" className="project-switch-trigger outline-button" onClick={() => budget.created ? setSwitcherOpen(true) : go("books")} aria-haspopup={budget.created ? "dialog" : undefined} aria-label={budget.created ? `Switch book or project: ${budget.name}` : "Browse books"}><span className="project-switch-label">{budget.created ? budget.name : "Books"}</span> <span aria-hidden="true">▾</span></button>}
-        </div>
-        <nav aria-label="Main navigation">
-          {desktopNav(pages[0])}
-          {desktopNav(pages[1])}
-          {launchSpend()}
-          {desktopNav(pages[2])}
-        </nav>
-        <div className="account-control">
-          <button className="account-avatar" aria-label="Open your profile" aria-current={page === "profile" ? "page" : undefined}
-            onClick={() => go("profile")}>{initials(library.profile.name)}</button>
-        </div>
-      </header>
+      {hideFirstRunChrome ? null : (
+        <TopChrome
+          bookName={budget.created ? budget.name : "Books"}
+          aiInboxCount={queue.count + activity.queued}
+          onOpenAi={openAi}
+          onOpenBookSwitcher={() => (budget.created ? setSwitcherOpen(true) : go("books"))}
+          onOpenProfile={() => go("profile")}
+          profileInitial={library.profile.name ? initials(library.profile.name) : undefined}
+        />
+      )}
       <div className="main-column">
         {status === "loading" && <p role="status" className="opening-book">Opening book…</p>}
         <main id="main" tabIndex={-1}>
@@ -1329,6 +1317,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
               <p className="sr-only">{restoredAnnouncement}</p>
             ) : null}
           </div>
+          <AiActionCard {...activity} />
           {paymentHere && <PayPartSheet budget={budget} entry={paymentHere.entry} onClose={() => setPayment(null)} onSave={async review => {
             await book.savePartPayment(review);
             setPaymentUndo({id: review.id, projectId: review.projectId, period: review.period, amount: review.amount, remaining: review.remaining});
@@ -1398,8 +1387,12 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
             </>
           ) : (
             <>
-              {page === "start" && (firstRun
-                ? <FirstRunSetup actor={library.profile.name} ready={status === "saved"} pendingLaunch={heldQuickAddLaunch} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => { void restore(file); }} onCreate={(name, project) => {
+              {page === "start" && (firstRun && guidedSetup
+                ? <OnboardingFlow onDone={finishOnboarding} />
+                : firstRun
+                ? <>
+                    <button type="button" className="first-run-guided-link" onClick={() => setGuidedSetup(true)}>Guided setup</button>
+                    <FirstRunSetup actor={library.profile.name} ready={status === "saved"} pendingLaunch={heldQuickAddLaunch} onExample={() => { setBudget(exampleBudget()); go("home"); }} onRestore={file => { void restore(file); }} onCreate={(name, project) => {
                   const saved = libraryAction({type:"book",name,project});
                   const holdQuickAdd = pendingQuickAddUrlLaunch();
                   setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
@@ -1407,6 +1400,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                   go("home");
                   if (!(saved && holdQuickAdd)) notify(saved ? "Your project is ready. Welcome to your board." : "Project created on this page only. Download all books before leaving.", saved ? "success" : "error");
                 }} />
+                  </>
                 : <BookSetup key={setupBookId || "new-book"} book={library.books.find(book => book.id === setupBookId)} actor={library.profile.name} onCancel={() => go("books")} onExample={() => { setBudget(exampleBudget()); go("home"); }} onCreate={(name, project) => {
                 const saved = libraryAction(setupBookId ? {type:"project",bookId:setupBookId,project} : {type:"book",name,project});
                 setDraft({payee:"",description:"",amount:"",categoryId:"",status:"paid",date:localDate(),notes:""});
@@ -2133,40 +2127,58 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
               {activeCapture === "statement" && <StatementImport key={budget.id + periodId(budget)} book={book} onClose={() => setCapture("choose")} onStage={request => stageCapture({ kind: "statement", request })}/>}
               {(activeCapture === "choose" || activeCapture === "receipt" || activeCapture === "paste") && <CaptureSheet budget={budget} source={activeCapture} initialReceipt={activeCapture === "receipt" ? captureReceipt : undefined} onSource={setCapture} onStage={stageCapture} onClose={() => {setCapture(null);setCaptureReceipt(undefined);}} onQuickAdd={() => {setCapture(null);setCaptureReceipt(undefined);openQuickAdd();}}/>}
               {budget.created && (
-                <section className="capture-board" hidden={page !== "home" || !!checkInView || activeCapture === "queue" || activeCapture === "statement"}>
-                  <TabCheckToday
-                    budget={budget}
-                    view={todayView}
-                    resetSignal={todayResetSignal}
-                    initialDeepLink={appliedTodayDeepLink}
-                    toCheckCount={queue.count}
-                    onOpenToCheck={() => { setCapture("queue"); window.scrollTo(0, 0); }}
-                    onOpenCapture={() => setCapture("choose")}
-                    onOpenPlan={() => { go("plan"); setPlanEditor("allocations"); }}
-                    onOpenIncome={() => { setEntriesSegment("Income"); go("spend"); }}
-                    onOpenPlanned={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-planned")?.scrollIntoView({ block: "start" }), 20); }}
-                    onOpenRecurring={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-repeats")?.scrollIntoView({ block: "start" }), 20); }}
-                    onOpenPaid={() => { setEntriesSegment("Spent"); setEntryFilter("paid"); go("spend"); }}
-                    onOpenCommitted={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-committed")?.scrollIntoView({ block: "start" }), 20); }}
-                    onStartBudget={() => { go("plan"); setPlanEditor("budget"); }}
-                    onEditExpense={(expense) => { go("spend"); openExpense(expense); }}
-                    onMoveExpense={moveExpenseCategory}
-                    onDeleteExpense={removeExpenseDirectly}
-                    heading={<BoardHeading project={budget.name} period={periodLabel} shortPeriod={shortPeriodLabel} book={bookName} />}
-                    askYourAi={<AskYourAi compact budget={budget} onNotify={notify} onStage={stageAiSuggestions}/>}
-                    extras={
-                      <>
-                        <div className="tc-extras-actions">
-                          <button type="button" onClick={() => setCapture("choose")}>Capture</button>
-                          <button type="button" aria-label={queue.count > 0 ? `To check ${queue.count}` : "To check"} onClick={() => setCapture("queue")}>To check {queue.count > 0 && <span>{queue.count}</span>}</button>
-                          <CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")} />
-                        </div>
-                        <BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge} />
-                      </>
-                    }
-                  />
+                <section className="capture-board" hidden={page !== "home" || !!checkInView || activeCapture === "queue" || activeCapture === "statement" || !!breakdown}>
+                  {todayView === "cards" ? (
+                    <NodeToday
+                      budget={budget}
+                      data={nodeData}
+                      onAddSpend={() => openQuickAdd()}
+                      onOpenBreakdown={() => setBreakdown(emptyFilter())}
+                      onOpenCategory={(categoryId) => setBreakdown(toggleCategory(emptyFilter(), categoryId))}
+                      onOpenInbox={openAi}
+                      onOpenEntries={() => go("spend")}
+                      heading={todayHeading}
+                      askYourAi={todayAskAi}
+                      extras={todayExtras}
+                    />
+                  ) : (
+                    <TabCheckToday
+                      budget={budget}
+                      view={todayView}
+                      resetSignal={todayResetSignal}
+                      initialDeepLink={appliedTodayDeepLink}
+                      toCheckCount={queue.count}
+                      onOpenToCheck={() => { setCapture("queue"); window.scrollTo(0, 0); }}
+                      onOpenCapture={() => setCapture("choose")}
+                      onOpenPlan={() => { go("plan"); setPlanEditor("allocations"); }}
+                      onOpenIncome={() => { setEntriesSegment("Income"); go("spend"); }}
+                      onOpenPlanned={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-planned")?.scrollIntoView({ block: "start" }), 20); }}
+                      onOpenRecurring={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-repeats")?.scrollIntoView({ block: "start" }), 20); }}
+                      onOpenPaid={() => { setEntriesSegment("Spent"); setEntryFilter("paid"); go("spend"); }}
+                      onOpenCommitted={() => { go("plan"); window.setTimeout(() => document.getElementById("plan-committed")?.scrollIntoView({ block: "start" }), 20); }}
+                      onStartBudget={() => { go("plan"); setPlanEditor("budget"); }}
+                      onEditExpense={(expense) => { go("spend"); openExpense(expense); }}
+                      onMoveExpense={moveExpenseCategory}
+                      onDeleteExpense={removeExpenseDirectly}
+                      heading={todayHeading}
+                      askYourAi={todayAskAi}
+                      extras={todayExtras}
+                    />
+                  )}
                 </section>
               )}
+              {page === "home" && budget.created && breakdown && !checkInView && activeCapture !== "queue" && activeCapture !== "statement" && (
+                <BreakdownStream
+                  book={budget}
+                  filter={breakdown}
+                  onClose={() => setBreakdown(null)}
+                  onFilterChange={setBreakdown}
+                  onBookChange={(change) => {
+                    if (!setBudget(change.book)) notify("Saved on this page only. Download a book backup before leaving.", "error");
+                  }}
+                />
+              )}
+
               {page === "report" && (
                 <>
                   {header(
@@ -2356,31 +2368,21 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
           )}
         </main>
       </div>
-      <TodayViewPopup
-        open={todayPopupOpen}
-        currentView={defaultTodayView}
-        onSelect={selectDefaultTodayView}
-        onClose={() => setTodayPopupOpen(false)}
-      />
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        <div className="mobile-nav-side">
-          {phoneNav(pages[0])}
-          {phoneNav(pages[1])}
-        </div>
-        {launchSpend(true) ?? <span/>}
-        <div className="mobile-nav-side mobile-nav-end">
-          {phoneNav(pages[2])}
-          <button
-            key="profile"
-            aria-label="Profile"
-            aria-current={page === "profile" ? "page" : undefined}
-            className={page === "profile" ? "active" : ""}
-            onClick={() => go("profile")}
-          >
-            <Icon name="person" /><span>Profile</span>
-          </button>
-        </div>
-      </nav>
+      {hideFirstRunChrome ? null : (
+        <BottomBar
+          active={bottomTab}
+          todayView={defaultTodayView}
+          onToday={() => {
+            if (page === "home") setTodayResetSignal((n) => n + 1);
+            go("home");
+          }}
+          onTodayView={selectDefaultTodayView}
+          onAddSpend={() => openQuickAdd()}
+          onAddBudget={() => { go("plan"); setPlanEditor("budget"); }}
+          onAddIncome={() => { setEntriesSegment("Income"); go("spend"); }}
+          onPlan={() => go("plan")}
+        />
+      )}
       {switcherOpen && <ProjectSwitcher library={library} activeId={budget.id} onClose={() => setSwitcherOpen(false)} onSelect={selectProject} onNew={newBook} onManage={() => go("books", currentBook?.id)} onShare={share} onFinance={exportFinance} onExport={markdownBackupAll} />}
       {quickAdd && (
         <QuickAddSheet

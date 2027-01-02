@@ -8,7 +8,7 @@ test("IA docs keep naming contracts and point destination IA at principles", () 
   const ia = read("docs/design/information-architecture.md");
   const principles = read("docs/design/principles.md");
   for (const text of [
-    "Today · Plan · + · Insights · Profile",
+    "Today · + · Plan",
     "Left to spend",
     "Subscription",
     "Ask your AI",

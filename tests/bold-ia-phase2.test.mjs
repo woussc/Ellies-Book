@@ -4,25 +4,23 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("Bold IA Phase 2 rebuilds navigation to Today, Plan, centre +, and Insights", () => {
+test("Build 3 navigation is Today, centre + and Plan, with Insights reached from Today", () => {
   const ia = read("docs/design/information-architecture.md");
   const app = read("app/book/budget-app.tsx");
-  const css = read("app/book/quick-add.css");
-  assert.match(ia, /Today · Plan · \+ · Insights · Profile/);
+  const bar = read("app/book/bottom-bar.tsx");
+  assert.match(ia, /Today · \+ · Plan/);
   assert.match(ia, /principles\.md/);
-  assert.match(app, /\{ id: "home", label: "Today", short: "Today", icon: "home" \}/);
-  assert.match(app, /\{ id: "plan", label: "Plan", short: "Plan", icon: "calendar" \}/);
-  assert.match(app, /\{ id: "spend", label: "Insights", short: "Insights", icon: "insights" \}/);
+  assert.match(app, /<BottomBar/);
+  assert.match(app, /<TopChrome/);
+  assert.doesNotMatch(app, /\{ id: "spend", label: "Insights"/);
   assert.doesNotMatch(app, /\{ id: "activity", label: "Activity"/);
   assert.doesNotMatch(app, /short: "Board"/);
   assert.doesNotMatch(app, /short: "Entries"/);
+  assert.doesNotMatch(bar, /Insights/);
+  assert.match(bar, /aria-label="Add a spend"/);
+  assert.match(app, /onOpenEntries=\{\(\) => go\("spend"\)\}/);
   assert.match(app, /calendar: <><rect /);
   assert.match(app, /insights: <><path d="M4 19V9/);
-  assert.match(app, /<nav aria-label="Main navigation">\s*\{desktopNav\(pages\[0\]\)\}\s*\{desktopNav\(pages\[1\]\)\}\s*\{launchSpend\(\)\}\s*\{desktopNav\(pages\[2\]\)\}/);
-  assert.match(app, /<nav className="mobile-nav"[^>]*>[\s\S]*\{phoneNav\(pages\[0\]\)\}[\s\S]*\{phoneNav\(pages\[1\]\)\}[\s\S]*\{launchSpend\(true\)[^}]*\}[\s\S]*\{phoneNav\(pages\[2\]\)\}/);
-  assert.match(css, /grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
-  assert.match(app, /aria-label=\{p\.short\}/);
-  assert.match(app, /min-height: var\(--tap-min\)|className=\{navigationPage === p\.id \? "nav-item active"/);
 });
 
 test("Activity stays behind Settings and returns to Today", () => {

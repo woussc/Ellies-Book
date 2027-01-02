@@ -1,10 +1,71 @@
 /* TabCheck v13 Design Tokens — CSS Custom Properties (1:1 parity with JSON & Swift)
- * Commercial fonts (Montreux Grotesk, TT Norms) stay local/private; never bundle in shared zips.
+ *
+ * Fonts: TT Norms (--font-base) and Montreux Grotesk (--font-hero) are bundled
+ * in public/fonts/ (web) and ios/App/App/Fonts/ (iOS). The owner confirmed on
+ * 2 Jan 2027 that the licence allows public sharing and web use. The fonts are
+ * not covered by the repository's AGPL-3.0; see fonts/README.md.
+ *
+ * Over-budget: --tc-status-over-fg (#C81E32 in light mode) is the only
+ * over-budget colour. --tc-crimson stays a brand accent and is never used for it.
  */
+/* TT Norms ships Regular, Medium and Bold. */
+@font-face {
+  font-family: 'TT Norms';
+  src: url('/fonts/tt-norms-regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'TT Norms';
+  src: url('/fonts/tt-norms-medium.otf') format('opentype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'TT Norms';
+  src: url('/fonts/tt-norms-bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+/* Montreux Grotesk ships Book, Regular, Demibold and Bold; it has no Medium cut.
+ * Regular covers 400-500, so the hero weight (500) renders Regular. */
+@font-face {
+  font-family: 'Montreux Grotesk';
+  src: url('/fonts/montreux-grotesk-book.otf') format('opentype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Montreux Grotesk';
+  src: url('/fonts/montreux-grotesk-regular.otf') format('opentype');
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Montreux Grotesk';
+  src: url('/fonts/montreux-grotesk-demibold.otf') format('opentype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Montreux Grotesk';
+  src: url('/fonts/montreux-grotesk-bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
-  /* Fonts */
-  --tc-font-hero: 'Montreux Grotesk', 'SF Pro Rounded', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
-  --tc-font-base: 'TT Norms', 'SF Pro Text', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Fonts: --font-* are the public names; --tc-font-* stay as aliases. */
+  --font-hero: 'Montreux Grotesk', 'SF Pro Rounded', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-base: 'TT Norms', 'SF Pro Text', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  --tc-font-hero: var(--font-hero);
+  --tc-font-base: var(--font-base);
   --tc-weight-body: 400;
   --tc-weight-heading: 500;
   --tc-weight-numeral: 500;
@@ -174,4 +235,21 @@
     --tc-elev-2: 0 8px 22px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08);
     --tc-elev-3: 0 18px 38px rgba(0,0,0,0.70), inset 0 1px 0 rgba(255,255,255,0.10);
   }
+}
+
+/* First run: a quiet way from the one-number card to the guided setup (profile, accounts, first nodes, AI). */
+.first-run-guided-link {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  z-index: 61;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--tc-text-secondary, inherit);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
 }
