@@ -21,17 +21,30 @@ export function LeftToSpendNode({ node, data, formatMoney, onAddSpend, onOpenBre
   const compact = isCompact(node.size);
   const detail = data.budget === null ? "No budget set" : `${formatMoney(data.paid)} paid of ${formatMoney(data.budget)}`;
 
+  const add = (
+    <button type="button" className="tcn-add" aria-label="Add spend" onClick={onAddSpend} disabled={!onAddSpend}>
+      <span aria-hidden="true">+</span>
+    </button>
+  );
+
+  // Circle and pill hold one figure, so the small + sits over the corner of the card. Larger cards give
+  // the + its own row beside the detail lines, so its box never overlaps the breakdown button.
   return (
     <div className="tcn-node tcn-lts" data-over={over ? "true" : undefined}>
       <button type="button" className="tcn-node-main" onClick={onOpenBreakdown} disabled={!onOpenBreakdown}>
         {compact ? null : <span className="tcn-node-label">{NODE_KIND_TITLES.left_to_spend}</span>}
         <NodeHeroAmount value={amount} over={over} />
-        {compact ? <span className="tcn-node-label">{over ? "Over" : "Left"}</span> : <span className="tcn-node-sub">{detail}</span>}
-        {!compact && data.stillToPay > 0 ? <span className="tcn-node-sub">{formatMoney(data.stillToPay)} still to pay</span> : null}
+        {compact ? <span className="tcn-node-label">{over ? "Over" : "Left"}</span> : null}
       </button>
-      <button type="button" className="tcn-add" aria-label="Add spend" onClick={onAddSpend} disabled={!onAddSpend}>
-        <span aria-hidden="true">+</span>
-      </button>
+      {compact ? add : (
+        <div className="tcn-lts-foot">
+          <div className="tcn-lts-detail">
+            <span className="tcn-node-sub">{detail}</span>
+            {data.stillToPay > 0 ? <span className="tcn-node-sub">{formatMoney(data.stillToPay)} still to pay</span> : null}
+          </div>
+          {add}
+        </div>
+      )}
     </div>
   );
 }

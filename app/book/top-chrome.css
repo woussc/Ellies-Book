@@ -3,6 +3,19 @@
 :root {
   --tct-clearance: calc(68px + env(safe-area-inset-top, 0px));
 }
+
+/* The chrome floats over the page, so every page starts below it and ends above the bottom bar
+ * (--tcb-clearance, bottom-bar.css). Padding sits on the column, not on <main>, because several
+ * page-specific rules already set the padding of <main>. */
+html:has(.app-shell.has-chrome) {
+  scroll-padding-bottom: calc(var(--tcb-clearance, 92px) + env(safe-area-inset-bottom, 0px));
+  scroll-padding-top: var(--tct-clearance, 68px);
+}
+.app-shell.has-chrome .main-column {
+  padding-top: var(--tct-clearance);
+  padding-bottom: calc(var(--tcb-clearance, 92px) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
 .tct-chrome {
   position: fixed;
   top: 0;

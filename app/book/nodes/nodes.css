@@ -44,6 +44,8 @@
   cursor: pointer;
 }
 .tcn-node-main:disabled { cursor: default; }
+/* The button never grows past its card: overflowing text is clipped, so its box cannot sit on a neighbour. */
+.tcn-node-main { min-height: 0; overflow: hidden; }
 .tcn-card[data-size="circle"] .tcn-node-main,
 .tcn-card[data-size="pill"] .tcn-node-main { align-items: center; justify-content: center; gap: 0; }
 .tcn-node-main:focus-visible, .tcn-add:focus-visible { outline: 3px solid var(--tc-ai-cobalt); outline-offset: 2px; }
@@ -71,6 +73,11 @@
 .tcn-card[data-size="pill"] .tcn-add { width: 24px; height: 24px; right: -2px; bottom: -2px; font-size: 16px; }
 .tcn-card[data-size="strip"] .tcn-add { bottom: 50%; transform: translateY(50%); }
 
+/* Left to spend on s2x2 and larger: detail text and the + share one row under the amount. */
+.tcn-lts-foot { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.tcn-lts-detail { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.tcn-lts-foot .tcn-add { position: static; flex: none; margin-left: auto; }
+
 /* Lines: Still to pay, planned and breakdown rows. */
 .tcn-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .tcn-lines li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: wrap; }
@@ -89,6 +96,11 @@
 /* AI inbox */
 .tcn-inbox-main { flex-direction: row; align-items: center; gap: 12px; }
 .tcn-card[data-size="circle"] .tcn-inbox-main { justify-content: center; }
+/* The whole card is the tap target, so a short strip on a narrow phone still gives 44px. */
+.tcn-card[data-kind="ai_inbox"][data-size] .tcn-content { padding: 0; display: block; }
+.tcn-card[data-kind="ai_inbox"] .tcn-inbox { gap: 0; align-items: stretch; }
+.tcn-card[data-kind="ai_inbox"] .tcn-inbox-main { box-sizing: border-box; align-self: stretch; min-height: 44px; padding: 0 14px; }
+.tcn-card[data-kind="ai_inbox"] .tcn-inbox-main:focus-visible { outline-offset: -3px; }
 .tcn-inbox-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tcn-badge {
   display: grid;
@@ -121,3 +133,27 @@
 .tcn-pace-spent { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--tc-text-primary); }
 .tcn-pace[data-over] .tcn-pace-spent { background: var(--tc-status-over-fg); }
 .tcn-pace-time { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--tc-text-secondary); }
+
+/* Category names can be long. Two lines, then an ellipsis; the button's aria-label carries the full name. */
+.tcn-category .tcn-node-main > .tcn-node-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* A 2x2 card on a 320px phone has a 110px-wide body. Shrink the amount and keep the detail for
+   screen readers only, so the card body fits without overflowing onto the next card. */
+@container tcn-body (max-width: 130px) {
+  .tcn-card[data-size="s2x2"] .tcn-hero-amount { font-size: 22px; }
+  .tcn-card[data-size="s2x2"] .tcn-lts-detail,
+  .tcn-card[data-size="s2x2"] .tcn-category .tcn-node-sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

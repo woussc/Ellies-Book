@@ -225,6 +225,7 @@ for(const engine of engines){
     await new Promise(requestAnimationFrame);
     const viewportHeight=Math.min(doc.clientHeight,visualViewport?.height??doc.clientHeight);
     const atMax=Math.abs(Math.max(0,doc.scrollHeight-viewportHeight)-doc.scrollTop)<1;
+    // The bar floats: it sits its own CSS `bottom` (12px plus the safe area) above the viewport edge.
     const bar=nav.getBoundingClientRect(),mainStyle=getComputedStyle(main);
     const gap=bar.top-(main.getBoundingClientRect().bottom-parseFloat(mainStyle.paddingBottom));
     const obscured=[];
@@ -236,7 +237,7 @@ for(const engine of engines){
      range.selectNodeContents(node);
      if([...range.getClientRects()].some(rect=>rect.width>0&&rect.height>0&&rect.bottom>bar.top&&rect.top<bar.bottom))obscured.push(node.textContent.trim());
     }
-    return {atMax,gap,obscured,barOffset:Math.abs(bar.bottom-viewportHeight)};
+    return {atMax,gap,obscured,barOffset:Math.abs(bar.bottom-(viewportHeight-parseFloat(getComputedStyle(nav).bottom)))};
    }finally{
     nav.style.paddingBottom=originalPadding;
     scrollTo(scrollLeft,scrollTop);
@@ -822,7 +823,8 @@ for(const engine of engines){
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Today');await snap('negative-long-currency',md,w,{shot:w===430});}
   await nav('Today');
   await p.locator('.tc-today').waitFor();
-  assert.match(await p.locator('.tc-left__amount, .tc-bubble--hero .tc-bubble__amount').first().innerText(), /−|-/);
+  // Left to spend is a node card now: over budget it reads "Over by" plus the absolute amount, not a minus sign.
+  assert.match(await p.locator('.tcn-lts .tcn-hero-amount, .tc-left__amount, .tc-bubble--hero .tc-bubble__amount').first().innerText(), /−|-|Over by/);
   await openProject('Clear Signal QA '+md);
   for(const w of selectedWidths.filter(w=>w<=430)){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});   await nav('Today');
