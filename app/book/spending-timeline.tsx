@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { localDate, money, type Budget, type Expense } from './model.mjs';
+import { localDate, money, STAGE_LABELS, type Budget, type Expense } from './model.mjs';
 import { displayDate } from './repeat-entry';
 import { SignalIcon } from './signal-display';
 import { reconciliationCandidates, spendingTimeline, timelineCalendarMonths, type TimelineCalendarCell, type TimelineDay } from './spending-timeline-model.mjs';
 import './spending-timeline.css';
 
+// L3 mounts these from here or from their own files. Props only; neither reads the shell.
+export { BreakdownStream, type BreakdownStreamProps } from './breakdown-stream';
+export { EntryFocusCard, type EntryFocusCardProps, type BookChange } from './entry-focus-card';
+
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'narrow', timeZone: 'UTC' });
 const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const stages = ['planned', 'committed', 'paid'] as const;
-const stageLabel = { planned: 'Planned', committed: 'Committed', paid: 'Paid' } as const;
+const stageLabel = STAGE_LABELS;
 
 function parseDay(date: string) {
   return Date.parse(`${date}T00:00:00Z`);

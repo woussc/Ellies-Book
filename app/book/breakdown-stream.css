@@ -1,0 +1,91 @@
+/* Breakdown stream (Build 3 §4.1, L4, v13 board 02). Capsules are a fixed 56px wide; height is set inline from the amount.
+   Connector is 1.25pt. Instant transitions only. */
+.tc-bd {
+  --tc-bd-width: var(--tc-capsule-width, 56px);
+  --tc-bd-gap: 12px;
+  --tc-bd-line: 1.25pt;
+  --tc-bd-clear: calc(var(--tc-bd-bar-height, 88px) + var(--tc-bubble-dock-clearance, 20px) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--tc-space-md) var(--tc-space-md) calc(var(--tc-bd-clear) + 64px);
+  font-family: var(--font-base, var(--tc-font-base));
+  color: var(--tc-text-primary);
+}
+.tc-bd button { font: inherit; color: inherit; }
+
+.tc-bd-head { display: flex; align-items: center; gap: var(--tc-space-xs); margin-bottom: var(--tc-space-sm); }
+.tc-bd-head h2 { margin: 0; font-family: var(--font-hero, var(--tc-font-hero)); font-weight: var(--tc-weight-heading); font-size: 1.5rem; }
+.tc-bd-back { min-width: 44px; min-height: 44px; border: 0; border-radius: var(--tc-radius-pill); background: var(--tc-sunken); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+
+.tc-bd-chips { display: flex; flex-wrap: wrap; gap: var(--tc-space-xs); margin-bottom: var(--tc-space-md); }
+.tc-bd-chip {
+  min-height: 44px;
+  padding: 0 var(--tc-space-md);
+  border: 0;
+  border-radius: var(--tc-radius-pill);
+  background: var(--tc-sunken);
+  font-weight: var(--tc-weight-heading);
+  cursor: pointer;
+}
+.tc-bd-chip[aria-pressed="true"] { background: var(--tc-text-primary); color: var(--tc-text-inverse); }
+.tc-bd-chip[aria-pressed="true"]::before { content: "✓ "; }
+
+.tc-bd-stream { display: grid; gap: var(--tc-bd-gap); }
+.tc-bd-group { display: grid; gap: var(--tc-bd-gap); }
+.tc-bd-date { margin: 0; padding-left: calc(var(--tc-bd-width) + 14px); font-size: 0.875rem; font-weight: var(--tc-weight-heading); color: var(--tc-text-secondary); position: relative; min-height: 20px; }
+.tc-bd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--tc-bd-gap); }
+
+/* Connector: 1.25pt line through the centre of every capsule, behind the capsules. */
+.tc-bd-date:not([data-first])::before,
+.tc-bd-item:not([data-first])::before,
+.tc-bd-item:not([data-last])::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--tc-bd-width) / 2 - var(--tc-bd-line) / 2);
+  width: var(--tc-bd-line);
+  background: var(--tc-spine-color, #C9C9C2);
+}
+.tc-bd-date:not([data-first])::before { top: calc(-1 * var(--tc-bd-gap)); bottom: calc(-1 * var(--tc-bd-gap)); }
+.tc-bd-item { position: relative; }
+.tc-bd-item:not([data-first])::before { top: calc(-1 * var(--tc-bd-gap)); bottom: 50%; }
+.tc-bd-item:not([data-last])::after { top: 50%; bottom: calc(-1 * var(--tc-bd-gap)); }
+
+.tc-bd-row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--tc-bd-width) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tc-capsule-radius, 28px);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.tc-bd-capsule {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--tc-bd-width);
+  min-height: 44px;
+  border-radius: var(--tc-capsule-radius, 28px);
+  background: var(--tc-tile);
+  box-shadow: var(--tc-elev-1);
+}
+.tc-bd-row[data-stage="planned"] .tc-bd-capsule { background: var(--tc-bubble-quiet, var(--tc-sunken)); }
+.tc-bd-row:focus-visible { outline: 2px solid var(--tc-ai-cobalt); outline-offset: 2px; }
+.tc-bd-text { display: grid; min-width: 0; gap: 2px; }
+.tc-bd-title { font-weight: var(--tc-weight-heading); overflow-wrap: anywhere; }
+.tc-bd-sub { font-size: 0.8125rem; color: var(--tc-text-secondary); }
+.tc-bd-amount { font-family: var(--font-hero, var(--tc-font-hero)); font-weight: var(--tc-weight-numeral); font-variant-numeric: tabular-nums; padding-right: 2px; }
+.tc-bd-over { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; font-weight: var(--tc-weight-heading); color: var(--tc-status-over-fg); font-variant-numeric: tabular-nums; }
+.tc-bd-row[data-over] .tc-bd-amount { color: var(--tc-status-over-fg); }
+.tc-bd-empty { margin: var(--tc-space-xl) 0; color: var(--tc-text-secondary); }
+
+@media (max-width: 359px) {
+  .tc-bd-row { grid-template-columns: var(--tc-bd-width) minmax(0, 1fr); }
+  .tc-bd-amount { grid-column: 2; }
+}
