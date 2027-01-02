@@ -153,18 +153,25 @@ async function captureArrangeResize(browser) {
       assert.ok(from, `${name}: the corner handle is on screen`);
       const startX = from.x + from.width / 2;
       const startY = from.y + from.height / 2;
+      // Measure the drag in grid pitch (cell + gap), which is ~84px at 390 and ~171px at 768 and 1440.
+      // 1.1 pitch to the right is past the halfway point between s2x2 and m4x2 at every width.
+      const pitch = await page.locator(".tcn-stage").evaluate((stage) => parseFloat(getComputedStyle(stage).getPropertyValue("--tcn-pitch")));
+      assert.ok(pitch > 0, `${name}: the grid pitch is measured`);
+      const dx = pitch * 1.1;
       const room = await page.evaluate(() => window.innerWidth);
-      const dx = Math.min(140, Math.max(40, room - startX - 8));
+      assert.ok(startX + dx < room, `${name}: a ${Math.round(dx)}px drag fits in the ${room}px viewport`);
 
       await page.mouse.move(startX, startY);
       await page.mouse.down();
-      await page.mouse.move(startX + dx / 2, startY + 40, { steps: 6 });
-      await page.mouse.move(startX + dx, startY + 80, { steps: 6 });
+      await page.mouse.move(startX + dx / 2, startY + pitch * 0.1, { steps: 6 });
+      await page.mouse.move(startX + dx, startY + pitch * 0.2, { steps: 6 });
       assert.equal(await card.getAttribute("data-resizing"), "true", `${name}: the node shows it is being resized`);
       await shoot(page, name, { fullPage: false });
       await page.mouse.up();
       assert.equal(await card.getAttribute("data-resizing"), null, `${name}: the resize ends on release`);
-      console.log(`${name}: category node ${before} -> ${await card.getAttribute("data-size")}`);
+      const after = await card.getAttribute("data-size");
+      console.log(`${name}: category node ${before} -> ${after}`);
+      assert.notEqual(after, before, `${name}: the corner drag changed the category node size`);
 
       await page.getByRole("button", { name: "Done", exact: true }).click();
       await assertTodayLayout(page, name);
