@@ -223,15 +223,11 @@ for(const engine of engines){
     if(tabExtra)nav.style.paddingBottom=(parseFloat(getComputedStyle(nav).paddingBottom)+tabExtra)+'px';
     scrollTo(scrollLeft,doc.scrollHeight);
     await new Promise(requestAnimationFrame);
-    // Use visualViewport.height as the authoritative viewport height for fixed positioning.
-    // The fixed-positioned bar's bottom CSS value is relative to the actual viewport, not adjusted measurements.
-    const viewportHeight=visualViewport?.height??doc.clientHeight;
+    const viewportHeight=Math.min(doc.clientHeight,visualViewport?.height??doc.clientHeight);
     const atMax=Math.abs(Math.max(0,doc.scrollHeight-viewportHeight)-doc.scrollTop)<1;
     // The bar floats: it sits its own CSS `bottom` (12px plus the safe area) above the viewport edge.
     const bar=nav.getBoundingClientRect(),mainStyle=getComputedStyle(main);
-    const computedBottom=parseFloat(getComputedStyle(nav).bottom);
     const gap=bar.top-(main.getBoundingClientRect().bottom-parseFloat(mainStyle.paddingBottom));
-    const barOffset=Math.abs(bar.bottom-(viewportHeight-computedBottom));
     const obscured=[];
     const walker=document.createTreeWalker(main,NodeFilter.SHOW_TEXT),range=document.createRange();
     let node;
@@ -241,7 +237,7 @@ for(const engine of engines){
      range.selectNodeContents(node);
      if([...range.getClientRects()].some(rect=>rect.width>0&&rect.height>0&&rect.bottom>bar.top&&rect.top<bar.bottom))obscured.push(node.textContent.trim());
     }
-    return {atMax,gap,obscured,barOffset};
+    return {atMax,gap,obscured,barOffset:Math.abs(bar.bottom-(viewportHeight-parseFloat(getComputedStyle(nav).bottom)))};
    }finally{
     nav.style.paddingBottom=originalPadding;
     scrollTo(scrollLeft,scrollTop);
