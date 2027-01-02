@@ -1,0 +1,409 @@
+/* Onboarding flow. Fonts come from --font-base and --font-hero only. Colours come from the TabCheck tokens. */
+
+.onboarding {
+  --ob-gap: 16px;
+  --ob-edge: max(16px, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--tc-canvas);
+  color: var(--tc-text-primary);
+  font-family: var(--font-base, inherit);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.onboarding *,
+.onboarding *::before,
+.onboarding *::after {
+  box-sizing: border-box;
+}
+
+.onboarding-head {
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) var(--ob-edge) 8px;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+.onboarding-kicker {
+  margin: 0 0 8px;
+  color: var(--tc-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.onboarding-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.onboarding-progress span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tc-sunken);
+  border: 1px solid var(--tc-spine-color, transparent);
+}
+
+.onboarding-progress span[data-done="true"] {
+  background: var(--tc-text-primary);
+  border-color: var(--tc-text-primary);
+}
+
+.onboarding-main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 8px var(--ob-edge) 24px;
+  min-width: 0;
+}
+
+.onboarding-page {
+  display: grid;
+  gap: var(--ob-gap);
+  min-width: 0;
+  animation: onboarding-in var(--tc-dur-mode, 280ms) var(--tc-ease-spring, ease-out) both;
+}
+
+@keyframes onboarding-in {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+.onboarding h1 {
+  margin: 0;
+  font-family: var(--font-hero, inherit);
+  font-weight: 500;
+  font-size: clamp(26px, 7vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.onboarding h1:focus { outline: none; }
+
+.onboarding-lead,
+.onboarding-hint {
+  margin: 0;
+  color: var(--tc-text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.onboarding-lead { font-size: 16px; }
+
+.onboarding-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.onboarding-choice,
+.onboarding-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--tc-spine-color);
+  border-radius: var(--tc-radius-card, 22px);
+  background: var(--tc-tile);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.onboarding-choice[aria-checked="true"],
+.onboarding-node[aria-checked="true"] {
+  border-color: var(--tc-text-primary);
+  background: var(--tc-raised);
+}
+
+.onboarding-choice-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--tc-text-secondary);
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.onboarding-choice[aria-checked="true"] .onboarding-choice-mark {
+  background: var(--tc-text-primary);
+  border-color: var(--tc-text-primary);
+  color: var(--tc-text-inverse);
+}
+
+.onboarding-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--tc-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.onboarding-field input,
+.onboarding-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--tc-spine-color);
+  border-radius: var(--tc-radius-button, 14px);
+  background: var(--tc-tile);
+  color: var(--tc-text-primary);
+  font: inherit;
+  font-size: 16px;
+}
+
+.onboarding-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.onboarding-group legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-family: var(--font-hero, inherit);
+  font-weight: 500;
+  font-size: 20px;
+}
+
+.onboarding-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.onboarding-chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--tc-spine-color);
+  border-radius: var(--tc-radius-pill, 999px);
+  background: var(--tc-tile);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.onboarding-chip[aria-pressed="true"] {
+  border-color: var(--tc-text-primary);
+  background: var(--tc-raised);
+  font-weight: 600;
+}
+
+.onboarding-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.onboarding-grow { flex: 1 1 10rem; }
+
+.onboarding-account,
+.onboarding-keyform,
+.onboarding-consent,
+.onboarding-chat {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--tc-spine-color);
+  border-radius: var(--tc-radius-card, 22px);
+  background: var(--tc-tile);
+}
+
+.onboarding-nodes {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.onboarding-node-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.onboarding-node-state {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.onboarding-ai-options {
+  display: grid;
+  gap: 10px;
+  justify-items: stretch;
+}
+
+.onboarding-link {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--tc-text-primary);
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.onboarding-consent p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.onboarding-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.onboarding-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--tc-text-primary);
+}
+
+.onboarding-log {
+  display: grid;
+  gap: 8px;
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.onboarding-bubble {
+  margin: 0;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--tc-bubble-primary);
+  border: 1px solid var(--tc-spine-color);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.onboarding-bubble[data-role="user"] {
+  justify-self: end;
+  background: var(--tc-text-primary);
+  border-color: var(--tc-text-primary);
+  color: var(--tc-text-inverse);
+}
+
+.onboarding-composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.onboarding-error {
+  margin: 0;
+  color: var(--tc-status-over-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The footer clears the safe area by 8px or more, and rides above an overlaying keyboard. */
+.onboarding-foot {
+  position: sticky;
+  bottom: var(--ob-keyboard, 0px);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 12px var(--ob-edge) calc(env(safe-area-inset-bottom, 0px) + 8px);
+  background: var(--tc-canvas);
+  border-top: 1px solid var(--tc-spine-color);
+}
+
+.onboarding-btn {
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 1.5px solid var(--tc-text-primary);
+  border-radius: var(--tc-radius-button, 14px);
+  background: transparent;
+  color: var(--tc-text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.onboarding-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.onboarding-btn-primary {
+  flex: 1 1 10rem;
+  background: var(--tc-vermilion);
+  border-color: var(--tc-vermilion);
+  color: var(--tc-on-vermilion);
+}
+
+.onboarding-btn-quiet {
+  border-color: transparent;
+  color: var(--tc-text-secondary);
+}
+
+.onboarding button:focus-visible,
+.onboarding input:focus-visible,
+.onboarding select:focus-visible {
+  outline: 2px solid var(--tc-ai-cobalt);
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .onboarding-head { padding-top: calc(env(safe-area-inset-top, 0px) + 32px); }
+  .onboarding-main { padding-top: 16px; }
+  .onboarding-account { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .onboarding-account > .onboarding-error,
+  .onboarding-account > .onboarding-btn { grid-column: 1 / -1; justify-self: start; }
+}
+
+@media (max-width: 340px) {
+  .onboarding { --ob-gap: 12px; }
+  .onboarding-account, .onboarding-keyform, .onboarding-consent, .onboarding-chat { padding: 12px; }
+  .onboarding-btn { padding-inline: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-page { animation: onboarding-fade 120ms linear both; }
+  @keyframes onboarding-fade { from { opacity: 0; } to { opacity: 1; } }
+}

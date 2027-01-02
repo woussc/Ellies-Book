@@ -116,7 +116,6 @@ test("isSurprise is decided once from the first stage, and edits keep it", () =>
 const COMMITTED_DEBT = new Set([
   "app/book/board-cards.tsx",
   "app/book/budget-app.tsx",
-  "app/book/budget-start-review.tsx",
   "app/book/capture-sheet.tsx",
   "app/book/check-ins.tsx",
   "app/book/income-page.tsx",

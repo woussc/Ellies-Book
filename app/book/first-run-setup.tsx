@@ -143,3 +143,8 @@ export default function FirstRunSetup({
     </div>
   );
 }
+
+// Build 3 onboarding lives in onboarding-flow.tsx. It is re-exported here so the current mount
+// keeps working until budget-app.tsx (L3) swaps FirstRunSetup for OnboardingFlow.
+export { default as OnboardingFlow } from "./onboarding-flow";
+export type { OnboardingFlowProps, BookSeed } from "./onboarding-flow";
