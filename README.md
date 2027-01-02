@@ -55,3 +55,9 @@ The Worker serves at the root; the static build uses `/Ellies-Book/` for project
 | [docs/guides/ask-ai.md](docs/guides/ask-ai.md) | Ask AI sharing and the local connector. |
 | [docs/ios.md](docs/ios.md) | Capacitor iOS packaging. |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Local development. |
+
+## Licence
+
+TabCheck is free software licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE). Copyright © 2027 Shuai Zhou Chen.
+
+The copyright holder may also distribute the app under other terms, for example through the Apple App Store.
