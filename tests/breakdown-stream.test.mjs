@@ -273,6 +273,38 @@ test("the stream opens the focus card from a capsule and shows the chips", () =>
   assert.doesNotMatch(read("app/book/entry-focus-card.tsx"), /budget-app/);
 });
 
+test("stream rows show the surprise badge when surprise is true", () => {
+  const b = book();
+  const withSurprise = { ...b, expenses: [{ ...b.expenses[0], surprise: true }] };
+  const items = buildStream(withSurprise, emptyFilter()).flatMap((group) => group.items);
+  const lunchItem = items.find((item) => item.id === "lunch");
+  assert.ok(lunchItem, "lunch entry exists");
+  const stream = read("app/book/breakdown-stream.tsx");
+  assert.match(stream, /item\.entry\.surprise && <span className="tc-bd-surprise">Surprise<\/span>/);
+  const css = read("app/book/breakdown-stream.css");
+  assert.match(css, /\.tc-bd-surprise/);
+});
+
+test("focus card shows undo hint below the action buttons", () => {
+  const card = read("app/book/entry-focus-card.tsx");
+  assert.match(card, /tc-ef-undo-hint/);
+  assert.match(card, /Delete can be undone for 5 seconds/);
+  const css = read("app/book/entry-focus-card.css");
+  assert.match(css, /\.tc-ef-undo-hint/);
+});
+
+test("focus card slides up with animation, stream blurs when focus card is open", () => {
+  const cardCss = read("app/book/entry-focus-card.css");
+  const stream = read("app/book/breakdown-stream.tsx");
+  const streamCss = read("app/book/breakdown-stream.css");
+  assert.match(cardCss, /animation: tc-ef-slide-up/);
+  assert.match(cardCss, /cubic-bezier\(0\.34, 1\.56, 0\.64, 1\)/);
+  assert.match(cardCss, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(stream, /data-focus-open=\{openId \? "" : undefined\}/);
+  assert.match(streamCss, /\.tc-bd\[data-focus-open\]/);
+  assert.match(streamCss, /filter: blur\(4px\)/);
+});
+
 test("no L4 .tsx file shows the word Committed, and stage text comes from STAGE_LABELS", () => {
   const files = ["breakdown-stream", "entry-focus-card", "spending-timeline", "pay-part-sheet", "repeat-entry"];
   for (const name of files) assert.doesNotMatch(read(`app/book/${name}.tsx`), /Committed/, `${name}.tsx`);
@@ -289,6 +321,8 @@ test("colour and font rules: over-budget token, no crimson, no hard-coded red, f
     assert.doesNotMatch(css, /font-family:(?!\s*var\(--font-)/, `${name}.css sets a font outside the font variables`);
     assert.match(css, /var\(--tc-status-over-fg\)/);
     assert.match(css, /var\(--font-base, var\(--tc-font-base\)\)/);
-    assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /transition|animation/, "instant transitions only");
+    // Remove @keyframes and animation declarations to allow animations (but no transitions)
+    const noKeyframes = css.replace(/@keyframes[\s\S]*?\}/g, "").replace(/animation:[^;]*;/g, "");
+    assert.doesNotMatch(noKeyframes.replace(/\/\*[\s\S]*?\*\//g, ""), /transition/, "no transitions, instant only");
   }
 });

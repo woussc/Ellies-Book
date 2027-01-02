@@ -410,6 +410,14 @@ function ConnectAiPage({ draft, setDraft, connection, setConnection, consent, se
 
   return (
     <>
+      <div className="onboarding-consent" id={consentId}>
+        <p>{consentFor(connection)}</p>
+        <label className="onboarding-check">
+          <input type="checkbox" checked={consent} aria-describedby={consentId} onChange={(event) => setConsent(event.target.checked)} />
+          I understand
+        </label>
+      </div>
+
       <div className="onboarding-ai-options">
         <button type="button" className="onboarding-btn onboarding-btn-secondary" disabled={native}
           aria-describedby={native ? "onboarding-openrouter-note" : undefined}
@@ -430,14 +438,6 @@ function ConnectAiPage({ draft, setDraft, connection, setConnection, consent, se
           <PasteKeyForm native={native} onConnected={() => { setConnection("pasted-key"); setShowKey(false); setError(""); }} />
         )}
         {error && <p className="onboarding-error" role="alert"><span aria-hidden="true">! </span>{error}</p>}
-      </div>
-
-      <div className="onboarding-consent" id={consentId}>
-        <p>{consentFor(connection)}</p>
-        <label className="onboarding-check">
-          <input type="checkbox" checked={consent} aria-describedby={consentId} onChange={(event) => setConsent(event.target.checked)} />
-          I understand
-        </label>
       </div>
 
       <OnboardingChat draft={draft} setDraft={setDraft} connection={connection} consent={consent} />

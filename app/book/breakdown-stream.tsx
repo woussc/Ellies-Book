@@ -29,6 +29,7 @@ const Row = memo(function Row({ item, currency, onOpen }: { item: BreakdownItem;
       <span className="tc-bd-title">{item.entry.description}</span>
       <span className="tc-bd-sub">{item.categoryName} · {item.stageLabel}</span>
       {item.overBy > 0 && <span className="tc-bd-over"><SignalIcon kind="warning" size={14}/>Over by {money(item.overBy, currency)}</span>}
+      {item.entry.surprise && <span className="tc-bd-surprise">Surprise</span>}
     </span>
     <span className="tc-bd-amount">{money(item.entry.amount, currency)}</span>
   </button>;
@@ -52,7 +53,7 @@ export function BreakdownStream<B extends StreamBook>({ book, filter, onClose, o
     return () => document.removeEventListener("keydown", onKey);
   }, [openId, onClose]);
 
-  return <section className="tc-bd" aria-labelledby="tc-bd-title">
+  return <section className="tc-bd" aria-labelledby="tc-bd-title" data-focus-open={openId ? "" : undefined}>
     <header className="tc-bd-head">
       <button type="button" className="tc-bd-back" aria-label="Back" onClick={onClose}>‹</button>
       <h2 id="tc-bd-title">Entries by date</h2>
