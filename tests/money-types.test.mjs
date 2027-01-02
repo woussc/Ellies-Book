@@ -120,10 +120,8 @@ const COMMITTED_DEBT = new Set([
   "app/book/capture-sheet.tsx",
   "app/book/check-ins.tsx",
   "app/book/income-page.tsx",
-  "app/book/pay-part-sheet.tsx",
   "app/book/project-garden.tsx",
   "app/book/signal-display.tsx",
-  "app/book/spending-timeline.tsx",
   "app/book/statement-import.tsx",
   "app/book/tabcheck-today.tsx",
 ]);
