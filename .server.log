@@ -1,9 +1,0 @@
-
-> site-creator-vinext-starter@0.1.0 start /var/tmp/tabcheck-b3/L3
-> vinext start
-
-
-  vinext start  (port 3000)
-
-[vinext] Production server running at http://0.0.0.0:3000
- ELIFECYCLE  Command failed.
