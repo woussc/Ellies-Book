@@ -314,7 +314,7 @@ enum TabCheckTokens {
     static let onLime = rgb(0x0E0E10)
     static let amber = rgb(0xF5C518)
     static let vermilion = rgb(0xE8430F)
-    static let crimson = rgb(0xC81E32)
+    static let overBudget = fenuOverBudget
     static let cobalt = rgb(0x2563EB)
 
     static let lightBackground = rgb(0xFFFFFF)
@@ -535,7 +535,7 @@ struct TabCheckLeftToSpendView: View {
     static func surface(for d: FenuTabCheckLeftToSpend, scheme: ColorScheme) -> Color {
         switch mode(for: d) {
         case .empty: return TabCheckTokens.palette(scheme).card
-        case .over: return TabCheckTokens.crimson
+        case .over: return TabCheckTokens.overBudget
         case .normal: return scheme == .dark ? TabCheckTokens.darkCard : TabCheckTokens.lime
         }
     }
@@ -550,7 +550,7 @@ struct TabCheckLeftToSpendView: View {
         case .empty: return palette.primary
         }
     }
-    // White at 62% on crimson #C81E32 is about 2.9:1. 88% white is 4.68:1.
+    // White at 62% on the over-budget colour is about 2.9:1. 88% white is 4.68:1.
     private var inkSoft: Color {
         if mode == .over { return Color.white.opacity(0.88) }
         return ink.opacity(0.62)
@@ -920,7 +920,7 @@ struct TabCheckComingUpView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.primary)
                     .lineLimit(1)
-                Text(item.status.capitalized)
+                Text(fenuStageLabel(item.status))
                     .font(.system(size: 10))
                     .foregroundColor(palette.secondary)
                     .lineLimit(1)
@@ -1029,8 +1029,22 @@ private struct FenuLeftToSpendEntryView: View {
     @Environment(\.colorScheme) var scheme
 
     var body: some View {
+        if #available(iOSApplicationExtension 16.0, *) {
+            #if TABCHECK_WIDGET_RENDER
+            pacedBody
+            #else
+            // NodeWidgetEntry.swift draws all four node families and owns the add-spend taps.
+            FenuNodeLeftToSpendEntryView(entry: entry)
+            #endif
+        } else {
+            pacedBody
+        }
+    }
+
+    /// iOS 15 has no accessory families, so it keeps the approved small and medium pace view.
+    private var pacedBody: some View {
         let layout: TabCheckWidgetLayout = family == .systemSmall ? .small : .medium
-        Group {
+        return Group {
             if let d = entry.tcData?.leftToSpend {
                 TabCheckLeftToSpendView(data: d, layout: layout, now: entry.date)
                     .tabCheckSurface(TabCheckLeftToSpendView.surface(for: d, scheme: scheme))
@@ -1087,6 +1101,15 @@ private struct FenuComingUpEntryView: View {
 
 // MARK: Widgets
 
+/// Left to spend follows the Board node sizes 1:1: circle, s2x2, m4x2 and l4x4 (see `FenuNodeSize`).
+/// iOS 15 has no accessory families, so it keeps small and medium.
+private func fenuLeftToSpendFamilies() -> [WidgetFamily] {
+    if #available(iOSApplicationExtension 16.0, *) {
+        return [.accessoryCircular, .systemSmall, .systemMedium, .systemLarge]
+    }
+    return [.systemSmall, .systemMedium]
+}
+
 struct FenuLeftToSpendWidget: Widget {
     let kind: String = "FenuLeftToSpendWidget"
 
@@ -1095,8 +1118,8 @@ struct FenuLeftToSpendWidget: Widget {
             FenuLeftToSpendEntryView(entry: entry)
         }
         .configurationDisplayName("Left to spend")
-        .description("What's left in your budget and your pace through the period.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("What's left in your budget. Tap + to add a spend.")
+        .supportedFamilies(fenuLeftToSpendFamilies())
     }
 }
 
@@ -1121,7 +1144,7 @@ struct FenuComingUpWidget: Widget {
             FenuComingUpEntryView(entry: entry)
         }
         .configurationDisplayName("Coming up")
-        .description("Your next planned and committed payments.")
+        .description("Planned spends and bills that are still to pay.")
         .supportedFamilies([.systemMedium])
     }
 }

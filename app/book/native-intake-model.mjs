@@ -30,6 +30,13 @@ export function parseNativeIntake(value) {
   return { ...spend, kind: "part-payment", entryId, openCents: value.openCents };
 }
 
+/** `fenu://add-spend` comes from the Left to spend widget `+` and opens the same quick-add sheet as `fenu://capture`. */
+const NATIVE_INTAKE_ROUTES = Object.freeze({
+  "fenu://capture": "quick-add",
+  "fenu://add-spend": "quick-add",
+  "fenu://to-check": "queue",
+});
+
 export function nativeIntakeRoute(url) {
-  return url === "fenu://capture" ? "quick-add" : url === "fenu://to-check" ? "queue" : null;
+  return Object.hasOwn(NATIVE_INTAKE_ROUTES, url) ? NATIVE_INTAKE_ROUTES[url] : null;
 }

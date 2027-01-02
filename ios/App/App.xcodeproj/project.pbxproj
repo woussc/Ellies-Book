@@ -27,6 +27,7 @@
 		A40000000000000000000005 /* FenuBookFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000004 /* FenuBookFileStoreTests.swift */; };
         F10000000000000000000009 /* FenuWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* FenuWidgetShared.swift */; };
         F1000000000000000000000A /* FenuWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* FenuWidgets.swift */; };
+        F6000000000000000000B301 /* NodeWidgetEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6000000000000000000B302 /* NodeWidgetEntry.swift */; };
         F1000000000000000000000B /* FenuWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* FenuWidgetShared.swift */; };
         F1000000000000000000000C /* FenuWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10000000000000000000007 /* FenuWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
         F1000000000000000000001A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000019 /* PrivacyInfo.xcprivacy */; };
@@ -56,6 +57,7 @@
         A10000000000000000000002 /* NativeBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridgeViewController.swift; sourceTree = "<group>"; };
         F10000000000000000000001 /* FenuWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuWidgetShared.swift; sourceTree = "<group>"; };
         F10000000000000000000002 /* FenuWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FenuWidgets.swift; sourceTree = "<group>"; };
+        F6000000000000000000B302 /* NodeWidgetEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeWidgetEntry.swift; sourceTree = "<group>"; };
         F10000000000000000000003 /* FenuWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
         F10000000000000000000004 /* FenuWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FenuWidgets.entitlements; sourceTree = "<group>"; };
         F10000000000000000000005 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -148,6 +150,7 @@
 			isa = PBXGroup;
 			children = (
 				F10000000000000000000002 /* FenuWidgets.swift */,
+				F6000000000000000000B302 /* NodeWidgetEntry.swift */,
 				F10000000000000000000003 /* FenuWidgets-Info.plist */,
 				F10000000000000000000004 /* FenuWidgets.entitlements */,
 				F10000000000000000000019 /* PrivacyInfo.xcprivacy */,
@@ -368,6 +371,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F1000000000000000000000A /* FenuWidgets.swift in Sources */,
+				F6000000000000000000B301 /* NodeWidgetEntry.swift in Sources */,
 				F1000000000000000000000B /* FenuWidgetShared.swift in Sources */,
 				F20000000000000000000031 /* FenuIncomingDraft.swift in Sources */,
 			);

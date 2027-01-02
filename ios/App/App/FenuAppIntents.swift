@@ -24,7 +24,7 @@ private func fenuCategoryKey(_ parts: [String]) -> String {
 
 @available(iOS 17.0, *)
 struct FenuRoomLeftIntent: AppIntent {
-    static var title: LocalizedStringResource = "Get Room left"
+    static var title: LocalizedStringResource = "Get Left to spend"
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Category (optional)", optionsProvider: FenuRoomLeftCategoryOptions())
@@ -91,7 +91,7 @@ struct FenuShortcutCategoryQuery: EntityStringQuery {
 
 @available(iOS 17.0, *)
 struct FenuCategoryRoomLeftIntent: AppIntent {
-    static var title: LocalizedStringResource = "Get category Room left"
+    static var title: LocalizedStringResource = "Get category Left to spend"
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Category", requestValueDialog: "Which category?")
@@ -124,9 +124,9 @@ private func fenuRoomLeftAnswer(categoryKey: String?, isShortcutCategory: Bool =
     let scope = "\(snapshot.bookName) · \(snapshot.period)"
     if let left {
         let value = snapshot.money(abs(left))
-        return left < 0 ? "\(name) is over by \(value). \(scope)." : "\(value) left in \(name). \(scope)."
+        return left < 0 ? "\(name) is over by \(value). \(scope)." : "Left to spend in \(name): \(value). \(scope)."
     } else {
-        return "Room left is not set for \(name). \(scope)."
+        return "Left to spend is not set for \(name). \(scope)."
     }
 }
 
@@ -195,10 +195,10 @@ struct FenuPartPaymentIntent: AppIntent {
 @available(iOS 17.0, *)
 struct FenuAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: FenuRoomLeftIntent(), phrases: ["How much room is left in \(.applicationName)", "Get room left in \(.applicationName)"],
-                    shortTitle: "Room left", systemImageName: "chart.pie")
-        AppShortcut(intent: FenuCategoryRoomLeftIntent(), phrases: ["How much room left in \(\.$category) in \(.applicationName)", "How much room is left in \(\.$category) in \(.applicationName)"],
-                    shortTitle: "Category room left", systemImageName: "chart.pie")
+        AppShortcut(intent: FenuRoomLeftIntent(), phrases: ["How much room is left in \(.applicationName)", "Get room left in \(.applicationName)", "What is left to spend in \(.applicationName)", "How much is left to spend in \(.applicationName)", "Left to spend in \(.applicationName)"],
+                    shortTitle: "Left to spend", systemImageName: "chart.pie")
+        AppShortcut(intent: FenuCategoryRoomLeftIntent(), phrases: ["How much room left in \(\.$category) in \(.applicationName)", "How much room is left in \(\.$category) in \(.applicationName)", "What is left to spend in \(\.$category) in \(.applicationName)", "How much is left to spend in \(\.$category) in \(.applicationName)"],
+                    shortTitle: "Category left to spend", systemImageName: "chart.pie")
         AppShortcut(intent: FenuLogSpendIntent(), phrases: ["Draft a spend in \(.applicationName)"],
                     shortTitle: "Draft a spend", systemImageName: "plus.circle")
         AppShortcut(intent: FenuPartPaymentIntent(), phrases: ["Draft a part payment in \(.applicationName)"],

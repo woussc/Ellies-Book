@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -6,6 +7,32 @@ import ActivityKit
 enum FenuWidgetStore {
     static let appGroup = "group.com.woussc.elliesbook.shared"
     static let snapshotKey = "fenu.widget.snapshot"
+}
+
+/// Opens the add-spend (quick add) sheet. The Left to spend widget and the app share this URL.
+let fenuAddSpendURL = URL(string: "fenu://add-spend")!
+
+/// Over-budget colour. Mirrors `--tc-over-budget` (#C81E32) in tabcheck-tokens.css.
+/// This is the only place the value is written in Swift.
+let fenuOverBudget = Color(.sRGB, red: 200 / 255, green: 30 / 255, blue: 50 / 255)
+
+/// Text and glyphs on `fenuOverBudget`. Mirrors `--tc-on-over-budget` (#FFFFFF).
+let fenuOnOverBudget = Color.white
+
+/// Visible stage labels. Mirrors `STAGE_LABELS` in app/book/money-types.mjs.
+/// Snapshot fields and codes keep their code names (for example `committed`).
+let fenuStageLabels: [String: String] = [
+    "planned": "Planned",
+    "committed": "Still to pay",
+    "paid": "Paid",
+    "expected": "Expected",
+    "received": "Received",
+    "draft": "Draft",
+    "approved": "Approved",
+]
+
+func fenuStageLabel(_ code: String) -> String {
+    fenuStageLabels[code.lowercased()] ?? code
 }
 
 

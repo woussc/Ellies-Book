@@ -114,21 +114,23 @@ test("spending days widget cells stay complete and uniquely identified for every
   assert.equal(Math.ceil((weekdayMon0(2026, 8, 1) + 31) / 7), 6, "August 2026 needs six week rows");
 });
 
-test("over-budget Left to spend small text meets 4.5:1 on crimson", () => {
+test("over-budget Left to spend small text meets 4.5:1 on the over-budget colour", () => {
   const widgets = read("ios/App/FenuWidgets/FenuWidgets.swift");
   const view = leftToSpendViewSource(widgets);
-  const crimson = [0xc8, 0x1e, 0x32];
+  const shared = read("ios/App/Shared/FenuWidgetShared.swift");
+  const overBudget = [200, 30, 50]; // --tc-over-budget (#C81E32), mirrored as fenuOverBudget
 
-  assert.match(view, /case \.over: return TabCheckTokens\.crimson/, "over-budget surface stays crimson");
-  assert.match(widgets, /static let crimson = rgb\(0xC81E32\)/);
+  assert.match(view, /case \.over: return TabCheckTokens\.overBudget/, "over-budget surface uses the over-budget token");
+  assert.match(widgets, /static let overBudget = fenuOverBudget/);
+  assert.match(shared, /let fenuOverBudget = Color\(\.sRGB, red: 200 \/ 255, green: 30 \/ 255, blue: 50 \/ 255\)/);
 
   const overSoft = view.match(/if mode == \.over \{ return Color\.white\.opacity\(([0-9.]+)\) \}/);
   assert.ok(overSoft, "over-budget small text must set its own opacity instead of the shared 62% ink");
 
   const opacity = Number(overSoft[1]);
   assert.ok(opacity > 0.62, "over-budget small text must be stronger than the previous 62% white");
-  const [r, g, b] = blendWhite(opacity, crimson);
-  const ratio = contrastRatio(luminance(r, g, b), luminance(...crimson));
+  const [r, g, b] = blendWhite(opacity, overBudget);
+  const ratio = contrastRatio(luminance(r, g, b), luminance(...overBudget));
   assert.ok(ratio >= 4.5, `over-budget small text contrast ${ratio.toFixed(3)}:1 must be at least 4.5:1`);
 
   assert.match(view, /ink\.opacity\(0\.62\)/, "lime and empty states keep the existing 62% soft ink");
