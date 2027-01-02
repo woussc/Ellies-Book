@@ -1,5 +1,6 @@
 import { reportText } from "./model.mjs";
 import { buildAiReadyPack, createMcpAdapter } from "./ai-portal.mjs";
+import { assertNotNever, isNeverAction } from "./ai-permissions.mjs";
 
 export const mcpProtocolVersions = ["2024-11-05", "2025-03-26", "2025-06-18"];
 export const latestMcpProtocolVersion = mcpProtocolVersions.at(-1);
@@ -72,12 +73,14 @@ export function createMcpRequestHandler(loadBook, unavailableMessage = "Could no
       } else if (method === "ping") {
         result = {};
       } else if (method === "tools/list" || method === "tools/call") {
-        const adapter = createMcpAdapter(loadBook(), { proposalAccess, notesAccess, storage });
-        if (method === "tools/list") result = { tools: adapter.listTools() };
-        else {
+        // The never-list is checked before anything is dispatched, and a never-tool is never listed.
+        if (method === "tools/call") {
           if (typeof params.name !== "string") throw new TypeError("Tool name is required.");
-          result = adapter.callTool(params.name, params.arguments);
+          assertNotNever(params.name);
         }
+        const adapter = createMcpAdapter(loadBook(), { proposalAccess, notesAccess, storage });
+        if (method === "tools/list") result = { tools: adapter.listTools().filter((tool) => !isNeverAction(tool.name)) };
+        else result = adapter.callTool(params.name, params.arguments);
       } else if (method === "resources/list") {
         result = { resources: resourceList(notesAccess) };
       } else if (method === "resources/read") {

@@ -3,6 +3,7 @@
 import {addIncome} from './income-model.mjs';
 import {editCategory, editExpense, money, profiles, round, validateBudget} from './model.mjs';
 import {nextLedgerId, observedLedgerIds} from './finance-id-model.mjs';
+import {ACTION_BUDGET_SET, ACTION_ENTRY_ADD, ACTION_ENTRY_EDIT, isNeverAction, permissionTier} from './ai-permissions.mjs';
 
 export const agentPolicyVersion='fenu-agent-policy/v1';
 export const allowedAgentOperations=['createProjectShell','createCategory','assignAllocation','createPlannedExpense','createExpectedIncome','createRepeatRuleDraft','suggestBoardLayout','attachNote','createReceiptExtractionDraft'];
@@ -76,6 +77,18 @@ const stampProposalPeriod=(budget,input)=>{
  if(existing)return {periodKey:capPeriodKey(existing),budgetPeriod:trimmed(input?.budgetPeriod)||trimmed(budget?.period)};
  return {periodKey:budgetPeriodKey(budget),budgetPeriod:trimmed(budget?.period)};
 };
+// Permission tier of one proposal operation (docs/design/build3-contract.md §3.2). The tier is read from
+// ai-permissions.mjs, never from the operation's own text. Adding a new entry is autonomous. Editing an existing
+// entry, any budget change and any amount change ask. Everything else, and anything unknown, asks.
+// This only labels an operation. The apply boundary below still needs the user's explicit approval.
+const operationChange=operation=>{
+ const type=operation?.type;
+ if(type==='createPlannedExpense')return {action:ACTION_ENTRY_ADD,target:{kind:'entry',id:'new'},before:null,after:{description:operation.description,amount:operation.amount,status:'planned'}};
+ if(type==='attachNote'&&operation.targetType==='expense')return {action:ACTION_ENTRY_EDIT,target:{kind:'entry',id:String(operation.targetId??'')},before:{notes:''},after:{notes:String(operation.note??'')}};
+ if(['createProjectShell','createCategory','assignAllocation'].includes(type))return {action:ACTION_BUDGET_SET,target:{kind:'budget',id:'budget'},before:null,after:null,budgetChanged:true,amountChanged:true};
+ return {action:`proposal.${type}`,target:{kind:'node',id:'proposal'},before:null,after:null};
+};
+export const agentOperationTier=operation=>isNeverAction(operation?.type)?'never':permissionTier(operationChange(operation));
 const operationKeys={
  createProjectShell:['name','profile','period','total','startDate','endDate'],
  createCategory:['name','amount','owner','glCode'],
@@ -124,6 +137,7 @@ const category=(budget,operation,path,errors)=>{
 };
 function validateOperation(budget,operation,index){
  const path=`operations.${index}`,errors=[],warnings=[];
+ if(object(operation)&&isNeverAction(operation.type))return {errors:[schemaError(`${path}.type`,'TabCheck never lets AI delete a book, change members or access, or export data.')],warnings};
  if(!object(operation)||!allowed.has(operation.type))return {errors:[schemaError(`${path}.type`,'Operation type is not allowed by the proposal policy.')],warnings};
  errors.push(...unknownKeys(operation,operation.type,path));
  const type=operation.type;
@@ -265,6 +279,7 @@ export function agentProposalApplicationPlan(budget,proposal){
   summary:operation.description??operation.name??operation.vendor??operation.type,
   mutatesFinancialRecords:['createProjectShell','createCategory','assignAllocation','createPlannedExpense','createExpectedIncome','attachNote'].includes(operation.type),
   requiresExplicitUserApply:true,
+  permission:agentOperationTier(operation),
   undo:operation.type==='createCategory'?'remove the newly created empty category':operation.type==='assignAllocation'?'restore the prior allocation shown in the audit event':['createPlannedExpense','createExpectedIncome'].includes(operation.type)?'remove the newly created draft entry using the normal audit-preserving removal flow':operation.type==='attachNote'?'restore the prior note shown in the audit event':'discard the unapplied draft or layout suggestion',
  }));
 }
