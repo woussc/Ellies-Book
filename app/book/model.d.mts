@@ -1,3 +1,18 @@
+import type {
+  Account, Actor, BookCurrency, BudgetPlan, CurrencyCode, EntryKind, EntryStatus, IncomeRepeat, IncomeStatus,
+} from "./money-types.mjs";
+export {
+  ACCOUNT_TYPES, BOOK_CURRENCIES, BUDGET_STATUSES, DEFAULT_BOOK_CURRENCY, ENTRY_KINDS, ENTRY_STATUSES,
+  INCOME_STATUSES, SCHEMA_VERSION, STAGE_LABELS, isSpendEntry,
+} from "./money-types.mjs";
+
+export type ForeignAmountFields = {
+  originalAmount?: number;
+  originalCurrency?: CurrencyCode;
+  chargedAmount?: number;
+  roughRate?: number;
+  roughRateSource?: "last_charge" | "typed";
+};
 export type Profile = "Household" | "Just me" | "Team";
 export type Category = {
   id: string;
@@ -6,33 +21,61 @@ export type Category = {
   owner: string;
   glCode: string;
 };
-export type Expense = {
+export type Expense = ForeignAmountFields & {
+  /** Absent on rows saved before Build 3. Those rows are spends. */
+  entryKind?: Exclude<EntryKind, "income">;
+  isSurprise?: boolean;
+  isNew?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  createdBy?: Actor;
+  fromAccountId?: string;
+  toAccountId?: string;
   receiptIds?: string[];
   payee?: string;
   repeatId?: string;
   occurrenceDate?: string;
   id: string;
+  /** Required for spends. Absent for transfers and card payments. */
   categoryId: string;
   description: string;
   amount: number;
-  status: "planned" | "committed" | "paid";
+  status: EntryStatus;
   date: string;
   history: string[];
   notes?: string;
 };
-export type IncomeEntry = {
+export type IncomeEntry = ForeignAmountFields & {
+  entryKind?: "income";
+  isNew?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  createdBy?: Actor;
+  /** Repeats. Every occurrence of a repeating income carries the same `seriesId`. */
+  repeat?: IncomeRepeat;
+  seriesId?: string;
+  occurrenceDate?: string;
+  toAccountId?: string;
   id: string;
   source?: string;
   stream?: string;
   description: string;
   amount: number;
-  status: "expected" | "received";
+  status: IncomeStatus;
   date: string;
   history: string[];
   notes?: string;
   repeatId?: string;
 };
 export type Budget = {
+  schemaVersion: 3;
+  /** Fixed when the book is created. USD when nothing was chosen. */
+  bookCurrency?: BookCurrency;
+  accounts?: Account[];
+  /** At most one. Changes nothing until approved. */
+  budgetDraft?: BudgetPlan;
+  /** Removed occurrences of repeating income, as `${seriesId}:${date}`. They are not made again. */
+  incomeSkipped?: string[];
   activity?: import('./activity-model.mjs').ProjectActivity;
   customization?: Record<string, import('./customization-model.mjs').NodeCustomization>;
   receiptData?: import('./receipt-model.mjs').ReceiptData;
@@ -94,10 +137,31 @@ export function readStoredBudget(storage: Storage, example?: boolean): Budget;
 export function persistBudget(storage: Storage, budget: Budget): void;
 export const profiles: Record<Profile, string[]>;
 export function round(value: string | number): number;
-export function money(value: number): string;
+export function money(value: number, currency?: string): string;
+export function isSurpriseAtCreation(entryKind: EntryKind | undefined, history: readonly string[]): boolean;
 export function overBudgetDisplay(approved: number | null, left: number | null): { label: string; amount: string } | null;
-export function blankBudget(profile?: Profile, initial?: {id?: string; period?: string}): Budget;
+export function blankBudget(profile?: Profile, initial?: {id?: string; period?: string; bookCurrency?: BookCurrency}): Budget;
 export function exampleBudget(): Budget;
+export type NewEntryInput = ForeignAmountFields & {
+  id?: string;
+  entryKind?: Exclude<EntryKind, "income">;
+  description: string;
+  /** Book currency. Leave out for a foreign entry: it comes from `chargedAmount` or the rough rate. */
+  amount?: number;
+  date: string;
+  categoryId?: string;
+  status?: EntryStatus;
+  payee?: string;
+  notes?: string;
+  fromAccountId?: string;
+  toAccountId?: string;
+};
+/** Create a spend, transfer or card payment. Sets `isSurprise` once and moves paid money between accounts. */
+export function addEntry(budget: Budget, input: NewEntryInput, options?: { actor?: Actor; now?: string }): Budget;
+/** Approved budget - paid - still to pay over spends in the period. `null` when no budget is approved. May be negative. */
+export function leftToSpend(budget: Budget): number | null;
+/** Account balances after an entry changes from `before` to `after` (either may be null). */
+export function settleAccounts(budget: Budget, before: Expense | IncomeEntry | null, after: Expense | IncomeEntry | null): { accounts?: Account[] };
 export function advanceExpense(budget: Budget, id: string): Budget;
 export function editExpense(
   budget: Budget,

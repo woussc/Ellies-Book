@@ -3,6 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { usableCardColor } from "../app/book/signal-model.mjs";
+import * as moneyTypes from "../app/book/money-types.mjs";
+import { LIBRARY_KEY } from "../app/book/library-model.mjs";
+import { STORAGE_KEY } from "../app/book/model.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -428,4 +431,104 @@ test('native MCP connector enforces scoped expiring tokens revocation and rate l
  assert.match(swift,/!tokenScope\.contains\("propose"\)/);
  assert.match(swift,/allowNotes: call\.getBool\("allowNotes"\)/);
  assert.match(swift,/window\.fenuMcpHandle\(\\\(literal\),\\\(scopeLiteral\)\)/);
+});
+
+// ---- Build 3 data and CI contracts (L1). docs/design/build3-contract.md is the source of truth.
+// Later lanes append their own tests below this block and do not edit it.
+
+const read = (...parts) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
+
+test("money-types.mjs carries the Build 3 enums, labels and schema version from contract section 1.1", () => {
+  const contract = {
+    ENTRY_STATUSES: ["planned", "committed", "paid"],
+    INCOME_STATUSES: ["expected", "received"],
+    BUDGET_STATUSES: ["draft", "approved"],
+    ENTRY_KINDS: ["spend", "income", "transfer", "card_payment"],
+    ACCOUNT_TYPES: ["cash", "bank", "credit_card", "ewallet", "other"],
+    BOOK_CURRENCIES: ["USD", "SGD", "EUR", "GBP", "JPY", "AUD", "CAD"],
+  };
+  for (const [name, values] of Object.entries(contract)) {
+    assert.deepEqual(moneyTypes[name], values, name);
+    assert.ok(Object.isFrozen(moneyTypes[name]), `${name} is frozen`);
+  }
+  assert.equal(moneyTypes.DEFAULT_BOOK_CURRENCY, "USD");
+  assert.equal(moneyTypes.SCHEMA_VERSION, 3);
+  assert.deepEqual(moneyTypes.STAGE_LABELS, {
+    planned: "Planned", committed: "Still to pay", paid: "Paid",
+    expected: "Expected", received: "Received", draft: "Draft", approved: "Approved",
+  });
+  assert.ok(Object.isFrozen(moneyTypes.STAGE_LABELS));
+  const declarations = read("app/book/money-types.d.mts");
+  for (const name of ["EntryStatus", "IncomeStatus", "BudgetStatus", "EntryKind", "AccountType", "BookCurrency", "CurrencyCode",
+    "IsoDate", "IsoDateTime", "Actor", "Account", "Entry", "IncomeEntry", "AnyEntry", "BudgetAllocation", "BudgetPlan", "Member", "Book"])
+    assert.match(declarations, new RegExp(`export (type|interface) ${name}\\b`), `${name} is declared`);
+});
+
+test("Build 3 is a fresh start: one rejection message, no migrators, shims or old-backup paths", () => {
+  const message = "This book was made by an earlier TabCheck build and can't be opened in Build 3.";
+  assert.equal(moneyTypes.EARLIER_BUILD_MESSAGE, message);
+  const code = listFiles(path.join(ROOT, "app"), (f) => /\.(mjs|ts|tsx)$/.test(f) && !f.endsWith(".d.mts"));
+  const offenders = [];
+  for (const file of code) {
+    const rel = path.relative(ROOT, file);
+    const text = fs.readFileSync(file, "utf8");
+    if (/migrat(e|or|ion)s?\b/i.test(path.basename(file))) offenders.push(`${rel}: file name`);
+    if (text.includes(message) && rel !== "app/book/money-types.mjs") offenders.push(`${rel}: repeats the message, import EARLIER_BUILD_MESSAGE`);
+    if (/schemaVersion\s*(===?|!==?|<|<=)\s*[012]\b/.test(text)) offenders.push(`${rel}: branches on an old schemaVersion`);
+    if (/\bmigrate(Book|Library|Budget|Schema|V\d)\w*\s*\(/.test(text)) offenders.push(`${rel}: calls a migrator`);
+  }
+  assert.deepEqual(offenders, []);
+  const model = read("app/book/model.mjs");
+  assert.match(model, /b\.schemaVersion !== SCHEMA_VERSION\) throw new Error\(EARLIER_BUILD_MESSAGE\)/);
+});
+
+test("saved-data keys, bundle IDs and the fenu:// scheme keep their original names", () => {
+  assert.equal(LIBRARY_KEY, "ellies-book:library:v1.md");
+  assert.equal(STORAGE_KEY, "ellies-book:book:v1.md");
+  assert.match(read("capacitor.config.ts"), /appId: 'com\.woussc\.elliesbook'/);
+  assert.match(read("ios/App/App/App.entitlements"), /group\.com\.woussc\.elliesbook\.shared/);
+  assert.match(read("app/book/mcp-protocol.mjs"), /fenu:\/\//);
+  assert.match(read("app/book/native-intake-model.mjs"), /fenu:\/\//);
+});
+
+test("over-budget colour comes from a token: no hard-coded #C81E32 in app code, no --tc-crimson for over-budget", () => {
+  const appCode = listFiles(path.join(ROOT, "app"), (f) => /\.(mjs|ts|tsx)$/.test(f));
+  const hardCoded = appCode.filter((f) => /#C81E32/i.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(ROOT, f));
+  assert.deepEqual(hardCoded, []);
+  const css = listFiles(path.join(ROOT, "app"), (f) => f.endsWith(".css"));
+  const wrong = [];
+  for (const file of css) {
+    const rel = path.relative(ROOT, file);
+    if (/tokens?\.css$/.test(rel)) continue;
+    fs.readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+      if (/--tc-crimson/.test(line) && /over/i.test(line)) wrong.push(`${rel}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("Left to spend, transfers and stage words are defined once in the L1 model", () => {
+  const model = read("app/book/model.mjs");
+  assert.match(model, /export function leftToSpend\(/);
+  assert.match(model, /isSpendEntry\(e\) && \(!categoryId/, "totals() counts spends only");
+  assert.match(read("app/book/budget-draft-model.mjs"), /export const deleteBudgetDraft = discardBudgetDraft/);
+  const contract = read("docs/design/build3-contract.md");
+  assert.match(contract, /^### 1\.5 Account balances/m, "the account balance rule is written down");
+});
+
+test("CI job names in docs/DEVELOPMENT.md match the workflows and verify runs every gate", () => {
+  const ci = read(".github/workflows/ci.yml"), ios = read(".github/workflows/ios-build.yml");
+  const guide = read("docs/DEVELOPMENT.md");
+  const jobs = [
+    [ci, "build-and-test", "Lint, build & test"],
+    [ci, "visual-screenshots", "Playwright visual screenshots (1440 / 768 / 390)"],
+    [ios, "ios-simulator-build", "Unsigned iOS Simulator build"],
+  ];
+  for (const [workflow, id, name] of jobs) {
+    assert.match(workflow, new RegExp(`^  ${id}:\\n    name: ${name.replace(/[()/&]/g, "\\$&")}$`, "m"), `${id} keeps its name`);
+    assert.ok(guide.includes(`\`${id}\``) && guide.includes(name), `${id} and "${name}" are in docs/DEVELOPMENT.md`);
+  }
+  const verify = JSON.parse(read("package.json")).scripts.verify;
+  for (const step of ["lint", "typecheck", "check:reachability", "test:unit", "test:native", "build", "node --test tests/rendered-html.test.mjs"])
+    assert.ok(verify.includes(step), `verify runs ${step}`);
 });

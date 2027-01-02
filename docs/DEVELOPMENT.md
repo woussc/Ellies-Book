@@ -174,6 +174,24 @@ unit/contract tests, native contracts, build, and the rendered-HTML check.
 
 ---
 
+### CI checks and their names
+
+Pull requests run three jobs. The job id is the key in the workflow file and the name is what GitHub shows on the check. `tests/repo-contracts.test.mjs` fails if either changes without this list changing.
+
+| Workflow | Job id | Job name |
+| :--- | :--- | :--- |
+| `.github/workflows/ci.yml` | `build-and-test` | Lint, build & test |
+| `.github/workflows/ci.yml` | `visual-screenshots` | Playwright visual screenshots (1440 / 768 / 390) |
+| `.github/workflows/ios-build.yml` | `ios-simulator-build` | Unsigned iOS Simulator build |
+
+To list the job ids yourself:
+
+```bash
+grep -nE '^  [a-zA-Z0-9_-]+:$' .github/workflows/ci.yml .github/workflows/ios-build.yml
+```
+
+`pnpm run verify` is the local version of `build-and-test`. `ios-simulator-build` runs only on the path matches in its workflow.
+
 ## 4. Where your book is saved
 
 Fenu is **local-first**. On the web, the current book is saved in this browser.

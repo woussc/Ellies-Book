@@ -1,3 +1,4 @@
+import type { Actor, IncomeRepeat } from './money-types.mjs';
 import type { Budget } from './model.mjs';
 export type IncomeInput = {
   id?: string;
@@ -9,8 +10,14 @@ export type IncomeInput = {
   date: string;
   notes?: string;
   repeatId?: string;
+  repeat?: IncomeRepeat;
+  seriesId?: string;
+  toAccountId?: string;
 };
-export function addIncome(budget: Budget, input: IncomeInput): Budget;
+export type IncomeOptions = { actor?: Actor; now?: string };
+export function addIncome(budget: Budget, input: IncomeInput, options?: IncomeOptions): Budget;
 export function editIncome(budget: Budget, id: string, patch: Partial<IncomeInput>): Budget;
 export function advanceIncome(budget: Budget, id: string): Budget;
 export function removeIncome(budget: Budget, id: string): Budget;
+export function prepareRepeatingIncome(budget: Budget, options?: { now?: string }): Budget;
+export function stopRepeatingIncome(budget: Budget, id: string): Budget;

@@ -1,5 +1,6 @@
 // Budget approval provenance only. Carryover is never a spending line or income.
-import {localDate,money,round,totals,validateBudget} from './model.mjs';
+import {localDate,round,totals,validateBudget} from './model.mjs';
+import {formatMoney} from './currency-model.mjs';
 import {periodId,validRepeatDate} from './repeat-model.mjs';
 
 const sum=values=>round(values.reduce((a,b)=>a+b,0));
@@ -46,6 +47,7 @@ function validMoney(value,signed=false) {
 }
 const validBalance=(value,signed=false)=>typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=Number.MAX_SAFE_INTEGER/100&&(signed||value>=0)&&Math.abs(value-round(value))<1e-7;
 export function confirmBudgetStart(budget,draft,today=localDate()) {
+ const money=value=>formatMoney(value,budget.bookCurrency);
  const preview=previewBudgetStart(budget,today);
  if(draft.revision!==preview.revision)throw new Error('This month or the previous month changed. Cancel and open the review again.');
  if(!validMoney(draft.baseTotal)||draft.baseTotal<=0||!draft.baseAmounts||!Array.isArray(draft.carryIds)||new Set(draft.carryIds).size!==draft.carryIds.length)throw new Error('Use valid budget amounts with at most two decimal places.');

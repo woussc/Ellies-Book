@@ -1,7 +1,8 @@
 import { appendActivity } from "./activity-model.mjs";
 import { observedLedgerIds, nextLedgerId } from "./finance-id-model.mjs";
 import { activeBudget, updateLibraryProject } from "./library-model.mjs";
-import { money, totals, validateBudget } from "./model.mjs";
+import { settleAccounts, totals, validateBudget } from "./model.mjs";
+import { formatMoney } from "./currency-model.mjs";
 import { splitExpensePayment } from "./payment-split.mjs";
 import { includesPeriodDate, periodId } from "./repeat-model.mjs";
 
@@ -23,6 +24,7 @@ export function reviewPartPayment(project, entryId, amount, date) {
 }
 
 export function payPart(project, review, actor) {
+  const money = value => formatMoney(value, project.bookCurrency);
   if (typeof review?.id !== "string" || !review.id || project.events.some(event => paymentOf(event)?.id === review.id))
     throw new Error("This payment was already recorded or the review is invalid.");
   const current = project.expenses.find(entry => entry.id === review.before?.id);
@@ -39,7 +41,7 @@ export function payPart(project, review, actor) {
   if (remaining) expenses.push(after);
   const withActivity = appendActivity(project, actor, { category: "Payment", subject: current.description, verb: "approved",
     entryId: after.id, period: review.period, evidence: [{ kind: "payment", id: review.id }], after: money(amount) });
-  return validateBudget({ ...withActivity, periodId: review.period, expenses, events: [...project.events, {
+  return validateBudget({ ...withActivity, ...settleAccounts(project, current, after), periodId: review.period, expenses, events: [...project.events, {
     text: `Recorded ${money(amount)} payment · ${current.description}`, at: new Date().toISOString(), after: audit,
   }] });
 }
@@ -61,7 +63,8 @@ export function undoPartPayment(library, id, actor) {
     .map(expense => expense.id === before.id ? before : expense);
   const withActivity = appendActivity(project, actor, { category: "Payment", subject: before.description,
     verb: "undid payment", entryId: entry.id, period, evidence: [{ kind: "payment", id }] });
-  return updateLibraryProject(library, validateBudget({ ...withActivity, expenses, events: [...project.events, {
+  const reversed = settleAccounts(project, entry, remaining ? null : before);
+  return updateLibraryProject(library, validateBudget({ ...withActivity, ...reversed, expenses, events: [...project.events, {
     text: `Undid payment · ${before.description}`, at: new Date().toISOString(), after: { action: "undo-part-payment", id },
   }] }));
 }

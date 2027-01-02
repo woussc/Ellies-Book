@@ -1,5 +1,6 @@
 import { LIBRARY_KEY, parseLibrary, serializeLibrary } from "./library-model.mjs";
 import { SAMPLE_STORAGE_KEY, STORAGE_KEY } from "./model.mjs";
+import { EARLIER_BUILD_MESSAGE } from "./money-types.mjs";
 import { BACKUP_NUDGE_KEY } from "./backup-nudge-model.mjs";
 
 export const JSON_BACKUP_SCHEMA = "fenu/json-backup-v1";
@@ -118,7 +119,9 @@ export function parseJsonBackup(text) {
     throw new Error("Choose a TabCheck JSON backup (.fenu.json). Your books have not been replaced.");
   let library;
   try { library = parseLibrary(data.library); }
-  catch {
+  catch (error) {
+    // A Build 2 backup is refused with the exact Build 3 message. No migration path.
+    if (error?.message === EARLIER_BUILD_MESSAGE) throw error;
     throw new Error("This JSON backup could not be read safely. Your books have not been replaced.");
   }
   if (!library.books.length)

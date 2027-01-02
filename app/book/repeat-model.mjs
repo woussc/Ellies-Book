@@ -2,9 +2,10 @@
 // the existing lifecycle engine. Inactive periods retain their own budget data.
 import {editExpense, removeExpense, validateBudget} from './model.mjs';
 import {nextLedgerId, observedLedgerIds} from './finance-id-model.mjs';
+import {prepareRepeatingIncome} from './income-model.mjs';
 
 const frequencies=['weekly','monthly','yearly'];
-const periodFields=['periodId','period','startDate','endDate','total','categories','expenses','incomeEntries','board','budgetSet','periodConfirmed','budgetOrigins'];
+const periodFields=['periodId','period','startDate','endDate','total','categories','expenses','incomeEntries','board','budgetSet','periodConfirmed','budgetOrigins','budgetDraft'];
 export const validRepeatDate=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && value>='0001-01-01' && Number.isFinite(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 const iso=date=>date.toISOString().slice(0,10);
 const dayAfter=(date,days=1)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return iso(d);};
@@ -58,11 +59,14 @@ export function repeatDates(rule,from,to,limit=40000) {
   const start=from>rule.startDate?from:rule.startDate,end=rule.endDate&&rule.endDate<to?rule.endDate:to;
   if(start>end)return [];
   const anchor=rule.anchorDate??rule.startDate,dates=[],skipped=new Set(rule.skipped??[]);
-  let index=rule.frequency==='weekly'?Math.max(0,Math.ceil((Date.parse(start)-Date.parse(anchor))/604800000))
-    :rule.frequency==='monthly'?Math.max(0,monthIndex(start)-monthIndex(anchor)):Math.max(0,Number(start.slice(0,4))-Number(anchor.slice(0,4)));
+  // Bills use weekly, monthly and yearly. Repeating income also uses fortnightly and quarterly.
+  const days=rule.frequency==='weekly'?7:rule.frequency==='fortnightly'?14:0;
+  const months=rule.frequency==='monthly'?1:rule.frequency==='quarterly'?3:12;
+  let index=days?Math.max(0,Math.ceil((Date.parse(start)-Date.parse(anchor))/(days*86400000)))
+    :months<12?Math.max(0,Math.floor((monthIndex(start)-monthIndex(anchor))/months)):Math.max(0,Number(start.slice(0,4))-Number(anchor.slice(0,4)));
   while(dates.length<limit) {
     let date;
-    try { date=rule.frequency==='weekly'?dayAfter(anchor,index*7):monthDate(monthIndex(anchor)+index*(rule.frequency==='yearly'?12:1),Number(anchor.slice(8))); }
+    try { date=days?dayAfter(anchor,index*days):monthDate(monthIndex(anchor)+index*months,Number(anchor.slice(8))); }
     catch {break;}
     if(date>end)break;
     if(date>=start&&!skipped.has(date))dates.push(date);
@@ -105,7 +109,9 @@ function materialize(budget,period,generatedIds=observedLedgerIds('expense',budg
   }
   return {...period,categories,expenses};
 }
-export function prepareRepeats(budget) {
+// Repeating bills first, then the Expected income entries for every period.
+export function prepareRepeats(budget) {return prepareRepeatingIncome(prepareRepeatBills(budget));}
+function prepareRepeatBills(budget) {
   if(!budget.repeatRules?.length)return budget;
   const generatedIds=observedLedgerIds('expense',budget);
   let next={...budget,...materialize(budget,snapshot(budget),generatedIds),periods:[...(budget.periods??[])]};
