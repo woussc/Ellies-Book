@@ -139,7 +139,10 @@ struct FenuNodeLeftToSpendEntryView: View {
 
     private var compactHero: String {
         guard let left, let snapshot else { return "—" }
-        return abs(left).formatted(.currency(code: snapshot.currency).notation(.compactName))
+        if #available(iOS 18.0, *) {
+            return abs(left).formatted(.currency(code: snapshot.currency).notation(.compactName))
+        }
+        return abs(left).formatted(.currency(code: snapshot.currency).precision(.fractionLength(0)))
     }
 
     // MARK: s2x2 -> systemSmall (whole widget is the tap target)
