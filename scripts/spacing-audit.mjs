@@ -186,7 +186,21 @@ for(const engine of engines){
    await click('Open your profile');
    await p.locator('#main').getByRole('button',{name:'Activity',exact:true}).click();
   }
-  else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
+  else if(n==='Insights'){
+   // The Insights tab is gone and Today has no All entries link. The entries list opens from the + hold menu
+   // (Income); Filters > All then shows every entry, as the old link did.
+   await nav('Today');
+   await p.getByRole('button',{name:'Add a spend',exact:true}).click({button:'right'});
+   await p.getByRole('menuitem',{name:'Income',exact:true}).click();
+   const filters=p.getByRole('button',{name:'Filters',exact:true});
+   await filters.waitFor();
+   const filtersWereOpen=await filters.getAttribute('aria-expanded')==='true';
+   if(!filtersWereOpen)await filters.click();
+   await p.getByRole('group',{name:'Entry type',exact:true}).getByRole('button',{name:'All',exact:true}).click();
+   if(!filtersWereOpen)await filters.click();
+   await p.locator('#main h1').first().focus();
+  }
+  else await p.getByRole('navigation',{name:'Main',exact:true}).getByRole('button',{name:n,exact:true}).click();
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
@@ -212,7 +226,7 @@ for(const engine of engines){
  const finances=l=>JSON.stringify(l.books.flatMap(b=>b.projects).map(b=>{const x=structuredClone(b);delete x.board;return x;}).sort((a,b)=>a.id.localeCompare(b.id)));
  async function checkBottomTabClearance(state,tabExtra=0){
   const data=await p.evaluate(async tabExtra=>{
-   const nav=document.querySelector('.mobile-nav'),main=document.querySelector('main'),doc=document.scrollingElement;
+   const nav=document.querySelector('.tcb-bar'),main=document.querySelector('main'),doc=document.scrollingElement;
    const {scrollTop,scrollLeft}=doc,originalPadding=nav.style.paddingBottom;
    try{
     if(tabExtra)nav.style.paddingBottom=(parseFloat(getComputedStyle(nav).paddingBottom)+tabExtra)+'px';
@@ -220,6 +234,7 @@ for(const engine of engines){
     await new Promise(requestAnimationFrame);
     const viewportHeight=Math.min(doc.clientHeight,visualViewport?.height??doc.clientHeight);
     const atMax=Math.abs(Math.max(0,doc.scrollHeight-viewportHeight)-doc.scrollTop)<1;
+    // The bar floats: it sits its own CSS `bottom` (12px plus the safe area) above the viewport edge.
     const bar=nav.getBoundingClientRect(),mainStyle=getComputedStyle(main);
     const gap=bar.top-(main.getBoundingClientRect().bottom-parseFloat(mainStyle.paddingBottom));
     const obscured=[];
@@ -231,7 +246,7 @@ for(const engine of engines){
      range.selectNodeContents(node);
      if([...range.getClientRects()].some(rect=>rect.width>0&&rect.height>0&&rect.bottom>bar.top&&rect.top<bar.bottom))obscured.push(node.textContent.trim());
     }
-    return {atMax,gap,obscured,barOffset:Math.abs(bar.bottom-viewportHeight)};
+    return {atMax,gap,obscured,barOffset:Math.abs(bar.bottom-(viewportHeight-parseFloat(getComputedStyle(nav).bottom)))};
    }finally{
     nav.style.paddingBottom=originalPadding;
     scrollTo(scrollLeft,scrollTop);
@@ -393,7 +408,7 @@ for(const engine of engines){
     if(contentHeight<parseFloat(style.lineHeight)-1||style.appearance!=='none'||parseFloat(style.fontSize)<16)spacingIssues.push('Native select text clearance');
    }
    if(state==='entries-action-clearance'){
-    const nav=document.querySelector('.mobile-nav'),remove=document.querySelector('.remove-entry');
+    const nav=document.querySelector('.tcb-bar'),remove=document.querySelector('.remove-entry');
     if(nav&&remove&&visible(nav)&&visible(remove)&&(rr(remove).bottom>rr(nav).y||rr(remove).y<0))spacingIssues.push('Remove action hidden by phone navigation');
    }
    for(const f of fills)if(f.appearance!=='none')spacingIssues.push('Native button appearance: '+f.name);
@@ -741,13 +756,13 @@ for(const engine of engines){
     await checkBottomTabClearance('report',32);
     const addSpend=p.getByRole('button',{name:'Add a spend',exact:true});
     assert.ok(await addSpend.evaluate(button=>{
-     const nav=button.closest('.mobile-nav')?.getBoundingClientRect();
+     const nav=button.closest('.tcb-bar')?.getBoundingClientRect();
      const add=button.getBoundingClientRect();
      return nav&&add.top<nav.top+12&&add.bottom<=nav.bottom&&Math.abs(add.left+add.width/2-nav.left-nav.width/2)<2;
     }), 'Add a spend must be centered in the bottom nav, outside the report');
     const lastAmount=p.locator('.report-income .money').last();
     await lastAmount.evaluate(amount=>amount.scrollIntoView({block:'center'}));
-    const [amount,header,nav]=await Promise.all([lastAmount.boundingBox(),p.locator('.product-topbar').boundingBox(),p.locator('.mobile-nav').boundingBox()]);
+    const [amount,header,nav]=await Promise.all([lastAmount.boundingBox(),p.locator('.tct-chrome').boundingBox(),p.locator('.tcb-bar').boundingBox()]);
     assert.ok(amount.y>=header.y+header.height&&amount.y+amount.height<=nav.y, 'The final income amount must scroll clear of the navigation');
    }
    assert.equal(await incomeTable.getByRole('rowheader').count(),4);
@@ -817,7 +832,8 @@ for(const engine of engines){
   for(const w of selectedWidths){await p.setViewportSize({width:w,height:w<=430?844:900});await nav('Today');await snap('negative-long-currency',md,w,{shot:w===430});}
   await nav('Today');
   await p.locator('.tc-today').waitFor();
-  assert.match(await p.locator('.tc-left__amount, .tc-bubble--hero .tc-bubble__amount').first().innerText(), /−|-/);
+  // Left to spend is a node card now: over budget it reads "Over by" plus the absolute amount, not a minus sign.
+  assert.match(await p.locator('.tcn-lts .tcn-hero-amount, .tc-left__amount, .tc-bubble--hero .tc-bubble__amount').first().innerText(), /−|-|Over by/);
   await openProject('Clear Signal QA '+md);
   for(const w of selectedWidths.filter(w=>w<=430)){
    await p.setViewportSize({width:w,height:w===320?700:w===390?844:932});   await nav('Today');
@@ -840,6 +856,32 @@ for(const engine of engines){
     await p.locator('.tc-today').waitFor();
     await snap('qa-over-budget',md,w);
    }
+   // Left to spend + is a visible 44x44 round button, and the breakdown stream clears the bottom bar at maximum scroll.
+   await p.setViewportSize({width:390,height:844});await nav('Today');
+   await p.locator('.tc-today').waitFor();
+   const plus=await p.locator('.tcn-lts .tcn-add').evaluate(el=>{
+    const r=el.getBoundingClientRect(),cs=getComputedStyle(el),card=el.closest('.tcn-card'),
+     alpha=/^rgba\(.*,\s*([\d.]+)\)$/.exec(cs.backgroundColor)?.[1];
+    return {width:r.width,height:r.height,background:cs.backgroundColor,alpha:alpha===undefined?1:Number(alpha),cardBackground:getComputedStyle(card).backgroundColor};
+   });
+   assert.ok(plus.width>=44&&plus.height>=44,'Left to spend + must be at least 44x44; got '+plus.width+'x'+plus.height);
+   assert.ok(plus.alpha>=0.9&&plus.background!==plus.cardBackground,'Left to spend + must be visibly filled; got '+plus.background+' on '+plus.cardBackground);
+   await p.locator('.tcn-lts .tcn-node-main').click();
+   await p.locator('.tc-bd').waitFor();
+   const stream=await p.evaluate(async()=>{
+    const doc=document.scrollingElement;
+    scrollTo(0,doc.scrollHeight);
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const viewportHeight=Math.min(doc.clientHeight,visualViewport?.height??doc.clientHeight);
+    const capsules=[...document.querySelectorAll('.tc-bd-capsule')];
+    return {atMax:Math.abs(Math.max(0,doc.scrollHeight-viewportHeight)-doc.scrollTop)<1,count:capsules.length,
+     lastBottom:capsules.at(-1)?.getBoundingClientRect().bottom,barTop:document.querySelector('.tcb-bar').getBoundingClientRect().top};
+   });
+   assert.equal(stream.atMax,true,'breakdown stream must be checked at maximum scroll');
+   assert.ok(stream.count>0,'breakdown stream needs entries to check');
+   assert.ok(stream.lastBottom<=stream.barTop,'last breakdown capsule bottom '+stream.lastBottom+' must sit above the bottom bar top '+stream.barTop);
+   await p.getByRole('button',{name:'Back',exact:true}).click();
+   await p.locator('.tc-bd').waitFor({state:'detached'});
   }
   await openProject('Half width currency '+md);
   for(const w of selectedWidths){

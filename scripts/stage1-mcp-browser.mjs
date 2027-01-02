@@ -70,6 +70,8 @@ try {
       }
       await page.getByRole("button", { name: /^(Today|Settings)$/ }).click();
       await page.getByRole("button", { name: "Today", exact: true }).click();
+      // To check now lives in the AI corner (top-left), not under the board.
+      await page.getByRole("button", { name: /^AI, / }).click();
       await button(`To check ${count}`).click();
       const queue = page.getByRole("region", { name: "To check" });
       await queue.getByRole("heading", { name: descriptions[0], exact: true }).waitFor();
@@ -90,7 +92,11 @@ try {
       }
       assert.equal(await readFile(backup, "utf8"), markdown, "The desktop process must never write to the backup");
       await queue.getByRole("button", { name: "Today", exact: true }).click();
-      await page.getByRole("button", { name: "Insights", exact: true }).filter({ visible: true }).first().click();
+      // Today has no All entries link. Open the entries list from the + hold menu (Income), then show every entry.
+      await page.getByRole("button", { name: "Add a spend", exact: true }).click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Income", exact: true }).click();
+      await page.getByRole("button", { name: "Filters", exact: true }).click();
+      await page.getByRole("group", { name: "Entry type", exact: true }).getByRole("button", { name: "All", exact: true }).click();
       await page.getByRole("button", { name: new RegExp(`^Edit ${descriptions[0]},`) }).click();
       const history = page.getByRole("region", { name: "Record history" });
       await history.getByText(/Claude Desktop · Fixed MCP model/).waitFor();

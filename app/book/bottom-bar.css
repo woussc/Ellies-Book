@@ -1,0 +1,98 @@
+/* Bottom bar: Today, + and Plan on a floating dark dock. --tcb-clearance is the
+ * height a page must leave clear at the bottom (bar + its offset + a gap). */
+:root {
+  --tcb-height: 64px;
+  --tcb-offset: 12px;
+  --tcb-clearance: calc(var(--tcb-height) + var(--tcb-offset) + 16px);
+}
+.tcb-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tcb-offset) + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 50;
+  width: min(360px, calc(100% - 32px));
+  height: var(--tcb-height);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: var(--tc-radius-dock);
+  background: var(--tc-dock);
+  color: rgba(245, 245, 247, 0.68);
+  box-shadow: var(--tc-elev-3);
+  font-family: var(--font-base);
+}
+.tcb-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tc-radius-button);
+  background: transparent;
+  color: inherit;
+  font: 500 12px/1 var(--font-base);
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.tcb-item[aria-current="page"] {
+  color: var(--tc-lime);
+}
+.tcb-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tc-radius-pill);
+  background: var(--tc-amber);
+  color: var(--tc-on-amber);
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.tcb-item:focus-visible,
+.tcb-add:focus-visible {
+  outline: 3px solid var(--tc-ai-cobalt);
+  outline-offset: 2px;
+}
+.tcb-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Hold menus open above the bar at every width; the + menu sits over the + button. */
+.tcb-popup-host .tc-today-popup {
+  top: auto;
+  bottom: calc(var(--tcb-clearance) + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1025px) {
+  .tcb-popup-host .tc-today-popup {
+    top: auto;
+    bottom: calc(var(--tcb-clearance) + env(safe-area-inset-bottom, 0px));
+    left: calc(50% - 180px);
+    transform: none;
+  }
+}
+.tcb-popup-host .tc-today-popup.tcb-add-menu {
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 180px;
+}

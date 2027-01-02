@@ -4,20 +4,17 @@ import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
 
-test('Insights contains Income and Quick Add sits between Plan and Insights on mobile',()=>{
- const app=read('app/book/budget-app.tsx'),css=read('app/book/quick-add.css'),globalCss=read('app/globals.css');
+test('Insights contains Income and Quick Add is the centre button of the bottom bar',()=>{
+ const app=read('app/book/budget-app.tsx'),bar=read('app/book/bottom-bar.tsx'),globalCss=read('app/globals.css');
  assert.doesNotMatch(app,/\{ id: "(income|books)", label:/);
- assert.match(app,/\{ id: "plan", label: "Plan"/);
  assert.doesNotMatch(app,/\{ id: "activity", label: "Activity"/);
- assert.match(app,/<nav className="mobile-nav"[^>]*>[\s\S]*\{phoneNav\(pages\[0\]\)\}[\s\S]*\{phoneNav\(pages\[1\]\)\}[\s\S]*\{launchSpend\(true\)[^}]*\}[\s\S]*\{phoneNav\(pages\[2\]\)\}/);
+ assert.match(bar,/Today[\s\S]*aria-label="Add a spend"[\s\S]*Plan/);
+ assert.match(app,/onAddSpend=\{\(\) => openQuickAdd\(\)\}/);
  assert.match(app,/\["All", "Spent", "Income"\]/);
  assert.match(app,/<IncomePage[^\n]*hidden=\{entriesSegment === "Spent"\}/);
  assert.doesNotMatch(app,/go\(['"]statement['"]\)/);
- assert.match(app,/quick-add-mobile/);
  assert.match(app,/Income and balance/);
  assert.match(app,/balanceProfile\(budget\)/);
- assert.match(css,/\.mobile-nav \.quick-add-mobile\s*\{[^}]*translateY\(-9px\)/);
- assert.match(css,/grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
  assert.match(globalCss,/@media print[\s\S]*\.product-topbar,[^{]*\{\s*display: none/);
 });
 
@@ -38,9 +35,10 @@ test('Quick Add has no stage or income control, and income is still logged from 
 
 test('Today and Plan use the approved navigation controls',()=>{
  const app=read('app/book/budget-app.tsx'),heading=read('app/book/board-heading.tsx'),css=read('app/book/workspace-navigation.css');
- assert.match(app,/const launchSpend[^\n]*<Icon name="add"/);
+ assert.match(read('app/book/bottom-bar.tsx'),/nav-quick-add/);
  assert.match(app,/add: <path d="M12 5v14M5 12h14"/);
- assert.match(heading,/className="board-period-short">\{shortPeriod\}/);
+ assert.match(heading,/<h1 tabIndex=\{-1\}>Today · \{shortPeriod\}<\/h1>/);
+ assert.doesNotMatch(heading,/<h1[^>]*>[^<]*(book|project)/i);
  assert.match(heading,/board-heading-compact/);
  assert.match(read('app/book/board-hero.css'),/\.board-capture-actions \{[^}]*display: contents/);
  assert.match(app,/className="plan-stream-row"[^\n]*setStreamEdit/);
@@ -51,7 +49,7 @@ test('Workspace headings keep the saved period label for undated projects',()=>{
  const app=read('app/book/budget-app.tsx');
  assert.match(app,/const periodLabel = budget\.startDate \? budgetMonth\(budget\) : budget\.period/);
  assert.match(app,/const shortPeriodLabel = budget\.startDate[\s\S]*?: budget\.period/);
- assert.match(app,/period=\{periodLabel\} shortPeriod=\{shortPeriodLabel\}/);
+ assert.match(app,/<BoardHeading shortPeriod=\{shortPeriodLabel\} \/>/);
  assert.match(app,/\$\{budget\.name\} · \$\{periodLabel\} · USD/);
  assert.match(app,/const periodControls = \(budget\.created&&page==="plan"&&<PeriodSwitcher/);
  assert.match(app,/"Plan",\s*budget\.name,\s*periodControls,/);

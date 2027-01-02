@@ -4,7 +4,7 @@
 
 ## Current until the rebuild
 
-Phone and tablet (width ≤ 1024px) bottom bar: **Today · Plan · + · Insights · Profile**. Desktop top bar: **Today · Plan · + · Insights**, with the Profile avatar top right and no bottom bar.
+Bottom bar on every width: **Today · + · Plan**. The top chrome holds the AI inbox, the book name (opens the book switcher) and Profile. There is no Insights tab; **All entries** on Today opens the entries page. Hold Today to switch Cards and Bubbles, and hold + for budget or income.
 
 ### Today
 

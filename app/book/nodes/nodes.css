@@ -1,0 +1,164 @@
+/* Node kind components. Inherit the card frame from node-grid.css. Over budget uses
+   --tc-status-over-fg only, and always comes with words ("Over by") or a glyph. */
+.tcn-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  color: var(--tc-text-primary);
+  font-family: var(--font-base);
+}
+.tcn-card[data-size="circle"] .tcn-node,
+.tcn-card[data-size="pill"] .tcn-node { align-items: center; justify-content: center; gap: 0; }
+.tcn-card[data-size="strip"] .tcn-node:not(.tcn-inbox) { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+
+.tcn-node-label { font-size: 12px; font-weight: 500; color: var(--tc-text-secondary); line-height: 1.2; }
+.tcn-node-sub { font-size: 12px; color: var(--tc-text-secondary); line-height: 1.3; }
+.tcn-node-value { font-family: var(--font-hero); font-weight: var(--tc-weight-numeral); font-size: 20px; font-variant-numeric: tabular-nums; }
+.tcn-card[data-size="circle"] .tcn-node-value,
+.tcn-card[data-size="pill"] .tcn-node-value { font-size: 14px; }
+.tcn-card[data-size="circle"] .tcn-hero-amount,
+.tcn-card[data-size="pill"] .tcn-hero-amount { font-size: 16px; }
+.tcn-card[data-size="circle"] .tcn-over-label,
+.tcn-card[data-size="pill"] .tcn-over-label { display: block; }
+.tcn-card[data-size="l4x4"] .tcn-hero-amount,
+.tcn-card[data-size="m4x2"] .tcn-hero-amount { font-size: 40px; }
+.tcn-node-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tcn-muted { color: var(--tc-text-secondary); }
+.tcn-empty { margin: 0; font-size: 13px; color: var(--tc-text-secondary); }
+.tcn-subhead { margin-top: 6px; }
+.tcn-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Buttons that fill the node body. */
+.tcn-node-main {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.tcn-node-main:disabled { cursor: default; }
+/* The button never grows past its card: overflowing text is clipped, so its box cannot sit on a neighbour. */
+.tcn-node-main { min-height: 0; overflow: hidden; }
+.tcn-card[data-size="circle"] .tcn-node-main,
+.tcn-card[data-size="pill"] .tcn-node-main { align-items: center; justify-content: center; gap: 0; }
+.tcn-node-main:focus-visible, .tcn-node .tcn-add:focus-visible { outline: 3px solid var(--tc-ai-cobalt); outline-offset: 2px; }
+
+/* "+" on Left to spend: an interactive control, so it carries the action colour. The selector also names
+   .tcn-node because `.tc-today button { background: none; color: inherit }` (specificity 0,1,1) would
+   otherwise clear the fill and leave a bare glyph. */
+.tcn-node .tcn-add {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: var(--tc-amber);
+  color: var(--tc-on-amber);
+  font: 600 26px/1 var(--font-base);
+  cursor: pointer;
+  box-shadow: var(--tc-elev-1);
+}
+.tcn-node .tcn-add:disabled { opacity: 0.5; cursor: default; }
+.tcn-card[data-size="strip"] .tcn-node .tcn-add { bottom: 50%; transform: translateY(50%); }
+
+/* Left to spend on s2x2 and larger: detail text and the + share one row under the amount. */
+.tcn-lts-foot { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.tcn-lts-detail { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.tcn-node .tcn-lts-foot .tcn-add { position: static; margin-left: auto; }
+
+/* Lines: Still to pay, planned and breakdown rows. */
+.tcn-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.tcn-lines li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.tcn-lines[data-muted] { color: var(--tc-text-muted, var(--tc-text-secondary)); }
+.tcn-line-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tcn-line-due { color: var(--tc-text-secondary); }
+.tcn-line-amount { font-variant-numeric: tabular-nums; }
+
+/* Progress bars: thin tracks. Nodes are column flex containers, where flex-basis sets the height, so the bar
+   never takes a flex-basis of its own; only a bar on its own line in a wrapping row (.tcn-lines li) is full width. */
+.tcn-bar { display: block; flex: none; flex-basis: auto; align-self: stretch; height: 6px; border-radius: 3px; background: var(--tc-bubble-quiet, var(--tc-sunken)); overflow: hidden; }
+.tcn-lines li > .tcn-bar { flex-basis: 100%; }
+.tcn-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--tc-amber); }
+.tcn-bar[data-over] > span { background: var(--tc-status-over-solid); }
+.tcn-pair { display: flex; gap: 16px; }
+.tcn-pair > span { display: flex; flex-direction: column; gap: 2px; }
+
+/* AI inbox */
+.tcn-inbox-main { flex-direction: row; align-items: center; gap: 12px; }
+.tcn-card[data-size="circle"] .tcn-inbox-main { justify-content: center; }
+/* The whole card is the tap target, so a short strip on a narrow phone still gives 44px. */
+.tcn-card[data-kind="ai_inbox"][data-size] .tcn-content { padding: 0; display: block; }
+.tcn-card[data-kind="ai_inbox"] .tcn-inbox { gap: 0; align-items: stretch; }
+.tcn-card[data-kind="ai_inbox"] .tcn-inbox-main { box-sizing: border-box; align-self: stretch; min-height: 44px; padding: 0 14px; }
+.tcn-card[data-kind="ai_inbox"] .tcn-inbox-main:focus-visible { outline-offset: -3px; }
+.tcn-inbox-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tcn-badge {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--tc-status-ai-bg);
+  color: var(--tc-status-ai-fg);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tcn-inbox[data-pending] .tcn-badge { background: var(--tc-ai-cobalt); color: var(--tc-on-ai-cobalt, #fff); }
+
+/* Spending days */
+.tcn-days-bars { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: flex; align-items: flex-end; gap: 3px; }
+.tcn-days-bars li { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.tcn-days-bar { display: block; width: 100%; border-radius: 2px; background: var(--tc-text-primary); opacity: 0.8; }
+
+/* Charts */
+.tcn-chart { gap: 6px; }
+.tcn-trend { flex: 1; min-height: 0; width: 100%; color: var(--tc-text-primary); overflow: visible; }
+.tcn-breakdown li { align-items: baseline; }
+.tcn-pace-status { font-family: var(--font-hero); font-weight: var(--tc-weight-numeral); font-size: 18px; }
+.tcn-pace[data-over] .tcn-pace-status { color: var(--tc-status-over-fg); }
+.tcn-pace-track { position: relative; height: 8px; border-radius: 4px; background: var(--tc-sunken); overflow: visible; }
+.tcn-pace-spent { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--tc-text-primary); }
+.tcn-pace[data-over] .tcn-pace-spent { background: var(--tc-status-over-fg); }
+.tcn-pace-time { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--tc-text-secondary); }
+
+/* Category names can be long. Two lines, then an ellipsis; the button's aria-label carries the full name. */
+.tcn-category .tcn-node-main > .tcn-node-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* A 2x2 card on a 320px phone has a 110px-wide body. Shrink the amount and keep the detail for
+   screen readers only, so the card body fits without overflowing onto the next card. */
+@container tcn-body (max-width: 130px) {
+  .tcn-card[data-size="s2x2"] .tcn-hero-amount { font-size: 22px; }
+  .tcn-card[data-size="s2x2"] .tcn-lts-detail,
+  .tcn-card[data-size="s2x2"] .tcn-category .tcn-node-sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

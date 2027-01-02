@@ -16,8 +16,19 @@ test('Add entry refreshes its date after viewing-period dates change', {skip: !p
       await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [LIBRARY_KEY, markdown]);
       const page = await context.newPage();
       const click = name => page.getByRole('button',{name,exact:true}).click();
+      // The bottom bar has Today, + and Plan. The entries list, once the Insights tab, has no link on Today now.
+      // It opens from the + hold menu (Income); Filters > All then lists every entry. 'Insights' below means that list.
+      const bar = page.getByRole('navigation',{name:'Main',exact:true});
       const nav = async name => {
-        await page.locator('.mobile-nav').getByRole('button',{name,exact:true}).click();
+        if (name === 'Insights') {
+          await bar.getByRole('button',{name:'Today',exact:true}).click();
+          await bar.getByRole('button',{name:'Add a spend',exact:true}).click({button:'right'});
+          await page.getByRole('menuitem',{name:'Income',exact:true}).click();
+          await page.getByRole('button',{name:'Filters',exact:true}).click();
+          await page.getByRole('group',{name:'Entry type',exact:true}).getByRole('button',{name:'All',exact:true}).click();
+          await page.getByRole('button',{name:'Filters',exact:true}).click();
+          await page.locator('#main h1').first().focus();
+        } else await bar.getByRole('button',{name,exact:true}).click();
         await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
       };
       await page.goto(process.env.BASE_URL, { waitUntil: 'networkidle' });

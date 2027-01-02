@@ -19,7 +19,7 @@ test("visible TabCheck branding replaces Fenu in the web app, PWA, and Settings 
   assert.match(layout, /appleWebApp:\s*\{[\s\S]*title:\s*"TabCheck"/);
   assert.doesNotMatch(layout, /Fenu/);
   assert.match(pages, /<title>TabCheck<\/title>/);
-  assert.match(app, /aria-label="TabCheck"/);
+  assert.match(app, /<TopChrome/);
   assert.match(app, /TabCheckLogo/);
   assert.match(app, /<span>Budget check-in<\/span>/);
   assert.match(app, /Prepared with TabCheck · Saved locally, shared by/);
@@ -86,4 +86,10 @@ test("user-facing brand docs use TabCheck and keep backup identifiers", () => {
   assert.match(quickAdd, /TabCheck is a till-first budget book/);
   assert.match(read("AGENTS.md"), /Product name is TabCheck/);
   assert.match(read("AGENTS.md"), /ellies-book:\*/);
+});
+
+test("the top chrome keeps the accessible names the browser audits click", () => {
+  const chrome = read("app/book/top-chrome.tsx");
+  assert.match(chrome, /aria-label=\{`Switch book or project: \$\{bookName\}`\}/);
+  assert.match(chrome, /aria-label="Open your profile"/);
 });

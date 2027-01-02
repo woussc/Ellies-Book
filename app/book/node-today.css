@@ -1,0 +1,37 @@
+/* Today in Cards view: spacing around the node grid. The grid draws itself (node-grid.css). */
+.tcn-today {
+  display: block;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.tcn-today .tcn-grid {
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+/* Heading on the left, the one Arrange button at the top right of the board area. */
+.tcn-today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.tcn-today-head > .folio-project-heading { flex: 1; min-width: 0; margin: 0; }
+.tcn-today-head > .tcn-arrange { flex: none; margin-left: auto; }
+.tcn-today-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--tc-text-secondary);
+}
+/* `.tc-today button { background: none; color: inherit }` (0,1,1) would clear the toolbar buttons' fill, so
+   these selectors are one class longer. Arrange, Sizes, Add node and Done all stay visible buttons. */
+.tcn-today .tcn-toolbar-button {
+  background: var(--tc-raised);
+  color: var(--tc-text-primary);
+  box-shadow: var(--tc-elev-1);
+}
+.tcn-today .tcn-toolbar-button:disabled { color: var(--tc-text-muted); box-shadow: none; }
+.tcn-today .tcn-toolbar-done {
+  background: var(--primary-action, #f47932);
+  color: var(--primary-action-fg, #2c170d);
+}

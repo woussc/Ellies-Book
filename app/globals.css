@@ -456,13 +456,17 @@ textarea:focus {
   background: var(--green-soft);
   color: var(--accent);
 }
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--line);
-  border-radius: 7px;
+/* Styled scrollbars only for precise pointers. Any ::-webkit-scrollbar size makes mobile WebKit
+   draw classic 7px scrollbars, which shrink the visual viewport and lift fixed bottom bars. */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 7px;
+  }
 }
 h1,
 h2,

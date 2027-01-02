@@ -40,7 +40,7 @@ async function snackbarAtBottom(snackbar, context) {
   const info = await snackbar.evaluate(element => {
     const dock = element.closest(".quick-add-snackbar-dock") ?? element;
     const bounds = dock.getBoundingClientRect();
-    const nav = document.querySelector(".mobile-nav");
+    const nav = document.querySelector(".tcb-bar");
     const navVisible = nav && getComputedStyle(nav).display !== "none";
     const undo = element.querySelector(".quick-add-undo");
     const undoBox = undo?.getBoundingClientRect();
@@ -123,7 +123,12 @@ try {
     await snackbar.getByRole("button", { name: "Undo", exact: true }).click();
     assert.ok(!(await stored()).expenses.some(entry => entry.id === saved.id));
     if (evidenceWidth) {
-      await button("Insights").filter({ visible: true }).first().click();
+      // Today has no All entries link. Open the entries list from the + hold menu (Income).
+      await button("Add a spend").click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Income", exact: true }).click();
+      await button("Filters").click();
+      await page.getByRole("group", { name: "Entry type", exact: true }).getByRole("button", { name: "All", exact: true }).click();
+      await button("Filters").click();
       await shot("quick-add-paid-undone");
       await button("Today").filter({ visible: true }).first().click();
     }

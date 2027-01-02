@@ -1,0 +1,90 @@
+/* Top chrome: three floating controls, no solid bar. The container ignores the
+ * pointer so the page underneath stays scrollable and tappable between controls. */
+:root {
+  --tct-clearance: calc(68px + env(safe-area-inset-top, 0px));
+}
+
+/* The chrome floats over the page, so every page starts below it and ends above the bottom bar
+ * (--tcb-clearance, bottom-bar.css). Padding sits on the column, not on <main>, because several
+ * page-specific rules already set the padding of <main>. */
+html:has(.app-shell.has-chrome) {
+  scroll-padding-bottom: calc(var(--tcb-clearance, 92px) + env(safe-area-inset-bottom, 0px));
+  scroll-padding-top: var(--tct-clearance, 68px);
+}
+.app-shell.has-chrome .main-column {
+  padding-top: var(--tct-clearance);
+  padding-bottom: calc(var(--tcb-clearance, 92px) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+.tct-chrome {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+  background: transparent;
+  pointer-events: none;
+  font-family: var(--font-base);
+}
+.tct-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tc-radius-pill);
+  background: var(--tc-raised);
+  color: var(--tc-text-primary);
+  box-shadow: var(--tc-elev-1);
+  font: 500 15px/1 var(--font-base);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.tct-control:focus-visible {
+  outline: 3px solid var(--tc-ai-cobalt);
+  outline-offset: 2px;
+}
+.tct-ai {
+  background: var(--tc-ai-cobalt);
+  color: var(--tc-on-ai-cobalt);
+}
+.tct-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tc-radius-pill);
+  background: var(--tc-amber);
+  color: var(--tc-on-amber);
+  font: 500 12px/1 var(--font-base);
+}
+.tct-book {
+  justify-self: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 16px;
+}
+.tct-book-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tct-profile {
+  font-family: var(--font-hero);
+  font-weight: var(--tc-weight-heading);
+}

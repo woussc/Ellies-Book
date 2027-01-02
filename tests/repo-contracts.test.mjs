@@ -538,3 +538,48 @@ test("CI job names in docs/DEVELOPMENT.md match the workflows and verify runs ev
   for (const step of ["lint", "typecheck", "check:reachability", "test:unit", "test:native", "build", "node --test tests/rendered-html.test.mjs"])
     assert.ok(verify.includes(step), `verify runs ${step}`);
 });
+
+// L3 (Build 3): fonts, tokens and over-budget colour.
+test("tokens expose --font-hero and --font-base with system fallbacks, and --tc-font-* alias them", () => {
+  const tokens = fs.readFileSync(path.join(ROOT, "app/book/tabcheck-tokens.css"), "utf8");
+  assert.match(tokens, /--font-hero:\s*'Montreux Grotesk',[^;]*-apple-system[^;]*sans-serif;/);
+  assert.match(tokens, /--font-base:\s*'TT Norms',[^;]*-apple-system[^;]*sans-serif;/);
+  assert.match(tokens, /--tc-font-hero:\s*var\(--font-hero\);/);
+  assert.match(tokens, /--tc-font-base:\s*var\(--font-base\);/);
+  assert.doesNotMatch(tokens, /never bundle in shared zips/i, "the old private-fonts header is false since 2 Jan 2027");
+  assert.match(tokens, /2 Jan 2027/);
+});
+
+test("over-budget uses --tc-status-over-fg (#C81E32); --tc-crimson stays the brand accent", () => {
+  const tokens = fs.readFileSync(path.join(ROOT, "app/book/tabcheck-tokens.css"), "utf8");
+  assert.match(tokens, /:root\s*{[\s\S]*?--tc-status-over-fg:\s*#C81E32;/);
+  assert.match(tokens, /:root\s*{[\s\S]*?--tc-crimson:\s*#9F1239;/);
+  const grid = fs.readFileSync(path.join(ROOT, "app/book/node-grid.css"), "utf8");
+  assert.match(grid, /\.tcn-hero-amount\[data-over\]\s*{\s*color:\s*var\(--tc-status-over-fg\);/);
+  assert.doesNotMatch(grid, /--tc-crimson/);
+});
+
+test("#C81E32 is never hard-coded in app code outside the token files", () => {
+  const tokenFiles = new Set(["app/book/tabcheck-tokens.css", "app/book/build3-tokens.css"]);
+  const files = [
+    ...listFiles(path.join(ROOT, "app"), (f) => /\.(css|tsx?|mjs|mts)$/.test(f)),
+    ...listFiles(path.join(ROOT, "pages-preview"), (f) => /\.(css|tsx?|mjs|mts|html)$/.test(f)),
+  ];
+  const offenders = files
+    .map((file) => path.relative(ROOT, file).split(path.sep).join("/"))
+    .filter((rel) => !tokenFiles.has(rel))
+    .filter((rel) => /c81e32/i.test(fs.readFileSync(path.join(ROOT, rel), "utf8")));
+  assert.deepEqual(offenders, []);
+});
+
+test("node grid, chrome and bottom bar UI never show the word Committed and keep Insights off the bar", () => {
+  const files = ["node-card.tsx", "node-grid.tsx", "node-sizes-menu.tsx", "top-chrome.tsx", "bottom-bar.tsx"];
+  for (const name of files) {
+    const source = fs.readFileSync(path.join(ROOT, "app/book", name), "utf8");
+    assert.doesNotMatch(source, /Committed/, `${name} must use the "Still to pay" label`);
+  }
+  const bar = fs.readFileSync(path.join(ROOT, "app/book/bottom-bar.tsx"), "utf8");
+  assert.doesNotMatch(bar, /Insights|nav-insights/);
+  const chrome = fs.readFileSync(path.join(ROOT, "app/book/top-chrome.css"), "utf8");
+  assert.match(chrome, /\.tct-chrome\s*{[^}]*background:\s*transparent;/);
+});

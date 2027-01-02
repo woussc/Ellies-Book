@@ -41,6 +41,9 @@
   font-variant-numeric: tabular-nums;
 }
 .tc-today .board-heading-compact h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text);
   font-family: var(--tc-font-base);
   font-size: 22px;
