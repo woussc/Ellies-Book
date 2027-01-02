@@ -6,7 +6,8 @@
  * not covered by the repository's AGPL-3.0; see fonts/README.md.
  *
  * Over-budget: --tc-status-over-fg (#C81E32 in light mode) is the only
- * over-budget colour. --tc-crimson stays a brand accent and is never used for it.
+ * over-budget text colour. --tc-crimson stays a brand accent and is never used for it.
+ * --tc-status-over-solid is the same red as a fill (bars, capsules) and does not lighten in dark mode.
  */
 /* TT Norms ships Regular, Medium and Bold. */
 @font-face {
@@ -110,6 +111,9 @@
   --tc-status-ai-fg: #1D4ED8;
   --tc-status-left-bg: #EAF7C6;
   --tc-status-left-fg: #2E4A06;
+  /* Solid fills (progress bars, capsules) stay #C81E32 in both modes; --tc-status-over-fg is the text colour
+     and lightens in dark mode. White on this fill is 5.9:1. */
+  --tc-status-over-solid: #C81E32;
 
   /* Radii & Spacing */
   --tc-radius-widget: 22px;

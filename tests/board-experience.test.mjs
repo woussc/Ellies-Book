@@ -21,7 +21,7 @@ test("Today Left to spend stays glanceable without becoming a Board card", () =>
   assert.match(app, />Capture</);
   assert.match(app, /To check/);
   assert.match(heading, /board-heading-compact/);
-  assert.match(heading, /distinctBoardProject/);
+  assert.match(heading, /Today · \{shortPeriod\}/);
   assert.doesNotMatch(heading, /board-capture-actions/);
 });
 

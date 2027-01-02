@@ -5,7 +5,7 @@ import { TabCheckIcon } from "./tabcheck-icons";
 
 export interface TopChromeProps {
   bookName: string;
-  // Items waiting in the AI inbox. Zero hides the badge.
+  // Everything waiting on the reader: To check drafts, queued activity and Check-ins. Zero hides the badge.
   aiInboxCount: number;
   onOpenAi: () => void;
   onOpenBookSwitcher: () => void;
@@ -19,10 +19,10 @@ export interface TopChromeProps {
 export function TopChrome({
   bookName, aiInboxCount, onOpenAi, onOpenBookSwitcher, onOpenProfile, profileInitial,
 }: TopChromeProps) {
-  const aiLabel = aiInboxCount > 0 ? `AI, ${aiInboxCount} waiting in the inbox` : "AI";
+  const aiLabel = aiInboxCount > 0 ? `AI, ${aiInboxCount} waiting` : "AI";
   return (
     <header className="tct-chrome">
-      <button type="button" className="tct-control tct-ai" aria-label={aiLabel} onClick={onOpenAi}>
+      <button type="button" className="tct-control tct-ai" aria-label={aiLabel} aria-haspopup="dialog" onClick={onOpenAi}>
         <TabCheckIcon name="ai-agent" size={22} />
         {aiInboxCount > 0 ? (
           <span className="tct-badge" aria-hidden="true">{aiInboxCount > 99 ? "99+" : aiInboxCount}</span>

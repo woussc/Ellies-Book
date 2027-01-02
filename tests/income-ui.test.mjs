@@ -37,7 +37,8 @@ test('Today and Plan use the approved navigation controls',()=>{
  const app=read('app/book/budget-app.tsx'),heading=read('app/book/board-heading.tsx'),css=read('app/book/workspace-navigation.css');
  assert.match(read('app/book/bottom-bar.tsx'),/nav-quick-add/);
  assert.match(app,/add: <path d="M12 5v14M5 12h14"/);
- assert.match(heading,/className="board-period-short">\{shortPeriod\}/);
+ assert.match(heading,/<h1 tabIndex=\{-1\}>Today · \{shortPeriod\}<\/h1>/);
+ assert.doesNotMatch(heading,/<h1[^>]*>[^<]*(book|project)/i);
  assert.match(heading,/board-heading-compact/);
  assert.match(read('app/book/board-hero.css'),/\.board-capture-actions \{[^}]*display: contents/);
  assert.match(app,/className="plan-stream-row"[^\n]*setStreamEdit/);
@@ -48,7 +49,7 @@ test('Workspace headings keep the saved period label for undated projects',()=>{
  const app=read('app/book/budget-app.tsx');
  assert.match(app,/const periodLabel = budget\.startDate \? budgetMonth\(budget\) : budget\.period/);
  assert.match(app,/const shortPeriodLabel = budget\.startDate[\s\S]*?: budget\.period/);
- assert.match(app,/period=\{periodLabel\} shortPeriod=\{shortPeriodLabel\}/);
+ assert.match(app,/<BoardHeading shortPeriod=\{shortPeriodLabel\} \/>/);
  assert.match(app,/\$\{budget\.name\} · \$\{periodLabel\} · USD/);
  assert.match(app,/const periodControls = \(budget\.created&&page==="plan"&&<PeriodSwitcher/);
  assert.match(app,/"Plan",\s*budget\.name,\s*periodControls,/);

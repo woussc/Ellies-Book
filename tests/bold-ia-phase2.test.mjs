@@ -18,7 +18,9 @@ test("Build 3 navigation is Today, centre + and Plan, with Insights reached from
   assert.doesNotMatch(app, /short: "Entries"/);
   assert.doesNotMatch(bar, /Insights/);
   assert.match(bar, /aria-label="Add a spend"/);
-  assert.match(app, /onOpenEntries=\{\(\) => go\("spend"\)\}/);
+  // The Cards view has no text link to the entries list. It opens from the + hold menu (Income) and the Plan rows.
+  assert.doesNotMatch(app, /onOpenEntries/);
+  assert.match(app, /onAddIncome=\{\(\) => \{ setEntriesSegment\("Income"\); go\("spend"\); \}\}/);
   assert.match(app, /calendar: <><rect /);
   assert.match(app, /insights: <><path d="M4 19V9/);
 });

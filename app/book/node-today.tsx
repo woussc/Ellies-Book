@@ -23,16 +23,15 @@ export interface NodeTodayProps {
   // A category node: the same stream, filtered to that category.
   onOpenCategory: (categoryId: string) => void;
   onOpenInbox: () => void;
-  onOpenEntries: () => void;
   heading?: ReactNode;
-  askYourAi?: ReactNode;
+  // Quiet notices under the board (the backup nudge). Ask your AI, To check and Check-ins live in the AI corner.
   extras?: ReactNode;
 }
 
 // Today in Cards view: the node grid, saved beside the book. The nodes only show figures the
 // book already has. Moving, resizing, adding or removing one never touches an entry or a total.
 export default function NodeToday({
-  budget, data, onAddSpend, onOpenBreakdown, onOpenCategory, onOpenInbox, onOpenEntries, heading, askYourAi, extras,
+  budget, data, onAddSpend, onOpenBreakdown, onOpenCategory, onOpenInbox, heading, extras,
 }: NodeTodayProps) {
   const [nodes, setNodes] = useState<BookNode[]>(() => readNodeLayout(bookStorage, budget));
   const [arrange, setArrange] = useState(false);
@@ -66,11 +65,14 @@ export default function NodeToday({
     return typeof id === "string" ? categoryNames.get(id) : undefined;
   }, [categoryNames]);
 
-  const extrasBlock = askYourAi || extras ? <div className="tc-extras">{askYourAi}{extras}</div> : null;
-
   return (
     <section className="tc-today tcn-today" data-view="cards">
-      {heading}
+      <div className="tcn-today-head">
+        {heading}
+        {arrange ? null : (
+          <button type="button" className="tcn-toolbar-button tcn-arrange" onClick={() => setArrange(true)}>Arrange</button>
+        )}
+      </div>
       <NodeGrid
         nodes={nodes}
         onChange={change}
@@ -85,13 +87,7 @@ export default function NodeToday({
       {unsaved ? (
         <p className="tcn-today-note" role="status">This layout is not saved on this device. It lasts until you close the page.</p>
       ) : null}
-      {arrange ? null : (
-        <div className="tcn-today-links">
-          <button type="button" className="tcn-toolbar-button" onClick={() => setArrange(true)}>Arrange</button>
-          <button type="button" className="tcn-toolbar-button" onClick={onOpenEntries}>All entries</button>
-        </div>
-      )}
-      {extrasBlock}
+      {extras ? <div className="tc-extras">{extras}</div> : null}
       {adding ? (
         <NodeAddSheet
           nodes={nodes}

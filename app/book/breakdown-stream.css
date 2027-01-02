@@ -69,17 +69,26 @@
   text-align: left;
   cursor: pointer;
 }
+/* Capsules carry the stage colour (v13): paid vermilion, committed dark grey, planned a quiet fill, over budget
+   crimson. Fills are fixed hex values, not the mode-shifting tokens, so they read the same in light and dark. The
+   icon is light on every solid fill. Over budget wins over the stage. Income and moves use the quiet fill. */
 .tc-bd-capsule {
+  --tc-bd-fill: var(--tc-bubble-quiet, var(--tc-sunken));
+  --tc-bd-ink: var(--tc-text-primary);
   box-sizing: border-box;
   display: grid;
   place-items: center;
   width: var(--tc-bd-width);
   min-height: 44px;
   border-radius: var(--tc-capsule-radius, 28px);
-  background: var(--tc-tile);
+  background: var(--tc-bd-fill);
+  color: var(--tc-bd-ink);
   box-shadow: var(--tc-elev-1);
 }
-.tc-bd-row[data-stage="planned"] .tc-bd-capsule { background: var(--tc-bubble-quiet, var(--tc-sunken)); }
+.tc-bd-row[data-stage="paid"] .tc-bd-capsule { --tc-bd-fill: #E8430F; --tc-bd-ink: #FFFFFF; }
+.tc-bd-row[data-stage="committed"] .tc-bd-capsule { --tc-bd-fill: #3F3F46; --tc-bd-ink: #F5F5F7; }
+.tc-bd-row[data-stage="planned"] .tc-bd-capsule { --tc-bd-fill: var(--tc-bubble-quiet, var(--tc-sunken)); --tc-bd-ink: var(--tc-text-primary); }
+.tc-bd-row[data-over] .tc-bd-capsule { --tc-bd-fill: var(--tc-status-over-solid); --tc-bd-ink: #FFFFFF; }
 .tc-bd-row:focus-visible { outline: 2px solid var(--tc-ai-cobalt); outline-offset: 2px; }
 .tc-bd-text { display: grid; min-width: 0; gap: 2px; }
 .tc-bd-title { font-weight: var(--tc-weight-heading); overflow-wrap: anywhere; }

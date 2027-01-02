@@ -48,10 +48,12 @@
 .tcn-node-main { min-height: 0; overflow: hidden; }
 .tcn-card[data-size="circle"] .tcn-node-main,
 .tcn-card[data-size="pill"] .tcn-node-main { align-items: center; justify-content: center; gap: 0; }
-.tcn-node-main:focus-visible, .tcn-add:focus-visible { outline: 3px solid var(--tc-ai-cobalt); outline-offset: 2px; }
+.tcn-node-main:focus-visible, .tcn-node .tcn-add:focus-visible { outline: 3px solid var(--tc-ai-cobalt); outline-offset: 2px; }
 
-/* "+" on Left to spend: an interactive control, so it carries the action colour. */
-.tcn-add {
+/* "+" on Left to spend: an interactive control, so it carries the action colour. The selector also names
+   .tcn-node because `.tc-today button { background: none; color: inherit }` (specificity 0,1,1) would
+   otherwise clear the fill and leave a bare glyph. */
+.tcn-node .tcn-add {
   all: unset;
   box-sizing: border-box;
   position: absolute;
@@ -59,24 +61,25 @@
   bottom: 0;
   display: grid;
   place-items: center;
+  flex: none;
   width: 44px;
   height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
-  background: var(--primary-action, #f47932);
-  color: var(--tc-on-vermilion, #fff);
-  font-size: 26px;
-  line-height: 1;
+  background: var(--tc-amber);
+  color: var(--tc-on-amber);
+  font: 600 26px/1 var(--font-base);
   cursor: pointer;
+  box-shadow: var(--tc-elev-1);
 }
-.tcn-add:disabled { opacity: 0.5; cursor: default; }
-.tcn-card[data-size="circle"] .tcn-add,
-.tcn-card[data-size="pill"] .tcn-add { width: 24px; height: 24px; right: -2px; bottom: -2px; font-size: 16px; }
-.tcn-card[data-size="strip"] .tcn-add { bottom: 50%; transform: translateY(50%); }
+.tcn-node .tcn-add:disabled { opacity: 0.5; cursor: default; }
+.tcn-card[data-size="strip"] .tcn-node .tcn-add { bottom: 50%; transform: translateY(50%); }
 
 /* Left to spend on s2x2 and larger: detail text and the + share one row under the amount. */
 .tcn-lts-foot { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
 .tcn-lts-detail { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-.tcn-lts-foot .tcn-add { position: static; flex: none; margin-left: auto; }
+.tcn-node .tcn-lts-foot .tcn-add { position: static; margin-left: auto; }
 
 /* Lines: Still to pay, planned and breakdown rows. */
 .tcn-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
@@ -86,10 +89,12 @@
 .tcn-line-due { color: var(--tc-text-secondary); }
 .tcn-line-amount { font-variant-numeric: tabular-nums; }
 
-/* Progress bars. */
-.tcn-bar { display: block; flex-basis: 100%; height: 6px; border-radius: 3px; background: var(--tc-sunken); overflow: hidden; }
-.tcn-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--tc-text-primary); }
-.tcn-bar[data-over] > span { background: var(--tc-status-over-fg); }
+/* Progress bars: thin tracks. Nodes are column flex containers, where flex-basis sets the height, so the bar
+   never takes a flex-basis of its own; only a bar on its own line in a wrapping row (.tcn-lines li) is full width. */
+.tcn-bar { display: block; flex: none; flex-basis: auto; align-self: stretch; height: 6px; border-radius: 3px; background: var(--tc-bubble-quiet, var(--tc-sunken)); overflow: hidden; }
+.tcn-lines li > .tcn-bar { flex-basis: 100%; }
+.tcn-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--tc-amber); }
+.tcn-bar[data-over] > span { background: var(--tc-status-over-solid); }
 .tcn-pair { display: flex; gap: 16px; }
 .tcn-pair > span { display: flex; flex-direction: column; gap: 2px; }
 

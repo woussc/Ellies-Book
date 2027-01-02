@@ -69,6 +69,7 @@ import { RecordHistory } from "./board-provenance";
 import { entryProvenance as recordProvenance } from "./provenance-model.mjs";
 import TabCheckToday from "./tabcheck-today";
 import { TopChrome } from "./top-chrome";
+import AiCornerSheet from "./ai-corner-sheet";
 import { BottomBar } from "./bottom-bar";
 import NodeToday from "./node-today";
 import { buildNodeData } from "./node-data-model.mjs";
@@ -579,6 +580,7 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       return false;
     }
   }
+  const [aiCornerOpen, setAiCornerOpen] = useState(false);
   const [agentInput, setAgentInput] = useState<{ prompt: string } | null>(null);
   const storageError = status === "error";
   const [newCategory, setNewCategory] = useState("");
@@ -834,6 +836,14 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "nearest" });
     });
+  }
+  // The AI corner's badge counts everything waiting on the reader: drafts in To check (month-close drafts
+  // included), queued activity, and Check-ins. A month-close alert is the same item as its To check draft,
+  // so only the bill and category alerts add to the total.
+  const aiCornerCount = queue.count + activity.queued + checkIns.alerts.filter(alert => alert.kind !== "month-close").length;
+  function openAiCorner() {
+    if (!budget.created) { go("connect"); return; }
+    setAiCornerOpen(true);
   }
   function openAi() {
     if (!budget.created) { go("connect"); return; }
@@ -1215,15 +1225,16 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       {action}
     </header>
   );
-  const todayHeading = <BoardHeading project={budget.name} period={periodLabel} shortPeriod={shortPeriodLabel} book={bookName} />;
+  const todayHeading = <BoardHeading shortPeriod={shortPeriodLabel} />;
   const todayAskAi = <AskYourAi compact budget={budget} onNotify={notify} onStage={stageAiSuggestions}/>;
+  const todayBackupNudge = <BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge} />;
   const todayExtras = <>
                         <div className="tc-extras-actions">
                           <button type="button" onClick={() => setCapture("choose")}>Capture</button>
                           <button type="button" aria-label={queue.count > 0 ? `To check ${queue.count}` : "To check"} onClick={() => setCapture("queue")}>To check {queue.count > 0 && <span>{queue.count}</span>}</button>
                           <CheckInsBoard alerts={checkIns.alerts} lastDelivery={checkIns.lastDelivery} error={checkIns.error || (queue.monthClose?.length ? "" : monthCloseError)} onOpen={openCheckIn} onSettings={() => openCheckIn("quiet")} />
                         </div>
-                        <BackupNudge sample={Boolean(budget.sample)} created={Boolean(budget.created)} busy={jsonBackupBusy} onSave={() => void jsonBackup()} onLater={dismissBackupNudge} />
+                        {todayBackupNudge}
                       </>;
   const nodeData = useMemo(
     () => buildNodeData(budget, { pendingInbox: queue.count + activity.queued }),
@@ -1293,8 +1304,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
       {hideFirstRunChrome ? null : (
         <TopChrome
           bookName={budget.created ? budget.name : "Books"}
-          aiInboxCount={queue.count + activity.queued}
-          onOpenAi={openAi}
+          aiInboxCount={aiCornerCount}
+          onOpenAi={openAiCorner}
           onOpenBookSwitcher={() => (budget.created ? setSwitcherOpen(true) : go("books"))}
           onOpenProfile={() => go("profile")}
           profileInitial={library.profile.name ? initials(library.profile.name) : undefined}
@@ -2136,10 +2147,8 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
                       onOpenBreakdown={() => setBreakdown(emptyFilter())}
                       onOpenCategory={(categoryId) => setBreakdown(toggleCategory(emptyFilter(), categoryId))}
                       onOpenInbox={openAi}
-                      onOpenEntries={() => go("spend")}
                       heading={todayHeading}
-                      askYourAi={todayAskAi}
-                      extras={todayExtras}
+                      extras={todayBackupNudge}
                     />
                   ) : (
                     <TabCheckToday
@@ -2405,6 +2414,19 @@ function ProjectWorkspace({book, activePage, setPage, toast, setToast, nativeCap
         />
       )}
       {activeCapture === "agent" && <AgentInputSheet budget={budget} key={`${budget.id}:${budgetPeriodKey(budget)}`} onConnect={() => go("connect")} onClose={() => setCapture("choose")} onStage={proposal => stageCapture({kind: "agent", proposal})}/>}
+      {aiCornerOpen && budget.created && (
+        <AiCornerSheet
+          budget={budget}
+          onNotify={notify}
+          onStage={stageAiSuggestions}
+          toCheckCount={queue.count}
+          onOpenToCheck={() => { go("home"); setCapture("queue"); window.scrollTo(0, 0); }}
+          checkIns={{ alerts: checkIns.alerts, lastDelivery: checkIns.lastDelivery, error: checkIns.error || (queue.monthClose?.length ? "" : monthCloseError) }}
+          onOpenCheckIn={(alert) => { go("home"); openCheckIn(alert); }}
+          onOpenQuietHours={() => { go("home"); openCheckIn("quiet"); }}
+          onClose={() => setAiCornerOpen(false)}
+        />
+      )}
       {agentInput && <AgentInputSheet budget={budget} key={`${budget.id}:${budgetPeriodKey(budget)}`} initialPrompt={agentInput.prompt} onClose={() => setAgentInput(null)} onConnect={() => { setAgentInput(null); go("connect"); }} onStage={async proposal => {
         await book.captureDraft({kind:"agent",proposal}, [], budget.id, periodId(budget));
         refreshDrafts(value => value + 1);

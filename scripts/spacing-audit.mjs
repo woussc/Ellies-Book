@@ -187,9 +187,18 @@ for(const engine of engines){
    await p.locator('#main').getByRole('button',{name:'Activity',exact:true}).click();
   }
   else if(n==='Insights'){
-   // The Insights tab is gone. The entries list opens from Today's All entries link.
+   // The Insights tab is gone and Today has no All entries link. The entries list opens from the + hold menu
+   // (Income); Filters > All then shows every entry, as the old link did.
    await nav('Today');
-   await p.getByRole('button',{name:'All entries',exact:true}).click();
+   await p.getByRole('button',{name:'Add a spend',exact:true}).click({button:'right'});
+   await p.getByRole('menuitem',{name:'Income',exact:true}).click();
+   const filters=p.getByRole('button',{name:'Filters',exact:true});
+   await filters.waitFor();
+   const filtersWereOpen=await filters.getAttribute('aria-expanded')==='true';
+   if(!filtersWereOpen)await filters.click();
+   await p.getByRole('group',{name:'Entry type',exact:true}).getByRole('button',{name:'All',exact:true}).click();
+   if(!filtersWereOpen)await filters.click();
+   await p.locator('#main h1').first().focus();
   }
   else await p.getByRole('navigation',{name:'Main',exact:true}).getByRole('button',{name:n,exact:true}).click();
   // Match the screenshot driver's navigation contract: go() hands focus to
@@ -847,6 +856,32 @@ for(const engine of engines){
     await p.locator('.tc-today').waitFor();
     await snap('qa-over-budget',md,w);
    }
+   // Left to spend + is a visible 44x44 round button, and the breakdown stream clears the bottom bar at maximum scroll.
+   await p.setViewportSize({width:390,height:844});await nav('Today');
+   await p.locator('.tc-today').waitFor();
+   const plus=await p.locator('.tcn-lts .tcn-add').evaluate(el=>{
+    const r=el.getBoundingClientRect(),cs=getComputedStyle(el),card=el.closest('.tcn-card'),
+     alpha=/^rgba\(.*,\s*([\d.]+)\)$/.exec(cs.backgroundColor)?.[1];
+    return {width:r.width,height:r.height,background:cs.backgroundColor,alpha:alpha===undefined?1:Number(alpha),cardBackground:getComputedStyle(card).backgroundColor};
+   });
+   assert.ok(plus.width>=44&&plus.height>=44,'Left to spend + must be at least 44x44; got '+plus.width+'x'+plus.height);
+   assert.ok(plus.alpha>=0.9&&plus.background!==plus.cardBackground,'Left to spend + must be visibly filled; got '+plus.background+' on '+plus.cardBackground);
+   await p.locator('.tcn-lts .tcn-node-main').click();
+   await p.locator('.tc-bd').waitFor();
+   const stream=await p.evaluate(async()=>{
+    const doc=document.scrollingElement;
+    scrollTo(0,doc.scrollHeight);
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const viewportHeight=Math.min(doc.clientHeight,visualViewport?.height??doc.clientHeight);
+    const capsules=[...document.querySelectorAll('.tc-bd-capsule')];
+    return {atMax:Math.abs(Math.max(0,doc.scrollHeight-viewportHeight)-doc.scrollTop)<1,count:capsules.length,
+     lastBottom:capsules.at(-1)?.getBoundingClientRect().bottom,barTop:document.querySelector('.tcb-bar').getBoundingClientRect().top};
+   });
+   assert.equal(stream.atMax,true,'breakdown stream must be checked at maximum scroll');
+   assert.ok(stream.count>0,'breakdown stream needs entries to check');
+   assert.ok(stream.lastBottom<=stream.barTop,'last breakdown capsule bottom '+stream.lastBottom+' must sit above the bottom bar top '+stream.barTop);
+   await p.getByRole('button',{name:'Back',exact:true}).click();
+   await p.locator('.tc-bd').waitFor({state:'detached'});
   }
   await openProject('Half width currency '+md);
   for(const w of selectedWidths){

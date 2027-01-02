@@ -211,6 +211,10 @@
 .tcn-hero-amount[data-over] {
   color: var(--tc-status-over-fg);
 }
+/* Left to spend that is not over budget: lime in dark mode, the dark-lime token in light mode. */
+.tcn-lts .tcn-hero-amount:not([data-over]) {
+  color: var(--tc-status-left-fg);
+}
 .tcn-over-label {
   font-family: var(--font-base);
   font-size: 0.45em;
