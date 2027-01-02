@@ -9,6 +9,7 @@ import {
 import { freezeLegacyActor, makeActivity, recordProjectActivity, validActivityEvent } from "./activity-model.mjs";
 import { customizationTargets, validateCustomization } from "./customization-model.mjs";
 import { usableCardColor } from "./signal-model.mjs";
+import { EARLIER_BUILD_MESSAGE } from "./money-types.mjs";
 
 export const LIBRARY_KEY = "ellies-book:library:v1.md";
 const EXAMPLE_ID = "example";
@@ -130,7 +131,9 @@ export function parseLibrary(markdown) {
       })),
       ...(data.example ? { example: parseBook(data.example) } : {}),
     }));
-  } catch {
+  } catch (error) {
+    // A Build 2 book is a known, explained refusal. Keep its exact message (contract §0.1).
+    if (error?.message === EARLIER_BUILD_MESSAGE) throw error;
     throw new Error(
       "This library could not be read safely. Your saved books have not been replaced.",
     );

@@ -12,7 +12,35 @@ import {
 import { validActivityEvent } from "./activity-model.mjs";
 import { exportCustomization, reportCustomization, validateCustomization } from "./customization-model.mjs";
 import { categoryOverage, parentId } from "./folio-model.mjs";
-import { normalizeIdAlignment, validateIdAlignment } from "./finance-id-model.mjs";
+import { nextLedgerId, normalizeIdAlignment, observedLedgerIds, validateIdAlignment } from "./finance-id-model.mjs";
+import {
+  DEFAULT_BOOK_CURRENCY,
+  EARLIER_BUILD_MESSAGE,
+  ENTRY_STATUSES,
+  INCOME_REPEATS,
+  INCOME_STATUSES,
+  SCHEMA_VERSION,
+  STAGE_LABELS,
+  isBookCurrency,
+  isSpendEntry,
+} from "./money-types.mjs";
+import { foreignAmount, formatMoney, isWholeMinorUnits, roundMoney, validForeignFields } from "./currency-model.mjs";
+import { applyEntryToAccounts, validateAccounts, validateEntryAccounts } from "./accounts-model.mjs";
+import { validateBudgetDraft } from "./budget-draft-model.mjs";
+
+// Build 3 closed enums and helpers, re-exported so callers have one import for the money model.
+export {
+  ACCOUNT_TYPES,
+  BOOK_CURRENCIES,
+  BUDGET_STATUSES,
+  DEFAULT_BOOK_CURRENCY,
+  ENTRY_KINDS,
+  ENTRY_STATUSES,
+  INCOME_STATUSES,
+  SCHEMA_VERSION,
+  STAGE_LABELS,
+  isSpendEntry,
+} from "./money-types.mjs";
 
 export const STORAGE_KEY = "ellies-book:book:v1.md";
 export const SAMPLE_STORAGE_KEY = "ellies-book:example:v1.md";
@@ -87,7 +115,10 @@ export function validateBudget(b) {
   const centAmount = (v) => amount(v) && Math.abs(v - round(v)) <= Math.max(1e-12, Math.abs(v) * Number.EPSILON * 4);
   const object = (v) => v && typeof v === "object" && !Array.isArray(v);
   const unique = (rows) => new Set(rows.map((r) => r.id)).size === rows.length;
-  const states = ["planned", "committed", "paid"];
+  const states = ENTRY_STATUSES;
+  // First check, so an older book always gets this message and never a shape error (contract §0.1).
+  // Anything without a book id is not a book at all and gets the generic error below.
+  if (object(b) && text(b.id) && b.id && b.schemaVersion !== SCHEMA_VERSION) throw new Error(EARLIER_BUILD_MESSAGE);
   const validDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
   if ((b?.startDate !== undefined || b?.endDate !== undefined) &&
       (!validDate(b.startDate) || !validDate(b.endDate) || b.startDate > b.endDate))
@@ -127,6 +158,11 @@ export function validateBudget(b) {
     throw new Error("Could not read the categories in this backup.");
   }
   const categoryIds = new Set(b.categories.map((c) => c.id));
+  if (b.bookCurrency !== undefined && !isBookCurrency(b.bookCurrency))
+    throw new Error("Could not read the book currency in this backup.");
+  const currency = b.bookCurrency ?? DEFAULT_BOOK_CURRENCY;
+  if (b.accounts !== undefined) validateAccounts(b.accounts);
+  validateBudgetDraft(b, { currency });
   if (b.customization !== undefined) validateCustomization(b.customization);
   if (b.idAlignment !== undefined && !validateIdAlignment(b.idAlignment)) throw new Error("Could not read the ID alignment in this backup.");
   if (b.activity !== undefined && (!object(b.activity) || !Number.isSafeInteger(b.activity.legacyCount) ||
@@ -177,6 +213,19 @@ export function validateBudget(b) {
       if(f.displays!==undefined&&(!object(f.displays)||!Object.entries(f.displays).every(([key,choices])=>['phone','web'].includes(key)&&object(choices)&&Object.keys(choices).length<=2000&&Object.values(choices).every(choice=>['values','allocation','split','ring','comparison','history'].includes(choice)))))throw new Error('Could not read the Folio display preferences in this backup.');
     }
   }
+  const kindFields = (e) => {
+    const kind = e.entryKind ?? "spend";
+    if (!["spend", "transfer", "card_payment"].includes(kind)) return false;
+    if (e.isSurprise !== undefined && typeof e.isSurprise !== "boolean") return false;
+    if (e.surprise !== undefined && typeof e.surprise !== "boolean") return false;
+    if (e.isNew !== undefined && typeof e.isNew !== "boolean") return false;
+    if ((e.fromAccountId !== undefined && !text(e.fromAccountId)) || (e.toAccountId !== undefined && !text(e.toAccountId))) return false;
+    if (!validForeignFields(e, currency)) return false;
+    if (b.bookCurrency !== undefined && !isWholeMinorUnits(e.amount, currency)) return false;
+    if (kind === "spend") return categoryIds.has(e.categoryId);
+    // Transfers and card payments are paid moves between accounts, never category spending.
+    return e.categoryId === undefined && e.status === "paid" && e.history.length === 1 && e.isSurprise !== true && e.surprise !== true;
+  };
   if (
     !b.expenses.every(
       (e) =>
@@ -188,7 +237,6 @@ export function validateBudget(b) {
         (e.notes === undefined || (text(e.notes) && e.notes.length <= 50000)) &&
         amount(e.amount) &&
         e.amount > 0 &&
-        categoryIds.has(e.categoryId) &&
         states.includes(e.status) &&
         /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
         Array.isArray(e.history) &&
@@ -198,14 +246,22 @@ export function validateBudget(b) {
           (s, i) =>
             states.includes(s) &&
             (i === 0 || states.indexOf(s) > states.indexOf(e.history[i - 1])),
-        ),
+        ) &&
+        kindFields(e),
     ) ||
     !unique(b.expenses)
   ) {
     throw new Error("Could not read the spending history in this backup.");
   }
+  for (const e of b.expenses) {
+    if (e.entryKind === "transfer" || e.entryKind === "card_payment" || e.fromAccountId !== undefined || e.toAccountId !== undefined)
+      validateEntryAccounts(e, b.accounts);
+  }
   if (b.incomeEntries !== undefined) {
-    const incomeStates = ["expected", "received"];
+    const incomeStates = INCOME_STATUSES;
+    if (b.incomeSkipped !== undefined && (!Array.isArray(b.incomeSkipped) || b.incomeSkipped.length > 10000 ||
+        !b.incomeSkipped.every((key) => text(key) && key.length <= 300)))
+      throw new Error("Could not read the income history in this backup.");
     if (!Array.isArray(b.incomeEntries) || b.incomeEntries.length > 10000)
       throw new Error("Could not read the income history in this backup.");
     const incomeIds = new Set(), expenseIds = new Set(b.expenses.map(e => e.id));
@@ -221,6 +277,15 @@ export function validateBudget(b) {
         (e.stream === undefined || (text(e.stream) && e.stream.length <= 80)) &&
         (e.notes === undefined || (text(e.notes) && e.notes.length <= 50000)) &&
         (e.repeatId === undefined || text(e.repeatId)) &&
+        (e.entryKind === undefined || e.entryKind === "income") &&
+        (e.repeat === undefined || INCOME_REPEATS.includes(e.repeat)) &&
+        (e.seriesId === undefined || (text(e.seriesId) && e.seriesId !== "")) &&
+        (e.repeat === undefined || e.repeat === "none" || text(e.seriesId)) &&
+        (e.occurrenceDate === undefined || validDate(e.occurrenceDate)) &&
+        (e.isNew === undefined || typeof e.isNew === "boolean") &&
+        (e.toAccountId === undefined || text(e.toAccountId)) &&
+        validForeignFields(e, currency) &&
+        (b.bookCurrency === undefined || isWholeMinorUnits(e.amount, currency)) &&
         centAmount(e.amount) &&
         e.amount > 0 &&
         incomeStates.includes(e.status) &&
@@ -235,6 +300,7 @@ export function validateBudget(b) {
         ),
     ) || !unique(b.incomeEntries)) throw new Error("Could not read the income history in this backup.");
     for (const entry of b.incomeEntries) {
+      if (entry.toAccountId !== undefined) validateEntryAccounts(entry, b.accounts);
       if (incomeIds.has(entry.id)) throw new Error("Could not read the income history in this backup.");
       incomeIds.add(entry.id);
     }
@@ -284,13 +350,7 @@ export const profiles = {
 };
 export const round = (v) =>
   Math.round((Number(v) + Number.EPSILON) * 100) / 100;
-export const money = (v) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(v);
+export const money = (v, currency = DEFAULT_BOOK_CURRENCY) => formatMoney(v, currency);
 export function overBudgetDisplay(approved, left) {
   if (approved === null || left === null || left >= 0) return null;
   return { label: approved === 0 ? "Unbudgeted" : "Over by", amount: money(Math.abs(left)) };
@@ -307,6 +367,9 @@ export function blankBudget(profile = "Household", initial = {}) {
     }).format(new Date()),
     created: false,
     sample: false,
+    schemaVersion: SCHEMA_VERSION,
+    bookCurrency: initial.bookCurrency ?? DEFAULT_BOOK_CURRENCY,
+    accounts: [],
     categories: profiles[profile].map((name, i) => ({
       id: `category-${i}`,
       name,
@@ -404,8 +467,9 @@ export function lifecycle(expenses) {
   return { lifecycleLines, transitions };
 }
 export function totals(budget, categoryId) {
+  // Transfers and card payments move money between accounts. They are never spending.
   const expenses = budget.expenses.filter(
-    (e) => !categoryId || e.categoryId === categoryId,
+    (e) => isSpendEntry(e) && (!categoryId || e.categoryId === categoryId),
   );
   const allocation = categoryId
     ? budget.categories.find((c) => c.id === categoryId)?.amount || 0
@@ -424,6 +488,20 @@ export function totals(budget, categoryId) {
     forecast: round(lineage.forecastSpend),
   };
 }
+/**
+ * Left to spend (contract §1.3): approved budget - paid - still to pay, over spends dated inside the
+ * period. Planned spends, income, transfers and card payments never count. Returns `null` when no
+ * budget is approved, and a negative number when over budget. The number only. The UI picks the
+ * over-budget colour.
+ */
+export function leftToSpend(budget) {
+  const approved = budget.budgetSet === true || (budget.budgetSet !== false && budget.total > 0);
+  if (!approved) return null;
+  const from = budget.startDate, to = budget.endDate;
+  const month = !from && /^\d{4}-\d{2}$/.test(budget.period ?? "") ? `${budget.period}-` : null;
+  const inside = (e) => from || to ? (!from || e.date >= from) && (!to || e.date <= to) : !month || e.date.startsWith(month);
+  return totals({ ...budget, expenses: budget.expenses.filter(inside) }).left;
+}
 export function incomeTotals(budget) {
   const entries = budget.incomeEntries ?? [];
   return {
@@ -434,7 +512,7 @@ export function incomeTotals(budget) {
 }
 export function balanceProfile(budget) {
   const spending = totals(budget), income = incomeTotals(budget);
-  const plannedSpend = round(budget.expenses.filter(e => e.status === "planned").reduce((sum, e) => sum + e.amount, 0));
+  const plannedSpend = round(budget.expenses.filter(e => isSpendEntry(e) && e.status === "planned").reduce((sum, e) => sum + e.amount, 0));
   return {
     expectedIncome: income.expected,
     receivedIncome: income.received,
@@ -448,12 +526,83 @@ export function balanceProfile(budget) {
     projectedPosition: round(income.received + income.expected - spending.spent - spending.committed - plannedSpend),
   };
 }
+// Paid entries move money between accounts (contract §1.5). Call with the entry before and after a
+// change, and either side may be null. Budgets with no accounts keep `accounts` untouched.
+export function settleAccounts(budget, before, after) {
+  if (!budget.accounts?.length) return {};
+  const options = { bookCurrency: budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY };
+  let accounts = budget.accounts;
+  if (before) accounts = applyEntryToAccounts(accounts, before, -1, options);
+  if (after) accounts = applyEntryToAccounts(accounts, after, 1, options);
+  return accounts === budget.accounts ? {} : { accounts };
+}
+const spendLabel = (e) => ({ transfer: "Transfer", card_payment: "Card payment" })[e.entryKind] ?? "Entry";
+/**
+ * Create a spend, transfer or card payment (contract §1.3 and §1.6).
+ * - `isSurprise` is decided here, once: a spend whose first stage is not Planned.
+ * - `surprise` is decided here too, once: true only for a spend created straight at Paid, with no
+ *   earlier Planned or Still to pay stage. Later stage moves never change it.
+ * - A transfer or card payment is always Paid, has no category and is never a surprise.
+ * - A foreign spend gets `amount = chargedAmount ?? round(originalAmount x roughRate)`.
+ * - A Paid entry moves the account balances.
+ */
+export function addEntry(budget, input, { actor, now = new Date().toISOString() } = {}) {
+  const entryKind = input.entryKind ?? "spend";
+  if (!["spend", "transfer", "card_payment"].includes(entryKind)) throw new Error("Choose spend, transfer or card payment.");
+  if (entryKind !== "spend" && input.categoryId !== undefined) throw new Error("A transfer or card payment has no category.");
+  if (entryKind !== "spend" && input.status !== undefined && input.status !== "paid") throw new Error("A transfer or card payment is always Paid.");
+  const status = entryKind === "spend" ? input.status ?? "paid" : "paid";
+  if (!ENTRY_STATUSES.includes(status)) throw new Error("Choose Planned, Still to pay or Paid.");
+  if (typeof input.description !== "string" || !input.description.trim() || input.description.length > 100)
+    throw new Error("Give this entry a description of up to 100 characters.");
+  const bookCurrency = budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY;
+  const foreign = input.originalCurrency !== undefined || input.originalAmount !== undefined
+    ? foreignAmount(budget, input) : null;
+  const amount = foreign ? foreign.amount : input.amount;
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0 || amount > 1e9)
+    throw new Error("Enter an amount between 0.01 and 1,000,000,000.");
+  const entry = {
+    id: input.id ?? nextLedgerId("expense", observedLedgerIds("expense", budget), budget.idAlignment, budget.period),
+    entryKind,
+    description: input.description.trim(),
+    amount: roundMoney(amount, bookCurrency),
+    status,
+    history: [status],
+    date: input.date,
+    ...(entryKind === "spend" ? { categoryId: input.categoryId } : {}),
+    ...(input.payee ? { payee: input.payee } : {}),
+    notes: input.notes ?? "",
+    isSurprise: isSurpriseAtCreation(entryKind, [status]),
+    surprise: isDirectToPaid(entryKind, [status]),
+    isNew: true,
+    ...(input.fromAccountId !== undefined ? { fromAccountId: input.fromAccountId } : {}),
+    ...(input.toAccountId !== undefined ? { toAccountId: input.toAccountId } : {}),
+    ...(foreign?.fields ?? {}),
+    createdAt: now,
+    updatedAt: now,
+    ...(actor ? { createdBy: actor } : {}),
+  };
+  if (entryKind !== "spend") validateEntryAccounts(entry, budget.accounts);
+  const next = {
+    ...budget,
+    ...settleAccounts(budget, null, entry),
+    expenses: [...budget.expenses, entry],
+    events: [...budget.events, {
+      text: `${spendLabel(entry)} saved as ${STAGE_LABELS[status]} · ${entry.description}`,
+      at: now,
+      before: null,
+      after: entry,
+    }],
+  };
+  return validateBudget(next);
+}
 export function advanceExpense(budget, id) {
   const before = budget.expenses.find(e => e.id === id);
   if (!before || before.status === 'paid') return budget;
   const after = {...before, status: before.status === 'planned' ? 'committed' : 'paid', history: [...before.history, before.status === 'planned' ? 'committed' : 'paid']};
   return {
     ...budget,
+    ...settleAccounts(budget, before, after),
     expenses: budget.expenses.map(e => e.id === id ? after : e),
     events: [...budget.events, {text: `Entry saved as ${after.status[0].toUpperCase()+after.status.slice(1)} · ${after.description}`, at: new Date().toISOString(), before, after}],
   };
@@ -461,7 +610,22 @@ export function advanceExpense(budget, id) {
 // Corrections replace the current financial projection, not the audit record.
 // In particular, correcting Paid back to Committed must not leave an Actual
 // in the active lineage. The complete prior lineage remains in event.before.
+/**
+ * A spend is a surprise when it was never Planned first. Set once at creation and never
+ * recomputed. Transfers and card payments are never surprises.
+ */
+export function isSurpriseAtCreation(entryKind, history) {
+  return (entryKind ?? "spend") === "spend" && Array.isArray(history) && history[0] !== "planned";
+}
+/**
+ * `surprise` (Build 3 money contract): a spend recorded with no earlier stage, created straight at
+ * Paid. A spend that starts Planned or Still to pay is not a surprise, even after it is paid.
+ */
+export function isDirectToPaid(entryKind, history) {
+  return (entryKind ?? "spend") === "spend" && Array.isArray(history) && history[0] === "paid";
+}
 export function editExpense(budget, id, patch) {
+  const money = (v) => formatMoney(v, budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY); // the book currency, never a fixed $
   const before = budget.expenses.find((e) => e.id === id);
   if (!before) return budget;
   const labels = { description: "Description", payee: "Payee", amount: "Amount", categoryId: "Category", status: "Status", date: "Date", notes: "Note" };
@@ -479,8 +643,8 @@ export function editExpense(budget, id, patch) {
     if (!after.payee && before.payee === undefined) delete after.payee;
   }
   if (typeof after.amount !== "number" || !Number.isFinite(after.amount) || after.amount <= 0 || after.amount > 1e9)
-    throw new Error("Enter an amount between $0.01 and $1,000,000,000.");
-  after.amount = round(after.amount);
+    throw new Error("Enter an amount above zero and up to 1,000,000,000.");
+  after.amount = roundMoney(after.amount, budget.bookCurrency);
   const changed = Object.keys(labels).filter((key) => before[key] !== after[key]);
   if (!changed.length) return budget;
   const states = ["planned", "committed", "paid"];
@@ -492,6 +656,7 @@ export function editExpense(budget, id, patch) {
     : entry[key];
   const next = {
     ...budget,
+    ...settleAccounts(budget, before, after),
     expenses: budget.expenses.map((e) => e.id === id ? after : e),
     events: [...budget.events, {
       text: `Corrected ${before.description}: ${changed.map((key) => `${labels[key]}: ${value(key, before)} → ${value(key, after)}`).join("; ")}`,
@@ -504,11 +669,13 @@ export function editExpense(budget, id, patch) {
   return next;
 }
 export function removeExpense(budget, id) {
+  const money = (v) => formatMoney(v, budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY); // the book currency, never a fixed $
   const before = budget.expenses.find((e) => e.id === id);
   if (!before) return budget;
   const category = budget.categories.find((c) => c.id === before.categoryId)?.name;
   return {
     ...budget,
+    ...settleAccounts(budget, before, null),
     ...(before.repeatId?{repeatRules:budget.repeatRules.map(r=>r.id===before.repeatId?{...r,skipped:[...new Set([...(r.skipped??[]),before.occurrenceDate])]}:r)}:{}),
     expenses: budget.expenses.filter((e) => e.id !== id),
     events: [...budget.events, {
@@ -533,6 +700,7 @@ export function tickRemovalUndo(undo, elapsed) {
 // Puts the same entry back at its list index, including stage, note, category
 // and amount, and clears the repeat date this removal had marked skipped.
 export function restoreRemovedExpense(budget, expense, index = budget.expenses.length) {
+  const money = (v) => formatMoney(v, budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY); // the book currency, never a fixed $
   if (!expense || typeof expense !== "object" || budget.expenses.some((entry) => entry.id === expense.id)) return budget;
   const copy = structuredClone(expense);
   const expenses = budget.expenses.slice();
@@ -546,6 +714,7 @@ export function restoreRemovedExpense(budget, expense, index = budget.expenses.l
   }
   return validateBudget({
     ...budget,
+    ...settleAccounts(budget, null, copy),
     expenses,
     ...(repeatRules ? { repeatRules } : {}),
     events: [...budget.events, {
@@ -557,6 +726,7 @@ export function restoreRemovedExpense(budget, expense, index = budget.expenses.l
   });
 }
 export function editBudgetDetails(budget, details) {
+  const money = (v) => formatMoney(v, budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY); // the book currency, never a fixed $
   const labels = { name: "Name", total: "Budget total", profile: "Profile", period: "Period", startDate: "Start date", endDate: "End date" };
   const before = Object.fromEntries(Object.keys(labels).filter(key=>budget[key]!==undefined).map((key) => [key, budget[key]]));
   const after = Object.fromEntries(Object.keys(labels).map((key) => [key, Object.hasOwn(details, key) ? details[key] : budget[key]]).filter(([,value])=>value!==undefined));
@@ -620,6 +790,7 @@ export function editCategory(budget, id, patch) {
   };
 }
 export function reportText(budget, plan) {
+  const money = (v) => formatMoney(v, budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY); // the book currency, never a fixed $
   const t = totals(budget);
   const overage = overBudgetDisplay(budget.budgetSet === false ? null : budget.total, t.left);
   const roomLeft = budget.budgetSet === false
@@ -654,10 +825,10 @@ export function csvText(budget, plan) {
   return [
     [
       "Category",
-      "Allocation USD",
-      "Paid USD",
-      "Open commitments USD",
-      "Available USD",
+      `Allocation ${budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY}`,
+      `Paid ${budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY}`,
+      `Open commitments ${budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY}`,
+      `Available ${budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY}`,
       "Owner / vendor",
       "Finance code",
       ...(plan === "Pro" ? ["Custom ID", "Color"] : []),
