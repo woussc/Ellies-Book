@@ -2,6 +2,7 @@ import { money, reportText, round, totals, validateBudget, incomeTotals, balance
 import { compactAgentContext, agentContextScopes } from "./agent-input-model.mjs";
 import { validateAndNormalizeAgentProposal, agentPolicyVersion, budgetPeriodKey } from "./agent-proposal-model.mjs";
 import { sha256Hex } from "./folio-export.mjs";
+import { NEVER_ACTIONS } from "./ai-permissions.mjs";
 import { getAgentProposal, listAgentProposals, proposalSummary, saveAgentProposal } from "./agent-proposal-store.mjs";
 
 /** @typedef {import('./model.mjs').Budget} Budget */
@@ -244,6 +245,7 @@ function proposalTools(book, storage, notesAccess = true) {
         access: "read+propose",
         proposalOnly: true,
         writeToolsExposed: false,
+        neverActions: [...NEVER_ACTIONS],
         forbiddenWrites: ["apply_proposal", "delete_records", "mark_paid", "mark_received", "auto_import", "direct_book_write"],
         proposalTools: ["list_proposals", "get_proposal", "create_board_proposal", "create_receipt_draft"],
         limits: { operationsPerProposal: 50, proposalBytes: 48000, entriesPerPage: 100, defaultEntriesPerPage: 20, connectorRequestBytes: 256000, compactContextTargetBytes: 12000, receiptUploadTargetBytes: 500000 },

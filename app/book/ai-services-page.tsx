@@ -338,3 +338,8 @@ export default function AiServicesPage({ pack, book, onClose, backLabel = "Setti
     </div>
   );
 }
+
+// Build 3 (L2): L3 mounts these in budget-app.tsx. They are re-exported here so they stay reachable from a
+// production entry until that mount lands. Remove these lines when budget-app.tsx imports them directly.
+export { AiActionCard, AiActivityLog } from "./ai-action-card";
+export { useActivityLog, usePermissions } from "./use-activity-log";

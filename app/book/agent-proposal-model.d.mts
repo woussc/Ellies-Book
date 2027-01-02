@@ -16,4 +16,5 @@ export function connectorProposalCanReview(proposal:unknown,applyInSheet?:boolea
 export function reviewAgentProposal(proposal:AgentProposal,decision:'approved'|'rejected',actor?:string,now?:string):AgentProposal;
 export function agentProposalApplicationPlan(budget:import('./model.mjs').Budget,proposal:AgentProposal):unknown[];
 export function applyApprovedAgentProposal(budget:import('./model.mjs').Budget,proposal:AgentProposal):{budget:import('./model.mjs').Budget;applied:string[];skipped:unknown[]};
+export function agentOperationTier(operation:unknown):import('./ai-permissions.mjs').PermissionTier;
 export function resolveCategory(budget:Pick<import('./model.mjs').Budget,"categories">,operation:Record<string,unknown>):string;
