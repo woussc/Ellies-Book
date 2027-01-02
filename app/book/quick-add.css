@@ -343,7 +343,8 @@
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
   right: max(16px, env(safe-area-inset-right));
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  /* Sits above the floating bottom bar (12px offset + 64px height) at every width. */
+  bottom: calc(80px + env(safe-area-inset-bottom));
   z-index: 70;
   pointer-events: none;
 }

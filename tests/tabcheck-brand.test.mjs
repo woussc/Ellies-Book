@@ -87,3 +87,9 @@ test("user-facing brand docs use TabCheck and keep backup identifiers", () => {
   assert.match(read("AGENTS.md"), /Product name is TabCheck/);
   assert.match(read("AGENTS.md"), /ellies-book:\*/);
 });
+
+test("the top chrome keeps the accessible names the browser audits click", () => {
+  const chrome = read("app/book/top-chrome.tsx");
+  assert.match(chrome, /aria-label=\{`Switch book or project: \$\{bookName\}`\}/);
+  assert.match(chrome, /aria-label="Open your profile"/);
+});

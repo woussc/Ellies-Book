@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { newProjectActivity } from "./activity-model.mjs";
 import {
   FIRST_RUN_CURRENCIES,
@@ -10,8 +10,15 @@ import {
   parseFirstRunAmount,
 } from "./first-run-model.mjs";
 import type { Budget } from "./model.mjs";
+import { localDate } from "./model.mjs";
 import { firstRunQuickAddCue } from "./quick-add-url.mjs";
 import "./first-run-setup.css";
+
+const noSubscription = () => () => {};
+const browserToday = () => localDate();
+// The server has no clock that matches the browser's (timezone, month boundary). Hydration
+// therefore renders no date, and the browser fills in the month straight after.
+const serverToday = () => "";
 
 type PendingLaunch = { amountRaw: string; note: string; categoryQuery: string; categoryId: string | null };
 
@@ -36,6 +43,7 @@ export default function FirstRunSetup({
   const [error, setError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
   const pendingCue = firstRunQuickAddCue(pendingLaunch, currency);
+  const today = useSyncExternalStore(noSubscription, browserToday, serverToday);
 
   useEffect(() => {
     if (!ready) return;
@@ -80,7 +88,7 @@ export default function FirstRunSetup({
     <div className="first-run-setup">
       <form className="first-run-card" noValidate onSubmit={submit}>
         <p className="first-run-kicker">TabCheck</p>
-        <h1>{firstRunQuestion()}</h1>
+        <h1>{firstRunQuestion(today)}</h1>
         <p className="first-run-lead">One number opens Today. Home, food, getting around, family, and a little extra already share it.</p>
         {pendingCue ? <p className="first-run-pending">{pendingCue}</p> : null}
         <label className="first-run-amount" htmlFor="first-run-amount">

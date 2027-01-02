@@ -90,7 +90,7 @@ try {
       }
       assert.equal(await readFile(backup, "utf8"), markdown, "The desktop process must never write to the backup");
       await queue.getByRole("button", { name: "Today", exact: true }).click();
-      await page.getByRole("button", { name: "Insights", exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole("button", { name: "All entries", exact: true }).click();
       await page.getByRole("button", { name: new RegExp(`^Edit ${descriptions[0]},`) }).click();
       const history = page.getByRole("region", { name: "Record history" });
       await history.getByText(/Claude Desktop · Fixed MCP model/).waitFor();

@@ -16,8 +16,15 @@ test('Add entry refreshes its date after viewing-period dates change', {skip: !p
       await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [LIBRARY_KEY, markdown]);
       const page = await context.newPage();
       const click = name => page.getByRole('button',{name,exact:true}).click();
+      // The bottom bar has Today, + and Plan. The entries list, once the Insights tab, now opens
+      // from the All entries link on Today. 'Insights' below still means that list.
+      const bar = page.getByRole('navigation',{name:'Main',exact:true});
       const nav = async name => {
-        await page.locator('.mobile-nav').getByRole('button',{name,exact:true}).click();
+        if (name === 'Insights') {
+          const entries = page.getByRole('button',{name:'All entries',exact:true});
+          if (!await entries.isVisible()) await bar.getByRole('button',{name:'Today',exact:true}).click();
+          await entries.click();
+        } else await bar.getByRole('button',{name,exact:true}).click();
         await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
       };
       await page.goto(process.env.BASE_URL, { waitUntil: 'networkidle' });

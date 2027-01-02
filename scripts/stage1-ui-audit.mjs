@@ -40,7 +40,7 @@ async function snackbarAtBottom(snackbar, context) {
   const info = await snackbar.evaluate(element => {
     const dock = element.closest(".quick-add-snackbar-dock") ?? element;
     const bounds = dock.getBoundingClientRect();
-    const nav = document.querySelector(".mobile-nav");
+    const nav = document.querySelector(".tcb-bar");
     const navVisible = nav && getComputedStyle(nav).display !== "none";
     const undo = element.querySelector(".quick-add-undo");
     const undoBox = undo?.getBoundingClientRect();
@@ -123,7 +123,7 @@ try {
     await snackbar.getByRole("button", { name: "Undo", exact: true }).click();
     assert.ok(!(await stored()).expenses.some(entry => entry.id === saved.id));
     if (evidenceWidth) {
-      await button("Insights").filter({ visible: true }).first().click();
+      await button("All entries").click();
       await shot("quick-add-paid-undone");
       await button("Today").filter({ visible: true }).first().click();
     }

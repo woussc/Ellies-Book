@@ -186,7 +186,12 @@ for(const engine of engines){
    await click('Open your profile');
    await p.locator('#main').getByRole('button',{name:'Activity',exact:true}).click();
   }
-  else {const mobile=p.locator('.mobile-nav');const bar=await mobile.isVisible()?mobile:p.locator('.product-topbar nav');await bar.getByRole('button',{name:n,exact:true}).click();}
+  else if(n==='Insights'){
+   // The Insights tab is gone. The entries list opens from Today's All entries link.
+   await nav('Today');
+   await p.getByRole('button',{name:'All entries',exact:true}).click();
+  }
+  else await p.getByRole('navigation',{name:'Main',exact:true}).getByRole('button',{name:n,exact:true}).click();
   // Match the screenshot driver's navigation contract: go() hands focus to
   // H1 on the next task. Do not let that handoff interrupt a field edit.
   await p.waitForFunction(()=>document.activeElement?.tagName==='H1');
@@ -212,7 +217,7 @@ for(const engine of engines){
  const finances=l=>JSON.stringify(l.books.flatMap(b=>b.projects).map(b=>{const x=structuredClone(b);delete x.board;return x;}).sort((a,b)=>a.id.localeCompare(b.id)));
  async function checkBottomTabClearance(state,tabExtra=0){
   const data=await p.evaluate(async tabExtra=>{
-   const nav=document.querySelector('.mobile-nav'),main=document.querySelector('main'),doc=document.scrollingElement;
+   const nav=document.querySelector('.tcb-bar'),main=document.querySelector('main'),doc=document.scrollingElement;
    const {scrollTop,scrollLeft}=doc,originalPadding=nav.style.paddingBottom;
    try{
     if(tabExtra)nav.style.paddingBottom=(parseFloat(getComputedStyle(nav).paddingBottom)+tabExtra)+'px';
@@ -393,7 +398,7 @@ for(const engine of engines){
     if(contentHeight<parseFloat(style.lineHeight)-1||style.appearance!=='none'||parseFloat(style.fontSize)<16)spacingIssues.push('Native select text clearance');
    }
    if(state==='entries-action-clearance'){
-    const nav=document.querySelector('.mobile-nav'),remove=document.querySelector('.remove-entry');
+    const nav=document.querySelector('.tcb-bar'),remove=document.querySelector('.remove-entry');
     if(nav&&remove&&visible(nav)&&visible(remove)&&(rr(remove).bottom>rr(nav).y||rr(remove).y<0))spacingIssues.push('Remove action hidden by phone navigation');
    }
    for(const f of fills)if(f.appearance!=='none')spacingIssues.push('Native button appearance: '+f.name);
@@ -741,13 +746,13 @@ for(const engine of engines){
     await checkBottomTabClearance('report',32);
     const addSpend=p.getByRole('button',{name:'Add a spend',exact:true});
     assert.ok(await addSpend.evaluate(button=>{
-     const nav=button.closest('.mobile-nav')?.getBoundingClientRect();
+     const nav=button.closest('.tcb-bar')?.getBoundingClientRect();
      const add=button.getBoundingClientRect();
      return nav&&add.top<nav.top+12&&add.bottom<=nav.bottom&&Math.abs(add.left+add.width/2-nav.left-nav.width/2)<2;
     }), 'Add a spend must be centered in the bottom nav, outside the report');
     const lastAmount=p.locator('.report-income .money').last();
     await lastAmount.evaluate(amount=>amount.scrollIntoView({block:'center'}));
-    const [amount,header,nav]=await Promise.all([lastAmount.boundingBox(),p.locator('.product-topbar').boundingBox(),p.locator('.mobile-nav').boundingBox()]);
+    const [amount,header,nav]=await Promise.all([lastAmount.boundingBox(),p.locator('.tct-chrome').boundingBox(),p.locator('.tcb-bar').boundingBox()]);
     assert.ok(amount.y>=header.y+header.height&&amount.y+amount.height<=nav.y, 'The final income amount must scroll clear of the navigation');
    }
    assert.equal(await incomeTable.getByRole('rowheader').count(),4);

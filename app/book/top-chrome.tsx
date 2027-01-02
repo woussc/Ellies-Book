@@ -31,7 +31,7 @@ export function TopChrome({
       <button
         type="button"
         className="tct-control tct-book"
-        aria-label={`Book: ${bookName}. Switch book`}
+        aria-label={`Switch book or project: ${bookName}`}
         onClick={onOpenBookSwitcher}
       >
         <span className="tct-book-name">{bookName}</span>
@@ -39,7 +39,7 @@ export function TopChrome({
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <button type="button" className="tct-control tct-profile" aria-label="Profile" onClick={onOpenProfile}>
+      <button type="button" className="tct-control tct-profile" aria-label="Open your profile" onClick={onOpenProfile}>
         {profileInitial ? <span aria-hidden="true">{profileInitial.slice(0, 1).toUpperCase()}</span> : <TabCheckIcon name="nav-profile" size={22} />}
       </button>
     </header>

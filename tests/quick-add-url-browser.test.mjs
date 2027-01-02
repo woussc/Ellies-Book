@@ -122,11 +122,12 @@ test("first-run Quick Add URL waits for budget setup, then opens prefilled and s
     assert.equal(saved.length, 1, "saving after first-run logs the held spend once");
     assert.equal(saved[0].amount, 12.5);
     assert.equal(saved[0].status, "paid");
+    // Today opens in Cards view: the Left to spend node holds the amount.
     await page.waitForFunction(() => {
-      const text = document.querySelector("[data-testid='board-hero'] .board-hero-value")?.textContent ?? "";
+      const text = document.querySelector("[data-kind='left_to_spend'] .tcn-hero-value")?.textContent ?? "";
       return text.replace(/\s+/g, "") === "$2,387.50";
     });
-    const left = await page.locator("[data-testid='board-hero'] .board-hero-value").innerText();
+    const left = await page.locator("[data-kind='left_to_spend'] .tcn-hero-value").innerText();
     assert.equal(left.replace(/\s+/g, ""), "$2,387.50");
     await context.close();
   } finally {

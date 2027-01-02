@@ -8,9 +8,9 @@
 //   today-{light|dark}-{390|768|1440}   Today with the 5 first nodes
 //   today-{light|dark}-320              the narrowest phone
 //   today-{light|dark}-390-largest-text text at twice the base size
-//   arrange-resize-{390|1440}           Arrange, with a corner drag held mid-resize
-//   breakdown-{light|dark}-{390|1440}   the Left to spend breakdown stream
-//   entry-focus-{light|dark}-{390|1440} one entry opened from the stream
+//   arrange-resize-{light|dark}-{390|768|1440}  Arrange, with a corner drag held mid-resize
+//   breakdown-{light|dark}-{390|768|1440}   the Left to spend breakdown stream
+//   entry-focus-{light|dark}-{390|768|1440} one entry opened from the stream
 //
 // Every run uses a seeded book, a fixed clock, reduced motion and no network
 // beyond BASE_URL, so two runs draw the same pixels.
@@ -138,9 +138,10 @@ async function captureToday(browser) {
 
 // Arrange, with the corner of the category node held part of the way through a resize.
 async function captureArrangeResize(browser) {
-  for (const size of [SIZES[0], SIZES[2]]) {
-    const name = `arrange-resize-${size.width}`;
-    const { context, page, problems } = await openToday(browser, size);
+  const runs = SCHEMES.flatMap((scheme) => SIZES.map((size) => ({ ...size, scheme })));
+  for (const run of runs) {
+    const name = `arrange-resize-${run.scheme}-${run.width}`;
+    const { context, page, problems } = await openToday(browser, run);
     try {
       await page.getByRole("button", { name: "Arrange", exact: true }).click();
       await page.getByRole("toolbar", { name: "Arrange nodes" }).waitFor();
@@ -176,11 +177,7 @@ async function captureArrangeResize(browser) {
 
 // Left to spend opens the breakdown stream. One entry opens the focus card.
 async function captureBreakdown(browser) {
-  const runs = [
-    { ...SIZES[0], scheme: "light" },
-    { ...SIZES[2], scheme: "light" },
-    { ...SIZES[2], scheme: "dark" },
-  ];
+  const runs = SCHEMES.flatMap((scheme) => SIZES.map((size) => ({ ...size, scheme })));
   for (const run of runs) {
     const suffix = `${run.scheme}-${run.width}`;
     const { context, page, problems } = await openToday(browser, run);

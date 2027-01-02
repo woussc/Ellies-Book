@@ -100,3 +100,13 @@ test("first-run screen contract keeps one amount, accessible errors, and quiet h
   assert.match(model, /Enter an amount from 0\.01 to 1,000,000,000\./);
   assert.doesNotMatch(read("app/book/tabcheck-today.tsx"), /first-run/);
 });
+
+test("the first-run question renders no date during hydration", () => {
+  // The server has no clock that matches the browser's, so a date in the first render makes
+  // React report a hydration mismatch (#418). The month is read through useSyncExternalStore.
+  const setup = read("app/book/first-run-setup.tsx");
+  assert.doesNotMatch(setup, /firstRunQuestion\(\)/);
+  assert.match(setup, /useSyncExternalStore\(noSubscription, browserToday, serverToday\)/);
+  assert.match(setup, /<h1>\{firstRunQuestion\(today\)\}<\/h1>/);
+  assert.equal(firstRunQuestion(""), "What's your budget for this month?");
+});
