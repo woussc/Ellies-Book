@@ -48,6 +48,17 @@ test("approving copies the draft into total and categories and removes it", () =
   assert.throws(() => approveBudgetDraft(approved), /no draft/);
 });
 
+test("approving keeps every category the draft does not name, and an explicit 0 is a change", () => {
+  const b = book();
+  b.categories = b.categories.slice(0, 3).map((c, i) => ({ ...c, amount: [600, 300, 100][i] }));
+  const update = approveBudgetDraft(setBudgetDraft(b, { total: 1000, allocations: [{ categoryId: "category-1", amount: 450 }], actor, now: NOW }), { now: NOW });
+  assert.deepEqual(update.categories.map((c) => c.amount), [600, 450, 100], "only the named category changes");
+  const zero = approveBudgetDraft(setBudgetDraft(b, { total: 1000, allocations: [{ categoryId: "category-1", amount: 0 }], actor, now: NOW }), { now: NOW });
+  assert.deepEqual(zero.categories.map((c) => c.amount), [600, 0, 100], "an explicit 0 sets that category to 0");
+  assert.deepEqual(zero.events.at(-1).before.categories.map((c) => c.amount), [600, 300, 100]);
+  validateBudget(zero);
+});
+
 test("discarding deletes the draft and leaves the approved budget, entries and events alone", () => {
   const drafted = setBudgetDraft(book(), { total: 2000, actor, now: NOW });
   const discarded = discardBudgetDraft(drafted);

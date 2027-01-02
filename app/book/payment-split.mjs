@@ -16,6 +16,7 @@ export function splitExpensePayment(before, amount, date, newId, payee) {
     // creation) and the account it is paid from. It is a spend in the book currency.
     entryKind: "spend",
     isSurprise: before.isSurprise ?? false,
+    surprise: before.surprise ?? false,
     isNew: true,
     ...(before.fromAccountId ? { fromAccountId: before.fromAccountId } : {}),
   };

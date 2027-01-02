@@ -82,6 +82,45 @@ test("surprise is set once at creation and never recomputed", () => {
   assert.equal(flag("c"), true);
 });
 
+test("surprise is true only for a spend created straight at paid", () => {
+  let b = book();
+  b = addEntry(b, spend({ id: "direct", status: "paid" }));
+  b = addEntry(b, spend({ id: "plan", status: "planned" }));
+  b = addEntry(b, spend({ id: "bill", status: "committed" }));
+  b = addEntry(b, spend({ id: "default" }));
+  const flag = (id) => b.expenses.find((e) => e.id === id).surprise;
+  assert.deepEqual(["direct", "plan", "bill", "default"].map(flag), [true, false, false, true]);
+  // planned -> committed -> paid, and committed -> paid: never a surprise.
+  b = advanceExpense(advanceExpense(b, "plan"), "plan");
+  b = advanceExpense(b, "bill");
+  assert.deepEqual(b.expenses.find((e) => e.id === "plan").history, ["planned", "committed", "paid"]);
+  assert.equal(flag("plan"), false, "planned -> paid is not a surprise");
+  assert.equal(b.expenses.find((e) => e.id === "bill").status, "paid");
+  assert.equal(flag("bill"), false, "committed -> paid is not a surprise");
+  // Editing the stage or amount never recomputes it.
+  b = editExpense(b, "direct", { amount: 25 });
+  b = editExpense(b, "plan", { status: "planned" });
+  assert.equal(flag("direct"), true);
+  assert.equal(flag("plan"), false);
+  // Transfers and card payments are never surprises.
+  b = addEntry(b, { entryKind: "transfer", description: "Top up", amount: 10, date: "2027-01-06", fromAccountId: "bank", toAccountId: "cash" });
+  assert.equal(b.expenses.at(-1).surprise, false);
+  assert.throws(() => validateBudget({ ...b, expenses: b.expenses.map((e) => e.entryKind === "transfer" ? { ...e, surprise: true } : e) }), /spending history/);
+  assert.throws(() => validateBudget({ ...b, expenses: b.expenses.map((e, i) => i ? e : { ...e, surprise: "yes" }) }), /spending history/);
+});
+
+test("surprise survives a save and open, and a part payment keeps the bill's value", () => {
+  let b = book();
+  b = addEntry(b, spend({ id: "direct", status: "paid" }));
+  b = addEntry(b, spend({ id: "bill", status: "committed", amount: 100 }));
+  const back = parseBook(serializeBook(b));
+  assert.deepEqual(back.expenses.map((e) => e.surprise), [true, false]);
+  assert.deepEqual(back, b);
+  const review = reviewPartPayment(b, "bill", 40, "2027-01-08");
+  const paid = payPart(b, { ...review, id: "pay-1" }, "Ellie");
+  assert.ok(paid.expenses.every((e) => e.surprise === false || e.id === "direct"));
+});
+
 test("Left to spend is approved - paid - still to pay, null without a budget, and may go negative", () => {
   let b = book();
   b = addEntry(b, spend({ id: "p", amount: 100, status: "paid" }));

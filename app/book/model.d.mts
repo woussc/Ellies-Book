@@ -25,6 +25,8 @@ export type Expense = ForeignAmountFields & {
   /** Absent on rows saved before Build 3. Those rows are spends. */
   entryKind?: Exclude<EntryKind, "income">;
   isSurprise?: boolean;
+  /** Closed flag. True only for a spend created straight at Paid. Absent on rows saved before it existed. */
+  surprise?: boolean;
   isNew?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -139,6 +141,8 @@ export const profiles: Record<Profile, string[]>;
 export function round(value: string | number): number;
 export function money(value: number, currency?: string): string;
 export function isSurpriseAtCreation(entryKind: EntryKind | undefined, history: readonly string[]): boolean;
+/** True for a spend whose first stage is Paid. Decides `surprise` at creation. */
+export function isDirectToPaid(entryKind: EntryKind | undefined, history: readonly string[]): boolean;
 export function overBudgetDisplay(approved: number | null, left: number | null): { label: string; amount: string } | null;
 export function blankBudget(profile?: Profile, initial?: {id?: string; period?: string; bookCurrency?: BookCurrency}): Budget;
 export function exampleBudget(): Budget;

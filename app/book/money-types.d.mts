@@ -47,6 +47,7 @@ export interface Entry {
   status: EntryStatus;                      // transfer and card_payment are always "paid"
   history: EntryStatus[];                   // non-empty, strictly forward, last === status. Correction may step back.
   isSurprise: boolean;                      // Always false for transfer and card_payment.
+  surprise: boolean;                        // true only when created straight at "paid". Set once. Always false for transfer and card_payment.
   isNew: boolean;                           // true at creation
   fromAccountId?: string;
   toAccountId?: string;

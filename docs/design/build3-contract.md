@@ -126,6 +126,7 @@ export interface Entry {
   status: EntryStatus;                      // transfer and card_payment are always "paid"
   history: EntryStatus[];                   // non-empty, strictly forward, last === status (as today). Correction may step back.
   isSurprise: boolean;                      // see §1.3. Always false for transfer and card_payment.
+  surprise: boolean;                        // see §1.3 "Surprise mark". True only for a spend created straight at "paid".
   isNew: boolean;                           // true at creation; cleared per §4.4
   fromAccountId?: string;
   toAccountId?: string;
@@ -229,6 +230,15 @@ export interface Book {
 - It is set once and never recomputed by later stage moves.
 - A human editing the amount or category does not change it.
 - Income, transfers and card payments are never surprises.
+
+**Surprise mark (`surprise`, SHUAI decision, 1 Jan 2027)**
+
+- `surprise: boolean` is a separate closed field on a spend. It is not the same as `isSurprise` above, which also flags a spend created at `committed`. The two rules differ, and the Design Lead decides whether `isSurprise` is retired.
+- A spend recorded with no earlier stage (created straight at `paid`, never `planned` or `committed`) is marked `surprise: true`.
+- A spend that starts as `planned` or `committed`, or moves `planned` → `paid` or `committed` → `paid`, has `surprise: false`.
+- It is set once, in `addEntry`, and is never recomputed by stage moves, edits or part payments (a part payment copies the bill's value). Transfers and card payments are always `false`.
+- It is saved with the book (`serializeBook` and `parseBook`, so library, JSON backup and device store keep it). A value that is present must be a boolean. Rows saved before the field existed have no value and stay valid.
+- Scope: data only in L1. The surprise badge in the UI belongs to L4/L3.
 
 **Transfers and card payments**
 

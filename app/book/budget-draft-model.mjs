@@ -67,7 +67,8 @@ export function setBudgetDraft(holder, { total, allocations = [], actor, now = n
 
 /**
  * Copy the draft into `total` and `categories`, then remove it. A category the draft does not
- * mention is approved at 0. Returns the new holder. Throws when there is no draft.
+ * mention keeps its current amount. Only a category the draft names changes, and an explicit 0
+ * sets it to 0. Returns the new holder. Throws when there is no draft.
  */
 export function approveBudgetDraft(holder, { now = new Date().toISOString() } = {}, options = {}) {
   const draft = holder.budgetDraft;
@@ -79,7 +80,7 @@ export function approveBudgetDraft(holder, { now = new Date().toISOString() } = 
   const approved = {
     ...holder,
     total: draft.total,
-    categories: holder.categories.map((c) => ({ ...c, amount: byCategory.get(c.id) ?? 0 })),
+    categories: holder.categories.map((c) => ({ ...c, amount: byCategory.has(c.id) ? byCategory.get(c.id) : c.amount })),
     budgetSet: true,
   };
   delete approved.budgetDraft;

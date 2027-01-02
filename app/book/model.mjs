@@ -217,13 +217,14 @@ export function validateBudget(b) {
     const kind = e.entryKind ?? "spend";
     if (!["spend", "transfer", "card_payment"].includes(kind)) return false;
     if (e.isSurprise !== undefined && typeof e.isSurprise !== "boolean") return false;
+    if (e.surprise !== undefined && typeof e.surprise !== "boolean") return false;
     if (e.isNew !== undefined && typeof e.isNew !== "boolean") return false;
     if ((e.fromAccountId !== undefined && !text(e.fromAccountId)) || (e.toAccountId !== undefined && !text(e.toAccountId))) return false;
     if (!validForeignFields(e, currency)) return false;
     if (b.bookCurrency !== undefined && !isWholeMinorUnits(e.amount, currency)) return false;
     if (kind === "spend") return categoryIds.has(e.categoryId);
     // Transfers and card payments are paid moves between accounts, never category spending.
-    return e.categoryId === undefined && e.status === "paid" && e.history.length === 1 && e.isSurprise !== true;
+    return e.categoryId === undefined && e.status === "paid" && e.history.length === 1 && e.isSurprise !== true && e.surprise !== true;
   };
   if (
     !b.expenses.every(
@@ -539,6 +540,8 @@ const spendLabel = (e) => ({ transfer: "Transfer", card_payment: "Card payment" 
 /**
  * Create a spend, transfer or card payment (contract §1.3 and §1.6).
  * - `isSurprise` is decided here, once: a spend whose first stage is not Planned.
+ * - `surprise` is decided here too, once: true only for a spend created straight at Paid, with no
+ *   earlier Planned or Still to pay stage. Later stage moves never change it.
  * - A transfer or card payment is always Paid, has no category and is never a surprise.
  * - A foreign spend gets `amount = chargedAmount ?? round(originalAmount x roughRate)`.
  * - A Paid entry moves the account balances.
@@ -570,6 +573,7 @@ export function addEntry(budget, input, { actor, now = new Date().toISOString() 
     ...(input.payee ? { payee: input.payee } : {}),
     notes: input.notes ?? "",
     isSurprise: isSurpriseAtCreation(entryKind, [status]),
+    surprise: isDirectToPaid(entryKind, [status]),
     isNew: true,
     ...(input.fromAccountId !== undefined ? { fromAccountId: input.fromAccountId } : {}),
     ...(input.toAccountId !== undefined ? { toAccountId: input.toAccountId } : {}),
@@ -612,6 +616,13 @@ export function advanceExpense(budget, id) {
  */
 export function isSurpriseAtCreation(entryKind, history) {
   return (entryKind ?? "spend") === "spend" && Array.isArray(history) && history[0] !== "planned";
+}
+/**
+ * `surprise` (Build 3 money contract): a spend recorded with no earlier stage, created straight at
+ * Paid. A spend that starts Planned or Still to pay is not a surprise, even after it is paid.
+ */
+export function isDirectToPaid(entryKind, history) {
+  return (entryKind ?? "spend") === "spend" && Array.isArray(history) && history[0] === "paid";
 }
 export function editExpense(budget, id, patch) {
   const money = (v) => formatMoney(v, budget.bookCurrency ?? DEFAULT_BOOK_CURRENCY); // the book currency, never a fixed $

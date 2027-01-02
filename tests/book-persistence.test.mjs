@@ -112,6 +112,23 @@ test("nothing from Build 2 is rewritten or migrated on a failed open", () => {
   assert.equal(store.data.get(LIBRARY_KEY), old, "the file is left exactly as it was");
 });
 
+test("the surprise mark survives the library, a JSON backup and a device store", () => {
+  const base = { ...blankBudget("Just me"), id: "sp", name: "Spending", total: 500, budgetSet: true, created: true };
+  const row = (id, surprise, status, history) => ({
+    id, entryKind: "spend", categoryId: base.categories[0].id, description: id, amount: 10, status, history,
+    date: "2027-01-05", isSurprise: !history.includes("planned"), surprise, isNew: true,
+  });
+  const project = { ...base, expenses: [row("direct", true, "paid", ["paid"]), row("planned-paid", false, "paid", ["planned", "paid"]), row("committed-paid", false, "paid", ["committed", "paid"])] };
+  const lib = changeLibrary(emptyLibrary(), { type: "book", name: "Household", project });
+  const marks = (l) => l.books[0].projects[0].expenses.map((e) => e.surprise);
+  assert.deepEqual(marks(parseLibrary(serializeLibrary(lib))), [true, false, false]);
+  const backup = parseJsonBackup(createJsonBackup(storage(), lib));
+  assert.deepEqual(marks(backup.library), [true, false, false]);
+  const keys = parseDeviceStore(encodeDeviceStore({ [LIBRARY_KEY]: backup.markdown }));
+  assert.deepEqual(marks(parseLibrary(keys[LIBRARY_KEY])), [true, false, false]);
+  assert.throws(() => parseBookOnly(serializeBook(project).replace('"surprise":true', '"surprise":"yes"')), /spending history/);
+});
+
 test("a book saved as SGD stays SGD through the library, a JSON backup and a device store", () => {
   const sgd = changeLibrary(emptyLibrary(), {
     type: "book", name: "Singapore",
