@@ -11,6 +11,10 @@
   font-family: var(--font-base, var(--tc-font-base));
   color: var(--tc-text-primary);
 }
+.tc-bd[data-focus-open] {
+  opacity: 0.5;
+  filter: blur(4px);
+}
 .tc-bd button { font: inherit; color: inherit; }
 
 .tc-bd-head { display: flex; align-items: center; gap: var(--tc-space-xs); margin-bottom: var(--tc-space-sm); }
@@ -80,6 +84,7 @@
 .tc-bd-text { display: grid; min-width: 0; gap: 2px; }
 .tc-bd-title { font-weight: var(--tc-weight-heading); overflow-wrap: anywhere; }
 .tc-bd-sub { font-size: 0.8125rem; color: var(--tc-text-secondary); }
+.tc-bd-surprise { display: inline-block; font-size: 0.75rem; color: var(--tc-text-secondary); padding: 2px 6px; border-radius: var(--tc-radius-pill); background: var(--tc-sunken); font-weight: var(--tc-weight-heading); margin-top: 2px; }
 .tc-bd-amount { font-family: var(--font-hero, var(--tc-font-hero)); font-weight: var(--tc-weight-numeral); font-variant-numeric: tabular-nums; padding-right: 2px; }
 .tc-bd-over { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; font-weight: var(--tc-weight-heading); color: var(--tc-status-over-fg); font-variant-numeric: tabular-nums; }
 .tc-bd-row[data-over] .tc-bd-amount { color: var(--tc-status-over-fg); }

@@ -175,6 +175,15 @@ test("the paste-a-key link sits after the other two options", () => {
   assert.match(page, /\{onDevice && \(/);
 });
 
+test("consent block appears before the AI connect buttons", () => {
+  const page = flow.slice(flow.indexOf("function ConnectAiPage"), flow.indexOf("function PasteKeyForm"));
+  const consent = page.indexOf("onboarding-consent");
+  const options = page.indexOf("onboarding-ai-options");
+  assert.ok(consent > 0, "consent block exists");
+  assert.ok(options > 0, "ai-options block exists");
+  assert.ok(consent < options, "consent appears before ai-options");
+});
+
 test("no visible 'Committed' in any .tsx file or in onboarding copy", () => {
   // L5's own .tsx files. The repo-wide scan belongs to tests/money-types.test.mjs (L1).
   const files = ["first-run-setup.tsx", "budget-start-review.tsx", "onboarding-flow.tsx"].map((name) => path.join(ROOT, "app/book", name));

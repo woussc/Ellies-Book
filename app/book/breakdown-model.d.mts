@@ -22,7 +22,7 @@ export type StreamBook = {
   activityLog?: Book["activityLog"];
 };
 type Loose<T extends { id: string }, K extends keyof T> = Pick<T, "id" | "description" | "amount" | "date"> & Partial<Pick<T, K>>;
-export type StreamEntry = Loose<Entry, "entryKind" | "categoryId" | "fromAccountId" | "toAccountId" | "createdAt" | "note"> & { status: EntryStatus };
+export type StreamEntry = Loose<Entry, "entryKind" | "categoryId" | "fromAccountId" | "toAccountId" | "createdAt" | "note" | "surprise"> & { status: EntryStatus };
 export type StreamIncome = Loose<IncomeEntry, "entryKind" | "toAccountId" | "createdAt" | "note"> & { status: IncomeStatus; source?: string };
 
 export interface BreakdownFilter { categoryIds: string[] }

@@ -185,6 +185,7 @@ export function EntryFocusCard<B extends StreamBook>({ entryId, book, onClose, o
         {model.canMove && <button type="button" onClick={startMove}>Move</button>}
         <button type="button" data-danger onClick={remove}>Delete</button>
       </div>}
+      {mode === "view" && canChange && <p className="tc-ef-undo-hint">Delete can be undone for 5 seconds</p>}
       {mode === "view" && error && <p className="tc-ef-error" role="alert">{error}</p>}
     </section>
     {toastNode}
