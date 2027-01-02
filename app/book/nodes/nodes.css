@@ -27,6 +27,7 @@
 .tcn-card[data-size="l4x4"] .tcn-hero-amount,
 .tcn-card[data-size="m4x2"] .tcn-hero-amount { font-size: 40px; }
 .tcn-node-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tcn-node-head > .tcn-node-label { white-space: nowrap; }
 .tcn-muted { color: var(--tc-text-secondary); }
 .tcn-empty { margin: 0; font-size: 13px; color: var(--tc-text-secondary); }
 .tcn-subhead { margin-top: 6px; }

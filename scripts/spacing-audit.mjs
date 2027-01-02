@@ -866,6 +866,18 @@ for(const engine of engines){
    });
    assert.ok(plus.width>=44&&plus.height>=44,'Left to spend + must be at least 44x44; got '+plus.width+'x'+plus.height);
    assert.ok(plus.alpha>=0.9&&plus.background!==plus.cardBackground,'Left to spend + must be visibly filled; got '+plus.background+' on '+plus.cardBackground);
+   // Test Arrange button dimensions.
+   const arrangeDimensions=await p.evaluate(()=>{
+    const arrange=document.querySelector('.tcn-today-head > .tcn-arrange');
+    if(!arrange)return null;
+    const r=arrange.getBoundingClientRect();
+    return {width:r.width,height:r.height};
+   });
+   assert.ok(arrangeDimensions,'Today must show the Arrange button');
+   {
+    assert.ok(arrangeDimensions.height>=44,'Arrange button height must be at least 44px; got '+arrangeDimensions.height);
+    assert.ok(arrangeDimensions.width>=44,'Arrange button width must be at least 44px; got '+arrangeDimensions.width);
+   }
    await p.locator('.tcn-lts .tcn-node-main').click();
    await p.locator('.tc-bd').waitFor();
    const stream=await p.evaluate(async()=>{
@@ -880,6 +892,30 @@ for(const engine of engines){
    assert.equal(stream.atMax,true,'breakdown stream must be checked at maximum scroll');
    assert.ok(stream.count>0,'breakdown stream needs entries to check');
    assert.ok(stream.lastBottom<=stream.barTop,'last breakdown capsule bottom '+stream.lastBottom+' must sit above the bottom bar top '+stream.barTop);
+   // Test entry focus card blur fix: card should not be blurred by parent filter, background stream should be blurred.
+   await p.locator('.tc-bd-row').first().click();
+   await p.locator('.tc-ef').waitFor();
+   const focusCardCheck=await p.evaluate(()=>{
+    const card=document.querySelector('.tc-ef'),stream=document.querySelector('.tc-bd');
+    const cardComputedFilter=getComputedStyle(card).filter;
+    const cardHasBlurInAncestors=()=>{
+     let el=card;
+     while(el&&el!==document.body){
+      const f=getComputedStyle(el).filter;
+      if(f!=='none'&&f.includes('blur'))return true;
+      el=el.parentElement;
+     }
+     return false;
+    };
+    const streamFilter=getComputedStyle(stream).filter;
+    return {cardFilter:cardComputedFilter,cardHasBlur:cardHasBlurInAncestors(),streamBlurred:streamFilter!=='none'&&streamFilter.includes('blur')};
+   });
+   assert.equal(focusCardCheck.cardFilter,'none','Entry focus card filter must be none');
+   assert.equal(focusCardCheck.cardHasBlur,false,'Entry focus card must not have blur in ancestors');
+   assert.equal(focusCardCheck.streamBlurred,true,'Breakdown stream background must be blurred when focus card is open');
+   const focusDialog=p.getByRole('dialog',{name:'Entry detail'});
+   await focusDialog.getByRole('button',{name:'Close',exact:true}).first().click();
+   await p.locator('.tc-ef').waitFor({state:'detached'});
    await p.getByRole('button',{name:'Back',exact:true}).click();
    await p.locator('.tc-bd').waitFor({state:'detached'});
   }

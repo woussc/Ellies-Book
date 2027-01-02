@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { money, displayDate } from "./model.mjs";
 import {
   buildStream, isAllFilter, streamChips, toggleCategory, emptyFilter,
@@ -53,7 +54,7 @@ export function BreakdownStream<B extends StreamBook>({ book, filter, onClose, o
     return () => document.removeEventListener("keydown", onKey);
   }, [openId, onClose]);
 
-  return <section className="tc-bd" aria-labelledby="tc-bd-title" data-focus-open={openId ? "" : undefined}>
+  const sectionMarkup = <section className="tc-bd" aria-labelledby="tc-bd-title" data-focus-open={openId ? "" : undefined}>
     <header className="tc-bd-head">
       <button type="button" className="tc-bd-back" aria-label="Back" onClick={onClose}>‹</button>
       <h2 id="tc-bd-title">Entries by date</h2>
@@ -76,8 +77,15 @@ export function BreakdownStream<B extends StreamBook>({ book, filter, onClose, o
           </ul>
         </section>)}
       </div>}
-    {openId && <EntryFocusCard entryId={openId} book={book} onBookChange={onBookChange} onClose={() => setOpenId(null)}/>}
   </section>;
+  // Render entry focus card outside the blurred parent using a portal.
+  return <>
+    {sectionMarkup}
+    {openId && typeof document !== 'undefined' && createPortal(
+      <EntryFocusCard entryId={openId} book={book} onBookChange={onBookChange} onClose={() => setOpenId(null)}/>,
+      document.body
+    )}
+  </>;
 }
 
 export default BreakdownStream;
